@@ -1,0 +1,208 @@
+# Suffix-chain keyboard for agglutinative languages: design
+
+Date: 2026-11-26
+Status: draft, waiting for approval
+Working name: **Ekle** (Turkish for "add on"; *ek* means suffix). The name is a proposal and is the owner's to change.
+
+## 1. Intent
+
+Turkish builds long words by chaining suffixes: `yap-acak-lar-ınız-dan-dı`. Today's keyboards treat a picked suggestion as a finished word and jump to guessing the next word, so they help with the first part of a long word and then get in the way.
+
+This keyboard's suggestion bar follows the word as it grows. Picking a suggestion keeps the word open and offers the next likely suffixes. Next-word guesses appear only once the word is finished.
+
+The owner wants this for their own daily typing in Turkish, English and Swedish, mixed in one sentence. No existing keyboard does it. Best case, it becomes a community open-source project that others extend to Finnish, Hungarian and similar languages.
+
+The owner is building this with an AI assistant and has no Android development background. Work comes in packages with clean stopping points.
+
+## 2. Goals
+
+1. **Suffix-chain suggestions for Turkish.** Behaviour as agreed with the owner:
+
+   ```
+   type  yap            →  [ yapacak ]     [ yapar ]         [ yaptım ]
+   tap   yapacak        →  [ yapacaklar ]  [ yapacaktım ]    [ yapacaksın ]
+   tap   yapacaklar     →  [ yapacakları ] [ yapacaklarını ] [ yapacaklardı ]
+   press space          →  [ next-word guesses ]
+   ```
+
+   - Picking a suggestion never adds a space. The word stays open until space or punctuation.
+   - Typing and tapping mix freely: after `yapacak`, typing `l` narrows the bar to continuations that start with `l`.
+   - A tap adds one useful step (one or two suffixes), not a whole finished word. The three slots hold the most likely next steps for that word, ranked from real Turkish text.
+   - **Which taps keep the word open (builder's call, for the owner to confirm).** A tapped word stays open when it is a Turkish word, or when it is any word and the sentence is currently Turkish (so `ya` → tap `yap` stays open, and `branch` tapped in a Turkish sentence stays open for `branche`). A tapped English or Swedish word in an English or Swedish sentence behaves exactly as in HeliBoard today, including its automatic space.
+2. **Mixed-language sentences** such as "Abi onu ben branche pushladım." without switching keyboards. English and Swedish words keep HeliBoard's normal suggestions and autocorrect.
+3. **Foreign stems take Turkish suffixes.** `push` offers `pushladım`. Where spelling and pronunciation give different vowel harmony (`branche` vs `brancha`), both are offered and the user's choice is remembered for that stem.
+4. **Correct capital i, decided per word.** Auto-capitalised `iyi` becomes `İyi`; auto-capitalised English `i think` becomes `I think`. The decision uses the language of the word, not one global keyboard language.
+5. **Private by construction.** No internet permission, no ads, no data leaves the phone. HeliBoard already works this way and that is kept.
+6. **Public repository on the owner's personal GitHub, licensed GPL-3.0.**
+7. **The suffix engine is language-neutral.** Turkish is the first language pack. Adding Finnish should mean building a new data file, not changing the engine.
+
+## 3. Non-goals for the first version
+
+- Swipe (glide) typing. The owner does not use it.
+- Restoring Turkish letters from plain typing (`yaptim` → `yaptım`). The owner types `ş ğ ı ö ü ç` directly. This is wanted for a later version, so the data format must not make it hard: looking a word up by its plain-letter form should be possible later.
+- Any language pack besides Turkish.
+- Japanese. Its input problem (converting kana to kanji) is a different kind of problem.
+- Play Store or F-Droid listing. Releases are APK files on GitHub.
+- Making money. No paid tier, no ads, ever.
+
+## 4. Anti-goals
+
+- **A worse daily keyboard than the one it replaces.** If English and Swedish typing gets worse than stock HeliBoard, the project has failed even if the suffix feature works.
+- **Noticeable lag.** Suggestions must appear as fast as HeliBoard's own.
+- **AI-written issues or pull requests sent to HeliBoard.** Their `AI_USAGE.md` forbids it. This project is a fork and takes from upstream; it sends nothing back unless a human writes it.
+
+## 5. Constraints
+
+- **Licence.** HeliBoard is GPL-3.0, so the whole app is GPL-3.0. Zemberek is Apache-2.0, which is compatible with GPL-3.0; its notice must be kept.
+- **Development machine.** WSL2 Ubuntu on Windows, Java 11 runtime only, no Android SDK, no JDK. Emulator support (KVM) and disk space are available. Everything else must be installed, preferably inside the home directory without `sudo`.
+- **Phone.** HeliBoard supports Android 5.0 and up, so the owner's phone is not a constraint.
+- **Zemberek cannot run on the phone.** Its current version (0.20.1) is compiled for Java 21 and depends on server-side libraries. Android cannot be relied on to run it. See section 7.
+- **Work packages.** Each package ends with something the owner can see or try, and the work can stop there for days.
+
+## 6. Approaches for the base
+
+The owner chose between three ways to get a keyboard to build on.
+
+| | A. Fork HeliBoard | B. Build on FlorisBoard | C. From scratch |
+|---|---|---|---|
+| Licence | GPL-3.0, forced | Apache-2.0, free choice | Free choice |
+| Day one | Complete keyboard with autocorrect, layouts, themes and multilingual typing | No word suggestions or autocorrect in current releases | Nothing usable |
+| Our effort goes into | The suffix-chain feature | Rebuilding prediction for three languages first | Everything |
+| Main cost | Hooking into a large, older codebase | English and Swedish worse than SwiftKey for a long time | Months before daily use |
+
+**Chosen: A, with GPL-3.0.** The owner's main goal is a keyboard they use every day, and only A gives one from the start. GPL-3.0 also matches what the owner cares about: it stays real open source, and nobody can fold the code into a closed commercial product.
+
+Two things the owner should know about this choice:
+
+- A licence protects code, not the idea. Anyone may write their own suffix-chain keyboard.
+- Code written largely by an AI assistant may have weaker copyright protection in some countries. That does not affect using or publishing the project. It could matter if the owner ever wanted to enforce the licence or sell a separate licence for the engine.
+
+## 7. How the suffix engine works (builder's call, made here)
+
+The owner left the technical approach to the builder. This section records the calls made and why.
+
+### 7.1 Two parts: a builder on the PC, an engine on the phone
+
+Three ways to produce suffix suggestions were considered.
+
+| | 1. Run Zemberek on the phone | 2. Whole-word list only | 3. Pre-built suffix model (chosen) |
+|---|---|---|---|
+| How | Ship the grammar library in the app and ask it at each keystroke | Ship a frequency list of full word forms and complete from it | Use Zemberek on the PC to analyse a large text collection once; ship the result as a compact data file read by a small engine |
+| Problem | Compiled for Java 21, heavy dependencies, slow start; may not run on Android at all | Only knows forms it has seen; fails on rare stems and on foreign stems like `push` | More design work up front |
+| Other languages | Each needs its own library on the phone | Works, with the same weakness | Each needs only its own data file |
+
+**Chosen: 3.**
+
+- **Model builder** (runs on the PC, never on the phone). It reads a large collection of Turkish text, uses Zemberek to split every word into stem and suffixes, and counts which suffix steps follow which. It writes a **language pack**: one data file.
+- **Engine** (runs on the phone and on the PC). A small library written from scratch in Kotlin with no Android code in it and no dependency on Zemberek. It loads a language pack and answers one question: *given what is typed so far, what are the best next steps?*
+
+The engine being free of Android code means it can be tested and demonstrated on the PC before any Android tooling exists.
+
+### 7.2 What a language pack contains
+
+1. **Stems**, each with its class. The class captures what decides the shape of the suffixes: word type (verb or noun-like), last vowel, and how the stem ends. Stems that change when a suffix is added (`kitap` → `kitabı`, `burun` → `burnu`) carry their changed form.
+2. **Suffix chains per class**, stored as they are actually written for that class, each with a count of how often it was seen. Because the chains are stored already-spelled per class, the engine needs no vowel-harmony rules of its own. That is what keeps the engine language-neutral.
+3. **Per-stem counts** for common stems, so `yap` can rank its own favourite continuations above the class average.
+
+### 7.3 Choosing the three slots
+
+- A candidate is any continuation of the current word by one or two suffixes that is itself a complete, valid word.
+- **The engine also completes Turkish stems.** For `ya` it offers `yap`, and for `kal` it can offer `kalem` next to `kaldı`. A longer stem and a suffix step compete in one ranking, so Turkish stem completion does not depend on HeliBoard's Turkish dictionary.
+- Candidates are ranked by how often real text passes through them, using the stem's own counts where there are enough and the class counts otherwise.
+- Whether the three slots may contain a form and its own extension (`yaptı` and `yaptım`) is a tunable setting. The default is chosen by measurement, below.
+- When the typed text is not the start of any Turkish stem or a known stem plus valid suffixes, the engine returns nothing and HeliBoard's normal suggestions and autocorrect are shown unchanged. A misspelled Turkish word is therefore still corrected by HeliBoard.
+
+**Sharing the three slots (builder's call).**
+
+| The word being typed is | The slots hold |
+|---|---|
+| Valid only as Turkish | Engine candidates in all three |
+| Valid only as English or Swedish, sentence not Turkish | HeliBoard's suggestions, untouched |
+| Valid in both (`on`, `at`, `can`) | Two slots for the language HeliBoard currently prefers for the sentence, one for the other |
+| A foreign word in a Turkish sentence (`push`) | Turkish suffix steps in two slots, HeliBoard's best completion (`pushing`) in one |
+
+With the Turkish pack switched off, the bar must be identical to stock HeliBoard. That is the regression check for the "worse daily keyboard" anti-goal, and it is tested from package 3 on.
+
+### 7.4 Measuring quality
+
+The builder holds back part of the text collection as a test set. A simulated typist types every test word using the bar whenever it helps, and the tool reports **taps and keys per word compared with typing every letter**. This number decides the tunable settings and catches regressions. It is reported at the end of the engine work package.
+
+### 7.5 Foreign stems
+
+When the word being typed is a valid English or Swedish word and the surrounding sentence is Turkish, the engine offers Turkish suffixes for it. The class is guessed from the last written vowel. Because pronunciation can disagree with spelling, the engine also offers the other harmony variant, and stores the user's pick for that stem in a small on-device table.
+
+A foreign stem can be used as a noun (`branche`) or turned into a verb with `-la/-le` (`pushladım`), and the keyboard cannot know which from the English dictionary. So:
+
+- The model builder keeps word-building suffixes such as `-la/-le`, `-lı`, `-sız` in the chains. They are needed for native words too (`temizle-`, `başla-`).
+- For a foreign stem, one of the Turkish slots always shows the verb path as a single longer step: the stem, `-la/-le`, and the most common verb ending (`pushladım`). This is the one exception to the one-or-two-suffix rule. The other Turkish slot shows the most common noun step (`pushu`).
+- The owner agreed that `push` must offer `pushladım` directly, so reaching it only by typing `l` first is not enough.
+- Once the user has picked a path for a stem, that stem's own picks rank first (see 7.7).
+
+### 7.6 Text collection
+
+The builder picks an openly licensed Turkish text collection and records its licence in the repository. Conversational text (for example subtitle-based frequency lists) is preferred over encyclopedia text, because the keyboard is used for chat. Only counts are shipped, never the text itself.
+
+### 7.7 Learning from the user's picks (builder's call, kept narrow)
+
+"Learning" in package 6 means re-ranking only:
+
+- The engine keeps a small on-device table of which continuation the user picked or typed for which stem, and blends those counts into the ranking.
+- The language pack stays read-only. The table is a separate small file, so the pack format needs no writable part.
+- New words the user types are learned by HeliBoard's existing user history, as today. The engine treats such a word like a foreign stem.
+- The table never leaves the phone and is cleared together with HeliBoard's "clear personal data".
+
+## 8. How it plugs into HeliBoard
+
+Findings from reading HeliBoard's source at version 4.3-beta2:
+
+| Need | Where it lives today | Change |
+|---|---|---|
+| Put engine results in the bar | `Suggest.kt`, `getSuggestedWordsForNonBatchInput`, which merges results from `DictionaryFacilitator.getSuggestionResults` | When the engine recognises the word being typed, its continuations fill the slots. They are marked with a new suggestion kind, "continuation". |
+| Keep the word open after a tap | `InputLogic.onPickSuggestionManually` calls `commitChosenWord`, then arms an automatic space and shows next-word predictions | For a pick that stays open under the rule in goal 1: replace the word being composed with the picked form, stay in composing mode, arm no space, refresh the bar. All other picks take the existing path unchanged. |
+| Per-word capital i | `Suggest.capitalize(word, capsMode, mainLocale)` always uses the main language | Use the language the word was recognised in. For an auto-capitalised first letter, re-decide `I` or `İ` while the word is still being composed, and at the latest when it is committed. When the word is valid in both languages, fall back to the language HeliBoard already tracks as currently preferred. |
+| Know the sentence language | `DictionaryFacilitatorImpl` keeps a confidence score per language | Reuse it; do not build a second language detector. |
+
+Changes to HeliBoard's own files are kept as small as possible and marked, so that pulling in upstream updates stays manageable. New code lives in its own modules and packages.
+
+## 9. Repository layout
+
+```
+engine/          the suffix engine: plain Kotlin, no Android, no Zemberek
+model-builder/   PC-only tool: Zemberek + text collection → language pack
+app/             HeliBoard fork, depends on engine, ships the Turkish pack
+docs/            this design, plans, attribution
+```
+
+The repository is a real fork of HeliBoard with its history kept, and with HeliBoard as an upstream remote. The app gets its own name, icon colour and application id so it installs next to SwiftKey and stock HeliBoard.
+
+## 10. Work packages (outline)
+
+Each is a stopping point. The detailed plan is written separately.
+
+| # | Package | The owner can see or try at the end |
+|---|---|---|
+| 0 | Owner's housekeeping: pick the name, create the fork | Nothing to build |
+| 1 | Engine and model builder on the PC, with a small command-line demo and the taps-per-word number | Type `yap` in a terminal and see the three suggestions; walk a whole word |
+| 2 | Android tooling on this PC; build unmodified HeliBoard under the new name; install on the phone | The renamed keyboard typing on the phone, no new features yet |
+| 3 | Suffix-chain suggestions in the bar; a tap keeps the word open | The headline feature on the phone |
+| 4 | Per-word capital i | `İyi günler` and `I think` both come out right |
+| 5 | Foreign stems with Turkish suffixes, remembering harmony choices | `pushladım`, `branche` |
+| 6 | Re-ranking from the owner's own picks (7.7); README, licence notices, first GitHub release | A release APK and a public repository |
+
+**Order: engine first (builder's call).** The engine is the only part that might not work well, it needs no Android tooling, and the owner can judge the suggestions in a terminal before any effort goes into the phone side.
+
+## 11. Left to the builder
+
+- The on-disk format of the language pack.
+- The exact definition of stem classes, guided by what Zemberek reports.
+- Which text collection to use, within the licence rule in 7.6.
+- Default values of the tunable settings, decided by the measurement in 7.4.
+- How Android tooling is installed on the PC, and how the APK gets to the phone.
+- Test strategy for each package.
+
+## 12. Later
+
+- Restoring Turkish letters from plain typing.
+- Language packs for Finnish, Hungarian, Estonian.
+- F-Droid listing.
+- Proper nouns with an apostrophe before the suffix (`Ankara'ya`).
