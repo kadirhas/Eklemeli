@@ -7,9 +7,11 @@ import kotlin.test.assertTrue
 
 class SuffixEngineTest {
     private val pack = TinyPack.pack()
-    private val engine = SuffixEngine(pack)
+    // Most tests pin these two settings so that they do not move with the defaults.
+    private val twoStepsDistinct = EngineOptions(maxSteps = 2, preferDistinct = true)
+    private val engine = SuffixEngine(pack, twoStepsDistinct)
 
-    private fun texts(typed: String, options: EngineOptions = EngineOptions()): List<String> =
+    private fun texts(typed: String, options: EngineOptions = twoStepsDistinct): List<String> =
         SuffixEngine(pack, options).suggest(typed).map { it.text }
 
     @Test
@@ -19,7 +21,7 @@ class SuffixEngineTest {
 
     @Test
     fun withoutPreferDistinctAFormAndItsExtensionCanShareTheBar() {
-        assertEquals(listOf("yaptı", "yapacak", "yaptım"), texts("yap", EngineOptions(preferDistinct = false)))
+        assertEquals(listOf("yaptı", "yapacak", "yaptım"), texts("yap", EngineOptions(maxSteps = 2, preferDistinct = false)))
     }
 
     @Test
@@ -51,7 +53,7 @@ class SuffixEngineTest {
 
     @Test
     fun reportsHowManyStepsEachSuggestionAdds() {
-        val steps = SuffixEngine(pack, EngineOptions(preferDistinct = false)).suggest("yap").associate { it.text to it.steps }
+        val steps = SuffixEngine(pack, EngineOptions(maxSteps = 2, preferDistinct = false)).suggest("yap").associate { it.text to it.steps }
         assertEquals(mapOf("yaptı" to 1, "yapacak" to 1, "yaptım" to 2), steps)
     }
 
@@ -64,7 +66,7 @@ class SuffixEngineTest {
 
     @Test
     fun slotsLimitsTheNumberOfSuggestions() {
-        assertEquals(listOf("yaptı"), texts("yap", EngineOptions(slots = 1)))
+        assertEquals(listOf("yaptı"), texts("yap", twoStepsDistinct.copy(slots = 1)))
     }
 
     @Test
@@ -89,5 +91,11 @@ class SuffixEngineTest {
     @Test
     fun veryLongInputGivesNothingAndDoesNotThrow() {
         assertTrue(engine.suggest("a".repeat(500)).isEmpty())
+    }
+
+    @Test
+    fun defaultsAreTheSettingsThatMeasuredBest() {
+        // docs/wp1-results.md: three steps per tap and no distinct-branch rule saved the most.
+        assertEquals(EngineOptions(slots = 3, maxSteps = 3, preferDistinct = false), EngineOptions())
     }
 }

@@ -11,10 +11,7 @@ dependencies {
 
 application {
     mainClass.set("suffixchain.cli.MainKt")
-}
-
-tasks.named<JavaExec>("run") {
-    standardInput = System.`in`
+    applicationDefaultJvmArgs = listOf("-Xmx3g")
 }
 
 tasks.test {

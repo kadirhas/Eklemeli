@@ -17,9 +17,9 @@ data class Suggestion(
 data class EngineOptions(
     val slots: Int = 3,
     /** The longest step one tap may take. */
-    val maxSteps: Int = 2,
+    val maxSteps: Int = 3,
     /** Fill the bar with forms that do not extend each other before repeating a branch. */
-    val preferDistinct: Boolean = true,
+    val preferDistinct: Boolean = false,
 )
 
 /**
