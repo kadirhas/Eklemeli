@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.kadirhas.eklemeli
 
+import helium314.keyboard.latin.NgramContext
+import helium314.keyboard.latin.common.ComposedData
+import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
+import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import suffixchain.engine.EngineOptions
 import suffixchain.engine.LanguagePack
 import suffixchain.engine.PackEntry
@@ -35,4 +40,15 @@ object TestPack {
         val parts = key.split('|')
         return PackEntry(parts[0], parts.drop(1), surface, count)
     }
+}
+
+/** A dictionary for tests that only says which language its suggestions belong to. */
+class LanguageOnly(locale: java.util.Locale) : Dictionary("test", locale) {
+    override fun getSuggestions(
+        composedData: ComposedData, ngramContext: NgramContext, proximityInfoHandle: Long,
+        settingsValuesForSuggestion: SettingsValuesForSuggestion, sessionId: Int, weightForLocale: Float,
+        inOutWeightOfLangModelVsSpatialModel: FloatArray,
+    ): ArrayList<SuggestedWordInfo>? = null
+
+    override fun isInDictionary(word: String) = false
 }

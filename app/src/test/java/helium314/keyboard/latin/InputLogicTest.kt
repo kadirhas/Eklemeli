@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import java.util.Locale
+import io.github.kadirhas.eklemeli.LanguageOnly
 import io.github.kadirhas.eklemeli.SuffixChain
 import io.github.kadirhas.eklemeli.TestPack
 import android.os.Handler
@@ -837,6 +839,62 @@ class InputLogicTest {
         chainInput("yap")
         pickContinuation("yapacak")
         assertEquals("example.com/yapacak", text)
+    }
+
+    // from here on Turkish is the typing language, as it would be on a phone set up for Turkish
+    private fun typeTurkish() {
+        latinIME.switchToSubtype(SubtypeSettings.getResourceSubtypesForLocale("tr".constructLocale()).first())
+        SuffixChain.setEngineForTest(TestPack.engine())
+    }
+
+    @Test fun `HeliBoard's own Turkish suggestion gets the automatic space too`() {
+        typeTurkish()
+        chainInput("yapscak") // a typo; HeliBoard offers the correction
+        pickSuggestion("yapacak")
+        assertEquals("yapacak ", text)
+        assertEquals("", composingText)
+    }
+
+    @Test fun `HeliBoard's own Turkish suggestion that rarely ends the word stays open`() {
+        typeTurkish()
+        chainInput("gwliyor")
+        pickSuggestion("geliyor")
+        assertEquals("geliyor", text)
+        assertEquals("geliyor", composingText)
+    }
+
+    @Test fun `tapped next-word guess follows the same rule`() {
+        setText("ben ") // setText restarts the input and with it the typing language, so it comes first
+        typeTurkish()
+        pickSuggestion("yapacak")
+        assertEquals("ben yapacak ", text)
+        pickSuggestion("yapacaklar") // continues the word after its automatic space
+        assertEquals("ben yapacaklar ", text)
+    }
+
+    @Test fun `tapped next-word guess that rarely ends the word stays open`() {
+        setText("ben ")
+        typeTurkish()
+        pickSuggestion("geliyor")
+        assertEquals("ben geliyor", text)
+        assertEquals("geliyor", composingText)
+    }
+
+    @Test fun `suggestion from another language keeps HeliBoard's behaviour`() {
+        typeTurkish()
+        chainInput("yapscak")
+        latinIME.pickSuggestionManually(SuggestedWordInfo("yapacak", "", 0, 0, LanguageOnly(Locale.ENGLISH), 0, 0))
+        checkConnectionConsistency()
+        assertEquals("yapacak", text) // HeliBoard's own pick: the space comes with the next letter
+        assertEquals("", composingText)
+    }
+
+    @Test fun `word the engine does not know keeps HeliBoard's behaviour`() {
+        typeTurkish()
+        chainInput("merhsba")
+        pickSuggestion("merhaba")
+        assertEquals("merhaba", text)
+        assertEquals("", composingText)
     }
 
     @Test fun `ordinary suggestions are untouched by the suffix engine`() {

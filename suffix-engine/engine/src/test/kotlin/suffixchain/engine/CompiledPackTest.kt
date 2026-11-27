@@ -88,4 +88,15 @@ class CompiledPackTest {
         assertTrue(engine.suggest("yap").isEmpty())
         assertEquals(0.0, engine.endShare("yap"))
     }
+
+    @Test
+    fun knowsExactlyTheFormsInThePack() {
+        val engine = SuffixEngine(CompiledPack.open(ByteBuffer.wrap(compiled())))
+        assertTrue(engine.knows("yapacak"))
+        assertTrue(engine.knows("YAPACAK"))
+        assertTrue(engine.knows("Kitabı"))
+        assertTrue(!engine.knows("yapaca")) // only the start of a form
+        assertTrue(!engine.knows("yap2"))
+        assertTrue(!engine.knows(""))
+    }
 }

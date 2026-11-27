@@ -3,6 +3,7 @@ package io.github.kadirhas.eklemeli
 
 import android.content.Context
 import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import helium314.keyboard.latin.utils.Log
 import suffixchain.engine.CompiledPack
 import suffixchain.engine.EngineOptions
@@ -81,6 +82,23 @@ object SuffixChain {
     fun isActiveFor(locales: Collection<Locale>, enabledBySetting: Boolean): Boolean {
         val language = loaded?.locale?.language ?: return false
         return enabledBySetting && locales.any { it.language == language }
+    }
+
+    /**
+     * True when a tap on [info] follows the chain rule (stay open, or end the word with a space).
+     * That holds for the engine's own continuations, and for any other suggested word the pack
+     * knows, such as HeliBoard's spelling corrections and next-word guesses, unless it comes
+     * from another language's dictionary.
+     */
+    @JvmStatic
+    fun handles(info: SuggestedWordInfo, mainLocale: Locale, secondaryLocales: Collection<Locale>, enabledBySetting: Boolean): Boolean {
+        if (info.sourceDict === SOURCE) return true
+        val current = loaded ?: return false
+        if (!isActiveFor(secondaryLocales + mainLocale, enabledBySetting)) return false
+        if (info.isKindOf(SuggestedWordInfo.KIND_APP_DEFINED)) return false
+        val sourceLanguage = info.sourceDict.mLocale?.language
+        if (sourceLanguage != null && sourceLanguage != current.locale.language) return false
+        return current.engine.knows(info.word)
     }
 
     @JvmStatic

@@ -1,6 +1,6 @@
 # Work package 3 notes
 
-Date: 2026-11-27. Plan: `docs/superpowers/plans/2026-11-27-wp3-suffix-bar.md`. Released as version 0.2.0.
+Date: 2026-11-27. Plan: `docs/superpowers/plans/2026-11-27-wp3-suffix-bar.md`. Released as version 0.2.0; corrected in 0.2.1 (see "Changed in 0.2.1").
 
 ## What the keyboard does now
 
@@ -13,6 +13,7 @@ For Turkish, with "Suffix suggestions" switched on (Settings → Text correction
   - Backspace removes the space and reopens the word.
   - A space typed there is not doubled.
   - Punctuation typed there attaches to the word.
+- **Every tapped Turkish word follows this rule**, not only the engine's own continuations: HeliBoard's spelling corrections and next-word guesses too, as long as the pack knows the word and it does not come from another language's dictionary.
 - **An auto-correction keeps the centre slot.** Engine suggestions are never applied automatically.
 - **Other languages share the bar** when one of their suggestions starts with the typed letters: two slots for the language the sentence is in, one for the other.
 
@@ -36,14 +37,18 @@ The screenshot shows, top to bottom: `Yap` typed; `Yapıyor` tapped, word still 
 
 | What | How | Result |
 |---|---|---|
-| Engine and tools | `suffix-engine`: `./gradlew test` | 64 tests pass |
+| Engine and tools | `suffix-engine`: `./gradlew test` | 65 tests pass |
 | Same suggestions as before the new format | every row of the evaluation tables compared with the previous run | identical |
 | Speed on the PC | `eval.sh`, 75,850 distinct prefixes | mean 1.9 µs, slowest 0.16 ms |
-| Loader and bar rules | `SuffixChainTest`, `SuffixBarTest` | 13 tests pass |
+| Loader and bar rules | `SuffixChainTest`, `SuffixBarTest` | 14 tests pass |
 | What the bar shows | `SuggestTest`, 7 new tests | 36 of 36 pass |
-| What a tap does | `InputLogicTest`, 12 new tests | 75 of 76 pass; the one failure, `insertLetterIntoWordHangulFails`, also fails without these changes |
+| What a tap does | `InputLogicTest`, 18 new tests | 81 of 82 pass; the one failure, `insertLetterIntoWordHangulFails`, also fails without these changes |
 | Other HeliBoard tests that start the keyboard or parse layouts | 8 test classes | 37 of 38 pass; the one failure, `detectEmojiAtStartFails`, also fails without these changes |
 | On a device | Android 15 emulator, system language Turkish, debug APK | the sequence in the screenshot; no crash in the log |
+
+## Changed in 0.2.1
+
+Reported by the owner from the phone: after the typo `kwndim`, tapping the offered `kendim` added no space and showed no further suggestions. The rule in 0.2.0 applied only to suggestions that came from the engine; `kendim` came from HeliBoard's spell-checker and took HeliBoard's own path, whose space appears only with the next letter. Since 0.2.1 the rule applies to every tapped word the pack knows. Checked on the emulator: `Kwndim`, tap `Kendim` → the word stays open and the bar shows `Kendime`, `Kendimi`, `Kendimiz`; tap `Kendimi` → space added, bar shows its continuations.
 
 ## Not verified
 

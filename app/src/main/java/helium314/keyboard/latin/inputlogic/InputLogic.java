@@ -157,7 +157,7 @@ public final class InputLogic {
     }
 
     /**
-     * Eklemeli: a tapped suffix-chain continuation. If the word usually ends at this form, it is
+     * Eklemeli: a tapped word that follows the chain rule. If the word usually ends at this form, it is
      * committed and a space is added at once; otherwise the word stays open with the form as
      * its text. A continuation tapped right after an automatic space replaces the form and
      * that space.
@@ -171,6 +171,9 @@ public final class InputLogic {
         mConnection.beginBatchEdit();
         if (isRightAfterAutomaticChainSpace()) {
             mConnection.deleteTextBeforeCursor(mChainFormBeforeSpace.length() + 1);
+        } else if (!mWordComposer.isComposingWord() && SpaceState.PHANTOM == mSpaceState && !mJustRevertedACommit) {
+            // A space HeliBoard still owes to the previous word, as in its own pick.
+            insertAutomaticSpaceIfOptionsAndTextAllow(settingsValues);
         }
         mChainFormBeforeSpace = null;
         mJustRevertedACommit = false;
@@ -358,13 +361,12 @@ public final class InputLogic {
             deleteTextReplacedByEmoji();
         }
 
-        // Eklemeli: suffix-chain continuations have their own behaviour. One that is stale, because
-        // the text changed since it was offered, is treated like any other suggestion.
-        // So is one tapped while the cursor is inside a word: that is HeliBoard's "replace the word
-        // under the cursor".
-        final boolean typingAtEndOfWord = mWordComposer.isComposingWord() && !mWordComposer.isCursorFrontOrMiddleOfComposingWord();
-        if (suggestionInfo.getSourceDict() == SuffixChain.SOURCE
-                && (typingAtEndOfWord || isRightAfterAutomaticChainSpace())) {
+        // Eklemeli: a tapped continuation, or any other tapped word of the pack's language, either
+        // keeps the word open or ends it with a space. With the cursor inside a word a tap stays
+        // HeliBoard's "replace the word under the cursor", and so does a tap after swiping.
+        final boolean cursorInsideWord = mWordComposer.isComposingWord() && mWordComposer.isCursorFrontOrMiddleOfComposingWord();
+        if (!cursorInsideWord && !mWordComposer.isBatchMode() && SuffixChain.handles(suggestionInfo,
+                mDictionaryFacilitator.getMainLocale(), settingsValues.mSecondaryLocales, settingsValues.mSuffixSuggestionsEnabled)) {
             return onPickSuffixContinuation(settingsValues, suggestionInfo, keyboardCapsMode, handler);
         }
         mChainFormBeforeSpace = null;

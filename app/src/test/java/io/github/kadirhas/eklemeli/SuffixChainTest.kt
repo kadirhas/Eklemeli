@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.kadirhas.eklemeli
 
+import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -59,5 +61,30 @@ class SuffixChainTest {
         SuffixChain.setEngineForTest(null)
         SuffixChain.loadFrom(RuntimeEnvironment.getApplication(), "no-such-directory")
         assertTrue(SuffixChain.suggest("yap").isEmpty())
+    }
+
+    private fun info(word: String, source: Dictionary, kind: Int = SuggestedWordInfo.KIND_CORRECTION) =
+        SuggestedWordInfo(word, "", 100, kind, source, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE)
+
+    @Test
+    fun aTappedWordFollowsTheChainRuleIfTheEngineKnowsItAndItIsNotFromAnotherLanguage() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        val fromTurkish = LanguageOnly(turkish)
+        val fromEnglish = LanguageOnly(Locale.ENGLISH)
+        val noLanguage = Dictionary.PhonyDictionary("typed")
+        fun handles(info: SuggestedWordInfo, main: Locale = turkish, secondary: List<Locale> = emptyList(), enabled: Boolean = true) =
+            SuffixChain.handles(info, main, secondary, enabled)
+
+        assertTrue(handles(info("yapacak", fromTurkish)))  // HeliBoard's own correction or completion
+        assertTrue(handles(info("Yapacak", fromTurkish)))
+        assertTrue(handles(info("yapacak", noLanguage)))   // e.g. a suggestion kept from before
+        assertTrue(handles(info("yapacak", fromTurkish), main = Locale.ENGLISH, secondary = listOf(turkish)))
+        assertTrue(handles(info("yapacak", SuffixChain.SOURCE), main = Locale.ENGLISH)) // the engine's own, always
+
+        assertFalse(handles(info("yapacak", fromEnglish), secondary = listOf(Locale.ENGLISH)))
+        assertFalse(handles(info("merhaba", fromTurkish)))                 // not in the pack
+        assertFalse(handles(info("yapacak", fromTurkish), main = Locale.ENGLISH)) // Turkish is not being typed
+        assertFalse(handles(info("yapacak", fromTurkish), enabled = false))
+        assertFalse(handles(info("yapacak", fromTurkish, SuggestedWordInfo.KIND_APP_DEFINED)))
     }
 }

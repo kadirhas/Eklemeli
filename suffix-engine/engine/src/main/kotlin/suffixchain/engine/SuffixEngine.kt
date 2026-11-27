@@ -52,6 +52,12 @@ class SuffixEngine(
         return rankNormalized(text)
     }
 
+    /** True if [form] is a complete written form in the pack, in any capitalisation. */
+    fun knows(form: String): Boolean {
+        val text = normalize(form) ?: return false
+        return pack.findSurface(text) >= 0
+    }
+
     /** Share of occurrences in which the word ended at exactly this form; 0.0 if unknown. */
     fun endShare(form: String): Double {
         val text = normalize(form) ?: return 0.0
