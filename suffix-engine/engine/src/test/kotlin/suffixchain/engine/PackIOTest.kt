@@ -1,0 +1,100 @@
+package suffixchain.engine
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPOutputStream
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+class PackIOTest {
+    private val pack = TinyPack.pack()
+
+    @Test
+    fun roundTrip() {
+        val bytes = ByteArrayOutputStream()
+        PackWriter.write("tr", TinyPack.entries.asSequence(), bytes)
+        val (language, entries) = PackReader.read(ByteArrayInputStream(bytes.toByteArray()))
+        assertEquals("tr", language)
+        assertEquals(TinyPack.entries, entries)
+    }
+
+    @Test
+    fun loadBuildsTheSamePackAsOf() {
+        val bytes = ByteArrayOutputStream()
+        PackWriter.write("tr", TinyPack.entries.asSequence(), bytes)
+        val loaded = LanguagePack.load(ByteArrayInputStream(bytes.toByteArray()))
+        assertEquals("tr", loaded.language)
+        assertEquals(2570, loaded.nodesWithSurface("yap").single().passCount)
+    }
+
+    @Test
+    fun passCounts() {
+        assertEquals(2570, pack.nodesWithSurface("yap").single().passCount)
+        assertEquals(570, pack.nodesWithSurface("yapacak").single().passCount)
+        assertEquals(750, pack.nodesWithSurface("yaptı").single().passCount)
+    }
+
+    @Test
+    fun softenedChildKeepsParent() {
+        assertEquals("kitap", pack.nodesWithSurface("kitabı").single().parent!!.surface)
+    }
+
+    @Test
+    fun prefixLookup() {
+        assertEquals(
+            setOf("yapacak", "yapacaklar", "yapacaktı", "yapacaktım"),
+            pack.nodesWithSurfacePrefix("yapacak").map { it.surface }.toSet(),
+        )
+    }
+
+    @Test
+    fun sameSurfaceTwoLemmas() {
+        assertEquals(2, pack.nodesWithSurface("yüz").size)
+    }
+
+    @Test
+    fun unknownSurfaceGivesNoNodes() {
+        assertTrue(pack.nodesWithSurface("zzz").isEmpty())
+        assertTrue(pack.nodesWithSurfacePrefix("zzz").isEmpty())
+    }
+
+    @Test
+    fun sameKeyTwiceAddsCountsAndKeepsTheMoreFrequentSurface() {
+        val merged = LanguagePack.of(
+            "tr",
+            listOf(
+                PackEntry("gel", listOf("Fut", "A1sg"), "gelicem", 5),
+                PackEntry("gel", listOf("Fut", "A1sg"), "geleceğim", 20),
+            ),
+        )
+        val node = merged.nodesWithSurface("geleceğim").single()
+        assertEquals(25, node.endCount)
+        assertTrue(merged.nodesWithSurface("gelicem").isEmpty())
+        assertEquals(2, node.depth)
+        assertEquals(null, node.parent!!.surface)
+    }
+
+    @Test
+    fun malformedLineNamesLineNumber() {
+        val bytes = ByteArrayOutputStream()
+        GZIPOutputStream(bytes).bufferedWriter(Charsets.UTF_8).use {
+            it.write("#suffixchain-pack 1 tr\nyap\tyap\t10\nyap|Fut\tyapacak\n")
+        }
+        val error = assertFailsWith<IllegalArgumentException> {
+            PackReader.read(ByteArrayInputStream(bytes.toByteArray()))
+        }
+        assertTrue("line 3" in error.message!!, error.message)
+    }
+
+    @Test
+    fun missingHeaderIsRejected() {
+        val bytes = ByteArrayOutputStream()
+        GZIPOutputStream(bytes).bufferedWriter(Charsets.UTF_8).use { it.write("yap\tyap\t10\n") }
+        val error = assertFailsWith<IllegalArgumentException> {
+            PackReader.read(ByteArrayInputStream(bytes.toByteArray()))
+        }
+        assertTrue("line 1" in error.message!!, error.message)
+    }
+}

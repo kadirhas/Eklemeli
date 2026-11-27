@@ -1,0 +1,73 @@
+package suffixchain.engine
+
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+
+/*
+ * Pack file: gzip of UTF-8 text.
+ *   line 1:  #suffixchain-pack 1 <language>
+ *   others:  lemma|id1|id2<TAB>surface<TAB>count
+ */
+private const val MAGIC = "#suffixchain-pack"
+private const val VERSION = "1"
+private const val KEY_SEPARATOR = '|'
+private const val FIELD_SEPARATOR = '\t'
+
+object PackWriter {
+    fun write(language: String, entries: Sequence<PackEntry>, out: OutputStream) {
+        GZIPOutputStream(out).bufferedWriter(Charsets.UTF_8).use { writer ->
+            writer.write("$MAGIC $VERSION $language\n")
+            for (entry in entries) {
+                val keyParts = listOf(entry.lemma) + entry.suffixIds
+                require(keyParts.none { it.isEmpty() || KEY_SEPARATOR in it || FIELD_SEPARATOR in it || '\n' in it }) {
+                    "key of '${entry.surface}' has an empty part or a reserved character: $keyParts"
+                }
+                require(entry.surface.isNotEmpty() && FIELD_SEPARATOR !in entry.surface && '\n' !in entry.surface) {
+                    "surface '${entry.surface}' is empty or has a reserved character"
+                }
+                writer.write(keyParts.joinToString(KEY_SEPARATOR.toString()))
+                writer.write(FIELD_SEPARATOR.code)
+                writer.write(entry.surface)
+                writer.write(FIELD_SEPARATOR.code)
+                writer.write(entry.count.toString())
+                writer.write('\n'.code)
+            }
+        }
+    }
+}
+
+object PackReader {
+    /** Returns the pack's language and its entries. Fails with the line number on a bad line. */
+    fun read(input: InputStream): Pair<String, List<PackEntry>> {
+        val entries = ArrayList<PackEntry>()
+        var language: String? = null
+        GZIPInputStream(input).bufferedReader(Charsets.UTF_8).useLines { lines ->
+            lines.forEachIndexed { index, line ->
+                val lineNumber = index + 1
+                if (lineNumber == 1) {
+                    val header = line.split(' ')
+                    require(header.size == 3 && header[0] == MAGIC && header[1] == VERSION && header[2].isNotEmpty()) {
+                        "line 1: expected '$MAGIC $VERSION <language>' but found '$line'"
+                    }
+                    language = header[2]
+                } else if (line.isNotEmpty()) {
+                    entries.add(parseEntry(line, lineNumber))
+                }
+            }
+        }
+        return (language ?: throw IllegalArgumentException("line 1: the pack is empty")) to entries
+    }
+
+    private fun parseEntry(line: String, lineNumber: Int): PackEntry {
+        val fields = line.split(FIELD_SEPARATOR)
+        require(fields.size == 3) { "line $lineNumber: expected 3 tab-separated fields but found ${fields.size}" }
+        val keyParts = fields[0].split(KEY_SEPARATOR)
+        require(keyParts.none { it.isEmpty() }) { "line $lineNumber: the key '${fields[0]}' has an empty part" }
+        require(fields[1].isNotEmpty()) { "line $lineNumber: the surface is empty" }
+        val count = fields[2].toLongOrNull()
+        require(count != null && count >= 0) { "line $lineNumber: '${fields[2]}' is not a count" }
+        return PackEntry(keyParts[0], keyParts.subList(1, keyParts.size), fields[1], count)
+    }
+}
