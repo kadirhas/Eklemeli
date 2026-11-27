@@ -49,6 +49,28 @@ Share of all word occurrences in brackets.
 | Suffix chain, up to 3 steps (as designed) | 13.4% | 26.8% | 35.2% | 41.2% | 44.0% |
 | Suffix chain with automatic space, up to 3 steps | 34.6% | 38.7% | 38.6% | 38.2% | 35.0% |
 
+## Mixed model: automatic space only when the word probably ends
+
+Proposed by the owner on 2026-11-27. A tap keeps the word open. After a tapped form, the keyboard adds the space itself when the word usually ends there; otherwise letters keep extending the word, as designed. If the automatic space was wrong, the user deletes it and types on, and the keyboard remembers that for this form.
+
+"How often the word ends there" is taken from the pack: occurrences of exactly this form divided by occurrences of this form and everything built on it.
+
+| Automatic space after a tapped form when the word ends there | Saving | Saving, 11+ letters | Wrong spaces per 100 words |
+|---|---|---|---|
+| Never (as designed) | 27.9% | 41.8% | 0.0 |
+| Only when nothing can follow | 33.2% | 46.4% | 0.2 |
+| At least 95% of the time | 36.5% | 47.4% | 0.3 |
+| At least 90% | 37.0% | 47.6% | 0.4 |
+| At least 80% | 38.1% | 47.7% | 0.6 |
+| At least 70% | 38.5% | 47.8% | 0.7 |
+| At least 50% | 39.4% | 47.9% | 1.2 |
+| At least 30% | 40.1% | 47.6% | 2.0 |
+| Always | 39.4% | 44.4% | 7.0 |
+
+For comparison, the ordinary keyboard saves 36.2% overall and 30.0% on words of 11+ letters.
+
+Two caveats specific to this table. The typist here plans the cheapest route for every word, where the tables above use a simpler typist, so these rows are slightly more favourable. And "wrong spaces" counts only the cases where deleting the space was still the cheapest route; a real user will meet more of them.
+
 ## Decisions taken from the numbers
 
 - **Engine defaults:** up to 3 steps per tap, no distinct-branch rule (`EngineOptions(slots = 3, maxSteps = 3, preferDistinct = false)`). This was the best row in both typing models.

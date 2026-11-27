@@ -1,7 +1,7 @@
 # Suffix-chain keyboard for agglutinative languages: design
 
 Date: 2026-11-26
-Status: draft, waiting for approval
+Status: approved 2026-11-27; goal 1 revised the same day after the work package 1 measurement
 Working name: **Ekle** (Turkish for "add on"; *ek* means suffix). The name is a proposal and is the owner's to change.
 
 ## 1. Intent
@@ -25,9 +25,13 @@ The owner is building this with an AI assistant and has no Android development b
    press space          →  [ next-word guesses ]
    ```
 
-   - Picking a suggestion never adds a space. The word stays open until space or punctuation.
+   - **A tap keeps the word open, and the keyboard adds the space itself when the word probably ends there** (owner's decision, 2026-11-27; it replaces "picking a suggestion never adds a space").
+     - After a tapped form, the space is added automatically when the word ends at that form at least 50% of the time. The 50% is a setting. The figure comes from the pack: occurrences of exactly this form divided by occurrences of this form and everything built on it.
+     - Below that threshold nothing is added: the word stays open and letters keep extending it. `yapacak` usually continues, so it stays open; `yapacağım` usually ends, so it gets the space.
+     - If the automatic space was wrong, the user deletes it and types on. The keyboard remembers this for that form (see 7.7).
+     - Why: measured in work package 1 (`docs/wp1-results.md`). Never adding the space saves 27.9% of typing actions, an ordinary keyboard 36.2%, this rule 39.4%; on words of 11 or more letters it saves 47.9% against 30.0%.
    - Typing and tapping mix freely: after `yapacak`, typing `l` narrows the bar to continuations that start with `l`.
-   - A tap adds one useful step (one or two suffixes), not a whole finished word. The three slots hold the most likely next steps for that word, ranked from real Turkish text.
+   - A tap adds one useful step (up to three suffixes; a setting, chosen by measurement), not a whole finished word. The three slots hold the most likely next steps for that word, ranked from real Turkish text.
    - **Which taps keep the word open (builder's call, for the owner to confirm).** A tapped word stays open when it is a Turkish word, or when it is any word and the sentence is currently Turkish (so `ya` → tap `yap` stays open, and `branch` tapped in a Turkish sentence stays open for `branche`). A tapped English or Swedish word in an English or Swedish sentence behaves exactly as in HeliBoard today, including its automatic space.
 2. **Mixed-language sentences** such as "Abi onu ben branche pushladım." without switching keyboards. English and Swedish words keep HeliBoard's normal suggestions and autocorrect.
 3. **Foreign stems take Turkish suffixes.** `push` offers `pushladım`. Where spelling and pronunciation give different vowel harmony (`branche` vs `brancha`), both are offered and the user's choice is remembered for that stem.
@@ -106,10 +110,10 @@ The engine being free of Android code means it can be tested and demonstrated on
 
 ### 7.3 Choosing the three slots
 
-- A candidate is any continuation of the current word by one or two suffixes that is itself a complete, valid word.
+- A candidate is any continuation of the current word by up to three suffixes that is itself a complete, valid word. Three was the best value measured in work package 1; it is a setting.
 - **The engine also completes Turkish stems.** For `ya` it offers `yap`, and for `kal` it can offer `kalem` next to `kaldı`. A longer stem and a suffix step compete in one ranking, so Turkish stem completion does not depend on HeliBoard's Turkish dictionary.
 - Candidates are ranked by how often real text passes through them, using the stem's own counts where there are enough and the class counts otherwise.
-- Whether the three slots may contain a form and its own extension (`yaptı` and `yaptım`) is a tunable setting. The default is chosen by measurement, below.
+- The three slots may contain a form and its own extension (`yaptı` and `yaptım`). This is a setting; allowing it measured slightly better in work package 1.
 - When the typed text is not the start of any Turkish stem or a known stem plus valid suffixes, the engine returns nothing and HeliBoard's normal suggestions and autocorrect are shown unchanged. A misspelled Turkish word is therefore still corrected by HeliBoard.
 
 **Sharing the three slots (builder's call).**
@@ -147,6 +151,7 @@ The builder picks an openly licensed Turkish text collection and records its lic
 "Learning" in package 6 means re-ranking only:
 
 - The engine keeps a small on-device table of which continuation the user picked or typed for which stem, and blends those counts into the ranking.
+- The same table records every automatic space the user deleted in order to continue the word. Each one lowers that form's "ends here" share for this user, so the keyboard stops adding the space after forms this user tends to extend.
 - The language pack stays read-only. The table is a separate small file, so the pack format needs no writable part.
 - New words the user types are learned by HeliBoard's existing user history, as today. The engine treats such a word like a foreign stem.
 - The table never leaves the phone and is cleared together with HeliBoard's "clear personal data".
@@ -158,9 +163,14 @@ Findings from reading HeliBoard's source at version 4.3-beta2:
 | Need | Where it lives today | Change |
 |---|---|---|
 | Put engine results in the bar | `Suggest.kt`, `getSuggestedWordsForNonBatchInput`, which merges results from `DictionaryFacilitator.getSuggestionResults` | When the engine recognises the word being typed, its continuations fill the slots. They are marked with a new suggestion kind, "continuation". |
-| Keep the word open after a tap | `InputLogic.onPickSuggestionManually` calls `commitChosenWord`, then arms an automatic space and shows next-word predictions | For a pick that stays open under the rule in goal 1: replace the word being composed with the picked form, stay in composing mode, arm no space, refresh the bar. All other picks take the existing path unchanged. |
+| Keep the word open after a tap | `InputLogic.onPickSuggestionManually` calls `commitChosenWord`, then arms an automatic space and shows next-word predictions | For a pick that stays open under the rule in goal 1: replace the word being composed with the picked form and refresh the bar with its continuations. If the form passes the 50% rule, also add the space. All other picks take the existing path unchanged. |
 | Per-word capital i | `Suggest.capitalize(word, capsMode, mainLocale)` always uses the main language | Use the language the word was recognised in. For an auto-capitalised first letter, re-decide `I` or `İ` while the word is still being composed, and at the latest when it is committed. When the word is valid in both languages, fall back to the language HeliBoard already tracks as currently preferred. |
 | Know the sentence language | `DictionaryFacilitatorImpl` keeps a confidence score per language | Reuse it; do not build a second language detector. |
+
+**Open for work package 3, to settle on the phone:**
+
+- After an automatic space the bar must serve two needs: continuations of the word just tapped (the measurement assumed all three slots) and guesses for the next word (the owner's original wish). Starting proposal: two continuation slots and one next-word slot.
+- The automatic space is inserted at once, visibly, so that one backspace rejoins the word. HeliBoard's own automatic space appears only when the next letter is typed, which would cost two deletions.
 
 Changes to HeliBoard's own files are kept as small as possible and marked, so that pulling in upstream updates stays manageable. New code lives in its own modules and packages.
 

@@ -54,6 +54,40 @@ class Eval(private val pack: LanguagePack, private val testWords: List<Pair<Stri
             .take(3).map { it.key }
     }
 
+    /** How often the word ends at [form], out of all the times text passed through it. */
+    fun finality(form: String): Double {
+        val nodes = pack.nodesWithSurface(form)
+        val pass = nodes.sumOf { it.passCount }
+        return if (pass == 0L) 0.0 else nodes.sumOf { it.endCount }.toDouble() / pass
+    }
+
+    /**
+     * The mixed model: after a tapped form the keyboard adds the space itself when the word
+     * ends there at least [threshold] of the time. Returns saving overall, saving for words of
+     * 11+ letters, and wrong automatic spaces per 100 words.
+     */
+    fun runMixed(engine: SuffixEngine, threshold: Double): Triple<Double, Double, Double> {
+        val bar = HashMap<String, List<String>>()
+        val auto = HashMap<String, Boolean>()
+        val typist = MixedTypist(
+            { typed -> bar.getOrPut(typed) { engine.suggest(typed).map { it.text } } },
+            { form -> auto.getOrPut(form) { finality(form) >= threshold } },
+        )
+        var letters = 0L; var actions = 0L; var longLetters = 0L; var longActions = 0L; var deleted = 0L; var tokens = 0L
+        for ((word, count) in testWords) {
+            val cost = typist.type(word)
+            letters += count * (word.length + 1)
+            actions += count * cost.actions
+            deleted += count * cost.deletedSpaces
+            tokens += count
+            if (word.length >= 11) {
+                longLetters += count * (word.length + 1)
+                longActions += count * cost.actions
+            }
+        }
+        return Triple(100.0 * (letters - actions) / letters, 100.0 * (longLetters - longActions) / longLetters, 100.0 * deleted / tokens)
+    }
+
     fun uncoveredShare(): Double {
         val all = testWords.sumOf { it.second }
         val missing = testWords.filter { pack.nodesWithSurface(it.first).isEmpty() }.sumOf { it.second }
@@ -123,6 +157,20 @@ class Eval(private val pack: LanguagePack, private val testWords: List<Pair<Stri
             } + " |")
             println("|---|" + BUCKETS.joinToString("") { "---|" })
             for (r in results) println("| ${r.label} | " + BUCKETS.indices.joinToString(" | ") { "${f(r.savingPercent(it), 1)}%" } + " |")
+            println()
+            println("Mixed model: automatic space after a tapped form when the word ends there at least this often")
+            println()
+            println("| automatic space when | saving | saving, 11+ letters | wrong spaces per 100 words |")
+            println("|---|---|---|---|")
+            val mixedEngine = SuffixEngine(pack)
+            val thresholds = listOf(
+                "never (as designed)" to 2.0, "only when nothing can follow" to 1.0, "95%" to 0.95, "90%" to 0.9,
+                "80%" to 0.8, "70%" to 0.7, "50%" to 0.5, "30%" to 0.3, "always" to 0.0,
+            )
+            for ((name, threshold) in thresholds) {
+                val (saving, longSaving, wrong) = eval.runMixed(mixedEngine, threshold)
+                println("| $name | ${f(saving, 1)}% | ${f(longSaving, 1)}% | ${f(wrong, 1)} |")
+            }
             println()
             val (letter, millis) = eval.slowestOneLetterPrefix(SuffixEngine(pack))
             println("slowest one-letter prefix: '$letter' in ${f(millis, 1)} ms")
