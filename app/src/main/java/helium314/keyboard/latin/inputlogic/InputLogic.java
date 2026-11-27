@@ -75,6 +75,9 @@ import helium314.keyboard.latin.utils.TextAtCursor;
 import helium314.keyboard.latin.utils.TextPlacement;
 import helium314.keyboard.latin.utils.TimestampKt;
 
+import io.github.kadirhas.eklemeli.SuffixBar;
+import io.github.kadirhas.eklemeli.SuffixChain;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -139,6 +142,74 @@ public final class InputLogic {
      * @param dictionaryFacilitator facilitator for getting suggestions and updating user history
      * dictionary.
      */
+    // Eklemeli: the form after which the keyboard added a space by itself, and where the cursor
+    // was right after that space. While both still hold, the word can be continued by a tap.
+    private String mChainFormBeforeSpace = null;
+    private int mChainCursorAfterSpace = -1;
+
+    /** Eklemeli: true while the cursor sits right behind a form and its automatic space. */
+    private boolean isRightAfterAutomaticChainSpace() {
+        if (mChainFormBeforeSpace == null || mWordComposer.isComposingWord()) return false;
+        if (mConnection.getExpectedSelectionStart() != mChainCursorAfterSpace
+                || mConnection.getExpectedSelectionEnd() != mChainCursorAfterSpace) return false;
+        final CharSequence before = mConnection.getTextBeforeCursor(mChainFormBeforeSpace.length() + 1, 0);
+        return before != null && TextUtils.equals(before, mChainFormBeforeSpace + " ");
+    }
+
+    /**
+     * Eklemeli: a tapped suffix-chain continuation. If the word usually ends at this form, it is
+     * committed and a space is added at once; otherwise the word stays open with the form as
+     * its text. A continuation tapped right after an automatic space replaces the form and
+     * that space.
+     */
+    private InputTransaction onPickSuffixContinuation(final SettingsValues settingsValues,
+            final SuggestedWordInfo suggestionInfo, final CapsMode keyboardCapsMode, final LatinIME.UIHandler handler) {
+        final String form = suggestionInfo.getWord();
+        final InputTransaction inputTransaction = new InputTransaction(settingsValues,
+                Event.createSuggestionPickedEvent(suggestionInfo), SystemClock.uptimeMillis(), mSpaceState, keyboardCapsMode);
+        inputTransaction.setDidAffectContents();
+        mConnection.beginBatchEdit();
+        if (isRightAfterAutomaticChainSpace()) {
+            mConnection.deleteTextBeforeCursor(mChainFormBeforeSpace.length() + 1);
+        }
+        mChainFormBeforeSpace = null;
+        mJustRevertedACommit = false;
+        // Where HeliBoard adds no automatic space (the setting is off, or the text looks like a
+        // URL or an e-mail address), neither do we. Same conditions as
+        // insertAutomaticSpaceIfOptionsAndTextAllow.
+        final boolean endsWord = SuffixChain.endsWordAfter(form)
+                && settingsValues.shouldInsertSpacesAutomatically()
+                && settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
+                && !textBeforeCursorMayBeUrlOrSimilar(settingsValues, true)
+                && !mConnection.textBeforeCursorLooksLikeURL()
+                && !(mConnection.getCodePointBeforeCursor() == Constants.CODE_PERIOD && mConnection.wordBeforeCursorMayBeEmail());
+        if (endsWord) {
+            // Committed as plain text, without the alternatives HeliBoard usually attaches: if the
+            // space is deleted, the word must come back with fresh continuations, not old ones.
+            final NgramContext ngramContext = mConnection.getNgramContextFromNthPreviousWord(
+                    settingsValues.mSpacingAndPunctuations, mWordComposer.isComposingWord() ? 2 : 1);
+            mConnection.commitText(form, 1);
+            performAdditionToUserHistoryDictionary(settingsValues, form, ngramContext);
+            mLastComposedWord = mWordComposer.commitWord(LastComposedWord.COMMIT_TYPE_MANUAL_PICK, form,
+                    LastComposedWord.NOT_A_SEPARATOR, ngramContext);
+            mLastComposedWord.deactivate();
+            mConnection.commitCodePoint(Constants.CODE_SPACE);
+            mSpaceState = SpaceState.WEAK;
+            mChainFormBeforeSpace = form;
+            mChainCursorAfterSpace = mConnection.getExpectedSelectionStart();
+        } else {
+            final int[] codePoints = StringUtils.toCodePointArray(form);
+            mWordComposer.setComposingWord(codePoints, getCoordinatesForCurrentKeyboard(codePoints));
+            setComposingTextInternal(getTextWithUnderline(form), 1);
+            mSpaceState = SpaceState.NONE;
+        }
+        mConnection.endBatchEdit();
+        inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
+        setInlineEmojiSearchAction(false);
+        handler.postUpdateSuggestionStrip(endsWord ? InputStyle.NONE : InputStyle.TYPING);
+        return inputTransaction;
+    }
+
     public InputLogic(final LatinIME latinIME,
             final SuggestionStripViewAccessor suggestionStripViewAccessor,
             final DictionaryFacilitator dictionaryFacilitator) {
@@ -286,6 +357,17 @@ public final class InputLogic {
         if (isInlineEmojiSearchAction()) {
             deleteTextReplacedByEmoji();
         }
+
+        // Eklemeli: suffix-chain continuations have their own behaviour. One that is stale, because
+        // the text changed since it was offered, is treated like any other suggestion.
+        // So is one tapped while the cursor is inside a word: that is HeliBoard's "replace the word
+        // under the cursor".
+        final boolean typingAtEndOfWord = mWordComposer.isComposingWord() && !mWordComposer.isCursorFrontOrMiddleOfComposingWord();
+        if (suggestionInfo.getSourceDict() == SuffixChain.SOURCE
+                && (typingAtEndOfWord || isRightAfterAutomaticChainSpace())) {
+            return onPickSuffixContinuation(settingsValues, suggestionInfo, keyboardCapsMode, handler);
+        }
+        mChainFormBeforeSpace = null;
 
         SuggestedWords suggestedWords = mSuggestedWords;
         String suggestion = suggestionInfo.getWord();
@@ -1127,6 +1209,18 @@ public final class InputLogic {
             final LatinIME.UIHandler handler) {
         final int codePoint = event.getCodePoint();
         final SettingsValues settingsValues = inputTransaction.getSettingsValues();
+        // Eklemeli: right after an automatic space, a typed space is already there, and
+        // punctuation belongs directly behind the word.
+        if (isRightAfterAutomaticChainSpace()) {
+            mChainFormBeforeSpace = null;
+            if (Constants.CODE_SPACE == codePoint) {
+                inputTransaction.setRequiresUpdateSuggestions();
+                return;
+            }
+            if (Constants.CODE_ENTER == codePoint || !settingsValues.isUsuallyPrecededBySpace(codePoint)) {
+                mConnection.removeTrailingSpace();
+            }
+        }
         final boolean wasComposingWord = mWordComposer.isComposingWord();
         // We avoid sending spaces in languages without spaces if we were composing.
         final boolean shouldAvoidSendingCode = Constants.CODE_SPACE == codePoint
@@ -1719,7 +1813,17 @@ public final class InputLogic {
             return;
         }
 
+        // Eklemeli: right after an automatic space the bar also offers continuations of the word.
+        final String chainForm = settingsValues.mSuffixSuggestionsEnabled && isRightAfterAutomaticChainSpace()
+                ? mChainFormBeforeSpace : null;
         if (!mWordComposer.isComposingWord() && !settingsValues.mBigramPredictionEnabled) {
+            if (chainForm != null) {
+                final SuggestedWords continuations = SuffixBar.barAfterAutomaticSpace(chainForm, SuggestedWords.getEmptyInstance());
+                if (!continuations.isEmpty()) {
+                    mSuggestionStripViewAccessor.setSuggestions(continuations);
+                    return;
+                }
+            }
             mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
             return;
         }
@@ -1737,7 +1841,9 @@ public final class InputLogic {
                 // Show new suggestions if we have at least one. Otherwise keep the old
                 // suggestions with the new typed word. Exception: if the length of the
                 // typed word is <= 1 (after a deletion typically) we clear old suggestions.
-                if (suggestedWords.size() > 1 || typedWordString.length() <= 1) {
+                if (chainForm != null) { // Eklemeli
+                    holder.set(SuffixBar.barAfterAutomaticSpace(chainForm, suggestedWords));
+                } else if (suggestedWords.size() > 1 || typedWordString.length() <= 1) {
                     holder.set(suggestedWords);
                 } else {
                     holder.set(retrieveOlderSuggestions(typedWordInfo, mSuggestedWords));

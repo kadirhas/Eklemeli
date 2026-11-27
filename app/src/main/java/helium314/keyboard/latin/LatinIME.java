@@ -497,6 +497,7 @@ public class LatinIME extends InputMethodService implements
         super.onCreate();
 
         loadSettings();
+        io.github.kadirhas.eklemeli.SuffixChain.start(this); // Eklemeli: loads the language pack in the background
         mClipboardHistoryManager.onCreate();
         mHandler.onCreate();
         mReceiver.register(this);

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Setting that switches Eklemeli's suffix-chain suggestions on or off -->
+    <string name="suffix_suggestions">Suffix suggestions</string>
+    <string name="suffix_suggestions_summary">For Turkish: a tapped suggestion keeps the word open and the next suffixes are offered</string>
+</resources>

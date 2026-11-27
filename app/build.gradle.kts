@@ -99,6 +99,11 @@ android {
         }
     }
 
+    // Eklemeli: language packs are memory-mapped straight from the APK, which needs them stored as they are.
+    androidResources {
+        noCompress += "pack"
+    }
+
     buildFeatures {
         viewBinding = true
         buildConfig = true
@@ -143,6 +148,9 @@ android {
 }
 
 dependencies {
+    // Eklemeli: the suffix engine, from the included build in suffix-engine/
+    implementation("io.github.kadirhas.eklemeli:engine")
+
     // androidx
     implementation("androidx.core:core-ktx:1.17.0") // 1.18.0 requires minSdk 23
     implementation("androidx.recyclerview:recyclerview:1.4.0")

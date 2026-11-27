@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import io.github.kadirhas.eklemeli.SuffixChain
+import io.github.kadirhas.eklemeli.TestPack
 import androidx.core.content.edit
 import helium314.keyboard.ShadowBinaryDictionaryUtils
 import helium314.keyboard.ShadowInputMethodManager2
@@ -63,6 +65,7 @@ class SuggestTest {
         tapTypingSuggestions = suggestionResults(emptyList())
         glideTypingSuggestions = suggestionResults(emptyList())
         nextWordSuggestions = suggestionResults(emptyList())
+        SuffixChain.setEngineForTest(null) // Eklemeli
     }
 
     @Test fun `'on' to 'in' if 'in' was used before in this context`() {
@@ -589,6 +592,72 @@ class SuggestTest {
         val result4 = getSuggestedWords(false, "bur", CapsMode.MANUAL_LOCKED)
         assert(result4.willAutoCorrect)
         assertEquals(listOf("bur", "BUR", "BUT", "BIT", "BUY", "😢", "BUTTER"), result4.suggestedWordInfoList.map { it.word })
+    }
+
+    // ------- Eklemeli: suffix-chain continuations in the bar (see TestPack) ---------
+
+    private val turkish = Locale.forLanguageTag("tr")
+    private fun words(results: SuggestedWords) = results.suggestedWordInfoList.map { it.word }
+
+    @Test fun `continuations fill the bar for a Turkish word`() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        currentTypingLocale = turkish
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("yapı", 1000, turkish)))
+        val results = getSuggestedWords(false, "yap", CapsMode.OFF)
+        // the typed word comes first and is not shown; then centre, left, right
+        assertEquals(listOf("yap", "yaptı", "yapacak", "yaptım"), words(results).take(4))
+        assert(results.suggestedWordInfoList.subList(1, 4).all { it.sourceDict === SuffixChain.SOURCE })
+        assert("yapı" in words(results)) // HeliBoard's own suggestion is still there, further back
+        assert(!results.willAutoCorrect)
+    }
+
+    @Test fun `no continuations when the setting is off`() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        currentTypingLocale = turkish
+        latinIME.prefs().edit { putBoolean(Settings.PREF_SUFFIX_SUGGESTIONS, false) }
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("yapı", 1000, turkish)))
+        assertEquals(listOf("yap", "yapı"), words(getSuggestedWords(false, "yap", CapsMode.OFF)))
+    }
+
+    @Test fun `no continuations when Turkish is not being typed`() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("yaps", 1000, Locale.ENGLISH)))
+        assertEquals(listOf("yap", "yaps"), words(getSuggestedWords(false, "yap", CapsMode.OFF)))
+    }
+
+    @Test fun `no continuations while the pack is not loaded`() {
+        SuffixChain.setEngineForTest(null)
+        currentTypingLocale = turkish
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("yapı", 1000, turkish)))
+        assertEquals(listOf("yap", "yapı"), words(getSuggestedWords(false, "yap", CapsMode.OFF)))
+    }
+
+    @Test fun `an auto-correction keeps the centre slot and continuations follow`() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        currentTypingLocale = turkish
+        enableAutocorrect(confidenceVeryAggressive)
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("yapacak", 650000, turkish)))
+        val results = getSuggestedWords(false, "yapaca", CapsMode.OFF)
+        assert(results.willAutoCorrect)
+        assertEquals("yapaca", results.suggestedWordInfoList[0].word)
+        assertEquals("yapacak", results.suggestedWordInfoList[1].word)
+        assert(results.suggestedWordInfoList[1].sourceDict !== SuffixChain.SOURCE) // HeliBoard's own entry
+        assert("yapacağım" in words(results))
+    }
+
+    @Test fun `capitalised typing gives capitalised continuations`() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        currentTypingLocale = turkish
+        tapTypingSuggestions = suggestionResults(emptyList())
+        assertEquals(listOf("Yaptı", "Yapacak", "Yaptım"), words(getSuggestedWords(false, "Yap", CapsMode.OFF)).drop(1).take(3))
+        assertEquals(listOf("Işığı"), words(getSuggestedWords(false, "Işık", CapsMode.OFF)).filter { it != "Işık" })
+    }
+
+    @Test fun `a word that another language also continues shares the bar`() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        currentTypingLocale = turkish // the sentence is Turkish: two slots for Turkish, one for English
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("gelatin", 1000, Locale.ENGLISH)))
+        assertEquals(listOf("gel", "geliyor", "geliyorum", "gelatin"), words(getSuggestedWords(false, "gel", CapsMode.OFF)))
     }
 
     private fun getSuggestedWords(gesture: Boolean, typedWord: String, capsMode: CapsMode): SuggestedWords {

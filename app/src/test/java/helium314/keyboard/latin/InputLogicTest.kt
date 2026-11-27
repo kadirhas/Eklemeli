@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import io.github.kadirhas.eklemeli.SuffixChain
+import io.github.kadirhas.eklemeli.TestPack
 import android.os.Handler
 import android.os.Message
 import android.text.InputType
@@ -721,6 +723,132 @@ class InputLogicTest {
         assertEquals(5, cursor)
     }
 
+    // ------- Eklemeli: suffix-chain continuations (see TestPack for the end shares) ---------
+
+    // like tapping a continuation offered by the suffix engine
+    private fun pickContinuation(form: String) {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        val info = SuggestedWordInfo(form, "", 0, SuggestedWordInfo.KIND_COMPLETION, SuffixChain.SOURCE, 0, 0)
+        latinIME.pickSuggestionManually(info)
+        handleMessages()
+        checkConnectionConsistency()
+    }
+
+    // a key press that is allowed to insert nothing, unlike input()
+    private fun press(char: Char) {
+        latinIME.onEvent(Event.createEventForCodePointFromUnknownSource(char.code))
+        handleMessages()
+        checkConnectionConsistency()
+    }
+
+    @Test fun `continuation that rarely ends the word keeps the word open`() {
+        chainInput("gel")
+        pickContinuation("geliyor")
+        assertEquals("geliyor", text)
+        assertEquals("geliyor", composingText)
+        chainInput("um") // letters go on extending the same word
+        assertEquals("geliyorum", text)
+        assertEquals("geliyorum", composingText)
+    }
+
+    @Test fun `continuation that usually ends the word gets a space at once`() {
+        chainInput("yap")
+        pickContinuation("yapacak")
+        assertEquals("yapacak ", text)
+        assertEquals("", composingText)
+    }
+
+    @Test fun `continuation tapped after the automatic space replaces the form and the space`() {
+        setText("ben ")
+        chainInput("yap")
+        pickContinuation("yapacak")
+        assertEquals("ben yapacak ", text)
+        pickContinuation("yapacağım")
+        assertEquals("ben yapacağım ", text)
+        assertEquals("", composingText)
+    }
+
+    @Test fun `chain of taps from an open form to a final one`() {
+        chainInput("ge")
+        pickContinuation("gel")
+        assertEquals("gel", composingText)
+        pickContinuation("geliyor")
+        assertEquals("geliyor", composingText)
+        pickContinuation("geliyorum")
+        assertEquals("geliyorum ", text)
+        assertEquals("", composingText)
+    }
+
+    @Test fun `backspace after the automatic space opens the word again`() {
+        chainInput("yap")
+        pickContinuation("yapacak")
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("yapacak", text)
+        assertEquals("yapacak", composingText)
+        chainInput("lar")
+        assertEquals("yapacaklar", text)
+    }
+
+    @Test fun `letter after the automatic space starts the next word`() {
+        chainInput("yap")
+        pickContinuation("yapacak")
+        input('b')
+        assertEquals("yapacak b", text)
+        assertEquals("b", composingText)
+    }
+
+    @Test fun `space typed after the automatic space is not doubled`() {
+        chainInput("yap")
+        pickContinuation("yapacak")
+        press(' ')
+        assertEquals("yapacak ", text)
+        press(' ') // only the first one is swallowed
+        assertEquals("yapacak  ", text.replace(". ", "  "))
+    }
+
+    @Test fun `punctuation after the automatic space attaches to the word`() {
+        chainInput("yap")
+        pickContinuation("yapacak")
+        press('.')
+        assertEquals("yapacak.", text)
+    }
+
+    @Test fun `continuation that became stale is an ordinary pick and deletes nothing`() {
+        chainInput("yap")
+        pickContinuation("yapacak")
+        assertEquals("yapacak ", text)
+        setText("abcdefg ") // the app replaced the text; the cursor is where it was, the form is gone
+        pickContinuation("yapacaklar")
+        assert(text.startsWith("abcdefg ")) { text }
+        assert(text.contains("yapacaklar")) { text }
+    }
+
+    @Test fun `continuation tapped with the cursor inside a word is an ordinary pick`() {
+        chainInput("yap")
+        pickContinuation("yapacak")
+        setCursorPosition(0) // HeliBoard now offers to replace the word under the cursor
+        pickContinuation("yapacaklar")
+        assertEquals("yapacaklar ", text) // replaced once, and no second space
+    }
+
+    @Test fun `no automatic space where HeliBoard adds none`() {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        setText("example.com/")
+        chainInput("yap")
+        pickContinuation("yapacak")
+        assertEquals("example.com/yapacak", text)
+    }
+
+    @Test fun `ordinary suggestions are untouched by the suffix engine`() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        chainInput("yap")
+        pickSuggestion("yapacak") // not from the engine: HeliBoard's own pick with its phantom space
+        assertEquals("yapacak", text)
+        assertEquals("", composingText)
+        input('b')
+        assertEquals("yapacak b", text)
+    }
+
     // ------- helper functions ---------
 
     // should be called before every test, so the same state is guaranteed
@@ -730,6 +858,7 @@ class InputLogicTest {
         currentScript = ScriptUtils.SCRIPT_LATIN
         ShadowInputMethodService.reset()
         lastAddedWord = ""
+        SuffixChain.setEngineForTest(null) // Eklemeli
 
         // reset settings
         latinIME.prefs().edit { clear() }

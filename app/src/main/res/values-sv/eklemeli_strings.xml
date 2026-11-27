@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="suffix_suggestions">Suffixförslag</string>
+    <string name="suffix_suggestions_summary">För turkiska: ett valt förslag håller ordet öppet och nästa suffix föreslås</string>
+</resources>

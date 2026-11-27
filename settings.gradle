@@ -1,2 +1,5 @@
 include ':app'
 include ':tools:make-emoji-keys'
+
+// Eklemeli: the suffix engine is a plain Kotlin library with its own build
+includeBuild 'suffix-engine'

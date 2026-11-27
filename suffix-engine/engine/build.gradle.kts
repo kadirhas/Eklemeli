@@ -5,6 +5,9 @@ plugins {
     `java-test-fixtures`
 }
 
+// The coordinates under which the keyboard app finds this module.
+group = "io.github.kadirhas.eklemeli"
+
 // The engine must stay usable from the Android app: JVM 11 bytecode, JDK 11 API only,
 // and no dependency besides the Kotlin standard library.
 kotlin {

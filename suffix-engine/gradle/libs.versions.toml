@@ -1,5 +1,5 @@
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.4.0" # the same as the keyboard app, which includes this build
 zemberek = "0.20.1"
 
 [libraries]

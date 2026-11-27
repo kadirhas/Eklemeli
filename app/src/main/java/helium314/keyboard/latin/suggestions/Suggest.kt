@@ -31,6 +31,8 @@ import helium314.keyboard.latin.utils.BackgroundGatheringCache
 import helium314.keyboard.latin.utils.TextAtCursor
 import helium314.keyboard.latin.utils.WordData
 import helium314.keyboard.latin.utils.useBackgroundGathering
+import io.github.kadirhas.eklemeli.SuffixBar
+import io.github.kadirhas.eklemeli.SuffixChain
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -132,6 +134,20 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             firstOccurrenceOfTypedWordInSuggestions,
             typedWordFirstOccurrenceWordInfo
         )
+        // Eklemeli: mix suffix-chain continuations into the suggestions for the word being typed.
+        // Only with the cursor at the end of the word; an auto-correction keeps the centre slot.
+        val settingsValues = Settings.getValues()
+        if (!resultsArePredictions && !wordComposer.isCursorFrontOrMiddleOfComposingWord
+            && SuffixChain.isActiveFor(settingsValues.mSecondaryLocales + mDictionaryFacilitator.mainLocale, settingsValues.mSuffixSuggestionsEnabled)
+        ) {
+            val merged = SuffixBar.merge(typedWordString, suggestionsContainer, SuffixBar.continuations(typedWordString, capsMode),
+                hasAutoCorrection, mDictionaryFacilitator.currentLocale.language == SuffixChain.locale?.language)
+            if (merged !== suggestionsContainer) {
+                val copy = ArrayList(merged)
+                suggestionsContainer.clear()
+                suggestionsContainer.addAll(copy)
+            }
+        }
         val typedWordInfo = SuggestedWordInfo(typedWordString, "", SuggestedWordInfo.MAX_SCORE,
             SuggestedWordInfo.KIND_TYPED, typedWordFirstOccurrenceWordInfo?.sourceDict ?: Dictionary.DICTIONARY_USER_TYPED,
             SuggestedWordInfo.NOT_AN_INDEX , SuggestedWordInfo.NOT_A_CONFIDENCE)
