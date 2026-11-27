@@ -1,3 +1,23 @@
+# Eklemeli
+
+Eklemeli is an Android keyboard for agglutinative languages, starting with Turkish. It is a fork of [HeliBoard](https://github.com/HeliBorg/HeliBoard).
+
+Turkish builds long words by chaining suffixes: *yap-acak-lar-ınız-dan-dı*. Ordinary keyboards treat a picked suggestion as a finished word. Eklemeli's suggestion bar will follow the word as it grows: picking `yapacak` keeps the word open and offers `yapacaklar`, `yapacağım`, `yapacaksın`.
+
+**Status: early.** This version behaves exactly like HeliBoard 4.3-beta2 under a new name. The suffix engine exists and is measured, but it is not in the keyboard yet.
+
+- **Design and plans:** [`docs/`](docs/), starting with the [design](docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md) and the [measured results](docs/wp1-results.md).
+- **Suffix engine:** [`suffix-engine/`](suffix-engine/), a plain Kotlin library with a terminal demo. It builds without Android tools.
+- **Install:** download the APK from [Releases](https://github.com/kadirhas/Eklemeli/releases). It installs next to HeliBoard and other keyboards.
+- **Problems with Eklemeli** belong in [this repository's issues](https://github.com/kadirhas/Eklemeli/issues), not HeliBoard's.
+- **How it is built:** the Eklemeli-specific code and documents are written with an AI assistant (Claude) under the owner's direction.
+- **Licence:** GPL-3.0, as HeliBoard. The Turkish data comes from Zemberek-NLP and OpenSubtitles frequency lists; see [`suffix-engine/DATA-SOURCES.md`](suffix-engine/DATA-SOURCES.md).
+- **Names:** the keyboard is called Eklemeli in English, Turkish and Swedish. Other translations still say HeliBoard in a few settings titles.
+
+Thanks to the HeliBoard, OpenBoard and AOSP keyboard developers, whose work this builds on. Everything below is HeliBoard's own README.
+
+---
+
 # HeliBoard
 HeliBoard is a privacy-conscious and customizable open-source keyboard, based on AOSP / OpenBoard.
 Does not use internet permission, and thus is 100% offline.

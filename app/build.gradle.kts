@@ -1,4 +1,5 @@
 import com.android.build.api.variant.ApplicationVariant
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -6,15 +7,24 @@ plugins {
     kotlin("plugin.compose") version "2.4.0"
 }
 
+fun eklemeliSigningValue(name: String): String? {
+    System.getenv(name)?.takeIf { it.isNotBlank() }?.let { return it }
+    val file = rootProject.file("keystore.properties")
+    if (!file.exists()) return null
+    val properties = Properties().apply { file.inputStream().use { load(it) } }
+    return properties.getProperty(name)?.takeIf { it.isNotBlank() }
+}
+
 android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "helium314.keyboard"
+        applicationId = "io.github.kadirhas.eklemeli"
         minSdk = 21
         targetSdk = 37
-        versionCode = 4301
-        versionName = "4.3-beta2"
+        // Eklemeli has its own version line. Based on HeliBoard 4.3-beta2.
+        versionCode = 1
+        versionName = "0.1.0"
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
@@ -22,8 +32,25 @@ android {
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
 
+    // Eklemeli: release builds are signed when a keystore is configured, either through the
+    // environment or in keystore.properties (never in git). Without one they stay unsigned,
+    // as in HeliBoard.
+    val eklemeliKeystore = eklemeliSigningValue("EKLEMELI_KEYSTORE_FILE")
+    val eklemeliKeystorePassword = eklemeliSigningValue("EKLEMELI_KEYSTORE_PASSWORD")
+    if (eklemeliKeystore != null && eklemeliKeystorePassword != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(eklemeliKeystore)
+                storePassword = eklemeliKeystorePassword
+                keyAlias = "eklemeli"
+                keyPassword = eklemeliKeystorePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = false
             isDebuggable = false
@@ -66,7 +93,7 @@ android {
             }
             variant.outputs.forEach { output ->
                 if (output is com.android.build.api.variant.impl.VariantOutputImpl) {
-                    output.outputFileName = "HeliBoard_${defaultConfig.versionName}-${variant.buildType}.apk"
+                    output.outputFileName = "Eklemeli_${defaultConfig.versionName}-${variant.buildType}.apk"
                 }
             }
         }
