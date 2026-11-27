@@ -1,0 +1,34 @@
+# Data sources
+
+The Turkish language pack is built from two outside sources. The pack stores word forms and
+counts only; it contains no text from the collection.
+
+## Zemberek-NLP 0.20.1
+
+- Use: splits Turkish words into stem and suffixes while the pack is built. It runs on the
+  development machine only and is not part of the engine or the app.
+- Project: https://github.com/ahmetaa/zemberek-nlp
+- Licence: Apache License 2.0. Copyright 2018 Ahmet A. Akın, Mehmet D. Akın.
+
+## FrequencyWords, Turkish full list (OpenSubtitles 2018)
+
+- Use: how often each word form occurs, taken from film and TV subtitles.
+- Project: https://github.com/hermitdave/FrequencyWords
+- File: https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/tr/tr_full.txt
+- SHA-256: `62fed3d295a3250920f8a151f597cb28208633b6ff6e7bff90faed51ee86a9a5`
+- Licence: content CC-BY-SA-4.0, code MIT. The lists were generated from the OpenSubtitles
+  2018 corpus published by OPUS (http://opus.nlpl.eu/OpenSubtitles2018.php).
+
+## Build of 2026-11-27
+
+`./build-pack.sh` (minimum count 3, 10% of occurrences held back for testing, seed 42):
+
+| | |
+|---|---|
+| Word occurrences in the list | 224,163,257 |
+| Below the minimum count | 0.7% |
+| Not analysed as Turkish (names, foreign words, typos) | 6.5% |
+| Held back for testing | 9.3% |
+| Pack entries (word forms) | 534,345 |
+| Lemmas | 21,288 |
+| Pack size | 4.0 MB compressed |
