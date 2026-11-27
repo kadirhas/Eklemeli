@@ -167,10 +167,11 @@ Findings from reading HeliBoard's source at version 4.3-beta2:
 | Per-word capital i | `Suggest.capitalize(word, capsMode, mainLocale)` always uses the main language | Use the language the word was recognised in. For an auto-capitalised first letter, re-decide `I` or `İ` while the word is still being composed, and at the latest when it is committed. When the word is valid in both languages, fall back to the language HeliBoard already tracks as currently preferred. |
 | Know the sentence language | `DictionaryFacilitatorImpl` keeps a confidence score per language | Reuse it; do not build a second language detector. |
 
-**Open for work package 3, to settle on the phone:**
+**Settled in work package 3** (see `docs/wp3-notes.md`), still to be tuned on the phone:
 
-- After an automatic space the bar must serve two needs: continuations of the word just tapped and guesses for the next word (the owner's original wish). Measured: keeping all three slots for continuations saves 39.5%, moving on to the next word 38.7%. Starting proposal: two continuation slots and one next-word slot.
-- The automatic space is inserted at once, visibly, so that one backspace rejoins the word. HeliBoard's own automatic space appears only when the next letter is typed, which would cost two deletions.
+- After an automatic space the bar shows two continuations of the word just tapped (centre and left) and the best next-word guess (right). Without a next-word guess, a third continuation takes the slot.
+- The automatic space is inserted at once and visibly. One backspace removes it and reopens the word. A space typed right after it is not doubled, and punctuation typed right after it attaches to the word.
+- While a word is being typed, a suggestion from another language counts as "the word is also valid there" only if it starts with the typed letters; a spelling correction does not.
 
 Changes to HeliBoard's own files are kept as small as possible and marked, so that pulling in upstream updates stays manageable. New code lives in its own modules and packages.
 

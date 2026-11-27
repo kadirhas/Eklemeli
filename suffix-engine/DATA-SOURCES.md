@@ -32,3 +32,7 @@ counts only; it contains no text from the collection.
 | Pack entries (word forms) | 537,269 |
 | Lemmas and stand-alone spellings | 24,212 |
 | Pack size | 4.0 MB compressed |
+
+## The pack in the app
+
+`../app/src/main/assets/suffixchain/tr.pack` is built by `./build-release-pack.sh`: the same sources and minimum count, but from all occurrences, with nothing held back for testing (537,358 forms, 30.3 MB, SHA-256 `2f1e3bfc1942651ec2f03fa304a2a95d9998fed5acd5cd19188da8af661ca2c1`).

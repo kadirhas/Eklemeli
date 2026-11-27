@@ -4,7 +4,7 @@ Eklemeli is an Android keyboard for agglutinative languages, starting with Turki
 
 Turkish builds long words by chaining suffixes: *yap-acak-lar-ınız-dan-dı*. Ordinary keyboards treat a picked suggestion as a finished word. Eklemeli's suggestion bar will follow the word as it grows: picking `yapacak` keeps the word open and offers `yapacaklar`, `yapacağım`, `yapacaksın`.
 
-**Status: early.** This version behaves exactly like HeliBoard 4.3-beta2 under a new name. The suffix engine exists and is measured, but it is not in the keyboard yet.
+**Status: early.** Version 0.2.0 has the suffix bar for Turkish: a tapped suggestion keeps the word open, and the keyboard adds the space itself when the word usually ends there. Everything else is HeliBoard 4.3-beta2. The bar can be switched off under Settings → Text correction → Suffix suggestions.
 
 - **Design and plans:** [`docs/`](docs/), starting with the [design](docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md) and the [measured results](docs/wp1-results.md).
 - **Suffix engine:** [`suffix-engine/`](suffix-engine/), a plain Kotlin library with a terminal demo. It builds without Android tools.
