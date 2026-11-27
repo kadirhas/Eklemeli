@@ -29,7 +29,7 @@ The owner is building this with an AI assistant and has no Android development b
      - After a tapped form, the space is added automatically when the word ends at that form at least 50% of the time. The 50% is a setting. The figure comes from the pack: occurrences of exactly this form divided by occurrences of this form and everything built on it.
      - Below that threshold nothing is added: the word stays open and letters keep extending it. `yapacak` usually continues, so it stays open; `yapacağım` usually ends, so it gets the space.
      - If the automatic space was wrong, the user deletes it and types on. The keyboard remembers this for that form (see 7.7).
-     - Why: measured in work package 1 (`docs/wp1-results.md`). Never adding the space saves 27.9% of typing actions, an ordinary keyboard 36.2%, this rule 39.4%; on words of 11 or more letters it saves 47.9% against 30.0%.
+     - Why: measured in work package 1 (`docs/wp1-results.md`). Never adding the space saves 28% of typing actions, an ordinary keyboard 36–38%, this rule 38.7–39.5%; on words of 11 or more letters it saves 46–48% against 38%. The overall lead is small; the gain is in long words.
    - Typing and tapping mix freely: after `yapacak`, typing `l` narrows the bar to continuations that start with `l`.
    - A tap adds one useful step (up to three suffixes; a setting, chosen by measurement), not a whole finished word. The three slots hold the most likely next steps for that word, ranked from real Turkish text.
    - **Which taps keep the word open (builder's call, for the owner to confirm).** A tapped word stays open when it is a Turkish word, or when it is any word and the sentence is currently Turkish (so `ya` → tap `yap` stays open, and `branch` tapped in a Turkish sentence stays open for `branche`). A tapped English or Swedish word in an English or Swedish sentence behaves exactly as in HeliBoard today, including its automatic space.
@@ -169,7 +169,7 @@ Findings from reading HeliBoard's source at version 4.3-beta2:
 
 **Open for work package 3, to settle on the phone:**
 
-- After an automatic space the bar must serve two needs: continuations of the word just tapped (the measurement assumed all three slots) and guesses for the next word (the owner's original wish). Starting proposal: two continuation slots and one next-word slot.
+- After an automatic space the bar must serve two needs: continuations of the word just tapped and guesses for the next word (the owner's original wish). Measured: keeping all three slots for continuations saves 39.5%, moving on to the next word 38.7%. Starting proposal: two continuation slots and one next-word slot.
 - The automatic space is inserted at once, visibly, so that one backspace rejoins the word. HeliBoard's own automatic space appears only when the next letter is typed, which would cost two deletions.
 
 Changes to HeliBoard's own files are kept as small as possible and marked, so that pulling in upstream updates stays manageable. New code lives in its own modules and packages.

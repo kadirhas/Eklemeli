@@ -98,4 +98,22 @@ class SuffixEngineTest {
         // docs/wp1-results.md: three steps per tap and no distinct-branch rule saved the most.
         assertEquals(EngineOptions(slots = 3, maxSteps = 3, preferDistinct = false), EngineOptions())
     }
+
+    @Test
+    fun aStemThatChangesItsLastLetterStillCountsAsTyped() {
+        // "git" becomes "gid" before a vowel. Having typed "gidiyo", the stem is behind the
+        // user, so "gidiyor" is one step away, not two.
+        val changing = LanguagePack.of(
+            "tr",
+            listOf(
+                PackEntry("git", emptyList(), "git", 100),
+                PackEntry("git", listOf("Prog1"), "gidiyor", 50),
+                PackEntry("git", listOf("Prog1", "A1sg"), "gidiyorum", 30),
+            ),
+        )
+        val oneStep = SuffixEngine(changing, EngineOptions(maxSteps = 1))
+        assertEquals(listOf("gidiyor"), oneStep.suggest("gidiyo").map { it.text })
+        assertEquals(listOf("gidiyor"), oneStep.suggest("gid").map { it.text })
+        assertEquals(listOf(1), oneStep.suggest("gidiyo").map { it.steps })
+    }
 }

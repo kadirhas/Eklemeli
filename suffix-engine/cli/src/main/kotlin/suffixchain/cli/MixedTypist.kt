@@ -9,6 +9,12 @@ package suffixchain.cli
 class MixedTypist(
     private val suggest: (String) -> List<String>,
     private val autoSpace: (String) -> Boolean,
+    /**
+     * True: after an automatic space the bar still offers continuations of the word, and
+     * tapping one removes the space. False: the bar has moved on to the next word, so the
+     * typist must delete the space before tapping, as on an ordinary keyboard.
+     */
+    private val tapsAfterAutoSpace: Boolean = true,
 ) {
     /** [actions] includes the space after the word; [deletedSpaces] counts wrong automatic spaces. */
     data class Cost(val actions: Int, val deletedSpaces: Int) : Comparable<Cost> {
@@ -23,15 +29,20 @@ class MixedTypist(
         memo[typed to afterTap]?.let { return it }
 
         // Type the next letter; after an automatic space that space has to go first.
-        val letter = if (afterTap && autoSpace(typed)) Cost(2, 1) else Cost(1, 0)
+        val spaceInTheWay = afterTap && autoSpace(typed)
+        val letter = if (spaceInTheWay) Cost(2, 1) else Cost(1, 0)
         var best = letter + cost(word.substring(0, typed.length + 1), false, word, memo)
+        val tap = if (spaceInTheWay && !tapsAfterAutoSpace) Cost(2, 1) else Cost(1, 0)
 
         if (typed.isNotEmpty()) {
             for (slot in suggest(typed)) {
                 val viaSlot = when {
-                    slot.length > typed.length && word.startsWith(slot) -> Cost(1, 0) + cost(slot, true, word, memo)
+                    slot.length > typed.length && word.startsWith(slot) -> tap + cost(slot, true, word, memo)
                     // A softened form: the slot is not the start of the word but offers it.
-                    slot != typed && word in suggest(slot) -> Cost(2, 0) + cost(word, true, word, memo)
+                    slot != typed && word in suggest(slot) -> {
+                        val secondTap = if (autoSpace(slot) && !tapsAfterAutoSpace) Cost(2, 1) else Cost(1, 0)
+                        tap + secondTap + cost(word, true, word, memo)
+                    }
                     else -> continue
                 }
                 if (viaSlot < best) best = viaSlot

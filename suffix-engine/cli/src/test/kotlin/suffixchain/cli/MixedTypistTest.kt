@@ -38,4 +38,14 @@ class MixedTypistTest {
         val bar = mapOf("k" to listOf("kitap"), "kitap" to listOf("kitabı"))
         assertEquals(MixedTypist.Cost(actions = 3, deletedSpaces = 0), typist(bar, autoSpace = true).type("kitabı"))
     }
+
+    @Test
+    fun whenTheBarShowsNextWordsAfterAnAutomaticSpaceATapOnTheOldWordNeedsABackspace() {
+        // key a, tap abcdef (space added), delete the space, tap abcdefghij (space added).
+        // Typing the six letters instead of the first tap would cost more.
+        val bar = mapOf("a" to listOf("abcdef"), "abcdef" to listOf("abcdefghij"))
+        val strict = MixedTypist({ bar[it] ?: emptyList() }, { true }, tapsAfterAutoSpace = false)
+        assertEquals(MixedTypist.Cost(actions = 3, deletedSpaces = 0), MixedTypist({ bar[it] ?: emptyList() }, { true }).type("abcdefghij"))
+        assertEquals(MixedTypist.Cost(actions = 4, deletedSpaces = 1), strict.type("abcdefghij"))
+    }
 }

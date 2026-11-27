@@ -79,14 +79,16 @@ class SuffixEngine(
 
     /**
      * Steps are counted from the longest form the user has already completed: the deepest
-     * ancestor whose written form is the start of the typed text. With no such ancestor the
-     * stem itself is still being typed, and finishing it counts as the first step.
+     * ancestor whose written form is no longer than the typed text. The letters need not
+     * match, because a stem can change when a suffix follows ("git" is typed as "gid" in
+     * "gidiyor"). With no such ancestor the stem itself is still being typed, and finishing
+     * it counts as the first step.
      */
     private fun stepsFromTyped(node: Node, text: String): Int {
         var ancestor = node.parent
         while (ancestor != null) {
             val surface = ancestor.surface
-            if (surface != null && text.startsWith(surface)) return node.depth - ancestor.depth
+            if (surface != null && surface.length <= text.length) return node.depth - ancestor.depth
             ancestor = ancestor.parent
         }
         return node.depth + 1

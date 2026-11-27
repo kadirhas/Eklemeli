@@ -62,16 +62,21 @@ class Eval(private val pack: LanguagePack, private val testWords: List<Pair<Stri
     }
 
     /**
-     * The mixed model: after a tapped form the keyboard adds the space itself when the word
-     * ends there at least [threshold] of the time. Returns saving overall, saving for words of
-     * 11+ letters, and wrong automatic spaces per 100 words.
+     * Types every test word by the cheapest route. After a tapped form the keyboard adds the
+     * space itself when [autoSpace] says so. Returns saving overall, saving for words of 11+
+     * letters, and deleted automatic spaces per 100 words.
      */
-    fun runMixed(engine: SuffixEngine, threshold: Double): Triple<Double, Double, Double> {
+    fun runCheapest(
+        suggest: (String) -> List<String>,
+        autoSpace: (String) -> Boolean,
+        tapsAfterAutoSpace: Boolean,
+    ): Triple<Double, Double, Double> {
         val bar = HashMap<String, List<String>>()
         val auto = HashMap<String, Boolean>()
         val typist = MixedTypist(
-            { typed -> bar.getOrPut(typed) { engine.suggest(typed).map { it.text } } },
-            { form -> auto.getOrPut(form) { finality(form) >= threshold } },
+            { typed -> bar.getOrPut(typed) { suggest(typed) } },
+            { form -> auto.getOrPut(form) { autoSpace(form) } },
+            tapsAfterAutoSpace,
         )
         var letters = 0L; var actions = 0L; var longLetters = 0L; var longActions = 0L; var deleted = 0L; var tokens = 0L
         for ((word, count) in testWords) {
@@ -158,19 +163,34 @@ class Eval(private val pack: LanguagePack, private val testWords: List<Pair<Stri
             println("|---|" + BUCKETS.joinToString("") { "---|" })
             for (r in results) println("| ${r.label} | " + BUCKETS.indices.joinToString(" | ") { "${f(r.savingPercent(it), 1)}%" } + " |")
             println()
-            println("Mixed model: automatic space after a tapped form when the word ends there at least this often")
+            val engine = SuffixEngine(pack)
+            val chain = { typed: String -> engine.suggest(typed).map { it.text } }
+            fun row(name: String, r: Triple<Double, Double, Double>) =
+                println("| $name | ${f(r.first, 1)}% | ${f(r.second, 1)}% | ${f(r.third, 1)} |")
+            val header = "| saving | saving, 11+ letters | deleted spaces per 100 words |\n|---|---|---|---|"
+
+            println("Cheapest-route typist. Automatic space after a tapped form when the word ends there at least this often;")
+            println("after an automatic space the bar still offers continuations of the word.")
             println()
-            println("| automatic space when | saving | saving, 11+ letters | wrong spaces per 100 words |")
-            println("|---|---|---|---|")
-            val mixedEngine = SuffixEngine(pack)
+            println("| suffix chain, automatic space when $header")
             val thresholds = listOf(
-                "never (as designed)" to 2.0, "only when nothing can follow" to 1.0, "95%" to 0.95, "90%" to 0.9,
+                "never (as first designed)" to 2.0, "only when nothing can follow" to 1.0, "95%" to 0.95, "90%" to 0.9,
                 "80%" to 0.8, "70%" to 0.7, "50%" to 0.5, "30%" to 0.3, "always" to 0.0,
             )
-            for ((name, threshold) in thresholds) {
-                val (saving, longSaving, wrong) = eval.runMixed(mixedEngine, threshold)
-                println("| $name | ${f(saving, 1)}% | ${f(longSaving, 1)}% | ${f(wrong, 1)} |")
+            for ((name, threshold) in thresholds) row(name, eval.runCheapest(chain, { eval.finality(it) >= threshold }, true))
+            println()
+            println("Same typist, like for like:")
+            println()
+            println("| keyboard $header")
+            row("ordinary: whole words, every tap adds the space, bar moves on to the next word",
+                eval.runCheapest(eval::classicSuggest, { true }, false))
+            row("whole words with the 50% rule (no suffix engine)",
+                eval.runCheapest(eval::classicSuggest, { eval.finality(it) >= 0.5 }, true))
+            for (threshold in listOf(0.7, 0.5, 0.3)) {
+                row("suffix chain, ${(threshold * 100).toInt()}% rule, but the bar moves on after an automatic space",
+                    eval.runCheapest(chain, { eval.finality(it) >= threshold }, false))
             }
+            row("suffix chain, 50% rule, bar still offers continuations", eval.runCheapest(chain, { eval.finality(it) >= 0.5 }, true))
             println()
             val (letter, millis) = eval.slowestOneLetterPrefix(SuffixEngine(pack))
             println("slowest one-letter prefix: '$letter' in ${f(millis, 1)} ms")

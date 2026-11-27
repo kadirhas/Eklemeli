@@ -20,22 +20,28 @@ object PackBuilder {
             val key = listOf("${segmentation.lemma}#${segmentation.pos}") + segmentation.pieces.map { it.id }
             merged.getOrPut(key) { Merged() }.add(word, count)
         }
-        return merged.entries
-            .map { (key, value) -> PackEntry(key[0], key.subList(1, key.size), value.bestSurface(), value.total) }
-            .sortedBy { (listOf(it.lemma) + it.suffixIds).joinToString("|") }
+        val entries = ArrayList<PackEntry>()
+        for ((key, spellings) in merged) {
+            val ranked = spellings.ranked()
+            entries.add(PackEntry(key[0], key.subList(1, key.size), ranked[0].key, ranked[0].value))
+            // A rarer spelling of the same form ("burda" beside "burada") stays typeable as a
+            // word of its own; it has no place in the chain of the main spelling.
+            for ((surface, count) in ranked.drop(1)) {
+                entries.add(PackEntry("${key[0]}~$surface", emptyList(), surface, count))
+            }
+        }
+        return entries.sortedBy { (listOf(it.lemma) + it.suffixIds).joinToString("|") }
     }
 
     private class Merged {
         private val bySurface = HashMap<String, Long>(2)
-        var total = 0L
-            private set
 
         fun add(surface: String, count: Long) {
             bySurface.merge(surface, count, Long::plus)
-            total += count
         }
 
-        fun bestSurface(): String =
-            bySurface.entries.sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key }).first().key
+        /** Spellings from most to least frequent. */
+        fun ranked(): List<Map.Entry<String, Long>> =
+            bySurface.entries.sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key })
     }
 }

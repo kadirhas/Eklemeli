@@ -30,9 +30,14 @@ class PackBuilderTest {
     }
 
     @Test
-    fun equalKeysMergeAndTheMoreFrequentSpellingWins() {
+    fun twoSpellingsOfOneKeyAreBothKept() {
+        // "gelicem" is the colloquial spelling of "geleceğim". The rarer spelling must stay
+        // typeable, so it becomes an entry of its own instead of disappearing into the other.
         assertEquals(
-            listOf(PackEntry("gel#Verb", listOf("Fut", "A1sg"), "geleceğim", 25)),
+            listOf(
+                PackEntry("gel#Verb", listOf("Fut", "A1sg"), "geleceğim", 20),
+                PackEntry("gel#Verb~gelicem", emptyList(), "gelicem", 5),
+            ),
             build("gelicem" to 5L, "geleceğim" to 20L),
         )
     }
