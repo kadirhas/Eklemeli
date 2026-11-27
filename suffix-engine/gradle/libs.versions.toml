@@ -1,0 +1,9 @@
+[versions]
+kotlin = "2.4.21"
+zemberek = "0.20.1"
+
+[libraries]
+zemberek-morphology = { module = "zemberek-nlp:zemberek-morphology", version.ref = "zemberek" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
