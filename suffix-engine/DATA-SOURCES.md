@@ -29,6 +29,6 @@ counts only; it contains no text from the collection.
 | Below the minimum count | 0.7% |
 | Not analysed as Turkish (names, foreign words, typos) | 6.5% |
 | Held back for testing | 9.3% |
-| Pack entries (word forms) | 534,345 |
-| Lemmas | 21,288 |
+| Pack entries (word forms) | 537,269 |
+| Lemmas and stand-alone spellings | 24,212 |
 | Pack size | 4.0 MB compressed |
