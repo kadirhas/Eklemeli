@@ -12,6 +12,8 @@ class LanguagePack private constructor(
     private val surfaces: Array<String>,
     /** `nodesBySurface[i]` holds the nodes written as `surfaces[i]`. */
     private val nodesBySurface: Array<List<Node>>,
+    /** The lemma nodes, ordered by lemma, so that walking the tree always gives the same order. */
+    internal val roots: List<Node>,
 ) {
     class Node internal constructor(val parent: Node?, val depth: Int) {
         /** How this form is written when the word ends here; null if it was never seen as a word. */
@@ -31,6 +33,10 @@ class LanguagePack private constructor(
 
         val children: Collection<Node>
             get() = childMap?.values ?: emptyList()
+
+        /** Children ordered by suffix id. */
+        internal fun sortedChildren(): List<Node> =
+            childMap?.entries?.sortedBy { it.key }?.map { it.value } ?: emptyList()
 
         internal fun child(id: String): Node {
             val map = childMap ?: HashMap<String, Node>(2).also { childMap = it }
@@ -100,7 +106,8 @@ class LanguagePack private constructor(
             }
             val surfaces = bySurface.keys.toTypedArray().also { it.sort() }
             val nodesBySurface = Array<List<Node>>(surfaces.size) { bySurface.getValue(surfaces[it]) }
-            return LanguagePack(language, surfaces, nodesBySurface)
+            val roots = lemmas.entries.sortedBy { it.key }.map { it.value }
+            return LanguagePack(language, surfaces, nodesBySurface, roots)
         }
     }
 }

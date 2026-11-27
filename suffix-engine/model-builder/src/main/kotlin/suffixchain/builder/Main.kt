@@ -1,16 +1,20 @@
 package suffixchain.builder
 
+import suffixchain.engine.EngineOptions
+import suffixchain.engine.LanguagePack
+import suffixchain.engine.PackCompiler
 import suffixchain.engine.PackWriter
 import java.io.File
 import java.util.Locale
 import java.util.Random
 import kotlin.system.exitProcess
 
-private const val USAGE = """usage: build-pack --freq <file> --out <pack.gz> [--min-count N]
+private const val USAGE = """usage: build-pack --freq <file> --out <pack.gz> [--compiled-out <pack>] [--min-count N]
                   [--test-out <tsv> --test-share 0.1 --seed 42]
 
   --freq        word list, one "word count" per line
-  --out         language pack to write
+  --out         language pack to write, as readable text
+  --compiled-out  the same pack in the compact form the keyboard loads
   --min-count   skip words seen fewer times than this (default 3)
   --test-out    hold back a share of every word's occurrences and write them here
 """
@@ -58,6 +62,12 @@ fun main(args: Array<String>) {
 
     val entries = PackBuilder.build(train.asSequence(), segmenter, minCount = 1)
     out.outputStream().use { PackWriter.write(segmenter.language, entries.asSequence(), it) }
+    val compiledOut = options["compiled-out"]?.let(::File)
+    if (compiledOut != null) {
+        compiledOut.outputStream().buffered().use {
+            PackCompiler.compile(LanguagePack.of(segmenter.language, entries), EngineOptions(), it)
+        }
+    }
 
     fun share(part: Long) = "%.1f%%".format(Locale.ROOT, 100.0 * part / allTokens)
     println("tokens in list:            $allTokens")
@@ -67,6 +77,7 @@ fun main(args: Array<String>) {
     println("pack entries:              ${entries.size}")
     println("lemmas:                    ${entries.map { it.lemma }.toSet().size}")
     println("pack size:                 ${out.length() / 1024} KiB")
+    if (compiledOut != null) println("compiled pack size:        ${compiledOut.length() / 1024} KiB")
 }
 
 private fun parseOptions(args: Array<String>): Map<String, String>? {

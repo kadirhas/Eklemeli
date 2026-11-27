@@ -3,6 +3,6 @@
 set -e
 cd "$(dirname "$0")"
 . ./env.sh
-[ -f data/tr.pack.gz ] || ./build-pack.sh
+[ -f data/tr.pack ] || ./build-pack.sh
 ./gradlew -q :cli:installDist
-exec cli/build/install/cli/bin/cli demo "$PWD/data/tr.pack.gz" "$@"
+exec cli/build/install/cli/bin/cli demo "$PWD/data/tr.pack" "$@"

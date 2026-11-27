@@ -1,13 +1,15 @@
 package suffixchain.cli
 
 import suffixchain.engine.EngineOptions
-import suffixchain.engine.LanguagePack
+import suffixchain.engine.CompiledPack
 import suffixchain.engine.SuffixEngine
 import java.io.File
 import java.util.Locale
 
 /** Types the held-back words with a simulated typist and reports how much the bar saved. */
-class Eval(private val pack: LanguagePack, private val testWords: List<Pair<String, Long>>) {
+class Eval(private val pack: CompiledPack, private val testWords: List<Pair<String, Long>>) {
+    private val defaultEngine = SuffixEngine(pack)
+
     class Result(val label: String) {
         val letters = LongArray(BUCKETS.size + 1)
         val actions = LongArray(BUCKETS.size + 1)
@@ -45,21 +47,14 @@ class Eval(private val pack: LanguagePack, private val testWords: List<Pair<Stri
     /** Ordinary completion: the three most frequent whole words that start with the typed text. */
     fun classicSuggest(typed: String): List<String> {
         val counts = HashMap<String, Long>()
-        for (node in pack.nodesWithSurfacePrefix(typed)) {
-            val surface = node.surface ?: continue
-            if (surface != typed && node.endCount > 0) counts.merge(surface, node.endCount, Long::plus)
-        }
+        pack.forEachFormWithPrefix(typed) { form, endCount -> if (form != typed && endCount > 0) counts[form] = endCount }
         return counts.entries
             .sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key })
             .take(3).map { it.key }
     }
 
     /** How often the word ends at [form], out of all the times text passed through it. */
-    fun finality(form: String): Double {
-        val nodes = pack.nodesWithSurface(form)
-        val pass = nodes.sumOf { it.passCount }
-        return if (pass == 0L) 0.0 else nodes.sumOf { it.endCount }.toDouble() / pass
-    }
+    fun finality(form: String): Double = defaultEngine.endShare(form)
 
     /**
      * Types every test word by the cheapest route. After a tapped form the keyboard adds the
@@ -95,28 +90,43 @@ class Eval(private val pack: LanguagePack, private val testWords: List<Pair<Stri
 
     fun uncoveredShare(): Double {
         val all = testWords.sumOf { it.second }
-        val missing = testWords.filter { pack.nodesWithSurface(it.first).isEmpty() }.sumOf { it.second }
+        val missing = testWords.filter { !pack.containsForm(it.first) }.sumOf { it.second }
         return 100.0 * missing / all
     }
 
-    /** Slowest answer, in milliseconds, over every one-letter prefix (best of three runs each). */
-    fun slowestOneLetterPrefix(engine: SuffixEngine): Pair<String, Double> {
-        val letters = testWords.map { it.first.substring(0, 1) }.toSet()
-        for (letter in letters) engine.suggest(letter) // warm-up
-        return letters.map { letter ->
-            letter to (1..3).minOf {
+    /**
+     * Times one `suggest` call for every distinct start of a test word, up to [maxLength]
+     * letters, after one warm-up pass. Returns the mean and the slowest, in milliseconds.
+     */
+    fun timings(engine: SuffixEngine, maxLength: Int = 6): Triple<Double, Double, String> {
+        val prefixes = testWords.flatMap { (word, _) -> (1..minOf(maxLength, word.length)).map { word.substring(0, it) } }.toSet()
+        for (prefix in prefixes) engine.suggest(prefix)
+        var total = 0.0
+        var slowest = 0.0
+        var slowestPrefix = ""
+        for (prefix in prefixes) {
+            val millis = (1..3).minOf {
                 val start = System.nanoTime()
-                engine.suggest(letter)
+                engine.suggest(prefix)
                 (System.nanoTime() - start) / 1e6
             }
-        }.maxBy { it.second }
+            total += millis
+            if (millis > slowest) { slowest = millis; slowestPrefix = prefix }
+        }
+        return Triple(total / prefixes.size, slowest, "'$slowestPrefix' (${prefixes.size} prefixes timed)")
     }
 
     companion object {
+        /** Memory-maps a compiled pack, the way the keyboard will. */
+        fun openPack(file: File): CompiledPack =
+            java.nio.channels.FileChannel.open(file.toPath()).use { channel ->
+                CompiledPack.open(channel.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, 0, channel.size()))
+            }
+
         val BUCKETS = listOf(1..4, 5..7, 8..10, 11..13, 14..1000)
 
         fun main(packFile: File, testFile: File) {
-            val pack = packFile.inputStream().use(LanguagePack::load)
+            val pack = openPack(packFile)
             val testWords = testFile.readLines(Charsets.UTF_8).filter { it.isNotBlank() }.map {
                 val (word, count) = it.split('\t')
                 word to count.toLong()
@@ -192,8 +202,9 @@ class Eval(private val pack: LanguagePack, private val testWords: List<Pair<Stri
             }
             row("suffix chain, 50% rule, bar still offers continuations", eval.runCheapest(chain, { eval.finality(it) >= 0.5 }, true))
             println()
-            val (letter, millis) = eval.slowestOneLetterPrefix(SuffixEngine(pack))
-            println("slowest one-letter prefix: '$letter' in ${f(millis, 1)} ms")
+            val (mean, slowest, where) = eval.timings(SuffixEngine(pack))
+            println("compiled pack: ${packFile.length() / 1024} KiB, ${pack.formCount} forms")
+            println("suggest time: mean ${f(mean * 1000, 1)} µs, slowest ${f(slowest, 2)} ms at $where")
         }
     }
 }

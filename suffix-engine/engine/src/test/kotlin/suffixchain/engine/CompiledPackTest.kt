@@ -1,0 +1,91 @@
+package suffixchain.engine
+
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+class CompiledPackTest {
+    private val tree = TinyPack.pack()
+
+    private fun compiled(options: EngineOptions = EngineOptions(), busyPrefixThreshold: Int = 1000): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        PackCompiler.compile(tree, options, bytes, busyPrefixThreshold)
+        return bytes.toByteArray()
+    }
+
+    private fun allPrefixes(): Set<String> =
+        TinyPack.entries.flatMap { entry -> (1..entry.surface.length).map { entry.surface.substring(0, it) } }.toSet()
+
+    @Test
+    fun keepsLanguageAndFormCount() {
+        val pack = CompiledPack.open(ByteBuffer.wrap(compiled()))
+        assertEquals("tr", pack.language)
+        assertEquals(TinyPack.entries.map { it.surface }.toSet().size, pack.formCount)
+        assertTrue(pack.containsForm("kitabı"))
+        assertTrue(!pack.containsForm("kitab"))
+    }
+
+    @Test
+    fun endShareIsTheShareOfOccurrencesThatEndAtTheForm() {
+        val engine = SuffixEngine(CompiledPack.open(ByteBuffer.wrap(compiled())))
+        assertEquals(300.0 / 570, engine.endShare("yapacak"))
+        assertEquals(1.0, engine.endShare("yapacaktım"))
+        assertEquals(0.0, engine.endShare("zzz"))
+        assertEquals(120.0 / 130, engine.endShare("yüz"))
+        assertEquals(engine.endShare("kitap"), engine.endShare("KİTAP"))
+        assertEquals(0.0, engine.endShare("yap2"))
+    }
+
+    @Test
+    fun precomputedAnswersEqualFreshOnes() {
+        for (options in listOf(EngineOptions(), EngineOptions(maxSteps = 2, preferDistinct = true), EngineOptions(slots = 5))) {
+            val fresh = SuffixEngine(CompiledPack.open(ByteBuffer.wrap(compiled(options, Int.MAX_VALUE))), options)
+            val tabled = SuffixEngine(CompiledPack.open(ByteBuffer.wrap(compiled(options, 0))), options)
+            for (prefix in allPrefixes()) {
+                assertEquals(fresh.suggest(prefix), tabled.suggest(prefix), "prefix '$prefix' with $options")
+            }
+        }
+    }
+
+    @Test
+    fun answersCompiledForOtherOptionsAreIgnored() {
+        val compiledForDefaults = CompiledPack.open(ByteBuffer.wrap(compiled(EngineOptions(), 0)))
+        val other = EngineOptions(maxSteps = 1)
+        val fresh = SuffixEngine(CompiledPack.open(ByteBuffer.wrap(compiled(other, Int.MAX_VALUE))), other)
+        val engine = SuffixEngine(compiledForDefaults, other)
+        for (prefix in allPrefixes()) assertEquals(fresh.suggest(prefix), engine.suggest(prefix), prefix)
+    }
+
+    @Test
+    fun formsWithPrefixReportTheirEndCounts() {
+        val pack = CompiledPack.open(ByteBuffer.wrap(compiled()))
+        val seen = HashMap<String, Long>()
+        pack.forEachFormWithPrefix("yü") { form, endCount -> seen[form] = endCount }
+        assertEquals(mapOf("yüz" to 120L, "yüzdü" to 10L), seen)
+    }
+
+    @Test
+    fun aDamagedPackIsRejected() {
+        val good = compiled()
+        assertFailsWith<IllegalArgumentException> { CompiledPack.open(ByteBuffer.wrap(good.copyOf(good.size - 7))) }
+        assertFailsWith<IllegalArgumentException> { CompiledPack.open(ByteBuffer.wrap(good.copyOf(10))) }
+        assertFailsWith<IllegalArgumentException> { CompiledPack.open(ByteBuffer.wrap(ByteArray(0))) }
+        val wrongMagic = good.copyOf().also { it[0] = 'X'.code.toByte() }
+        assertFailsWith<IllegalArgumentException> { CompiledPack.open(ByteBuffer.wrap(wrongMagic)) }
+        val wrongVersion = good.copyOf().also { it[7] = 99 }
+        val error = assertFailsWith<IllegalArgumentException> { CompiledPack.open(ByteBuffer.wrap(wrongVersion)) }
+        assertTrue("version" in error.message!!, error.message)
+    }
+
+    @Test
+    fun anEmptyPackGivesNoSuggestions() {
+        val bytes = ByteArrayOutputStream()
+        PackCompiler.compile(LanguagePack.of("tr", emptyList()), EngineOptions(), bytes)
+        val engine = SuffixEngine(CompiledPack.open(ByteBuffer.wrap(bytes.toByteArray())))
+        assertTrue(engine.suggest("yap").isEmpty())
+        assertEquals(0.0, engine.endShare("yap"))
+    }
+}
