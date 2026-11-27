@@ -28,8 +28,13 @@ Every Eklemeli release is signed with a certificate whose SHA-256 fingerprint is
 - `./gradlew :app:assembleDebug` on unmodified HeliBoard: builds.
 - `./gradlew :app:assembleRelease` after the changes: builds `Eklemeli_0.1.0-release.apk` (22 MB). `aapt2` reports the new application id, version and the label Eklemeli (also for Turkish and Swedish); `apksigner` reports the fingerprint above; the two provider names inside the APK are the new ones.
 
+## Verified on GitHub and on a phone
+
+- The release workflow ran on tag `v0.1.0`: all steps passed, including the signing check, and it published `Eklemeli_0.1.0-release.apk` on the releases page.
+- The owner installed that APK on their phone on 2026-11-27 and reported that it works.
+
 ## Not verified
 
-- **On a device.** No emulator could be run on the development machine, so the first real test is the owner's phone.
 - **HeliBoard's unit tests.** At this upstream commit they do not compile (`InputTest.kt:101`, a nullable `MainKeyboardView`), with or without the Eklemeli changes. The task name used by HeliBoard's test workflow, `testRunTestsUnitTest`, does not exist under the current build setup either.
-- **That a GitHub-built APK updates a locally built one.** Both use the same key by design; the workflow prints the fingerprint so it can be compared.
+- **Updating an installed version.** Only one version exists so far. Every build uses the same key by design, and the workflow prints the certificate fingerprint so it can be compared.
+- **Installing next to stock HeliBoard.** The provider names that would block it were changed, but nobody has tried it with both apps on one device.
