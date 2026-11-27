@@ -156,6 +156,16 @@ The builder picks an openly licensed Turkish text collection and records its lic
 - New words the user types are learned by HeliBoard's existing user history, as today. The engine treats such a word like a foreign stem.
 - The table never leaves the phone and is cleared together with HeliBoard's "clear personal data".
 
+### 7.8 One personal stem table (owner's decision, 2026-11-28)
+
+Sections 7.5 and 7.7 were planned as two work packages. They are built as one, around a single on-device table, because learning has to cover most foreign-stem cases anyway.
+
+- **The table** holds, per stem: its sound class (which decides how suffixes are spelled after it), and how often the user used which ending. It also holds the two things 7.7 already listed: which continuations the user picks, and which automatic spaces the user deletes.
+- **The user's typing fills it.** When a typed word splits into a stem and a Turkish suffix chain, the stem and its sound class are recorded. Typing `branche` once tells the keyboard that `branch` takes front-vowel suffixes, with no guessing about pronunciation, and makes the other endings of that class available.
+- **The other languages' dictionaries only give a first guess.** For a stem the table has not seen, a word HeliBoard knows in English or Swedish is offered Turkish suffixes in a Turkish sentence, in both spellings where spelling and pronunciation may disagree (7.5). They also keep HeliBoard from "correcting" such a word on first use.
+- **Needed either way:** suffix chains per sound class in the language pack (7.2 item 2), and splitting a typed word into stem and suffix.
+- **Not measurable like the Turkish bar.** There is no large collection of mixed Turkish-English text; the owner's phone is the judge.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -197,8 +207,7 @@ Each is a stopping point. The detailed plan is written separately.
 | 2 | Android tooling on this PC; build unmodified HeliBoard under the new name; install on the phone | The renamed keyboard typing on the phone, no new features yet |
 | 3 | Suffix-chain suggestions in the bar; a tap keeps the word open | The headline feature on the phone |
 | 4 | Per-word capital i | `İyi günler` and `I think` both come out right |
-| 5 | Foreign stems with Turkish suffixes, remembering harmony choices | `pushladım`, `branche` |
-| 6 | Re-ranking from the owner's own picks (7.7); README, licence notices, first GitHub release | A release APK and a public repository |
+| 5 | The personal stem table (7.8): learning from the owner's typing and picks, and foreign stems with Turkish suffixes, built as one package | `branche` typed once makes `branchi`, `branchten` available; `pushladım`; picks and deleted spaces are remembered |
 
 **Order: engine first (builder's call).** The engine is the only part that might not work well, it needs no Android tooling, and the owner can judge the suggestions in a terminal before any effort goes into the phone side.
 
