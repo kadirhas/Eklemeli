@@ -2,7 +2,7 @@
 
 Date: 2026-11-26
 Status: approved 2026-11-27; goal 1 revised the same day after the work package 1 measurement
-Working name: **Ekle** (Turkish for "add on"; *ek* means suffix). The name is a proposal and is the owner's to change.
+Name: **Eklemeli** (chosen by the owner on 2026-11-27; Turkish for "agglutinative", and it carries a few suffixes itself). Repository: https://github.com/kadirhas/Eklemeli, a fork of HeliBorg/HeliBoard.
 
 ## 1. Intent
 
