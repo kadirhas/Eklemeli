@@ -1,20 +1,61 @@
-# Eklemeli
+<p align="center">
+  <img src="docs/images/eklemeli-header.svg" width="860" alt="ek · le · me · li: with the adding of suffixes. Eklemeli is the Turkish word for agglutinative: building words by adding suffix after suffix.">
+</p>
 
-Eklemeli is an Android keyboard for agglutinative languages, starting with Turkish. It is a fork of [HeliBoard](https://github.com/HeliBorg/HeliBoard).
+<h3 align="center">An Android keyboard that follows a Turkish word as it grows.</h3>
 
-Turkish builds long words by chaining suffixes: *yap-acak-lar-ınız-dan-dı*. Ordinary keyboards treat a picked suggestion as a finished word. Eklemeli's suggestion bar will follow the word as it grows: picking `yapacak` keeps the word open and offers `yapacaklar`, `yapacağım`, `yapacaksın`.
+<p align="center">
+  <code>yap</code> → <code>yapacak</code> → <code>yapacaklar</code> → <code>yapacaklarınız</code>
+</p>
 
-**Status: early.** Two features are in:
+<p align="center">
+  <a href="https://github.com/kadirhas/Eklemeli/releases"><b>Download the APK</b></a> ·
+  <a href="docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md">Design</a> ·
+  <a href="docs/wp1-results.md">Measured results</a> ·
+  <a href="suffix-engine/">Suffix engine</a>
+</p>
 
-- The suffix bar for Turkish (since 0.2): a tapped suggestion keeps the word open, and the keyboard adds the space itself when the word usually ends there. It can be switched off under Settings → Text correction → Suffix suggestions.
-- The capital `İ` or `I` by the word's language (since 0.3): with Turkish and another language enabled, a first letter the keyboard capitalised by itself is written as `İyi` but `I think`, on either layout.
+## Why I'm building this
 
-Everything else is HeliBoard 4.3-beta2.
+I type in Turkish, English and Swedish every day, often in one sentence. Keyboards handle the last two well. Turkish is different: a single word can carry a whole sentence's worth of suffixes. *Yapacaklarınızdandı* is one word, and it means "it was one of the things you were going to do". A suggestion bar that thinks in finished words gives up after the first suffix.
 
-- **Design and plans:** [`docs/`](docs/), starting with the [design](docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md) and the [measured results](docs/wp1-results.md).
-- **Suffix engine:** [`suffix-engine/`](suffix-engine/), a plain Kotlin library with a terminal demo. It builds without Android tools.
-- **Install:** download the APK from [Releases](https://github.com/kadirhas/Eklemeli/releases). It installs next to HeliBoard and other keyboards.
+I wanted a keyboard that follows the word as it grows. Nobody makes one, so I'm building it. No ads, no paid tier, and GPL so it stays free. If it works for Turkish, Finnish, Hungarian and Japanese are next in line.
+
+## What it does today
+
+<img src="docs/images/wp3-emulator.png" align="right" width="270" alt="Typing Yap, then tapping Yapıyor, Yapıyorsun and Yapıyorsunuz: after each tap the bar offers the next suffixes">
+
+**The suffix bar.** Tap a suggestion and the word stays open: the bar now offers what can come next. `yap` offers `yapıyor`, which offers `yapıyorsun`, which offers `yapıyorsunuz`. When a word usually ends at the form you tapped, the keyboard adds the space itself.
+
+**The right capital I.** Turkish has two: `İ` and `I`. With Turkish and another language enabled, a first letter the keyboard capitalised by itself follows the language of the word: `İyi` but `I think`, on either layout.
+
+**Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard)** 4.3-beta2, which Eklemeli is a fork of: fully offline, themes, layouts and typing in several languages at once.
+
+The project is early. The suffix bar arrived in 0.2 and the capital I in 0.3. Next are foreign stems (*branch* → *branche*) and learning from what you pick.
+
+<br clear="right">
+
+## Does it help?
+
+I measured it before building the keyboard, with a simulated typist on 20.8 million held-back Turkish word occurrences. The numbers are the share of typing actions saved.
+
+| | All words | Words of 11+ letters |
+|---|---|---|
+| Ordinary suggestion bar | 36.3–38.3% | 37.7% |
+| Eklemeli | **39.5%** | **48.0%** |
+
+The lead is small overall, because three quarters of typed words are 7 letters or shorter and any keyboard is good at those. The suffix chain earns its place on the long ones. The [results](docs/wp1-results.md) have the method and the caveats.
+
+## Try it
+
+- **Install:** download the APK from [Releases](https://github.com/kadirhas/Eklemeli/releases) on your phone and open it. It installs next to HeliBoard and other keyboards.
+- **Switch it off:** Settings → Text correction → Suffix suggestions.
 - **Problems with Eklemeli** belong in [this repository's issues](https://github.com/kadirhas/Eklemeli/issues), not HeliBoard's.
+
+## Under the hood
+
+- **Design and plans:** [`docs/`](docs/), starting with the [design](docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md).
+- **Suffix engine:** [`suffix-engine/`](suffix-engine/), a plain Kotlin library with a terminal demo. It builds without Android tools.
 - **How it is built:** the Eklemeli-specific code and documents are written with an AI assistant (Claude) under the owner's direction.
 - **Licence:** GPL-3.0, as HeliBoard. The Turkish data comes from Zemberek-NLP and OpenSubtitles frequency lists; see [`suffix-engine/DATA-SOURCES.md`](suffix-engine/DATA-SOURCES.md).
 - **Names:** the keyboard is called Eklemeli in English, Turkish and Swedish. Other translations still say HeliBoard in a few settings titles.
