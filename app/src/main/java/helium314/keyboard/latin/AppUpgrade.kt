@@ -80,9 +80,20 @@ fun transferOldPinnedClips(context: Context) {
 }
 
 private object AppUpgrade {
+    // Eklemeli: its own version codes count from 1, far below HeliBoard's. Settings stored by
+    // such a version are in the format of the HeliBoard version it was built on, so that is the
+    // version the conversions below must see. Otherwise every update would run all of them again
+    // on settings that are already current, which among other things resets the language list.
+    // When a newer HeliBoard is merged, versions up to the last one built on 4301 keep mapping to 4301.
+    private const val LAST_EKLEMELI_VERSION_CODE = 999
+    private const val HELIBOARD_VERSION_CODE_OF_EKLEMELI = 4301
+
+    private fun settingsVersion(storedVersionCode: Int) =
+        if (storedVersionCode in 1..LAST_EKLEMELI_VERSION_CODE) HELIBOARD_VERSION_CODE_OF_EKLEMELI else storedVersionCode
+
     fun onUpgrade(context: Context) {
         val prefs = context.prefs()
-        val oldVersion = prefs.getInt(Settings.PREF_VERSION_CODE, 0)
+        val oldVersion = settingsVersion(prefs.getInt(Settings.PREF_VERSION_CODE, 0))
         if (oldVersion == 0) {
             // fresh install -> no need to upgrade, as this does things like keeping old defaults which is on wanted on actual upgrade
             prefs.edit { putInt(Settings.PREF_VERSION_CODE, BuildConfig.VERSION_CODE) }
