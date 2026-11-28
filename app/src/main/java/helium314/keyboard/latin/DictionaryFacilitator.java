@@ -135,6 +135,11 @@ public interface DictionaryFacilitator {
 
     boolean isValidSuggestionWord(final String word);
 
+    /** Eklemeli: whether the dictionaries of this one language have the word, written exactly like this */
+    default boolean isValidWord(final String word, final Locale locale) {
+        return false;
+    }
+
     void clearUserHistoryDictionary(final Context context);
 
     @NonNull List<DictionaryStats> getDictionaryStats(final Context context);

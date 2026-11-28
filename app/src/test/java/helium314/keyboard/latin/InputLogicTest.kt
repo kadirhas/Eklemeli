@@ -43,6 +43,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.util.ReflectionHelpers.ClassParameter
+import helium314.keyboard.latin.settings.SettingsSubtype.Companion.toSettingsSubtype
 import org.robolectric.shadows.ShadowLog
 import java.util.*
 import kotlin.math.min
@@ -907,6 +911,164 @@ class InputLogicTest {
         assertEquals("yapacak b", text)
     }
 
+    // ------- Eklemeli: an automatic capital I or İ follows the word's language ---------
+
+    private val english = Locale.forLanguageTag("en-US")
+
+    // a layout for one language with a second language added, at the start of a sentence
+    private fun typeTwoLanguages(layout: String, added: String) {
+        val subtype = SubtypeSettings.getResourceSubtypesForLocale(layout.constructLocale()).first().toSettingsSubtype()
+            .with(Constants.Subtype.ExtraValue.SECONDARY_LOCALES, added)
+        latinIME.prefs().edit { putString(Settings.PREF_ADDITIONAL_SUBTYPES, SubtypeSettings.createPrefSubtypes(listOf(subtype))) }
+        latinIME.switchToSubtype(subtype.toAdditionalSubtype())
+        SuffixChain.setEngineForTest(TestPack.engine())
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        wordsByLanguage = mapOf("en" to setOf("I", "if", "is", "in", "it", "iste"), "tr" to setOf("it"))
+    }
+
+    // types a word whose first letter comes from a keyboard in the given shift state; after
+    // each letter the suggestions arrive, as they do on a phone
+    private fun typeShifted(word: String, shift: CapsMode = CapsMode.AUTO, suggestions: SuggestedWords = SuggestedWords.emptyInstance) {
+        word.forEachIndexed { index, char ->
+            keyboardCapsMode = if (index == 0) shift else CapsMode.OFF
+            press(char)
+            inputLogic.decideAutomaticCapitalWhileTyping(settingsValues, suggestions)
+            checkConnectionConsistency()
+        }
+        keyboardCapsMode = CapsMode.OFF
+    }
+
+    @Test fun `automatic capital of a Turkish word keeps its dot`() {
+        typeTwoLanguages("tr", "en-US")
+        typeShifted("İyi")
+        assertEquals("İyi", text)
+        assertEquals("İyi", composingText)
+        press(' ')
+        assertEquals("İyi ", text)
+    }
+
+    @Test fun `automatic capital of an English word loses its dot while the word is typed`() {
+        typeTwoLanguages("tr", "en-US")
+        typeShifted("İf")
+        assertEquals("If", text)
+        assertEquals("If", composingText)
+        typeShifted("s", CapsMode.OFF) // no longer a word of either language: the sentence decides
+        assertEquals("İfs", text)
+    }
+
+    @Test fun `a word of both languages follows the sentence`() {
+        typeTwoLanguages("tr", "en-US")
+        typeShifted("İn")
+        assertEquals("İn", text)
+        press(' ')
+        assertEquals("İn ", text)
+
+        reset()
+        typeTwoLanguages("tr", "en-US")
+        sentenceLocale = english
+        typeShifted("İn")
+        assertEquals("In", text)
+        press(' ')
+        assertEquals("In ", text)
+    }
+
+    @Test fun `a single i waits for the space, then is the English I`() {
+        typeTwoLanguages("tr", "en-US")
+        typeShifted("İ")
+        assertEquals("İ", text) // Turkish words start like this too
+        press(' ')
+        assertEquals("I ", text)
+        assertEquals("", composingText)
+    }
+
+    @Test fun `backspace after the space puts the key's own capital back`() {
+        typeTwoLanguages("tr", "en-US")
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        typeShifted("İ")
+        press(' ')
+        assertEquals("I ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("İ", text)
+    }
+
+    @Test fun `a word another language's dictionary can still complete counts for that language`() {
+        typeTwoLanguages("tr", "en-US")
+        typeShifted("İnt")
+        assertEquals("İnt", text) // nobody knows it: the sentence is Turkish
+
+        reset()
+        typeTwoLanguages("tr", "en-US")
+        val internet = SuggestedWordInfo("Internet", "", 100, SuggestedWordInfo.KIND_COMPLETION, LanguageOnly(english), 0, 0)
+        val typed = SuggestedWordInfo("İnt", "", 100, SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED, 0, 0)
+        typeShifted("İnt", suggestions = SuggestedWords(arrayListOf(typed, internet), null, typed, false, false, false, InputStyle.TYPING, 0))
+        assertEquals("Int", text)
+    }
+
+    @Test fun `a capital typed with shift is the user's choice`() {
+        typeTwoLanguages("tr", "en-US")
+        typeShifted("İf", CapsMode.MANUAL)
+        assertEquals("İf", text)
+        press(' ')
+        assertEquals("İf ", text)
+    }
+
+    @Test fun `the dotless key's capital is never changed`() {
+        typeTwoLanguages("tr", "en-US")
+        sentenceLocale = english
+        typeShifted("If") // the ı key
+        assertEquals("If", text)
+        press('s')
+        inputLogic.decideAutomaticCapitalWhileTyping(settingsValues, SuggestedWords.emptyInstance)
+        assertEquals("Ifs", text)
+    }
+
+    @Test fun `a tapped suggestion keeps its own capital`() {
+        typeTwoLanguages("tr", "en-US")
+        sentenceLocale = english
+        typeShifted("İ")
+        assertEquals("I", text)
+        pickContinuation("İste") // stays open; English is said to know it too
+        inputLogic.decideAutomaticCapitalWhileTyping(settingsValues, SuggestedWords.emptyInstance)
+        assertEquals("İste", text)
+        assertEquals("İste", composingText)
+    }
+
+    @Test fun `with one language the capital is the layout's`() {
+        typeTurkish()
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        wordsByLanguage = mapOf("en" to setOf("if"))
+        typeShifted("İf")
+        press(' ')
+        assertEquals("İf ", text)
+    }
+
+    @Test fun `Turkish word on an English layout gets its dot`() {
+        typeTwoLanguages("en-US", "tr")
+        typeShifted("Iyi")
+        assertEquals("İyi", text)
+        assertEquals("İyi", composingText)
+        press(' ')
+        assertEquals("İyi ", text)
+
+        reset()
+        typeTwoLanguages("en-US", "tr")
+        typeShifted("If")
+        press(' ')
+        assertEquals("If ", text)
+    }
+
+    @Test fun `the first letter changes without disturbing the rest of the word`() {
+        typeTwoLanguages("tr", "en-US")
+        setText("ok. ")
+        typeShifted("İf")
+        assertEquals("ok. If", text)
+        assertEquals("If", composingText)
+        assertEquals(true, composer.wasAutoCapitalized())
+        assertEquals(false, composer.isResumed)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("ok. I", text)
+    }
+
     // ------- helper functions ---------
 
     // should be called before every test, so the same state is guaranteed
@@ -917,6 +1079,9 @@ class InputLogicTest {
         ShadowInputMethodService.reset()
         lastAddedWord = ""
         SuffixChain.setEngineForTest(null) // Eklemeli
+        keyboardCapsMode = CapsMode.OFF
+        wordsByLanguage = null
+        sentenceLocale = null
 
         // reset settings
         latinIME.prefs().edit { clear() }
@@ -1118,6 +1283,9 @@ class InputLogicTest {
 }
 
 private var currentScript = ScriptUtils.SCRIPT_LATIN
+private var keyboardCapsMode = CapsMode.OFF // Eklemeli: what the keyboard's shift key shows
+private var wordsByLanguage: Map<String, Set<String>>? = null // Eklemeli: stands in for the dictionaries
+private var sentenceLocale: Locale? = null // Eklemeli: the language the sentence is in, if not the layout's
 private val messages = mutableListOf<Message>() // for latinIME / ShadowInputMethodService
 private val delayedMessages = mutableListOf<Message>() // for latinIME / ShadowInputMethodService
 
@@ -1152,10 +1320,24 @@ class ShadowKeyboardSwitcher {
     fun setOneHandedModeEnabled(enabled: Boolean, force: Boolean) = Unit
     @Implementation
     fun getCurrentKeyboardScript() = currentScript
+    @Implementation
+    fun getKeyboardCapsMode() = keyboardCapsMode
 }
 
 @Implements(DictionaryFacilitatorImpl::class)
 class ShadowFacilitator2 {
+    @RealObject
+    lateinit var real: DictionaryFacilitatorImpl
+    @Implementation
+    fun isValidWord(word: String, locale: Locale): Boolean {
+        val words = wordsByLanguage ?: return Shadow.directlyOn<Boolean, DictionaryFacilitatorImpl>(
+            real, DictionaryFacilitatorImpl::class.java, "isValidWord",
+            ClassParameter.from(String::class.java, word), ClassParameter.from(Locale::class.java, locale))
+        return words[locale.language]?.contains(word) == true
+    }
+    @Implementation
+    fun getCurrentLocale(): Locale =
+        sentenceLocale ?: Shadow.directlyOn<Locale, DictionaryFacilitatorImpl>(real, DictionaryFacilitatorImpl::class.java, "getCurrentLocale")
     @Implementation
     fun addToUserHistory(suggestion: String, wasAutoCapitalized: Boolean,
                          ngramContext: NgramContext, timeStampInSeconds: Long,

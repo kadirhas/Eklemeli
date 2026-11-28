@@ -460,7 +460,6 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             return
 
         // if suggestion was auto-capitalized, check against both the suggestion and the de-capitalized suggestion
-        val decapitalizedSuggestion = if (wasAutoCapitalized) word.decapitalize(currentLocale) else word
         val validWord = dictionaryGroups.map { isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, it) }
         dictionaryGroups.forEach {
             if (isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, it)) {
@@ -468,7 +467,8 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                 return@forEach
             }
             // also increase confidence if suggestion was auto-capitalized and the lowercase variant it valid
-            if (wasAutoCapitalized && isValidWord(decapitalizedSuggestion, DictionaryFacilitator.ALL_DICTIONARY_TYPES, it)) {
+            // Eklemeli: the capital is undone by each language's own rules ("Is" is "is" in English, "ıs" in Turkish)
+            if (wasAutoCapitalized && isValidWord(word.decapitalize(it.locale), DictionaryFacilitator.ALL_DICTIONARY_TYPES, it)) {
                 it.increaseConfidence()
             } else {
                 it.decreaseConfidence()
@@ -584,6 +584,14 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
     // this is unused, so leave it for now (redirecting to isValidWord seems to defeat the purpose...)
     override fun isValidSuggestionWord(word: String): Boolean {
         return isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, dictionaryGroups[0])
+    }
+
+    // Eklemeli: one language at a time, for deciding a capital letter by the word's language
+    override fun isValidWord(word: String, locale: Locale): Boolean {
+        val group = dictionaryGroups.firstOrNull { it.locale == locale }
+            ?: dictionaryGroups.firstOrNull { it.locale.language == locale.language }
+            ?: return false
+        return isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, group)
     }
 
     // todo: move into dictionaryGroup?

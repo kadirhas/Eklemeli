@@ -12,6 +12,7 @@ import helium314.keyboard.event.CombinerChain;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.common.ComposedData;
+import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.common.CoordinateUtils;
 import helium314.keyboard.latin.common.InputPointers;
 import helium314.keyboard.latin.common.StringUtils;
@@ -20,6 +21,7 @@ import helium314.keyboard.latin.define.DecoderSpecificConstants;
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 
 /**
@@ -316,6 +318,27 @@ public final class WordComposer {
             applyProcessedEvent(processedEvent);
         }
         mIsResumed = true;
+    }
+
+    /**
+     * Eklemeli: writes another first letter into the word being typed. The other letters, where
+     * the keys were touched and how the word was started all stay as they are.
+     * @param codePoint the new first letter
+     */
+    public void setFirstCodePoint(final int codePoint) {
+        final int[] codePoints = StringUtils.toCodePointArray(mTypedWordCache);
+        if (codePoints.length == 0 || mIsBatchMode) return;
+        final int known = Math.min(codePoints.length, mInputPointers.getPointerSize());
+        final int[] xs = Arrays.copyOf(mInputPointers.getXCoordinates(), known);
+        final int[] ys = Arrays.copyOf(mInputPointers.getYCoordinates(), known);
+        final boolean wasResumed = mIsResumed;
+        codePoints[0] = codePoint;
+        reset();
+        for (int i = 0; i < codePoints.length; ++i) {
+            applyProcessedEvent(processEvent(Event.createEventForCodePointFromAlreadyTypedText(codePoints[i],
+                    i < known ? xs[i] : Constants.NOT_A_COORDINATE, i < known ? ys[i] : Constants.NOT_A_COORDINATE)));
+        }
+        mIsResumed = wasResumed;
     }
 
     /**

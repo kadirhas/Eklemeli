@@ -13,7 +13,7 @@ import suffixchain.engine.SuffixEngine
 
 /**
  * A hand-made Turkish pack for tests. End shares, which decide the automatic space:
- * yap 0.40, gel 0.09, geliyor 0.20 stay open; yapacak 0.60, yaptı 0.53, kitap 0.71 and every
+ * yap 0.40, gel 0.09, geliyor 0.20, iste 0.33 stay open; yapacak 0.60, yaptı 0.53, kitap 0.71 and every
  * form with nothing built on it (yapar, yaptım, geliyorum, kitabı ...) get the space.
  */
 object TestPack {
@@ -32,6 +32,11 @@ object TestPack {
         entry("gel", "gel", 50),
         entry("gel|Prog", "geliyor", 100),
         entry("gel|Prog|A1sg", "geliyorum", 400),
+        entry("iyi", "iyi", 300),
+        entry("iyi|A1sg", "iyiyim", 50),
+        entry("in", "in", 200),
+        entry("iste", "iste", 100),
+        entry("iste|Prog", "istiyor", 200),
     )
 
     fun engine(): SuffixEngine = SuffixEngine(LanguagePack.of("tr", entries), EngineOptions(slots = 6))

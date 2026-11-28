@@ -104,6 +104,10 @@ object SuffixChain {
     @JvmStatic
     fun suggest(typed: String): List<Suggestion> = loaded?.engine?.suggest(typed) ?: emptyList()
 
+    /** True if [word] is a complete word of the pack's language, in any capitalisation. */
+    @JvmStatic
+    fun knows(word: String): Boolean = loaded?.engine?.knows(word) ?: false
+
     /** True when the word usually ends at [form], so the keyboard should add the space itself. */
     @JvmStatic
     fun endsWordAfter(form: String): Boolean {

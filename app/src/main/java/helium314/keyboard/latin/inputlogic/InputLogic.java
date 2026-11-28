@@ -75,6 +75,7 @@ import helium314.keyboard.latin.utils.TextAtCursor;
 import helium314.keyboard.latin.utils.TextPlacement;
 import helium314.keyboard.latin.utils.TimestampKt;
 
+import io.github.kadirhas.eklemeli.CapitalLetter;
 import io.github.kadirhas.eklemeli.SuffixBar;
 import io.github.kadirhas.eklemeli.SuffixChain;
 
@@ -146,6 +147,41 @@ public final class InputLogic {
     // was right after that space. While both still hold, the word can be continued by a tap.
     private String mChainFormBeforeSpace = null;
     private int mChainCursorAfterSpace = -1;
+
+    // Eklemeli: the capital the key gave for the first letter of the word being typed, kept while
+    // the keyboard capitalised that letter by itself and the enabled languages would write it
+    // differently (I or İ). NOT_A_CODE otherwise.
+    private int mKeyedAutomaticCapital = Constants.NOT_A_CODE;
+
+    /**
+     * Eklemeli: the word being typed with its automatic capital decided by the word's language.
+     * @param suggestions the suggestions for the word while it is still being typed; null for a
+     *                    finished word
+     * @return the word to write; the typed word itself when nothing changes
+     */
+    private String typedWordWithDecidedCapital(final SettingsValues settingsValues, @Nullable final SuggestedWords suggestions) {
+        final String typedWord = mWordComposer.getTypedWord();
+        if (mKeyedAutomaticCapital == Constants.NOT_A_CODE || !mWordComposer.isComposingWord()
+                || !mWordComposer.wasAutoCapitalized() || !mWordComposer.isOrWillBeOnlyFirstCharCapitalized()
+                || mWordComposer.isBatchMode() || mWordComposer.isCursorFrontOrMiddleOfComposingWord()) {
+            return typedWord;
+        }
+        return CapitalLetter.redecide(typedWord, mKeyedAutomaticCapital, settingsValues, mDictionaryFacilitator, suggestions);
+    }
+
+    /**
+     * Eklemeli: rewrites the first letter of the word being typed if its automatic capital should
+     * be another letter, judging by {@code suggestedWords} and the dictionaries.
+     * @return true if the letter was rewritten
+     */
+    public boolean decideAutomaticCapitalWhileTyping(final SettingsValues settingsValues, final SuggestedWords suggestedWords) {
+        if (!mWordComposer.isComposingWord()) return false;
+        final String decided = typedWordWithDecidedCapital(settingsValues, suggestedWords);
+        if (decided.equals(mWordComposer.getTypedWord())) return false;
+        mWordComposer.setFirstCodePoint(decided.codePointAt(0));
+        setComposingTextInternal(getTextWithUnderline(decided), 1);
+        return true;
+    }
 
     /** Eklemeli: true while the cursor sits right behind a form and its automatic space. */
     private boolean isRightAfterAutomaticChainSpace() {
@@ -360,6 +396,7 @@ public final class InputLogic {
         if (isInlineEmojiSearchAction()) {
             deleteTextReplacedByEmoji();
         }
+        mKeyedAutomaticCapital = Constants.NOT_A_CODE; // Eklemeli: a tapped word keeps its own capital
 
         // Eklemeli: a tapped continuation, or any other tapped word of the pack's language, either
         // keeps the word open or ends it with a space. With the cursor inside a word a tap stays
@@ -1176,6 +1213,12 @@ public final class InputLogic {
             // If it's the first letter, make note of auto-caps state
             if (mWordComposer.isSingleLetter()) {
                 mWordComposer.setCapitalizedModeAtStartComposingTime(inputTransaction.getShiftState());
+                // Eklemeli: remember the key's capital if its letter depends on the word's language
+                final List<Locale> languages = new ArrayList<>(settingsValues.mSecondaryLocales);
+                languages.add(settingsValues.mLocale);
+                mKeyedAutomaticCapital = inputTransaction.getShiftState() == CapsMode.AUTO
+                        && CapitalLetter.dependsOnLanguage(codePoint, settingsValues.mLocale, languages)
+                        ? codePoint : Constants.NOT_A_CODE;
             }
             setComposingTextInternal(getTextWithUnderline(mWordComposer.getTypedWord()), 1);
         } else {
@@ -1799,6 +1842,11 @@ public final class InputLogic {
     }
 
     public void performUpdateSuggestionStripSync(SettingsValues settingsValues, InputStyle inputStyle) {
+        performUpdateSuggestionStripSync(settingsValues, inputStyle, true);
+    }
+
+    // Eklemeli: decideCapital is false for the one extra round after a first letter was rewritten
+    private void performUpdateSuggestionStripSync(SettingsValues settingsValues, InputStyle inputStyle, boolean decideCapital) {
         long startTimeMillis = 0;
         if (DebugFlags.DEBUG_ENABLED) {
             startTimeMillis = SystemClock.elapsedRealtime();
@@ -1856,6 +1904,12 @@ public final class InputLogic {
         final SuggestedWords suggestedWords = holder.get(null,
                 Constants.GET_SUGGESTED_WORDS_TIMEOUT);
         if (suggestedWords != null) {
+            // Eklemeli: an automatic capital follows the language of the word as far as it is known
+            // by now. If the first letter changes, the suggestions are fetched again for the new spelling.
+            if (decideCapital && decideAutomaticCapitalWhileTyping(settingsValues, suggestedWords)) {
+                performUpdateSuggestionStripSync(settingsValues, inputStyle, false);
+                return;
+            }
             // Prefer clipboard suggestions (if available and setting is enabled) over beginning of sentence predictions.
             if (!(suggestedWords.getInputStyle() == InputStyle.BEGINNING_OF_SENTENCE_PREDICTION
                     && mLatinIME.tryShowClipboardSuggestion())) {
@@ -2414,7 +2468,9 @@ public final class InputLogic {
         String typedWord = mWordComposer.getTypedWord();
         if (typedWord.length() > 0) {
             boolean isBatchMode = mWordComposer.isBatchMode();
-            commitChosenWord(settingsValues, typedWord, null, LastComposedWord.COMMIT_TYPE_USER_TYPED_WORD, separatorString);
+            // Eklemeli: the automatic capital follows the finished word's language
+            final String wordToCommit = typedWordWithDecidedCapital(settingsValues, null);
+            commitChosenWord(settingsValues, wordToCommit, null, LastComposedWord.COMMIT_TYPE_USER_TYPED_WORD, separatorString);
             StatsUtils.onWordCommitUserTyped(typedWord, isBatchMode);
         }
     }
@@ -2452,6 +2508,11 @@ public final class InputLogic {
         SuggestedWordInfo autoCorrectionOrNull = mWordComposer.getAutoCorrectionOrNull();
         String typedWord = mWordComposer.getTypedWord();
         String stringToCommit = (autoCorrectionOrNull != null) ? autoCorrectionOrNull.getWord() : typedWord;
+        // Eklemeli: with no other correction pending, the automatic capital follows the finished
+        // word's language. It is committed like an auto-correction, so backspace takes it back.
+        if (stringToCommit.equals(typedWord)) {
+            stringToCommit = typedWordWithDecidedCapital(settingsValues, null);
+        }
         boolean isBatchMode = mWordComposer.isBatchMode();
         commitChosenWord(settingsValues, stringToCommit, autoCorrectionOrNull, LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separator);
         if (!typedWord.equals(stringToCommit)) {
