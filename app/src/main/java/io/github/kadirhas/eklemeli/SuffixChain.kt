@@ -163,6 +163,15 @@ object SuffixChain {
     @JvmStatic
     fun knows(word: String): Boolean = loaded?.personal?.knows(word) ?: false
 
+    /**
+     * True if [word] is in the pack itself. A stem from another language stays a word of that
+     * language whatever suffixes it carries, which matters for its capital letter ("Issue").
+     */
+    fun isWordOfPack(word: String): Boolean = loaded?.engine?.knows(word) ?: false
+
+    /** True if [word] is the beginning of a word in the pack itself. */
+    fun mayBecomeWordOfPack(word: String): Boolean = loaded?.engine?.suggest(word)?.isNotEmpty() ?: false
+
     /** True when the word usually ends at [form], so the keyboard should add the space itself. */
     @JvmStatic
     fun endsWordAfter(form: String): Boolean {

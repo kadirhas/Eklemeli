@@ -1040,6 +1040,14 @@ class InputLogicTest {
         keyboardCapsMode = CapsMode.OFF
     }
 
+    @Test fun `a word of the other language keeps its own capital although it could take Turkish suffixes`() {
+        typeTwoLanguages("tr", "en-US")
+        wordsByLanguage = mapOf("en" to setOf("issue"))
+        assert(SuffixChain.suggest("issue").isNotEmpty()) // offered Turkish suffixes by its spelling
+        typeShifted("İssue")
+        assertEquals("Issue", text)
+    }
+
     @Test fun `automatic capital of a Turkish word keeps its dot`() {
         typeTwoLanguages("tr", "en-US")
         typeShifted("İyi")

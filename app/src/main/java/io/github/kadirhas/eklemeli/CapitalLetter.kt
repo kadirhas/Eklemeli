@@ -85,7 +85,7 @@ object CapitalLetter {
         val capital = decide(keyed, rest, keyboardLocale, locales, facilitator.currentLocale) { locale, word ->
             facilitator.isValidWord(word, locale)
                 || (locale.language == packLanguage
-                    && (SuffixChain.knows(word) || (suggestions != null && SuffixChain.suggest(word).isNotEmpty())))
+                    && (SuffixChain.isWordOfPack(word) || (suggestions != null && SuffixChain.mayBecomeWordOfPack(word))))
                 || offered.any { info ->
                     info.sourceDict.mLocale?.language == locale.language
                         && info.word.lowercase(locale).startsWith(word.lowercase(locale))
