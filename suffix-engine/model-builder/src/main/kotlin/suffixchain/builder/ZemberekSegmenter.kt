@@ -1,5 +1,6 @@
 package suffixchain.builder
 
+import suffixchain.engine.StemRule
 import zemberek.core.turkish.SecondaryPos
 import zemberek.morphology.TurkishMorphology
 import zemberek.morphology.analysis.SingleAnalysis
@@ -8,6 +9,26 @@ import java.util.Locale
 /** Turkish segmentation by Zemberek-NLP. This is the only file that knows about Zemberek. */
 class ZemberekSegmenter : Segmenter {
     override val language = "tr"
+
+    /**
+     * Turkish suffixes follow the stem's last vowel (four groups) and its last sound: a vowel, a
+     * voiceless consonant, or anything else. A word from another language may be pronounced
+     * with the front or back counterpart of its written vowel ("branch" takes "-e"), so that
+     * group is the alternate. A noun becomes a verb with "-la" or "-le"; "I did it" is the
+     * form shown first for such a verb ("pushladım").
+     */
+    override val stemClasses = StemClasses(
+        rule = StemRule(
+            harmony = groups("aıâ" to 0, "eiî" to 1, "ouû" to 2, "öü" to 3),
+            alternate = listOf(1, 0, 3, 2),
+            ending = groups("aıeioöuüâîû" to 0, "pçtkfhsşxq" to 1),
+            otherEnding = 2,
+            verbLink = listOf("la", "le", "la", "le"),
+            verbExample = listOf("ladım", "ledim", "ladım", "ledim"),
+        ),
+        nounPos = setOf("Noun", "Adj"),
+        verbPos = setOf("Verb"),
+    )
 
     private val morphology: TurkishMorphology = TurkishMorphology.createWithDefaults()
     private val turkish = Locale.forLanguageTag("tr")
@@ -35,6 +56,10 @@ class ZemberekSegmenter : Segmenter {
             .map { Piece(it.morpheme.id, it.surface) }
 
     private companion object {
+        fun groups(vararg letters: Pair<String, Int>): Map<Char, Int> =
+            letters.flatMap { (text, group) -> text.map { it to group } }.toMap()
+
+
         val SKIPPED = setOf(SecondaryPos.ProperNoun, SecondaryPos.Abbreviation)
     }
 }

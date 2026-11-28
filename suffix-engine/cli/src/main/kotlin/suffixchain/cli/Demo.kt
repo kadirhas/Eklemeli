@@ -1,5 +1,6 @@
 package suffixchain.cli
 
+import suffixchain.engine.PersonalEngine
 import suffixchain.engine.SuffixEngine
 
 object Demo {
@@ -11,6 +12,22 @@ object Demo {
     fun printBars(engine: SuffixEngine, words: List<String>) {
         val width = words.maxOf { it.length }
         for (word in words) println("${word.padEnd(width)}  →  ${bar(engine, word)}")
+    }
+
+    /** Steps "+word" teach the personal table; every other step prints the bar for that word. */
+    fun printLearning(engine: SuffixEngine, otherWords: Set<String>, steps: List<String>) {
+        val personal = PersonalEngine(engine)
+        val width = steps.maxOf { it.length }
+        for (step in steps) {
+            if (step.startsWith("+")) {
+                personal.learn(step.substring(1), true) { it in otherWords }
+                println("${step.padEnd(width)}      (written by the user)")
+            } else {
+                val answer = personal.suggest(step, true) { it in otherWords }
+                val bar = answer.suggestions.joinToString("  ") { "[ ${it.text} ]" }.ifEmpty { "(no suggestions)" }
+                println("${step.padEnd(width)}  →  $bar   ${answer.source.name.lowercase()}, space after it: ${"%.2f".format(personal.endShare(step))}")
+            }
+        }
     }
 
     fun interactive(engine: SuffixEngine) {

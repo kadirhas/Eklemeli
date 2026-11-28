@@ -8,17 +8,20 @@ import java.util.zip.GZIPOutputStream
 /*
  * Pack file: gzip of UTF-8 text.
  *   line 1:  #suffixchain-pack 1 <language>
+ *   line 2:  #stem-rule <rule>          (optional, see StemRule)
  *   others:  lemma|id1|id2<TAB>surface<TAB>count
  */
 private const val MAGIC = "#suffixchain-pack"
 private const val VERSION = "1"
+private const val RULE_LINE = "#stem-rule "
 private const val KEY_SEPARATOR = '|'
 private const val FIELD_SEPARATOR = '\t'
 
 object PackWriter {
-    fun write(language: String, entries: Sequence<PackEntry>, out: OutputStream) {
+    fun write(language: String, entries: Sequence<PackEntry>, out: OutputStream, stemRule: StemRule? = null) {
         GZIPOutputStream(out).bufferedWriter(Charsets.UTF_8).use { writer ->
             writer.write("$MAGIC $VERSION $language\n")
+            if (stemRule != null) writer.write("$RULE_LINE${stemRule.encode()}\n")
             for (entry in entries) {
                 val keyParts = listOf(entry.lemma) + entry.suffixIds
                 require(keyParts.none { it.isEmpty() || KEY_SEPARATOR in it || FIELD_SEPARATOR in it || '\n' in it }) {
@@ -38,11 +41,15 @@ object PackWriter {
     }
 }
 
+/** A pack as read from its text form. */
+data class PackText(val language: String, val entries: List<PackEntry>, val stemRule: StemRule?)
+
 object PackReader {
-    /** Returns the pack's language and its entries. Fails with the line number on a bad line. */
-    fun read(input: InputStream): Pair<String, List<PackEntry>> {
+    /** Returns the pack's language, entries and stem rule. Fails with the line number on a bad line. */
+    fun read(input: InputStream): PackText {
         val entries = ArrayList<PackEntry>()
         var language: String? = null
+        var stemRule: StemRule? = null
         GZIPInputStream(input).bufferedReader(Charsets.UTF_8).useLines { lines ->
             lines.forEachIndexed { index, line ->
                 val lineNumber = index + 1
@@ -52,12 +59,18 @@ object PackReader {
                         "line 1: expected '$MAGIC $VERSION <language>' but found '$line'"
                     }
                     language = header[2]
+                } else if (line.startsWith(RULE_LINE)) {
+                    stemRule = try {
+                        StemRule.decode(line.substring(RULE_LINE.length))
+                    } catch (e: IllegalArgumentException) {
+                        throw IllegalArgumentException("line $lineNumber: ${e.message}", e)
+                    }
                 } else if (line.isNotEmpty()) {
                     entries.add(parseEntry(line, lineNumber))
                 }
             }
         }
-        return (language ?: throw IllegalArgumentException("line 1: the pack is empty")) to entries
+        return PackText(language ?: throw IllegalArgumentException("line 1: the pack is empty"), entries, stemRule)
     }
 
     private fun parseEntry(line: String, lineNumber: Int): PackEntry {

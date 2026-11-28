@@ -17,6 +17,9 @@ interface Segmenter {
     /** Language tag of the words this segmenter understands, for example "tr". */
     val language: String
 
+    /** How stems outside the pack find their suffixes; null if the pack should not offer that. */
+    val stemClasses: StemClasses? get() = null
+
     /** Returns null when the word is unknown or should not be in the pack. */
     fun segment(word: String): Segmentation?
 }

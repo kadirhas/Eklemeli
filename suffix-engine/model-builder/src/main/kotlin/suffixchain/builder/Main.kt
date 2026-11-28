@@ -16,6 +16,7 @@ private const val USAGE = """usage: build-pack --freq <file> --out <pack.gz> [--
   --out         language pack to write, as readable text
   --compiled-out  the same pack in the compact form the keyboard loads
   --min-count   skip words seen fewer times than this (default 3)
+  --class-min-lemmas  keep a class chain only if this many lemmas showed it (default 3)
   --test-out    hold back a share of every word's occurrences and write them here
 """
 
@@ -60,12 +61,15 @@ fun main(args: Array<String>) {
     }
     testWriter?.close()
 
-    val entries = PackBuilder.build(train.asSequence(), segmenter, minCount = 1)
-    out.outputStream().use { PackWriter.write(segmenter.language, entries.asSequence(), it) }
+    val words = PackBuilder.build(train.asSequence(), segmenter, minCount = 1)
+    val stemClasses = segmenter.stemClasses
+    val classChains = stemClasses?.let { ClassChains.build(words, it, minLemmas = (options["class-min-lemmas"] ?: "3").toInt()) } ?: emptyList()
+    val entries = words + classChains
+    out.outputStream().use { PackWriter.write(segmenter.language, entries.asSequence(), it, stemClasses?.rule) }
     val compiledOut = options["compiled-out"]?.let(::File)
     if (compiledOut != null) {
         compiledOut.outputStream().buffered().use {
-            PackCompiler.compile(LanguagePack.of(segmenter.language, entries), EngineOptions(), it)
+            PackCompiler.compile(LanguagePack.of(segmenter.language, entries, stemClasses?.rule), EngineOptions(), it)
         }
     }
 
@@ -74,8 +78,9 @@ fun main(args: Array<String>) {
     println("  below min-count $minCount:       $rareTokens (${share(rareTokens)})")
     println("  not analysed as Turkish: $unknownTokens (${share(unknownTokens)})")
     println("  held back for testing:   $testTokens (${share(testTokens)})")
-    println("pack entries:              ${entries.size}")
-    println("lemmas:                    ${entries.map { it.lemma }.toSet().size}")
+    println("pack entries:              ${words.size}")
+    println("lemmas:                    ${words.map { it.lemma }.toSet().size}")
+    println("class chains:              ${classChains.size} in ${classChains.map { it.lemma }.toSet().size} classes")
     println("pack size:                 ${out.length() / 1024} KiB")
     if (compiledOut != null) println("compiled pack size:        ${compiledOut.length() / 1024} KiB")
 }
@@ -93,6 +98,7 @@ private fun parseOptions(args: Array<String>): Map<String, String>? {
 /** The word list is segmented once to decide what is Turkish and once to build the pack. */
 private class CachingSegmenter(private val delegate: Segmenter) : Segmenter {
     override val language = delegate.language
+    override val stemClasses get() = delegate.stemClasses
     private val cache = HashMap<String, Segmentation?>()
     override fun segment(word: String): Segmentation? =
         if (word in cache) cache[word] else delegate.segment(word).also { cache[word] = it }

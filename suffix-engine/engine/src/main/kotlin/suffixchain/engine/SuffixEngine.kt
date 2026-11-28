@@ -39,8 +39,9 @@ class SuffixEngine(
         pack.compiledMaxSteps == options.maxSteps && pack.compiledPreferDistinct == options.preferDistinct &&
             if (options.preferDistinct) options.slots == pack.answersPerPrefix else options.slots <= pack.answersPerPrefix
 
-    fun suggest(typed: String): List<Suggestion> {
-        val text = normalize(typed) ?: return emptyList()
+    fun suggest(typed: String): List<Suggestion> = normalize(typed)?.let(::suggestNormalized) ?: emptyList()
+
+    private fun suggestNormalized(text: String): List<Suggestion> {
         if (canUsePrecomputed) {
             val prefix = pack.findPrefix(text)
             if (prefix >= 0) {
@@ -52,6 +53,13 @@ class SuffixEngine(
         return rankNormalized(text)
     }
 
+    /**
+     * [word] as the pack writes its forms: in small letters by the pack's language. Null if it
+     * is empty, too long, or has anything but letters. The questions about stems below take
+     * their words in this form.
+     */
+    fun normalized(word: String): String? = normalize(word)
+
     /** True if [form] is a complete written form in the pack, in any capitalisation. */
     fun knows(form: String): Boolean {
         val text = normalize(form) ?: return false
@@ -61,7 +69,10 @@ class SuffixEngine(
     /** Share of occurrences in which the word ended at exactly this form; 0.0 if unknown. */
     fun endShare(form: String): Double {
         val text = normalize(form) ?: return 0.0
-        val surface = pack.findSurface(text)
+        return endShareOfSurface(pack.findSurface(text))
+    }
+
+    private fun endShareOfSurface(surface: Int): Double {
         if (surface < 0) return 0.0
         var end = 0L
         var pass = 0L
@@ -73,8 +84,111 @@ class SuffixEngine(
         return if (pass == 0L) 0.0 else end.toDouble() / pass
     }
 
-    /** Ranks without looking at precomputed answers. The pack compiler uses this to make them. */
-    internal fun rank(typed: String): List<Suggestion> = normalize(typed)?.let(::rankNormalized) ?: emptyList()
+    // ---- stems that are not in the pack -----------------------------------------------------
+
+    /** How stems outside the pack find their suffixes; null if this pack cannot continue them. */
+    val stemRule: StemRule? get() = pack.stemRule
+
+    /** Longer forms of a stem from outside the pack, as whole words, best first. */
+    class StemSteps(val nouns: List<Suggestion>, val verbs: List<Suggestion>) {
+        fun isEmpty(): Boolean = nouns.isEmpty() && verbs.isEmpty()
+    }
+
+    /**
+     * The next steps for [stem] followed by the letters [rest], if the stem takes its suffixes
+     * like the native stems of harmony group [harmony]: used as it is, the way a noun is, and
+     * made into a verb.
+     */
+    fun stemSteps(stem: String, rest: String, harmony: Int): StemSteps {
+        val rule = stemRule ?: return StemSteps(emptyList(), emptyList())
+        fun inClass(mark: Char) = suggestNormalized(mark + rest).map { it.copy(text = stem + it.text.substring(1)) }
+        return StemSteps(inClass(rule.nounMark(harmony, rule.endingOf(stem))), inClass(rule.verbMark(harmony)))
+    }
+
+    /**
+     * The verb form to show first for [stem] in harmony group [harmony] ("pushladım"), as the
+     * pack's rule names it, or null if the class does not have it.
+     */
+    fun stemVerbExample(stem: String, harmony: Int): Suggestion? {
+        val rule = stemRule ?: return null
+        val example = rule.verbExampleOf(harmony)
+        val surface = if (example.isEmpty()) -1 else pack.findSurface(rule.verbMark(harmony) + example)
+        if (surface < 0) return null
+        var score = 0L
+        var steps = 1
+        for (slot in pack.firstNodeSlot(surface) until pack.firstNodeSlot(surface + 1)) {
+            val node = pack.nodeInSlot(slot)
+            score += pack.passCount(node)
+            steps = maxOf(steps, pack.depth(node) + 1)
+        }
+        return Suggestion(stem + example, score, steps)
+    }
+
+    /** The harmony groups in which [rest] is a complete suffix chain after [stem]. */
+    fun harmoniesOfChain(stem: String, rest: String): List<Int> {
+        val rule = stemRule ?: return emptyList()
+        return (0 until rule.harmonyCount).filter { chainSurface(rule, stem, rest, it) >= 0 }
+    }
+
+    /** As [endShare], for [stem] with the suffix chain [rest] in harmony group [harmony]. */
+    fun stemEndShare(stem: String, rest: String, harmony: Int): Double {
+        val rule = stemRule ?: return 0.0
+        return endShareOfSurface(chainSurface(rule, stem, rest, harmony))
+    }
+
+    /** [word] and every shorter form it is built on, as the pack writes them; empty if unknown. */
+    fun formsThrough(word: String): List<String> = formsThroughSurface(pack.findSurface(word)) { it }
+
+    /** As [formsThrough], for [stem] with the suffix chain [rest] in harmony group [harmony]. */
+    fun stemFormsThrough(stem: String, rest: String, harmony: Int): List<String> {
+        val rule = stemRule ?: return emptyList()
+        return formsThroughSurface(chainSurface(rule, stem, rest, harmony)) { stem + it.substring(1) }
+    }
+
+    /** The pack's most frequent complete words, most frequent first. */
+    fun commonWords(count: Int): List<String> = mostCommon.take(count)
+
+    private val mostCommon: List<String> by lazy {
+        // One pass over all forms, keeping the best few in a small sorted list.
+        val best = ArrayList<Pair<Long, Int>>(COMMON_WORDS + 1)
+        for (surface in 0 until pack.surfaceCount) {
+            if (StemRule.isMark(pack.surfaceFirstChar(surface))) continue
+            var ends = 0L
+            for (slot in pack.firstNodeSlot(surface) until pack.firstNodeSlot(surface + 1)) ends += pack.endCount(pack.nodeInSlot(slot))
+            if (best.size == COMMON_WORDS && ends <= best[best.size - 1].first) continue
+            var at = best.size
+            while (at > 0 && best[at - 1].first < ends) at--
+            best.add(at, ends to surface)
+            if (best.size > COMMON_WORDS) best.removeAt(best.size - 1)
+        }
+        best.map { pack.surface(it.second) }
+    }
+
+    /** The surface of [rest] in the stem's noun class, else in its verb class, else -1. */
+    private fun chainSurface(rule: StemRule, stem: String, rest: String, harmony: Int): Int {
+        val asNoun = pack.findSurface(rule.nounMark(harmony, rule.endingOf(stem)) + rest)
+        return if (asNoun >= 0 || rest.isEmpty()) asNoun else pack.findSurface(rule.verbMark(harmony) + rest)
+    }
+
+    private inline fun formsThroughSurface(surface: Int, written: (String) -> String): List<String> {
+        if (surface < 0) return emptyList()
+        val forms = LinkedHashSet<String>()
+        for (slot in pack.firstNodeSlot(surface) until pack.firstNodeSlot(surface + 1)) {
+            var node = pack.nodeInSlot(slot)
+            while (node >= 0) {
+                val at = pack.surfaceOf(node)
+                if (at >= 0) forms.add(written(pack.surface(at)))
+                node = pack.parent(node)
+            }
+        }
+        return forms.toList()
+    }
+
+    /**
+     * Ranks [text] as it is written in the pack, without looking at precomputed answers. The
+     * pack compiler uses this to make them.
+     */
+    internal fun rankExact(text: String): List<Suggestion> = rankNormalized(text)
 
     private fun normalize(typed: String): String? {
         if (typed.isEmpty() || typed.length > MAX_TYPED_LENGTH) return null
@@ -172,5 +286,8 @@ class SuffixEngine(
     private companion object {
         /** No real word is longer; this keeps pathological input cheap. */
         const val MAX_TYPED_LENGTH = 64
+
+        /** How many of the most frequent words are kept ready. */
+        const val COMMON_WORDS = 32
     }
 }

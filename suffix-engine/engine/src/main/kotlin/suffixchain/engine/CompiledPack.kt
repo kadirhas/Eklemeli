@@ -12,7 +12,8 @@ import java.nio.ByteOrder
  * order, so forms sharing a prefix are neighbours.
  *
  * Layout (integers big-endian, sections padded to 4 bytes):
- *   header   magic, version, total size, the counts below, compiled-for options, language
+ *   header   magic, version, total size, the counts below, compiled-for options, language,
+ *            stem rule as text (see StemRule; empty if the pack has none)
  *   nodes    parent, subtreeEnd, endCount, passCount, surface id (-1: none): int[N] each;
  *            depth: byte[N]
  *   surfaces offsets into the character block: int[S+1]; characters: char[C];
@@ -23,6 +24,9 @@ import java.nio.ByteOrder
  */
 class CompiledPack private constructor(private val buffer: ByteBuffer) {
     val language: String
+
+    /** How stems that are not in the pack find their class chains; null if the pack has none. */
+    val stemRule: StemRule?
     internal val nodeCount: Int = buffer.getInt(12)
     internal val surfaceCount: Int = buffer.getInt(16)
     private val charCount: Int = buffer.getInt(20)
@@ -50,7 +54,8 @@ class CompiledPack private constructor(private val buffer: ByteBuffer) {
 
     init {
         val languageLength = buffer.getInt(48)
-        require(minOf(nodeCount, surfaceCount, charCount, surfaceNodeCount, prefixCount, prefixCharCount, answersPerPrefix, languageLength) >= 0) {
+        val ruleLength = buffer.getInt(52)
+        require(minOf(nodeCount, surfaceCount, charCount, surfaceNodeCount, prefixCount, prefixCharCount, answersPerPrefix, minOf(languageLength, ruleLength)) >= 0) {
             "the pack header holds a negative count"
         }
         var at = HEADER_SIZE.toLong()
@@ -61,6 +66,7 @@ class CompiledPack private constructor(private val buffer: ByteBuffer) {
             return start.toInt()
         }
         val languageAt = section(2L * languageLength)
+        val ruleAt = section(2L * ruleLength)
         parentAt = section(4L * nodeCount)
         subtreeEndAt = section(4L * nodeCount)
         endCountAt = section(4L * nodeCount)
@@ -77,6 +83,7 @@ class CompiledPack private constructor(private val buffer: ByteBuffer) {
         prefixAnswersAt = section(ANSWER_SIZE.toLong() * prefixCount * answersPerPrefix)
         require(at == buffer.capacity().toLong()) { "the pack is ${buffer.capacity()} bytes but its sections need $at" }
         language = String(CharArray(languageLength) { buffer.getChar(languageAt + 2 * it) })
+        stemRule = if (ruleLength == 0) null else StemRule.decode(String(CharArray(ruleLength) { buffer.getChar(ruleAt + 2 * it) }))
     }
 
     /** Number of distinct written forms. */
@@ -110,6 +117,8 @@ class CompiledPack private constructor(private val buffer: ByteBuffer) {
     internal fun surfaceLength(surface: Int): Int = surfaceStart(surface + 1) - surfaceStart(surface)
     internal fun firstNodeSlot(surface: Int): Int = buffer.getInt(surfaceNodeOffsetAt + 4 * surface)
     internal fun nodeInSlot(slot: Int): Int = buffer.getInt(surfaceNodesAt + 4 * slot)
+
+    internal fun surfaceFirstChar(surface: Int): Char = buffer.getChar(charsAt + 2 * surfaceStart(surface))
 
     internal fun surface(surface: Int): String {
         val start = surfaceStart(surface)
@@ -174,9 +183,9 @@ class CompiledPack private constructor(private val buffer: ByteBuffer) {
     }
 
     companion object {
-        const val FORMAT_VERSION = 2
+        const val FORMAT_VERSION = 3
         internal const val MAGIC = 0x5343504B // "SCPK"
-        internal const val HEADER_SIZE = 52
+        internal const val HEADER_SIZE = 56
         internal const val ANSWER_SIZE = 16
 
         internal fun padded(size: Long): Long = (size + 3) and 3L.inv()

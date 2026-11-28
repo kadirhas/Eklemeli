@@ -24,7 +24,7 @@ object PackCompiler {
         write(flat, options, answersPerPrefix, emptyList(), plain)
         val engine = SuffixEngine(CompiledPack.open(ByteBuffer.wrap(plain.toByteArray())), options.copy(slots = answersPerPrefix))
         val answers = busyPrefixes(flat.surfaces, busyPrefixThreshold).map { prefix ->
-            Answered(prefix, engine.rank(prefix).map { Triple(flat.surfaceIds.getValue(it.text), it.score, it.steps) })
+            Answered(prefix, engine.rankExact(prefix).map { Triple(flat.surfaceIds.getValue(it.text), it.score, it.steps) })
         }
         write(flat, options, answersPerPrefix, answers, out)
     }
@@ -40,6 +40,7 @@ object PackCompiler {
     /** The tree as parallel arrays in depth-first order. */
     private class Flat(pack: LanguagePack) {
         val language = pack.language
+        val rule = pack.stemRule?.encode() ?: ""
         val nodes = ArrayList<Node>()
         val parent = ArrayList<Int>()
         val subtreeEnd: IntArray
@@ -96,6 +97,7 @@ object PackCompiler {
         fun chars(text: String) { for (c in text) data.writeChar(c.code) }
 
         chars(flat.language); pad()
+        chars(flat.rule); pad()
         ints(flat.parent)
         ints(flat.subtreeEnd.asIterable())
         ints(flat.nodes.map { count(it.endCount) })
@@ -140,6 +142,7 @@ object PackCompiler {
         header.writeInt(options.maxSteps)
         header.writeInt(if (options.preferDistinct) 1 else 0)
         header.writeInt(flat.language.length)
+        header.writeInt(flat.rule.length)
         header.flush()
         body.writeTo(out)
         out.flush()
