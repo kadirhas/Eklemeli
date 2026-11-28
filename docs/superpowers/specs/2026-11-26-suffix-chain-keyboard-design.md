@@ -183,6 +183,15 @@ Findings from reading HeliBoard's source at version 4.3-beta2:
 - The automatic space is inserted at once and visibly. One backspace removes it and reopens the word. A space typed right after it is not doubled, and punctuation typed right after it attaches to the word.
 - While a word is being typed, a suggestion from another language counts as "the word is also valid there" only if it starts with the typed letters; a spelling correction does not.
 
+**Settled in work package 4** (see `docs/wp4-notes.md`):
+
+- Only a capital the keyboard made by itself is re-decided. A capital typed with shift is the user's choice, and it is the way to overrule the keyboard.
+- The keyboard remembers which capital the key gave and asks every enabled language how it would capitalise that key's letter. Only if they differ is there anything to decide. With Turkish, English and Swedish that is the `i` key alone; the `ı` key gives `I` everywhere.
+- A language counts for a finished word if its dictionary, or the suffix pack for the pack's language, has the word. While the word is still being typed a language also counts if the word may still become one of its words. If all languages that count want the same capital, it is written. If they disagree, or none counts, the sentence's language decides.
+- The decision at the space is committed like an auto-correction: backspace right after it puts the key's own letter back.
+- A tapped suggestion keeps its own capital. Suggestions were already capitalised by their dictionary's language in the HeliBoard version this fork is based on, so `Suggest.capitalize` needed no change.
+- HeliBoard's own count of which language is being typed now undoes an automatic capital with each language's rules. Before, `Is` typed on a Turkish layout was looked up in the English dictionary as `ıs` and counted against English.
+
 Changes to HeliBoard's own files are kept as small as possible and marked, so that pulling in upstream updates stays manageable. New code lives in its own modules and packages.
 
 ## 9. Repository layout
