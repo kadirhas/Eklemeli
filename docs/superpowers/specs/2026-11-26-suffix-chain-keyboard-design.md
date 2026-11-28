@@ -166,6 +166,20 @@ Sections 7.5 and 7.7 were planned as two work packages. They are built as one, a
 - **Needed either way:** suffix chains per sound class in the language pack (7.2 item 2), and splitting a typed word into stem and suffix.
 - **Not measurable like the Turkish bar.** There is no large collection of mixed Turkish-English text; the owner's phone is the judge.
 
+### 7.9 A bar that is never empty (owner's decision, 2026-11-28)
+
+After a day of use the owner asked that the bar always shows likely words, also in an empty field and after a space. HeliBoard has next-word guesses only from what it has learned from the user, so at first the bar is blank there. Built in package 5, on the personal table. The slots fill in this order:
+
+1. Words the user typed after the previous word (HeliBoard's own history).
+2. The user's most used words.
+3. The most common words of the language pack.
+
+Fields where the app asks keyboards for no suggestions keep an empty bar.
+
+### 7.10 Forgiving a wrong letter (owner's decision, 2026-11-28)
+
+A mistyped Turkish word gets suffix suggestions only if HeliBoard's spell-checker happens to know the corrected form; otherwise the user deletes and retypes. Wanted as a package of its own after package 5: the engine also looks up words that are one neighbouring key away from the typed letters, and offers the corrected word and its continuations. Learning a user's own frequent mistaps can follow later.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -216,7 +230,8 @@ Each is a stopping point. The detailed plan is written separately.
 | 2 | Android tooling on this PC; build unmodified HeliBoard under the new name; install on the phone | The renamed keyboard typing on the phone, no new features yet |
 | 3 | Suffix-chain suggestions in the bar; a tap keeps the word open | The headline feature on the phone |
 | 4 | Per-word capital i | `İyi günler` and `I think` both come out right |
-| 5 | The personal stem table (7.8): learning from the owner's typing and picks, and foreign stems with Turkish suffixes, built as one package | `branche` typed once makes `branchi`, `branchten` available; `pushladım`; picks and deleted spaces are remembered |
+| 5 | The personal stem table (7.8): learning from the owner's typing and picks, and foreign stems with Turkish suffixes, built as one package. Also the bar that is never empty (7.9) | `branche` typed once makes `branchi`, `branchten` available; `pushladım`; picks and deleted spaces are remembered; likely words in an empty field and after a space |
+| 6 | Forgiving a wrong letter (7.10) | A mistyped word still gets its suffix suggestions |
 
 **Order: engine first (builder's call).** The engine is the only part that might not work well, it needs no Android tooling, and the owner can judge the suggestions in a terminal before any effort goes into the phone side.
 

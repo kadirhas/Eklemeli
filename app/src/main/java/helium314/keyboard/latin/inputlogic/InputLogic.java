@@ -535,6 +535,13 @@ public final class InputLogic {
                 || !mWordComposer.isComposingWord(); // safe to reset
         final boolean hasOrHadSelection = (oldSelStart != oldSelEnd || newSelStart != newSelEnd);
         final int moveAmount = newSelStart - oldSelStart;
+        // Eklemeli: with an unchanged cursor we only get here when the app reports a shorter
+        // composing region than the word being typed: it took the mark off the word (search
+        // fields that rewrite their own text do this). The word is no longer open in the app, so
+        // it must not stay open here either. Otherwise the next key, which a held backspace sends
+        // before the delayed resume below, writes the whole word a second time behind itself.
+        final boolean appDroppedComposingRegion = mWordComposer.isComposingWord()
+                && oldSelStart == newSelStart && oldSelEnd == newSelEnd;
         // As an added small gift from the framework, it happens upon rotation when there
         // is a selection that we get a wrong cursor position delivered to startInput() that
         // does not get reflected in the oldSel{Start,End} parameters to the next call to
@@ -543,7 +550,7 @@ public final class InputLogic {
         // should be true, but that is if the framework had taken that wrong cursor position
         // into account, which means we have to reset the entire composing state whenever there
         // is or was a selection regardless of whether it changed or not.
-        if (hasOrHadSelection || !settingsValues.needsToLookupSuggestions()
+        if (hasOrHadSelection || !settingsValues.needsToLookupSuggestions() || appDroppedComposingRegion
                 || (selectionChangedOrSafeToReset
                         && !mWordComposer.moveCursorByAndReturnIfInsideComposingWord(moveAmount))) {
             // If we are composing a word and moving the cursor, we would want to set a

@@ -1069,6 +1069,45 @@ class InputLogicTest {
         assertEquals("ok. I", text)
     }
 
+    // ------- Eklemeli: apps that take the mark off the word being typed ---------
+
+    // Some text fields (search bars that rewrite their own text) remove the composing region and
+    // report it with an unchanged cursor. The keyboard marks the word again 100 ms later; a held
+    // backspace repeats every 50 ms, so the next key comes first. Here the report is delivered
+    // and the delayed message is left waiting until after the next key.
+    private fun appDropsComposingRegion() {
+        composingStart = -1
+        composingEnd = -1
+        latinIME.onUpdateSelection(selectionStart, selectionEnd, selectionStart, selectionEnd, -1, -1)
+    }
+
+    @Test fun `a letter right after the app dropped the composing region does not write the word twice`() {
+        chainInput("mur")
+        appDropsComposingRegion()
+        press('a')
+        press('t')
+        assertEquals("murat", text)
+    }
+
+    @Test fun `held backspace after the app dropped the composing region does not write the word twice`() {
+        setText("yapıyorum ")
+        functionalKeyPress(KeyCode.DELETE) // removes the space and opens the word again
+        assertEquals("yapıyorum", composingText)
+        appDropsComposingRegion()
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("yapıyoru", text)
+        functionalKeyPress(KeyCode.DELETE)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("yapıyo", text)
+    }
+
+    @Test fun `backspace while typing after the app dropped the composing region does not write the word twice`() {
+        chainInput("murat")
+        appDropsComposingRegion()
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("mura", text)
+    }
+
     // ------- helper functions ---------
 
     // should be called before every test, so the same state is guaranteed

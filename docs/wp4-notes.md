@@ -68,3 +68,13 @@ Settings changed by earlier updates are not repaired. Worth a look after install
 - **Only the first letter.** A word typed in all capitals keeps the layout's letters (`İNTERNET`).
 - **After the letter changed to `I`, Turkish continuations in the bar are those of `ı`** (`Işık`), until the word turns out to be Turkish and the letter changes back.
 - **Swipe typing** is not covered.
+
+## Changed in 0.3.1
+
+Reported by the owner from the phone, in Firefox's address bar and in Google Photos' search: holding backspace wrote the word a second time behind itself (`yapıyorumyapıyo`, `murmurat`).
+
+- **Cause.** Some text fields take the keyboard's mark off the word being typed and report that with an unchanged cursor. HeliBoard then refreshed its copy of the text and marked the word again 100 ms later, but until then it still treated the word as open. A held backspace repeats every 50 ms, so the next key wrote the whole word as new text.
+- **Fix.** On such a report the keyboard closes the word on its side at once (`InputLogic.onUpdateSelection`). The word is marked again 100 ms later, as before.
+- **Verified.** Three new tests in `InputLogicTest` with a text field that drops the mark; before the fix they produced `murmurat` and `yapıyorumyapıyoru`. 96 of 97 tests in the class pass; the one failure is HeliBoard's `insertLetterIntoWordHangulFails`.
+- **Not verified.** That these two apps drop the mark is concluded from the doubled text, not observed. It was never reproduced on the emulator; the owner's phone is the check.
+
