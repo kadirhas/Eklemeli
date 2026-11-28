@@ -660,6 +660,49 @@ class SuggestTest {
         assertEquals(listOf("gel", "geliyor", "geliyorum", "gelatin"), words(getSuggestedWords(false, "gel", CapsMode.OFF)))
     }
 
+    // ------- Eklemeli: the personal table and the bar that is never empty ---------
+
+    @Test fun `likely words fill the bar before a word is typed`() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        currentTypingLocale = turkish
+        assertEquals(listOf("yap", "kitap", "geliyorum"), words(getSuggestedWords(false, "", CapsMode.OFF)))
+        nextWordSuggestions = suggestionResults(listOf(suggestion("ben", 1000, turkish)))
+        val results = getSuggestedWords(false, "", CapsMode.OFF)
+        assertEquals(listOf("ben", "yap", "kitap"), words(results)) // HeliBoard's own guess first
+        assert(!results.willAutoCorrect)
+        assert(results.suggestedWordInfoList[1].sourceDict === SuffixChain.SOURCE)
+    }
+
+    @Test fun `nothing is filled in when the setting is off or Turkish is not being typed`() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        nextWordSuggestions = suggestionResults(listOf(suggestion("the", 1000, Locale.ENGLISH)))
+        assertEquals(listOf("the"), words(getSuggestedWords(false, "", CapsMode.OFF)))
+        currentTypingLocale = turkish
+        latinIME.prefs().edit { putBoolean(Settings.PREF_SUFFIX_SUGGESTIONS, false) }
+        assertEquals(listOf("the"), words(getSuggestedWords(false, "", CapsMode.OFF)))
+    }
+
+    @Test fun `a word the user wrote twice is not auto-corrected`() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        currentTypingLocale = turkish
+        enableAutocorrect(confidenceVeryAggressive)
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("firma", 650000, turkish)))
+        assert(getSuggestedWords(false, "figma", CapsMode.OFF).willAutoCorrect)
+        SuffixChain.learn("figma", false)
+        assert(getSuggestedWords(false, "figma", CapsMode.OFF).willAutoCorrect) // once could be a typo
+        SuffixChain.learn("figma", false)
+        val results = getSuggestedWords(false, "figma", CapsMode.OFF)
+        assert(!results.willAutoCorrect)
+        assert("firma" in words(results)) // still offered, just not applied
+    }
+
+    @Test fun `the user's own form leads the continuations`() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        currentTypingLocale = turkish
+        SuffixChain.learn("yapar", false)
+        assertEquals(listOf("yap", "yapar", "yaptı", "yapacak"), words(getSuggestedWords(false, "yap", CapsMode.OFF)).take(4))
+    }
+
     private fun getSuggestedWords(gesture: Boolean, typedWord: String, capsMode: CapsMode): SuggestedWords {
         val wc = WordComposer()
         if (gesture) wc.setBatchInputPointers(InputPointers(1))

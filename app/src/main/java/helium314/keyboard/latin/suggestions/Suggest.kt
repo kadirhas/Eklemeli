@@ -33,6 +33,7 @@ import helium314.keyboard.latin.utils.WordData
 import helium314.keyboard.latin.utils.useBackgroundGathering
 import io.github.kadirhas.eklemeli.SuffixBar
 import io.github.kadirhas.eklemeli.SuffixChain
+import suffixchain.engine.PersonalEngine
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -117,7 +118,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val firstOccurrenceOfTypedWordInSuggestions = SuggestedWordInfo.removeDupsAndTypedWord(capitalizedTypedWord, suggestionsContainer)
         makeFirstTwoSuggestionsNonEmoji(suggestionsContainer)
 
-        val (allowsToBeAutoCorrected, hasAutoCorrection) = shouldBeAutoCorrected(
+        val (allowsToBeAutoCorrected, stockHasAutoCorrection) = shouldBeAutoCorrected(
             trailingSingleQuotesCount,
             capitalizedTypedWord,
             suggestionsContainer.firstOrNull(),
@@ -137,16 +138,26 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         // Eklemeli: mix suffix-chain continuations into the suggestions for the word being typed.
         // Only with the cursor at the end of the word; an auto-correction keeps the centre slot.
         val settingsValues = Settings.getValues()
-        if (!resultsArePredictions && !wordComposer.isCursorFrontOrMiddleOfComposingWord
-            && SuffixChain.isActiveFor(settingsValues.mSecondaryLocales + mDictionaryFacilitator.mainLocale, settingsValues.mSuffixSuggestionsEnabled)
-        ) {
-            val merged = SuffixBar.merge(typedWordString, suggestionsContainer, SuffixBar.continuations(typedWordString, capsMode),
-                hasAutoCorrection, mDictionaryFacilitator.currentLocale.language == SuffixChain.locale?.language)
+        val chainActive = SuffixChain.isActiveFor(settingsValues.mSecondaryLocales + mDictionaryFacilitator.mainLocale, settingsValues.mSuffixSuggestionsEnabled)
+        // Eklemeli: a word the user wrote before, or a word of another language with suffixes of
+        // the pack's language ("branchten"), is not corrected into something else.
+        val hasAutoCorrection = stockHasAutoCorrection && !(chainActive && SuffixChain.keepsAsTyped(typedWordString))
+        if (chainActive && !resultsArePredictions && !wordComposer.isCursorFrontOrMiddleOfComposingWord) {
+            val (continuations, source) = SuffixBar.answer(typedWordString, capsMode)
+            // A stem taken by its spelling, with letters after it, may as well be an unfinished
+            // word of the other language: then that language keeps two of the three slots.
+            val packLanguagePreferred = mDictionaryFacilitator.currentLocale.language == SuffixChain.locale?.language
+                && source != PersonalEngine.Source.GUESSED_PART
+            val merged = SuffixBar.merge(typedWordString, suggestionsContainer, continuations, hasAutoCorrection, packLanguagePreferred)
             if (merged !== suggestionsContainer) {
                 val copy = ArrayList(merged)
                 suggestionsContainer.clear()
                 suggestionsContainer.addAll(copy)
             }
+        } else if (chainActive && typedWordString.isEmpty()) {
+            // Eklemeli: before a word is typed the bar is never empty: likely words fill the slots
+            // that the next-word guesses leave free.
+            suggestionsContainer.addAll(SuffixBar.fill(suggestionsContainer, capsMode, ngramContext.getNthPrevWord(1)?.toString()))
         }
         val typedWordInfo = SuggestedWordInfo(typedWordString, "", SuggestedWordInfo.MAX_SCORE,
             SuggestedWordInfo.KIND_TYPED, typedWordFirstOccurrenceWordInfo?.sourceDict ?: Dictionary.DICTIONARY_USER_TYPED,

@@ -911,6 +911,108 @@ class InputLogicTest {
         assertEquals("yapacak b", text)
     }
 
+    // ------- Eklemeli: the personal table learns from typing ---------
+
+    // like pickContinuation, but keeps what the engine has learned so far
+    private fun tapContinuation(form: String) {
+        latinIME.pickSuggestionManually(SuggestedWordInfo(form, "", 0, SuggestedWordInfo.KIND_COMPLETION, SuffixChain.SOURCE, 0, 0))
+        handleMessages()
+        checkConnectionConsistency()
+    }
+
+    private fun chainSuggestions(typed: String) = SuffixChain.suggest(typed).map { it.text }
+
+    @Test fun `a word typed in full is offered first from then on`() {
+        typeTurkish()
+        assertEquals("yaptı", chainSuggestions("yap")[0])
+        chainInput("yapar ")
+        assertEquals("yapar ", text)
+        assertEquals("yapar", chainSuggestions("yap")[0])
+    }
+
+    @Test fun `backspacing into the word takes back what was learned from it`() {
+        typeTurkish()
+        chainInput("yapar ")
+        functionalKeyPress(KeyCode.DELETE)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("yapa", text)
+        assertEquals("yaptı", chainSuggestions("yap")[0])
+    }
+
+    @Test fun `nothing is learned in incognito mode or with personalised suggestions off`() {
+        typeTurkish()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }
+        chainInput("yapar ")
+        assertEquals("yaptı", chainSuggestions("yap")[0])
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, false); putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, false) }
+        chainInput("yapar ")
+        assertEquals("yaptı", chainSuggestions("yap")[0])
+    }
+
+    @Test fun `a tapped form is learned and a tapped continuation after its space replaces it`() {
+        typeTurkish()
+        chainInput("yap")
+        tapContinuation("yapacak")
+        assertEquals("yapacak ", text)
+        tapContinuation("yapacaklar")
+        assertEquals("yapacaklar ", text)
+        // "yapacak" was not the word after all: only the longer form counts as written, so it
+        // leads; had both been learned, the shorter one would come first
+        assertEquals(listOf("yapacaklar", "yapacak"), chainSuggestions("yapac").take(2))
+    }
+
+    @Test fun `a deleted automatic space is remembered for the form`() {
+        typeTurkish()
+        assert(SuffixChain.endsWordAfter("yapacak"))
+        chainInput("yap")
+        tapContinuation("yapacak")
+        assertEquals("yapacak ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        chainInput("lar ")
+        assertEquals("yapacaklar ", text)
+        assert(!SuffixChain.endsWordAfter("yapacak"))
+        // from now on the tap keeps the word open
+        chainInput("yap")
+        tapContinuation("yapacak")
+        assertEquals("yapacaklar yapacak", text)
+        assertEquals("yapacak", composingText)
+    }
+
+    @Test fun `an automatic space deleted to delete the word says nothing about the space`() {
+        typeTurkish()
+        chainInput("yap")
+        tapContinuation("yapacak")
+        functionalKeyPress(KeyCode.DELETE)
+        functionalKeyPress(KeyCode.DELETE)
+        chainInput("k ")
+        assertEquals("yapacak ", text)
+        assert(SuffixChain.endsWordAfter("yapacak"))
+    }
+
+    @Test fun `a word of another language typed with a Turkish suffix teaches its stem`() {
+        typeTwoLanguages("tr", "en")
+        wordsByLanguage = mapOf("en" to setOf("branch"))
+        assertEquals(listOf("brancha", "branchladım"), chainSuggestions("branch").take(2)) // by its spelling
+        chainInput("branche ")
+        assertEquals("branche ", text)
+        assertEquals(listOf("branchte", "branchten"), chainSuggestions("brancht"))
+        assertEquals("branche", chainSuggestions("branch")[0])
+        // and a tapped form of it follows the chain rule
+        chainInput("branch")
+        tapContinuation("branchten")
+        assertEquals("branche branchten ", text)
+    }
+
+    @Test fun `in a sentence of the other language its words get no Turkish suffixes`() {
+        typeTwoLanguages("tr", "en")
+        wordsByLanguage = mapOf("en" to setOf("branch"))
+        sentenceLocale = english
+        assert(chainSuggestions("branch").isEmpty())
+        chainInput("branche ")
+        sentenceLocale = null
+        assertEquals(listOf("brancha", "branchladım"), chainSuggestions("branch").take(2)) // nothing was learned
+    }
+
     // ------- Eklemeli: an automatic capital I or İ follows the word's language ---------
 
     private val english = Locale.forLanguageTag("en-US")

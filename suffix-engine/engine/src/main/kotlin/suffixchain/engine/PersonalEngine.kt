@@ -213,6 +213,7 @@ class PersonalEngine(
 
     fun clear() {
         synchronized(lock) {
+            if (table.isEmpty) return
             table.clear()
             recent.clear()
             rebuildIndex()
@@ -380,7 +381,7 @@ class PersonalEngine(
 
     private companion object {
         /** The pack's end share counts like this many observations of the user. */
-        const val PRIOR_WEIGHT = 4
+        const val PRIOR_WEIGHT = 6
 
         /** A word that cannot be taken apart is trusted after this many uses. */
         const val USES_TO_TRUST = 2

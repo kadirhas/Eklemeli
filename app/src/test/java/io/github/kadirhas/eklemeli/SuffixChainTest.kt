@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.kadirhas.eklemeli
 
+import helium314.keyboard.latin.DictionaryFacilitator
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import org.junit.runner.RunWith
+import org.mockito.Mockito
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import suffixchain.engine.PersonalEngine
+import java.io.File
 import java.util.Locale
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -18,8 +23,14 @@ import kotlin.test.assertTrue
 class SuffixChainTest {
     private val turkish = Locale.forLanguageTag("tr")
 
+    @BeforeTest
+    fun setUp() = SuffixChain.setDictionaries(null)
+
     @AfterTest
-    fun tearDown() = SuffixChain.setEngineForTest(null)
+    fun tearDown() {
+        SuffixChain.setEngineForTest(null)
+        SuffixChain.setDictionaries(null)
+    }
 
     @Test
     fun answersFromTheEngineOnceThereIsOne() {
@@ -86,5 +97,120 @@ class SuffixChainTest {
         assertFalse(handles(info("yapacak", fromTurkish), main = Locale.ENGLISH)) // Turkish is not being typed
         assertFalse(handles(info("yapacak", fromTurkish), enabled = false))
         assertFalse(handles(info("yapacak", fromTurkish, SuggestedWordInfo.KIND_APP_DEFINED)))
+    }
+
+    // ---- the personal table ------------------------------------------------------------------
+
+    private fun texts(typed: String) = SuffixChain.suggest(typed).map { it.text }
+
+    /** Dictionaries that know [englishWords], on a layout of [main], in a sentence of [sentence]. */
+    private fun dictionaries(main: Locale, sentence: Locale, vararg englishWords: String): DictionaryFacilitator {
+        val mock = Mockito.mock(DictionaryFacilitator::class.java)
+        Mockito.`when`(mock.mainLocale).thenReturn(main)
+        Mockito.`when`(mock.currentLocale).thenReturn(sentence)
+        Mockito.`when`(mock.isValidWord(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            it.arguments[0] in englishWords && (it.arguments[1] as Locale).language == "en"
+        }
+        return mock
+    }
+
+    @Test
+    fun aFormTheUserWroteComesFirstAndTheAutomaticSpaceFollowsTheUser() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        assertEquals("yaptı", texts("yap")[0])
+        SuffixChain.learn("yapar", false)
+        assertEquals("yapar", texts("yap")[0])
+        SuffixChain.unlearn("yapar")
+        assertEquals("yaptı", texts("yap")[0])
+
+        assertTrue(SuffixChain.endsWordAfter("yapacak"))
+        SuffixChain.spaceWasWrong("yapacak")
+        SuffixChain.learn("yapacaklar", false)
+        assertFalse(SuffixChain.endsWordAfter("yapacak"))
+        SuffixChain.clearPersonal()
+        assertTrue(SuffixChain.endsWordAfter("yapacak"))
+        assertEquals("yaptı", texts("yap")[0])
+    }
+
+    @Test
+    fun aCapitalThatOnlyStartsTheSentenceIsTakenOff() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        repeat(2) { SuffixChain.learn("Yapar", true) }
+        repeat(2) { SuffixChain.learn("Ankara", true) }
+        repeat(3) { SuffixChain.learn("Kitap", false) } // typed with a capital inside a sentence: kept
+        assertEquals(listOf("Kitap", "Ankara", "yapar"), SuffixChain.fillWords(3))
+    }
+
+    @Test
+    fun fillWordsAreTheUsersMostUsedThenThePacksMostFrequent() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        assertEquals(listOf("yap", "kitap", "geliyorum"), SuffixChain.fillWords(3))
+        repeat(2) { SuffixChain.learn("merhaba", false) }
+        SuffixChain.learn("selam", false) // once is not "most used"
+        assertEquals(listOf("merhaba", "yap", "kitap"), SuffixChain.fillWords(3))
+        // in a sentence of another language the pack's words are left out
+        SuffixChain.setDictionaries(dictionaries(main = turkish, sentence = Locale.ENGLISH))
+        assertEquals(listOf("merhaba"), SuffixChain.fillWords(3))
+    }
+
+    @Test
+    fun aWordOfAnotherLanguageTakesTurkishSuffixesInATurkishSentence() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setDictionaries(dictionaries(main = Locale.ENGLISH, sentence = turkish, "branch", "push"))
+        assertEquals(PersonalEngine.Source.GUESSED_WHOLE, SuffixChain.answer("branch").source)
+        assertEquals(listOf("brancha", "branchladım", "branche", "branchledim"), texts("branch").take(4))
+        assertEquals(listOf("pushu", "pushladım"), texts("Push").take(2))
+        assertEquals(PersonalEngine.Source.GUESSED_PART, SuffixChain.answer("brancht").source)
+        assertEquals(listOf("branchta", "branchte", "branchten"), texts("brancht"))
+        assertTrue(SuffixChain.keepsAsTyped("branchten"))
+        assertFalse(SuffixChain.keepsAsTyped("branchxx"))
+
+        SuffixChain.setDictionaries(dictionaries(main = Locale.ENGLISH, sentence = Locale.ENGLISH, "branch", "push"))
+        assertEquals(PersonalEngine.Source.NONE, SuffixChain.answer("branch").source)
+        assertFalse(SuffixChain.keepsAsTyped("branchten"))
+    }
+
+    @Test
+    fun aTappedFormOfALearnedStemFollowsTheChainRuleAndFillWordsOfOtherLanguagesDoNot() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        val noLanguage = Dictionary.PhonyDictionary("typed")
+        assertFalse(SuffixChain.handles(info("slackten", noLanguage), turkish, emptyList(), true))
+        SuffixChain.learn("slack", false)
+        SuffixChain.learn("slackte", false) // a word written before, now with a suffix: a stem
+        assertTrue(SuffixChain.knows("slackten"))
+        assertTrue(SuffixChain.handles(info("slackten", noLanguage), turkish, emptyList(), true))
+        assertTrue(SuffixChain.endsWordAfter("slackten"))
+        assertFalse(SuffixChain.handles(info("yapacak", SuffixChain.FILL_SOURCE), turkish, emptyList(), true))
+    }
+
+    @Test
+    fun theTableIsWrittenToItsFileAndReadBack() {
+        val file = File.createTempFile("personal", ".tsv").also { it.delete() }
+        try {
+            SuffixChain.setEngineForTest(TestPack.engine(), "tr", file)
+            SuffixChain.learn("yapar", false)
+            SuffixChain.saveNowForTest()
+            assertTrue(file.isFile)
+            assertFalse(File(file.path + ".new").exists())
+            SuffixChain.setEngineForTest(TestPack.engine(), "tr", file)
+            assertEquals("yapar", texts("yap")[0])
+
+            file.writeBytes(byteArrayOf(0, 1, 2, -1, -2))
+            SuffixChain.setEngineForTest(TestPack.engine(), "tr", file)
+            assertEquals("yaptı", texts("yap")[0])
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun nothingIsLearnedWithoutAPack() {
+        SuffixChain.setEngineForTest(null)
+        SuffixChain.learn("yapar", false)
+        SuffixChain.unlearn("yapar")
+        SuffixChain.spaceWasWrong("yapacak")
+        SuffixChain.clearPersonal()
+        assertTrue(SuffixChain.fillWords(3).isEmpty())
+        assertFalse(SuffixChain.keepsAsTyped("yapar"))
     }
 }

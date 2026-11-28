@@ -148,6 +148,19 @@ public final class InputLogic {
     private String mChainFormBeforeSpace = null;
     private int mChainCursorAfterSpace = -1;
 
+    // Eklemeli: the form whose automatic space the last key, a backspace, deleted. If the word
+    // goes on from there, the space was wrong, and the suffix engine remembers that for the form.
+    private String mChainFormReopened = null;
+
+    /** Eklemeli: called when the word goes on; reports a just deleted automatic space as wrong. */
+    private void noteContinuationAfterDeletedChainSpace() {
+        if (mChainFormReopened == null) return;
+        if (mWordComposer.isComposingWord() && mChainFormReopened.equals(mWordComposer.getTypedWord())) {
+            SuffixChain.spaceWasWrong(mChainFormReopened);
+        }
+        mChainFormReopened = null;
+    }
+
     // Eklemeli: the capital the key gave for the first letter of the word being typed, kept while
     // the keyboard capitalised that letter by itself and the enabled languages would write it
     // differently (I or İ). NOT_A_CODE otherwise.
@@ -206,12 +219,15 @@ public final class InputLogic {
         inputTransaction.setDidAffectContents();
         mConnection.beginBatchEdit();
         if (isRightAfterAutomaticChainSpace()) {
+            // The word did not end at the shorter form: what was learned from it is taken back.
+            unlearnWord(mChainFormBeforeSpace, settingsValues, DictionaryFacilitator.UnlearnEvent.BACKSPACE);
             mConnection.deleteTextBeforeCursor(mChainFormBeforeSpace.length() + 1);
         } else if (!mWordComposer.isComposingWord() && SpaceState.PHANTOM == mSpaceState && !mJustRevertedACommit) {
             // A space HeliBoard still owes to the previous word, as in its own pick.
             insertAutomaticSpaceIfOptionsAndTextAllow(settingsValues);
         }
         mChainFormBeforeSpace = null;
+        noteContinuationAfterDeletedChainSpace();
         mJustRevertedACommit = false;
         // Where HeliBoard adds no automatic space (the setting is off, or the text looks like a
         // URL or an e-mail address), neither do we. Same conditions as
@@ -259,6 +275,7 @@ public final class InputLogic {
         mInputLogicHandler = new InputLogicHandler(mLatinIME.mHandler, this);
         mSuggest = new Suggest(dictionaryFacilitator);
         mDictionaryFacilitator = dictionaryFacilitator;
+        SuffixChain.setDictionaries(dictionaryFacilitator); // Eklemeli
     }
 
     /**
@@ -1131,6 +1148,7 @@ public final class InputLogic {
     private void handleNonSeparatorEvent(final Event event, final SettingsValues settingsValues,
             final InputTransaction inputTransaction) {
         final int codePoint = event.getCodePoint();
+        noteContinuationAfterDeletedChainSpace(); // Eklemeli
         // TODO: refactor this method to stop flipping isComposingWord around all the time, and
         // make it shorter (possibly cut into several pieces). Also factor
         // handleNonSpecialCharacterEvent which has the same name as other handle* methods but is
@@ -1261,6 +1279,7 @@ public final class InputLogic {
             final LatinIME.UIHandler handler) {
         final int codePoint = event.getCodePoint();
         final SettingsValues settingsValues = inputTransaction.getSettingsValues();
+        mChainFormReopened = null; // Eklemeli: the word ends here after all
         // Eklemeli: right after an automatic space, a typed space is already there, and
         // punctuation belongs directly behind the word.
         if (isRightAfterAutomaticChainSpace()) {
@@ -1394,6 +1413,9 @@ public final class InputLogic {
      * @param inputTransaction The transaction in progress.
      */
     private void handleBackspaceEvent(Event event, InputTransaction inputTransaction, boolean deleteWord) {
+        // Eklemeli: a backspace right after an automatic space reopens the word; the next key
+        // tells whether the space was wrong.
+        mChainFormReopened = isRightAfterAutomaticChainSpace() ? mChainFormBeforeSpace : null;
         mSpaceState = SpaceState.NONE;
         mDeleteCount++;
         SettingsValues sv = inputTransaction.getSettingsValues();
@@ -1609,6 +1631,7 @@ public final class InputLogic {
     void unlearnWord(String word, SettingsValues settingsValues, DictionaryFacilitator.UnlearnEvent event) {
         NgramContext ngramContext = mConnection.getNgramContextFromNthPreviousWord(settingsValues.mSpacingAndPunctuations, 2);
         long timeStampInSeconds = TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis());
+        SuffixChain.unlearn(word); // Eklemeli
         mDictionaryFacilitator.unlearnFromUserHistory(word, ngramContext, timeStampInSeconds, event);
     }
 
@@ -1823,6 +1846,12 @@ public final class InputLogic {
             return;
         }
         final int timeStampInSeconds = (int)TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis());
+        // Eklemeli: the suffix engine's own table learns the word too, under the same conditions
+        // as HeliBoard's typing history (a capital in the middle of a sentence may come from a
+        // field that capitalises every word, so such a word is left out there as well).
+        if (!wasAutoCapitalized || ngramContext.isBeginningOfSentenceContext()) {
+            SuffixChain.learn(word, wasAutoCapitalized || ngramContext.isBeginningOfSentenceContext());
+        }
         mDictionaryFacilitator.addToUserHistory(word, wasAutoCapitalized, ngramContext,
                 timeStampInSeconds, settingsValues.mBlockPotentiallyOffensive);
     }

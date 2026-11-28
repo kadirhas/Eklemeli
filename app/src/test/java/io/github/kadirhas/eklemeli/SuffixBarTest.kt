@@ -27,7 +27,10 @@ class SuffixBarTest {
     private fun words(list: List<SuggestedWordInfo>) = list.map { it.word }
 
     @BeforeTest
-    fun setUp() = SuffixChain.setEngineForTest(TestPack.engine())
+    fun setUp() {
+        SuffixChain.setDictionaries(null)
+        SuffixChain.setEngineForTest(TestPack.engine())
+    }
 
     @AfterTest
     fun tearDown() = SuffixChain.setEngineForTest(null)
@@ -107,5 +110,37 @@ class SuffixBarTest {
         assertEquals(CapsMode.MANUAL_LOCKED, SuffixBar.capsModeOf("YAPACAK"))
         assertEquals(CapsMode.MANUAL, SuffixBar.capsModeOf("İ"))
         assertEquals(CapsMode.OFF, SuffixBar.capsModeOf(""))
+    }
+
+    @Test
+    fun emptySlotsBeforeAWordAreFilledWithLikelyWords() {
+        val fill = SuffixBar.fill(emptyList(), CapsMode.OFF, null)
+        assertEquals(listOf("yap", "kitap", "geliyorum"), words(fill))
+        assertTrue(fill.all { it.sourceDict === SuffixChain.SOURCE && it.isKindOf(SuggestedWordInfo.KIND_PREDICTION) })
+        // HeliBoard's own guesses come first and are not repeated; neither is the word before the cursor
+        val stock = listOf(info("Kitap", turkish))
+        assertEquals(listOf("yap", "geliyorum"), words(SuffixBar.fill(stock, CapsMode.OFF, null)))
+        assertEquals(listOf("kitap", "geliyorum"), words(SuffixBar.fill(listOf(info("ben", turkish)), CapsMode.OFF, "yap")))
+        assertTrue(SuffixBar.fill(listOf(info("a", turkish), info("b", turkish), info("c", turkish)), CapsMode.OFF, null).isEmpty())
+    }
+
+    @Test
+    fun fillWordsStartWithACapitalAtTheStartOfASentence() {
+        assertEquals(listOf("Yap", "Kitap", "Geliyorum"), words(SuffixBar.fill(emptyList(), CapsMode.AUTO, null)))
+    }
+
+    @Test
+    fun theUsersOwnWordFromAnotherLanguageIsNotMarkedAsAChainWord() {
+        repeat(2) { SuffixChain.learn("the", false) }
+        val fill = SuffixBar.fill(emptyList(), CapsMode.OFF, null)
+        assertEquals(listOf("the", "yap", "kitap"), words(fill))
+        assertSame(SuffixChain.FILL_SOURCE, fill[0].sourceDict)
+        assertSame(SuffixChain.SOURCE, fill[1].sourceDict)
+    }
+
+    @Test
+    fun withoutAPackNothingIsFilled() {
+        SuffixChain.setEngineForTest(null)
+        assertTrue(SuffixBar.fill(emptyList(), CapsMode.OFF, null).isEmpty())
     }
 }

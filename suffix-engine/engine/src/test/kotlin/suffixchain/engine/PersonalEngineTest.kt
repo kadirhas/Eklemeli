@@ -190,7 +190,17 @@ class PersonalEngineTest {
         engine.unlearn("yapacak")       // the user deleted it ...
         engine.spaceWasWrong("yapacak") // ... and went on
         engine.type("yapacaklar")
-        assertEquals(2.4 / 6, engine.endShare("yapacak"), 1e-9)
+        assertEquals(3.6 / 8, engine.endShare("yapacak"), 1e-9)
+        assertTrue(engine.endShare("yapacak") < 0.5)
+    }
+
+    @Test
+    fun continuingByATapIsAWeakerSignThanADeletedSpace() {
+        val engine = personal()
+        engine.type("yapacaklar")
+        assertEquals(3.6 / 7, engine.endShare("yapacak"), 1e-9)
+        assertTrue(engine.endShare("yapacak") >= 0.5)
+        engine.type("yapacaklar")
         assertTrue(engine.endShare("yapacak") < 0.5)
     }
 
@@ -198,9 +208,10 @@ class PersonalEngineTest {
     fun endingTheWordThereBringsTheSpaceBack() {
         val engine = personal()
         engine.spaceWasWrong("yapacak")
-        assertEquals(2.4 / 5, engine.endShare("yapacak"), 1e-9)
-        engine.type("yapacak")
-        assertEquals(3.4 / 6, engine.endShare("yapacak"), 1e-9)
+        engine.type("yapacaklar")
+        assertTrue(engine.endShare("yapacak") < 0.5)
+        engine.type("yapacak", "yapacak")
+        assertEquals(5.6 / 10, engine.endShare("yapacak"), 1e-9)
         assertTrue(engine.endShare("Yapacak") >= 0.5)
     }
 
@@ -209,11 +220,11 @@ class PersonalEngineTest {
         val engine = personal()
         assertEquals(1000.0 / 2250, engine.endShare("yap"), 1e-9)
         engine.type("yaptım", "yaptım")
-        assertEquals((1000.0 / 2250 * 4) / 6, engine.endShare("yap"), 1e-9)
+        assertEquals((1000.0 / 2250 * 6) / 8, engine.endShare("yap"), 1e-9)
         assertEquals(0.0, engine.endShare("zzz"))
         assertEquals(0.0, engine.endShare("branche"))
         engine.type("branche")
-        assertEquals((1.0 * 4 + 1) / 5, engine.endShare("branche"), 1e-9)
+        assertEquals((1.0 * 6 + 1) / 7, engine.endShare("branche"), 1e-9)
     }
 
     // ---- taking back, top words, the file ----------------------------------------------------

@@ -6,6 +6,8 @@ import helium314.keyboard.latin.InputStyle
 import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import helium314.keyboard.latin.suggestions.SuggestedWords
+import suffixchain.engine.PersonalEngine
+import suffixchain.engine.Suggestion
 import java.util.Locale
 
 /**
@@ -15,6 +17,9 @@ import java.util.Locale
  */
 object SuffixBar {
     private const val SLOTS = 3
+
+    /** Below every real next-word guess. */
+    private const val FILL_SCORE = 100
 
     /**
      * Mixes the engine's continuations into HeliBoard's suggestions for the word being typed.
@@ -73,15 +78,45 @@ object SuffixBar {
     }
 
     /** Engine suggestions for [typed] as suggestion entries, written the way the user is typing. */
-    fun continuations(typed: String, capsMode: CapsMode): List<SuggestedWordInfo> {
-        val locale = SuffixChain.locale ?: return emptyList()
-        val suggestions = SuffixChain.suggest(typed)
-        return suggestions.mapIndexed { rank, suggestion ->
+    fun continuations(typed: String, capsMode: CapsMode): List<SuggestedWordInfo> = answer(typed, capsMode).first
+
+    /** As [continuations], together with where the suggestions come from. */
+    fun answer(typed: String, capsMode: CapsMode): Pair<List<SuggestedWordInfo>, PersonalEngine.Source> {
+        val locale = SuffixChain.locale ?: return emptyList<SuggestedWordInfo>() to PersonalEngine.Source.NONE
+        val answer = SuffixChain.answer(typed)
+        return entries(answer.suggestions, capsMode, locale) to answer.source
+    }
+
+    private fun entries(suggestions: List<Suggestion>, capsMode: CapsMode, locale: Locale): List<SuggestedWordInfo> =
+        suggestions.mapIndexed { rank, suggestion ->
             SuggestedWordInfo(
                 capitalize(suggestion.text, capsMode, locale), "",
                 // Only the order matters; HeliBoard does not sort again after the merge.
                 SuggestedWordInfo.MAX_SCORE - 1 - rank,
                 SuggestedWordInfo.KIND_COMPLETION, SuffixChain.SOURCE,
+                SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE,
+            )
+        }
+
+    /**
+     * Words for the slots HeliBoard's next-word guesses leave empty before a word is typed:
+     * the user's most used words, then the pack's most frequent ones. Returns only the words
+     * to add behind [stock]; the word right before the cursor is not offered again.
+     */
+    fun fill(stock: List<SuggestedWordInfo>, capsMode: CapsMode, previousWord: String?): List<SuggestedWordInfo> {
+        val missing = SLOTS - stock.size
+        val locale = SuffixChain.locale
+        if (missing <= 0 || locale == null) return emptyList()
+        val taken = stock.mapTo(HashSet()) { it.word.lowercase(locale) }
+        previousWord?.let { taken.add(it.lowercase(locale)) }
+        return SuffixChain.fillWords(SLOTS + taken.size).filter { it.lowercase(locale) !in taken }.take(missing).mapIndexed { rank, word ->
+            // A word of the pack's language follows the chain rule when tapped; any other word is
+            // picked the way HeliBoard picks its own guesses.
+            val inPackLanguage = SuffixChain.knows(word)
+            SuggestedWordInfo(
+                capitalize(word, capsMode, if (inPackLanguage) locale else Locale.ROOT), "",
+                FILL_SCORE - rank, SuggestedWordInfo.KIND_PREDICTION,
+                if (inPackLanguage) SuffixChain.SOURCE else SuffixChain.FILL_SOURCE,
                 SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE,
             )
         }

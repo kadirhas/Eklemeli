@@ -9,15 +9,41 @@ import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import suffixchain.engine.EngineOptions
 import suffixchain.engine.LanguagePack
 import suffixchain.engine.PackEntry
+import suffixchain.engine.StemRule
 import suffixchain.engine.SuffixEngine
 
 /**
  * A hand-made Turkish pack for tests. End shares, which decide the automatic space:
  * yap 0.40, gel 0.09, geliyor 0.20, iste 0.33 stay open; yapacak 0.60, yaptı 0.53, kitap 0.71 and every
  * form with nothing built on it (yapar, yaptım, geliyorum, kitabı ...) get the space.
+ *
+ * It also has the Turkish stem rule and a few class chains, so that "branch" and "push" can be
+ * continued: nouns ending in a voiceless consonant after a (a, ı, ta, lar), after e (e, i, te,
+ * ten, ler) and after u (u, a), and verbs in "-la" after a and u, in "-le" after e.
  */
 object TestPack {
-    private val entries = listOf(
+    val rule = StemRule(
+        harmony = "aı".associateWith { 0 } + "ei".associateWith { 1 } + "ou".associateWith { 2 } + "öü".associateWith { 3 },
+        alternate = listOf(1, 0, 3, 2),
+        ending = "aıeioöuü".associateWith { 0 } + "pçtkfhsş".associateWith { 1 },
+        otherEnding = 2,
+        verbLink = listOf("la", "le", "la", "le"),
+        verbExample = listOf("ladım", "ledim", "ladım", "ledim"),
+    )
+
+    private fun chains(mark: Char, vararg chains: Triple<String, String, Long>): List<PackEntry> =
+        chains.map { (ids, letters, count) -> PackEntry("$mark", if (ids.isEmpty()) emptyList() else ids.split('|'), mark + letters, count) }
+
+    private val classChains =
+        chains(rule.nounMark(0, 1), Triple("", "", 1000), Triple("Dat", "a", 400), Triple("Acc", "ı", 300), Triple("Loc", "ta", 200), Triple("A3pl", "lar", 250)) +
+            chains(rule.nounMark(1, 1), Triple("", "", 1000), Triple("Dat", "e", 400), Triple("Acc", "i", 300), Triple("Loc", "te", 200),
+                Triple("Abl", "ten", 150), Triple("A3pl", "ler", 250)) +
+            chains(rule.nounMark(2, 1), Triple("", "", 500), Triple("Acc", "u", 200), Triple("Dat", "a", 150)) +
+            chains(rule.verbMark(0), Triple("", "la", 300), Triple("Past", "ladı", 200), Triple("Past|A1sg", "ladım", 150)) +
+            chains(rule.verbMark(1), Triple("", "le", 300), Triple("Past", "ledi", 200), Triple("Past|A1sg", "ledim", 150)) +
+            chains(rule.verbMark(2), Triple("", "la", 300), Triple("Past", "ladı", 200), Triple("Past|A1sg", "ladım", 250))
+
+    private val entries = classChains + listOf(
         entry("yap", "yap", 1000),
         entry("yap|Fut", "yapacak", 300),
         entry("yap|Fut|A3pl", "yapacaklar", 80),
@@ -39,7 +65,7 @@ object TestPack {
         entry("iste|Prog", "istiyor", 200),
     )
 
-    fun engine(): SuffixEngine = SuffixEngine(LanguagePack.of("tr", entries), EngineOptions(slots = 6))
+    fun engine(): SuffixEngine = SuffixEngine(LanguagePack.of("tr", entries, rule), EngineOptions(slots = 6))
 
     private fun entry(key: String, surface: String, count: Long): PackEntry {
         val parts = key.split('|')

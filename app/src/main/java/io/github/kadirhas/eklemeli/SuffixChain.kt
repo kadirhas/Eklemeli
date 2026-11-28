@@ -2,22 +2,34 @@
 package io.github.kadirhas.eklemeli
 
 import android.content.Context
+import helium314.keyboard.latin.DictionaryFacilitator
+import helium314.keyboard.latin.common.StringUtils
+import helium314.keyboard.latin.common.decapitalize
 import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
+import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.Log
 import suffixchain.engine.CompiledPack
 import suffixchain.engine.EngineOptions
+import suffixchain.engine.PersonalEngine
+import suffixchain.engine.PersonalTable
 import suffixchain.engine.Suggestion
 import suffixchain.engine.SuffixEngine
+import java.io.File
 import java.io.FileInputStream
 import java.nio.channels.FileChannel
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Eklemeli's suffix engine as the keyboard sees it: one language pack, loaded once in the
- * background. Until it is loaded, and whenever it cannot be loaded, every question is
- * answered with "nothing", and the keyboard behaves like HeliBoard.
+ * background, and the table of what the user has taught it. Until the pack is loaded, and
+ * whenever it cannot be loaded, every question is answered with "nothing", and the keyboard
+ * behaves like HeliBoard.
  */
 object SuffixChain {
     /** After a tapped form the space is added automatically if the word ends there this often. */
@@ -27,18 +39,33 @@ object SuffixChain {
     @JvmField
     val SOURCE: Dictionary = Dictionary.PhonyDictionary("suffix_chain")
 
+    /** Marks a word that only fills an otherwise empty slot and is not a word of the pack's language. */
+    @JvmField
+    val FILL_SOURCE: Dictionary = Dictionary.PhonyDictionary("suffix_chain_fill")
+
     private const val TAG = "SuffixChain"
     private const val ASSET_DIRECTORY = "suffixchain"
     private const val PACK_SUFFIX = ".pack"
+    private const val PERSONAL_FILE = "suffixchain_personal.tsv"
+    private const val SAVE_DELAY_SECONDS = 3L
 
     /** More than the bar shows, so that duplicates of HeliBoard's own suggestions can be dropped. */
     private const val CANDIDATES = 6
 
-    private class Loaded(val engine: SuffixEngine, val locale: Locale)
+    private class Loaded(val engine: SuffixEngine, val personal: PersonalEngine, val locale: Locale, val personalFile: File?)
 
     @Volatile
     private var loaded: Loaded? = null
     private val started = AtomicBoolean(false)
+
+    /** HeliBoard's dictionaries: they say what is a word of another language and which language the sentence is in. */
+    @Volatile
+    private var dictionaries: DictionaryFacilitator? = null
+
+    private val saver: ScheduledExecutorService by lazy {
+        Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "SuffixChainSaver").apply { isDaemon = true } }
+    }
+    private val savePending = AtomicBoolean(false)
 
     /** Loads the pack on a background thread. Safe to call any number of times. */
     @JvmStatic
@@ -66,11 +93,32 @@ object SuffixChain {
                     CompiledPack.open(channel.map(FileChannel.MapMode.READ_ONLY, descriptor.startOffset, descriptor.length))
                 }
             }
-            loaded = Loaded(SuffixEngine(pack, EngineOptions(slots = CANDIDATES)), Locale.forLanguageTag(pack.language))
-            Log.i(TAG, "loaded $name: ${pack.formCount} forms for '${pack.language}' in ${System.currentTimeMillis() - startMillis} ms")
+            val engine = SuffixEngine(pack, EngineOptions(slots = CANDIDATES))
+            val personalFile = DeviceProtectedUtils.getFilesDir(context)?.let { File(it, PERSONAL_FILE) }
+            val table = readTable(personalFile)
+            engine.commonWords(1) // found once here, so that the first empty bar does not wait for it
+            loaded = Loaded(engine, PersonalEngine(engine, table, CANDIDATES), Locale.forLanguageTag(pack.language), personalFile)
+            Log.i(TAG, "loaded $name: ${pack.formCount} forms for '${pack.language}', ${table.wordCount} own words, " +
+                "in ${System.currentTimeMillis() - startMillis} ms")
         } catch (e: Exception) {
             Log.w(TAG, "language pack not loaded, continuing without suffix suggestions", e)
         }
+    }
+
+    private fun readTable(file: File?): PersonalTable {
+        if (file == null || !file.isFile) return PersonalTable()
+        return try {
+            file.inputStream().use { PersonalTable.read(it) }
+        } catch (e: Exception) {
+            Log.w(TAG, "the personal table could not be read, starting with an empty one", e)
+            PersonalTable()
+        }
+    }
+
+    /** Called once by the keyboard with the dictionaries it types with. */
+    @JvmStatic
+    fun setDictionaries(facilitator: DictionaryFacilitator?) {
+        dictionaries = facilitator
     }
 
     /** The language of the loaded pack, or null while there is none. */
@@ -87,38 +135,186 @@ object SuffixChain {
     /**
      * True when a tap on [info] follows the chain rule (stay open, or end the word with a space).
      * That holds for the engine's own continuations, and for any other suggested word the pack
-     * knows, such as HeliBoard's spelling corrections and next-word guesses, unless it comes
-     * from another language's dictionary.
+     * or the user's table knows, such as HeliBoard's spelling corrections and next-word guesses,
+     * unless it comes from another language's dictionary.
      */
     @JvmStatic
     fun handles(info: SuggestedWordInfo, mainLocale: Locale, secondaryLocales: Collection<Locale>, enabledBySetting: Boolean): Boolean {
         if (info.sourceDict === SOURCE) return true
         val current = loaded ?: return false
+        if (info.sourceDict === FILL_SOURCE) return false
         if (!isActiveFor(secondaryLocales + mainLocale, enabledBySetting)) return false
         if (info.isKindOf(SuggestedWordInfo.KIND_APP_DEFINED)) return false
         val sourceLanguage = info.sourceDict.mLocale?.language
         if (sourceLanguage != null && sourceLanguage != current.locale.language) return false
-        return current.engine.knows(info.word)
+        return current.personal.knows(info.word)
+    }
+
+    /** Longer forms of the word being typed, and where they come from. */
+    fun answer(typed: String): PersonalEngine.Answer {
+        val current = loaded ?: return NOTHING
+        return current.personal.suggest(typed, sentenceIsInPackLanguage(current), otherWords(current))
     }
 
     @JvmStatic
-    fun suggest(typed: String): List<Suggestion> = loaded?.engine?.suggest(typed) ?: emptyList()
+    fun suggest(typed: String): List<Suggestion> = answer(typed).suggestions
 
     /** True if [word] is a complete word of the pack's language, in any capitalisation. */
     @JvmStatic
-    fun knows(word: String): Boolean = loaded?.engine?.knows(word) ?: false
+    fun knows(word: String): Boolean = loaded?.personal?.knows(word) ?: false
 
     /** True when the word usually ends at [form], so the keyboard should add the space itself. */
     @JvmStatic
     fun endsWordAfter(form: String): Boolean {
-        val engine = loaded?.engine ?: return false
-        return engine.endShare(form) >= AUTO_SPACE_END_SHARE
+        val personal = loaded?.personal ?: return false
+        return personal.endShare(form) >= AUTO_SPACE_END_SHARE
     }
 
-    /** For tests: use [engine] instead of the pack from the assets, or none at all. */
+    /**
+     * True if [typed] must not be auto-corrected: the user wrote it before, or it is a word of
+     * another language with suffixes of the pack's language ("branchten").
+     */
+    fun keepsAsTyped(typed: String): Boolean {
+        val current = loaded ?: return false
+        return current.personal.keepsAsTyped(typed, sentenceIsInPackLanguage(current), otherWords(current))
+    }
+
+    /**
+     * Words for slots that would stay empty before a word is typed: the user's most used words,
+     * then, in a sentence of the pack's language, the pack's most frequent words.
+     */
+    fun fillWords(count: Int): List<String> {
+        val current = loaded ?: return emptyList()
+        val own = current.personal.topWords(count)
+        val common = if (sentenceIsInPackLanguage(current)) current.engine.commonWords(count) else emptyList()
+        return (own + common).distinct().take(count)
+    }
+
+    // ---- learning ----------------------------------------------------------------------------
+
+    /**
+     * The user wrote [word]; the keyboard calls this where HeliBoard learns the word itself.
+     * @param mayHaveSentenceCapital true if a capital first letter may only be there because
+     *     the word starts a sentence
+     */
     @JvmStatic
-    fun setEngineForTest(engine: SuffixEngine?, language: String = "tr") {
+    fun learn(word: String, mayHaveSentenceCapital: Boolean) {
+        val current = loaded ?: return
+        if (!learningAllowed()) return
+        val written = if (mayHaveSentenceCapital) withoutSentenceCapital(word, current) else word
+        current.personal.learn(written, sentenceIsInPackLanguage(current), otherWords(current))
+        saveSoon(current)
+    }
+
+    /** The user deleted [word] again right after writing it. */
+    @JvmStatic
+    fun unlearn(word: String) {
+        val current = loaded ?: return
+        val before = current.personal.changes
+        current.personal.unlearn(word)
+        if (current.personal.changes != before) saveSoon(current)
+    }
+
+    /** The user deleted the automatic space behind [form] and went on with the word. */
+    @JvmStatic
+    fun spaceWasWrong(form: String) {
+        val current = loaded ?: return
+        if (!learningAllowed()) return
+        current.personal.spaceWasWrong(form)
+        saveSoon(current)
+    }
+
+    /** Forgets everything learned from the user, together with HeliBoard's typing history. */
+    @JvmStatic
+    fun clearPersonal() {
+        val current = loaded ?: return
+        val before = current.personal.changes
+        current.personal.clear()
+        if (current.personal.changes != before) saveSoon(current)
+    }
+
+    /** As HeliBoard's own history: only with personalised suggestions on, and only while the engine is in use. */
+    private fun learningAllowed(): Boolean {
+        val facilitator = dictionaries ?: return true // tests without a keyboard around
+        val settings = Settings.getValues() ?: return false
+        return settings.mUsePersonalizedDicts
+            && isActiveFor(settings.mSecondaryLocales + facilitator.mainLocale, settings.mSuffixSuggestionsEnabled)
+    }
+
+    /**
+     * [word] with a capital that is only there because the word starts a sentence taken off:
+     * "Ben" is stored as "ben", "Ankara" and "İstanbul" stay.
+     */
+    private fun withoutSentenceCapital(word: String, current: Loaded): String {
+        if (word.isEmpty() || !word[0].isUpperCase() || word.drop(1).any(Char::isUpperCase)) return word
+        val inPackLanguage = word.decapitalize(current.locale)
+        if (current.personal.knows(inPackLanguage)) return inPackLanguage
+        val facilitator = dictionaries ?: return word
+        for (locale in otherLocales(current, facilitator)) {
+            val plain = word.decapitalize(locale)
+            if (facilitator.isValidWord(plain, locale)) return plain
+        }
+        return word
+    }
+
+    private fun saveSoon(current: Loaded) {
+        val file = current.personalFile ?: return
+        if (!savePending.compareAndSet(false, true)) return
+        saver.schedule({
+            savePending.set(false)
+            save(current.personal, file)
+        }, SAVE_DELAY_SECONDS, TimeUnit.SECONDS)
+    }
+
+    /** Written to a second file first, so that a crash in the middle leaves the old table whole. */
+    internal fun save(personal: PersonalEngine, file: File) {
+        try {
+            val fresh = File(file.path + ".new")
+            fresh.outputStream().use { personal.write(it) }
+            if (!fresh.renameTo(file)) Log.w(TAG, "the personal table could not be replaced")
+        } catch (e: Exception) {
+            Log.w(TAG, "the personal table could not be written", e)
+        }
+    }
+
+    // ---- what HeliBoard's dictionaries say ----------------------------------------------------
+
+    private fun otherLocales(current: Loaded, facilitator: DictionaryFacilitator): List<Locale> {
+        val added = Settings.getValues()?.mSecondaryLocales ?: emptyList()
+        return (added + facilitator.mainLocale).filter { it.language != current.locale.language }
+    }
+
+    /** Says whether a word, given in small letters, is a word of another enabled language. */
+    private fun otherWords(current: Loaded): (String) -> Boolean {
+        val facilitator = dictionaries ?: return NO_WORD
+        val locales = otherLocales(current, facilitator)
+        if (locales.isEmpty()) return NO_WORD
+        return { word ->
+            locales.any { facilitator.isValidWord(word, it) || facilitator.isValidWord(StringUtils.capitalizeFirstCodePoint(word, it), it) }
+        }
+    }
+
+    private fun sentenceIsInPackLanguage(current: Loaded): Boolean {
+        val facilitator = dictionaries ?: return true
+        return facilitator.currentLocale.language == current.locale.language
+    }
+
+    private val NO_WORD: (String) -> Boolean = { false }
+    private val NOTHING = PersonalEngine.Answer(emptyList(), PersonalEngine.Source.NONE)
+
+    // ---- tests -------------------------------------------------------------------------------
+
+    /** For tests: use [engine] instead of the pack from the assets, or none at all. The table starts empty. */
+    @JvmStatic
+    @JvmOverloads
+    fun setEngineForTest(engine: SuffixEngine?, language: String = "tr", personalFile: File? = null) {
         started.set(true)
-        loaded = engine?.let { Loaded(it, Locale.forLanguageTag(language)) }
+        loaded = engine?.let { Loaded(it, PersonalEngine(it, readTable(personalFile), CANDIDATES), Locale.forLanguageTag(language), personalFile) }
+    }
+
+    /** For tests: writes the table now instead of a few seconds later. */
+    internal fun saveNowForTest() {
+        val current = loaded ?: return
+        current.personalFile?.let { save(current.personal, it) }
     }
 }
