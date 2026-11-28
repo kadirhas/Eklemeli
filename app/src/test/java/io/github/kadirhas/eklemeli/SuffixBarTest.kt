@@ -113,6 +113,15 @@ class SuffixBarTest {
     }
 
     @Test
+    fun theTypedWordWithAnotherCapitalTakesNoSlot() {
+        val stock = listOf(info("Gel", english), info("gelatin", english))
+        val merged = words(SuffixBar.merge("gel", stock, engine("geliyor", "geliyorum", "geldi"), false, true))
+        assertEquals(listOf("geliyor", "geliyorum", "gelatin"), merged.take(3))
+        val onlyTheCapital = words(SuffixBar.merge("gel", listOf(info("Gel", english)), engine("geliyor", "geliyorum", "geldi"), false, true))
+        assertEquals(listOf("geliyor", "geliyorum", "geldi", "Gel"), onlyTheCapital)
+    }
+
+    @Test
     fun emptySlotsBeforeAWordAreFilledWithLikelyWords() {
         val fill = SuffixBar.fill(emptyList(), CapsMode.OFF, null)
         assertEquals(listOf("yap", "kitap", "geliyorum"), words(fill))

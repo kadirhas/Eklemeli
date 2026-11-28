@@ -206,6 +206,20 @@ Findings from reading HeliBoard's source at version 4.3-beta2:
 - A tapped suggestion keeps its own capital. Suggestions were already capitalised by their dictionary's language in the HeliBoard version this fork is based on, so `Suggest.capitalize` needed no change.
 - HeliBoard's own count of which language is being typed now undoes an automatic capital with each language's rules. Before, `Is` typed on a Turkish layout was looked up in the English dictionary as `ıs` and counted against English.
 
+**Settled in work package 5** (see `docs/wp5-notes.md`), to be tuned on the phone:
+
+- **Where the class chains come from.** Since package 1 the pack stores whole forms per dictionary word, not chains per class as 7.2 planned. The class chains are now derived from those forms when the pack is built: every form of a noun or adjective that starts with the word itself gives the chain "rest of the form" for the word's class. A class is the last vowel group (`a ı`, `e i`, `o u`, `ö ü`) and the last letter (vowel, voiceless consonant, other). Verb chains for a stem made into a verb come from the native verbs in `-la/-le`.
+  - No single frequent word decides: each dictionary word counts with at most 5,000 of its occurrences.
+  - The rule that sorts a stem into its class is a line of text in the pack. The engine still has no Turkish in it.
+- **The user's forms in the bar.** Up to two of the three slots go to forms the user has written, ordered by how often the user's words were that form or were built on it. The third stays the pack's.
+  - A form written once is offered when half of it is typed (`göndereyim` from `gönde`), a form of a learned stem from the stem on.
+  - A word that no dictionary and no chain explains needs two uses before it is offered or protected from auto-correction, so a typo does not come back.
+- **When a stem is learned.** A written word that the pack does not have, and that is a known word followed by a complete class chain, stores the class its chain belongs to. "Known word" is a word of another enabled language, a word the user wrote before, or an already learned stem. A new stem is only learned in a Turkish sentence.
+- **Before a stem is learned,** a word of another enabled language gets Turkish suffixes only in a Turkish sentence, only if the pack has nothing for the typed letters, and only from three letters on. The slots show the most likely noun step and the verb form `-ladım/-ledim` for the written vowel; the other vowel group follows, and typing the vowel picks it (`branch` + `e`).
+- **The automatic space** uses: (pack share × 6 + times the user ended the word at this form) ÷ (6 + times the user's words passed through this form + times the user deleted the automatic space and went on). One deleted space turns it off for a form the pack gave 60%; ending the word there once turns it back on.
+- **Fill words** appear only where HeliBoard would show next-word guesses, behind those guesses. The pack's most frequent words are left out when the sentence is in another language.
+- **Learning follows HeliBoard's typing history:** nothing in incognito mode, in fields without suggestions, or with "personalised suggestions" off; switching that setting off clears the table. A word deleted again within a minute is taken back.
+
 Changes to HeliBoard's own files are kept as small as possible and marked, so that pulling in upstream updates stays manageable. New code lives in its own modules and packages.
 
 ## 9. Repository layout

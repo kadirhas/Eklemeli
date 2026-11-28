@@ -116,14 +116,22 @@ class PersonalEngine(
     /**
      * Share of occurrences in which the word ends at [form]: the pack's share, moved by how this
      * user ended or continued the word, and by every automatic space the user took back.
+     * With [guessStems], a word from elsewhere with a complete suffix chain counts as well,
+     * although nobody has taught its stem yet ("pushladım" tapped for the first time).
      */
-    fun endShare(form: String): Double {
+    fun endShare(form: String, guessStems: Boolean = false, isOtherWord: (String) -> Boolean = { false }): Double {
         val text = engine.normalized(form) ?: return 0.0
         synchronized(lock) {
             val general = if (engine.formsThrough(text).isNotEmpty()) {
                 engine.endShare(text)
             } else {
-                val reading = stemReading(text) ?: return 0.0
+                val reading = stemReading(text) ?: (if (guessStems) guessedReading(text, isOtherWord) else null)
+                if (reading == null) {
+                    // A word that cannot be taken apart ("figma"): only the user's own use says
+                    // anything, and nothing can be built on it.
+                    val uses = own[text]?.count ?: return 0.0
+                    return uses.toDouble() / (uses + table.continuedAfterSpace(text))
+                }
                 engine.stemEndShare(reading.stem, reading.rest, reading.harmony)
             }
             val ended = own[text]?.count ?: 0
@@ -139,13 +147,13 @@ class PersonalEngine(
     fun keepsAsTyped(word: String, guessStems: Boolean, isOtherWord: (String) -> Boolean): Boolean {
         val text = engine.normalized(word) ?: return false
         synchronized(lock) {
-            if ((own[text]?.count ?: 0) >= USES_TO_TRUST || stemReading(text) != null) return true
-            if (!guessStems || engine.formsThrough(text).isNotEmpty()) return false
-            for (cut in text.length - 1 downTo SHORTEST_GUESSED_STEM) {
-                val stem = text.substring(0, cut)
-                if (isStemCandidate(stem, isOtherWord) && engine.harmoniesOfChain(stem, text.substring(cut)).isNotEmpty()) return true
+            val written = own[text]
+            if (written != null && written.count >= USES_TO_TRUST) {
+                // "ankara" may still be corrected to the "Ankara" the user writes.
+                return word.any(Char::isUpperCase) || written.written.none(Char::isUpperCase)
             }
-            return false
+            if (stemReading(text) != null) return true
+            return guessStems && engine.formsThrough(text).isEmpty() && guessedReading(text, isOtherWord) != null
         }
     }
 
@@ -174,6 +182,7 @@ class PersonalEngine(
             // Room is made before the new word comes in, so that it is not the one to go.
             if (table.wordCount >= MOST_WORDS) {
                 table.trimTo(MOST_WORDS * 3 / 4)
+                recent.clear() // a trimmed word must not be taken back a second time
                 rebuildIndex()
             }
             if (engine.formsThrough(text).isEmpty()) noteStem(text, inPackLanguage, isOtherWord)
@@ -223,10 +232,24 @@ class PersonalEngine(
 
     /** Writes the table as [PersonalTable.read] reads it. */
     fun write(out: OutputStream) {
-        synchronized(lock) { table.write(out) }
+        // Only the copy is made under the lock; a slow disk must not hold up the suggestions.
+        val copy = synchronized(lock) { table.copy() }
+        copy.write(out)
+    }
+
+    /** True if the picked word [longer] is one of the forms offered as a continuation of [form]. */
+    fun continues(form: String, longer: String, guessStems: Boolean, isOtherWord: (String) -> Boolean): Boolean {
+        val wanted = engine.normalized(longer) ?: return false
+        return suggest(form, guessStems, isOtherWord).suggestions.any { engine.normalized(it.text) == wanted }
     }
 
     // ---- inside ------------------------------------------------------------------------------
+
+    /** The harmony group learned for [stem], or -1; a group this pack does not have counts as unknown. */
+    private fun harmonyOf(stem: String): Int {
+        val harmony = table.harmonyOf(stem)
+        return if (harmony < (engine.stemRule?.harmonyCount ?: 0)) harmony else -1
+    }
 
     private fun changed() {
         topWords = null
@@ -266,7 +289,7 @@ class PersonalEngine(
     private fun stemReading(text: String): StemReading? {
         for (cut in text.length downTo SHORTEST_STEM) {
             val stem = text.substring(0, cut)
-            val harmony = table.harmonyOf(stem)
+            val harmony = harmonyOf(stem)
             if (harmony < 0) continue
             val rest = text.substring(cut)
             if (harmony in engine.harmoniesOfChain(stem, rest)) return StemReading(stem, rest, harmony)
@@ -274,8 +297,17 @@ class PersonalEngine(
         return null
     }
 
-    private fun isStemCandidate(stem: String, isOtherWord: (String) -> Boolean): Boolean =
-        table.harmonyOf(stem) >= 0 || (own[stem]?.count ?: 0) > 0 || isOtherWord(stem)
+    /**
+     * True if [stem] may carry suffixes as a word from outside the pack: a learned stem, a word
+     * known elsewhere, or a word the user wrote that is not itself a form of something
+     * ("pushladım" is a form of "push", not a stem of its own).
+     */
+    private fun isStemCandidate(stem: String, isOtherWord: (String) -> Boolean): Boolean {
+        if (harmonyOf(stem) >= 0) return true
+        val written = own[stem]
+        if (written != null && written.hasReading) return false
+        return written != null || isOtherWord(stem)
+    }
 
     /**
      * If [text], which the pack does not have, is a known word followed by a complete suffix
@@ -284,25 +316,50 @@ class PersonalEngine(
      */
     private fun noteStem(text: String, inPackLanguage: Boolean, isOtherWord: (String) -> Boolean) {
         val rule = engine.stemRule ?: return
+        // A word of another language is that word, not a shorter one with a suffix: "then" is
+        // not "the" + "n".
+        if (isOtherWord(text)) return
         for (cut in text.length - 1 downTo SHORTEST_STEM) {
             val stem = text.substring(0, cut)
-            val known = table.harmonyOf(stem)
+            val known = harmonyOf(stem)
             if (known < 0 && !(inPackLanguage && cut >= SHORTEST_GUESSED_STEM && isStemCandidate(stem, isOtherWord))) continue
             val fits = engine.harmoniesOfChain(stem, text.substring(cut))
             if (fits.isEmpty()) continue
-            val written = rule.harmonyOf(stem)
-            val chosen = when {
-                known in fits -> known
-                written in fits -> written
-                written >= 0 && rule.alternateOf(written) in fits -> rule.alternateOf(written)
-                else -> fits[0]
-            }
+            val chosen = preferredHarmony(rule, stem, fits, known)
             if (chosen != known) {
                 table.setHarmony(stem, chosen)
                 // Words written earlier may now be forms of this stem.
                 rebuildIndex()
             }
             return
+        }
+    }
+
+    /**
+     * [text] as a known word that nobody has taught as a stem yet, followed by a complete
+     * suffix chain; null if it cannot be read that way.
+     */
+    private fun guessedReading(text: String, isOtherWord: (String) -> Boolean): StemReading? {
+        val rule = engine.stemRule ?: return null
+        if (isOtherWord(text)) return null
+        for (cut in text.length - 1 downTo SHORTEST_GUESSED_STEM) {
+            val stem = text.substring(0, cut)
+            if (!isStemCandidate(stem, isOtherWord)) continue
+            val rest = text.substring(cut)
+            val fits = engine.harmoniesOfChain(stem, rest)
+            if (fits.isNotEmpty()) return StemReading(stem, rest, preferredHarmony(rule, stem, fits, harmonyOf(stem)))
+        }
+        return null
+    }
+
+    /** Of the harmony groups a chain fits: the one already learned, else the written one, else its counterpart. */
+    private fun preferredHarmony(rule: StemRule, stem: String, fits: List<Int>, known: Int): Int {
+        val written = rule.harmonyOf(stem)
+        return when {
+            known in fits -> known
+            written in fits -> written
+            written >= 0 && rule.alternateOf(written) in fits -> rule.alternateOf(written)
+            else -> fits[0]
         }
     }
 
@@ -331,7 +388,7 @@ class PersonalEngine(
     private fun learnedSteps(text: String): List<Suggestion> {
         for (cut in text.length downTo SHORTEST_STEM) {
             val stem = text.substring(0, cut)
-            val harmony = table.harmonyOf(stem)
+            val harmony = harmonyOf(stem)
             if (harmony < 0) continue
             val steps = arrange(stem, text.substring(cut), harmony)
             if (steps.isNotEmpty()) return steps
@@ -345,7 +402,7 @@ class PersonalEngine(
         for (cut in text.length downTo SHORTEST_GUESSED_STEM) {
             val stem = text.substring(0, cut)
             val written = rule.harmonyOf(stem)
-            if (written < 0 || table.harmonyOf(stem) >= 0 || !isStemCandidate(stem, isOtherWord)) continue
+            if (written < 0 || harmonyOf(stem) >= 0 || !isStemCandidate(stem, isOtherWord)) continue
             val rest = text.substring(cut)
             val asWritten = arrange(stem, rest, written)
             val alternate = rule.alternateOf(written)

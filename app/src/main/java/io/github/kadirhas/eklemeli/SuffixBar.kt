@@ -41,9 +41,11 @@ object SuffixBar {
         if (engine.isEmpty()) return stock
         val packLanguage = SuffixChain.locale?.language
         // A suggestion from another language says "this could also be a word there" only if it
-        // continues the typed letters; a mere spelling correction does not count.
+        // continues the typed letters; a mere spelling correction does not count, and neither
+        // does the typed word itself with another capital ("Branch" for "branch").
         val others = stock.filter { info ->
             info.sourceDict.mLocale?.language != packLanguage && info.word.startsWith(typed, ignoreCase = true)
+                && !info.word.equals(typed, ignoreCase = true)
         }
         val head = when {
             stockWillAutoCorrect && stock.isNotEmpty() -> listOf(stock[0]) + engine

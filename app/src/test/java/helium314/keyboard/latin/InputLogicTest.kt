@@ -961,6 +961,26 @@ class InputLogicTest {
         assertEquals(listOf("yapacaklar", "yapacak"), chainSuggestions("yapac").take(2))
     }
 
+    @Test fun `a fill word tapped after an automatic space is the next word`() {
+        typeTurkish()
+        chainInput("yap")
+        tapContinuation("yapacak")
+        assertEquals("yapacak ", text)
+        tapContinuation("kitap") // offered as a likely next word, not as a longer form of "yapacak"
+        assertEquals("yapacak kitap ", text)
+        assertEquals("yapacak", chainSuggestions("yapa")[0]) // and "yapacak" stays learned
+    }
+
+    @Test fun `a sentence capital does not keep a word from being taken back`() {
+        typeTwoLanguages("tr", "en")
+        wordsByLanguage = mapOf("en" to setOf("it", "item"))
+        repeat(2) { SuffixChain.learn("It", true) } // stored as the English "it"
+        assertEquals(listOf("it"), SuffixChain.fillWords(1))
+        SuffixChain.unlearn("It")
+        SuffixChain.unlearn("It")
+        assert(SuffixChain.fillWords(3).none { it == "it" })
+    }
+
     @Test fun `a deleted automatic space is remembered for the form`() {
         typeTurkish()
         assert(SuffixChain.endsWordAfter("yapacak"))
@@ -1001,6 +1021,16 @@ class InputLogicTest {
         chainInput("branch")
         tapContinuation("branchten")
         assertEquals("branche branchten ", text)
+    }
+
+    @Test fun `a tapped form of a word nobody taught yet ends the word and teaches the stem`() {
+        typeTwoLanguages("tr", "en")
+        wordsByLanguage = mapOf("en" to setOf("push"))
+        chainInput("push")
+        tapContinuation("pushladım")
+        assertEquals("pushladım ", text)
+        assertEquals("", composingText)
+        assertEquals("pushladım", chainSuggestions("push")[0])
     }
 
     @Test fun `in a sentence of the other language its words get no Turkish suffixes`() {

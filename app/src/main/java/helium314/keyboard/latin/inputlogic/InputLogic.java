@@ -218,7 +218,9 @@ public final class InputLogic {
                 Event.createSuggestionPickedEvent(suggestionInfo), SystemClock.uptimeMillis(), mSpaceState, keyboardCapsMode);
         inputTransaction.setDidAffectContents();
         mConnection.beginBatchEdit();
-        if (isRightAfterAutomaticChainSpace()) {
+        // Only a longer form of the word before the automatic space goes on with that word; any
+        // other tapped word, such as one of the fill words, is the next word.
+        if (isRightAfterAutomaticChainSpace() && SuffixChain.continues(mChainFormBeforeSpace, form)) {
             // The word did not end at the shorter form: what was learned from it is taken back.
             unlearnWord(mChainFormBeforeSpace, settingsValues, DictionaryFacilitator.UnlearnEvent.BACKSPACE);
             mConnection.deleteTextBeforeCursor(mChainFormBeforeSpace.length() + 1);

@@ -1,6 +1,6 @@
 # Work package 5: the personal stem table — implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** The keyboard learns from the owner's typing, offers Turkish suffixes for words the pack does not have (`branch` → `branche`, `push` → `pushladım`), and never shows an empty bar where suggestions are allowed.
 
@@ -52,10 +52,10 @@
 - `ClassChains.build(entries, rule, nounPos: Set<String>, verbPos: Set<String>, minLemmas: Int): List<PackEntry>`.
 - Text pack: optional second line `#stem-rule <encoded>`.
 
-- [ ] Tests first: rule round trip; `harmonyOf("branch") == a-group`, `harmonyOf("sync") == -1`; class chains from a hand-made list (`ev`, `evi`, `evler`, `el`, `eli` → class `e/other` has `i` with both counts, `kitap`/`kitabı` contributes nothing for `ı`); `başla`, `başladı`, `başlıyor` → verb class `a` has `la`, `ladı`, `lıyor`; a compiled pack keeps its rule; a version 2 pack is refused.
-- [ ] Implement; `./gradlew test` in `suffix-engine`.
-- [ ] Rebuild both packs (`build-pack.sh`, `build-release-pack.sh`); `eval.sh` gives the same tables as `data/eval-report.txt`; record pack size and class-chain counts.
-- [ ] Commit.
+- [x] Tests first: rule round trip; `harmonyOf("branch") == a-group`, `harmonyOf("sync") == -1`; class chains from a hand-made list (`ev`, `evi`, `evler`, `el`, `eli` → class `e/other` has `i` with both counts, `kitap`/`kitabı` contributes nothing for `ı`); `başla`, `başladı`, `başlıyor` → verb class `a` has `la`, `ladı`, `lıyor`; a compiled pack keeps its rule; a version 2 pack is refused.
+- [x] Implement; `./gradlew test` in `suffix-engine`.
+- [x] Rebuild both packs (`build-pack.sh`, `build-release-pack.sh`); `eval.sh` gives the same tables as `data/eval-report.txt`; record pack size and class-chain counts.
+- [x] Commit.
 
 ### Task 2: engine questions about stems
 
@@ -69,8 +69,8 @@
 - `formsThrough(word): List<String>` and `stemFormsThrough(stem, rest, harmony): List<String>`: the word and the shorter forms it is built on.
 - `commonWords(n): List<String>`: the pack's most frequent complete words, without class entries.
 
-- [ ] Tests first, then implement; precomputed answers must also work for class prefixes.
-- [ ] Commit.
+- [x] Tests first, then implement; precomputed answers must also work for class prefixes.
+- [x] Commit.
 
 ### Task 3: the personal table and `PersonalEngine`
 
@@ -83,21 +83,21 @@
   - `learn(word, isOtherWord)`, `unlearn(word)`, `spaceWasWrong(form)`, `clear()`
   - `knows(word)`, `endShare(form)`, `keepsAsTyped(word, guessStems, isOtherWord)`, `topWords(n)`
 
-- [ ] Tests first: `göndereyim` typed once is offered at `gönder`; a plain unknown word needs two uses; `branche` learned makes `branch` offer front-vowel forms and `branchten`; `push` guessed in a Turkish sentence offers a noun step and a `-la` verb, nothing in an English sentence; one deleted automatic space after a 0.6 form stops the space, ending the word there again brings it back; unlearn reverses learn; write and read round trip; garbage file gives an empty table.
-- [ ] Implement; commit.
+- [x] Tests first: `göndereyim` typed once is offered at `gönder`; a plain unknown word needs two uses; `branche` learned makes `branch` offer front-vowel forms and `branchten`; `push` guessed in a Turkish sentence offers a noun step and a `-la` verb, nothing in an English sentence; one deleted automatic space after a 0.6 form stops the space, ending the word there again brings it back; unlearn reverses learn; write and read round trip; garbage file gives an empty table.
+- [x] Implement; commit.
 
 ### Task 4: the keyboard
 
 **Files:** modify `SuffixChain.kt`, `SuffixBar.kt`, `Suggest.kt`, `InputLogic.java`, `DictionaryFacilitatorImpl.kt`; tests in `SuffixChainTest`, `SuffixBarTest`, `SuggestTest`, `InputLogicTest`; `TestPack` gains the rule and class entries.
 
-- [ ] `SuffixChain`: owns the `PersonalEngine`, loads and saves the table file (written a few seconds after a change, on a background thread, to a temporary file first), holds the dictionary facilitator for "is this a word of another enabled language" and "is the sentence in the pack's language".
-- [ ] `Suggest.kt`: continuations come from `PersonalEngine.suggest`; a guessed stem that is still an unfinished foreign word gets one slot; a word the table says to keep is not auto-corrected; an empty typed word gets fill words after HeliBoard's own guesses.
-- [ ] `DictionaryFacilitatorImpl`: `addToUserHistory` → learn, `unlearnFromUserHistory` → unlearn (only words learned in the last minute), `clearUserHistoryDictionary` → clear.
-- [ ] `InputLogic`: a letter or a continuation tap right after deleting an automatic space reports `spaceWasWrong`; a continuation tapped right after an automatic space takes the shorter form's count back.
-- [ ] The test classes named in the notes of packages 3 and 4 pass as before.
-- [ ] Commit.
+- [x] `SuffixChain`: owns the `PersonalEngine`, loads and saves the table file (written a few seconds after a change, on a background thread, to a temporary file first), holds the dictionary facilitator for "is this a word of another enabled language" and "is the sentence in the pack's language".
+- [x] `Suggest.kt`: continuations come from `PersonalEngine.suggest`; a guessed stem that is still an unfinished foreign word gets one slot; a word the table says to keep is not auto-corrected; an empty typed word gets fill words after HeliBoard's own guesses.
+- [x] `DictionaryFacilitatorImpl`: `addToUserHistory` → learn, `unlearnFromUserHistory` → unlearn (only words learned in the last minute), `clearUserHistoryDictionary` → clear.
+- [x] `InputLogic`: a letter or a continuation tap right after deleting an automatic space reports `spaceWasWrong`; a continuation tapped right after an automatic space takes the shorter form's count back.
+- [x] The test classes named in the notes of packages 3 and 4 pass as before.
+- [x] Commit.
 
 ### Task 5: on a device, notes, version
 
-- [ ] Emulator, Turkish with English and Swedish, debug and release builds: the sequence for the notes (learned form, `branche` → `branchi`, `pushladım`, wrong automatic space remembered, empty field and after a space, an English sentence unchanged), the table file survives a restart, no crash in the log.
-- [ ] `docs/wp5-notes.md`, design section "Settled in work package 5", version 0.4.0, commit.
+- [x] Emulator, Turkish with English and Swedish, debug and release builds: the sequence for the notes (learned form, `branche` → `branchi`, `pushladım`, wrong automatic space remembered, empty field and after a space, an English sentence unchanged), the table file survives a restart, no crash in the log.
+- [x] `docs/wp5-notes.md`, design section "Settled in work package 5", version 0.4.0, commit.

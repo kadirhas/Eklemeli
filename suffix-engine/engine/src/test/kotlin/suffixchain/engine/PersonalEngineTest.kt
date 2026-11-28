@@ -136,6 +136,17 @@ class PersonalEngineTest {
     }
 
     @Test
+    fun aFormOfALearnedStemIsNotAStemOfItsOwn() {
+        val engine = personal()
+        engine.type("pushladım", "pushladım")
+        assertEquals(emptyList(), engine.texts("pushladım"))
+        assertEquals(PersonalEngine.Source.NONE, engine.source("pushladım"))
+        engine.type("gönderdim", "gönderdim")
+        assertEquals(emptyList(), engine.texts("gönderdim"))
+        assertTrue(!engine.keepsAsTyped("pushladımlar", true, isEnglish))
+    }
+
+    @Test
     fun aLaterFormInAnotherHarmonyChangesTheStem() {
         val table = PersonalTable()
         val engine = personal(table)
@@ -225,6 +236,71 @@ class PersonalEngineTest {
         assertEquals(0.0, engine.endShare("branche"))
         engine.type("branche")
         assertEquals((1.0 * 6 + 1) / 7, engine.endShare("branche"), 1e-9)
+    }
+
+    @Test
+    fun aFormOfAStemNobodyTaughtYetHasItsClasssEndShareInATurkishSentence() {
+        val engine = personal()
+        assertEquals(1.0, engine.endShare("pushladım", true, isEnglish), 1e-9)
+        assertEquals(250.0 / 350, engine.endShare("branchler", true, isEnglish), 1e-9)
+        assertEquals(0.0, engine.endShare("pushladım", false, isEnglish))
+        assertEquals(0.0, engine.endShare("pushladım"))
+        assertEquals(0.0, engine.endShare("blanchler", true, isEnglish))
+    }
+
+    // ---- found in review ---------------------------------------------------------------------
+
+    @Test
+    fun aWholeWordOfAnotherLanguageTeachesNoStem() {
+        val words = setOf("the", "then", "branch")
+        val table = PersonalTable()
+        val engine = PersonalEngine(StemPack.engine(), table, slots = 6, clock = { now })
+        // If "branche" is itself a word of the other language, it is that word and teaches
+        // nothing about "branch", just as "then" teaches nothing about "the".
+        engine.learn("branche", true) { it in words + "branche" }
+        assertEquals(-1, table.harmonyOf("branch"))
+        engine.learn("branche", true) { it in words }
+        assertEquals(StemPack.E, table.harmonyOf("branch"))
+        assertEquals(0.0, PersonalEngine(StemPack.engine()).endShare("branche", true) { it in words + "branche" })
+    }
+
+    @Test
+    fun anOwnWordThatCannotBeTakenApartEndsWhereTheUserEndsIt() {
+        val engine = personal()
+        assertEquals(0.0, engine.endShare("figma"))
+        engine.type("figma", "figma")
+        assertEquals(1.0, engine.endShare("figma"))
+        engine.spaceWasWrong("figma")
+        assertEquals(2.0 / 3, engine.endShare("Figma"), 1e-9)
+    }
+
+    @Test
+    fun aWordTheUserWritesWithACapitalMayStillBeCorrectedToIt() {
+        val engine = personal()
+        engine.type("Ankara", "Ankara", "figma", "figma")
+        assertTrue(!engine.keepsAsTyped("ankara", true, isEnglish))
+        assertTrue(engine.keepsAsTyped("Ankara", true, isEnglish))
+        assertTrue(engine.keepsAsTyped("figma", true, isEnglish))
+        assertTrue(engine.keepsAsTyped("Figma", true, isEnglish))
+    }
+
+    @Test
+    fun aHarmonyGroupThePackDoesNotHaveCountsAsUnknown() {
+        val table = PersonalTable.read(ByteArrayInputStream("#suffixchain-personal 1\ns\tbranch\t9\nw\tbranche\t2\n".toByteArray()))
+        val engine = personal(table)
+        assertEquals(PersonalEngine.Source.GUESSED_WHOLE, engine.source("branch"))
+        assertTrue(engine.texts("branch").isNotEmpty())
+        assertTrue(!engine.knows("branchten"))
+        assertEquals(0.0, engine.endShare("branchten"))
+    }
+
+    @Test
+    fun onlyAnOfferedFormCountsAsAContinuation() {
+        val engine = personal()
+        assertTrue(engine.continues("yapacak", "Yapacaklar", true, isEnglish))
+        assertTrue(!engine.continues("yapacak", "bir", true, isEnglish))
+        assertTrue(!engine.continues("yapacak", "yapacak", true, isEnglish))
+        assertTrue(!engine.continues("yapacak", "yap2", true, isEnglish))
     }
 
     // ---- taking back, top words, the file ----------------------------------------------------

@@ -61,6 +61,6 @@ Reported by the owner from the phone: after the typo `kwndim`, tapping the offer
 ## Known limits
 
 - **Size.** The release APK grows by about 30 MB because the pack is stored uncompressed.
-- **A tapped form that ends the word is recorded in HeliBoard's typing history** even if the user then continues it with another tap.
+- **A tapped form that ends the word is recorded in HeliBoard's typing history** even if the user then continues it with another tap. Fixed in 0.4.0: the shorter form is taken back.
 - **Capital i.** Continuations follow Turkish capitalisation rules. Deciding I or İ per word across languages is work package 4.
 - Learning from the user's picks and from deleted automatic spaces is work package 6; foreign stems are work package 5.

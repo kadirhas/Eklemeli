@@ -47,6 +47,15 @@ class PersonalTable {
         continued[form] = continuedAfterSpace(form) + 1
     }
 
+    /** An independent copy, for writing the table without holding up its user. */
+    fun copy(): PersonalTable {
+        val copy = PersonalTable()
+        copy.words.putAll(words)
+        copy.harmonies.putAll(harmonies)
+        copy.continued.putAll(continued)
+        return copy
+    }
+
     fun clear() {
         words.clear()
         harmonies.clear()

@@ -175,8 +175,19 @@ object SuffixChain {
     /** True when the word usually ends at [form], so the keyboard should add the space itself. */
     @JvmStatic
     fun endsWordAfter(form: String): Boolean {
-        val personal = loaded?.personal ?: return false
-        return personal.endShare(form) >= AUTO_SPACE_END_SHARE
+        val current = loaded ?: return false
+        return current.personal.endShare(form, sentenceIsInPackLanguage(current), otherWords(current)) >= AUTO_SPACE_END_SHARE
+    }
+
+    /**
+     * True if the tapped word [picked] is one of the longer forms offered for [form]. Right
+     * after an automatic space only such a tap goes on with the word; any other tapped word,
+     * such as a fill word, is the next word.
+     */
+    @JvmStatic
+    fun continues(form: String, picked: String): Boolean {
+        val current = loaded ?: return false
+        return current.personal.continues(form, picked, sentenceIsInPackLanguage(current), otherWords(current))
     }
 
     /**
@@ -221,6 +232,16 @@ object SuffixChain {
         val current = loaded ?: return
         val before = current.personal.changes
         current.personal.unlearn(word)
+        if (current.personal.changes == before && word.isNotEmpty() && word[0].isUpperCase()) {
+            // It may have been stored without the capital that started its sentence, and that
+            // is another letter in another language ("It" is "it" in English, "ıt" in Turkish).
+            val facilitator = dictionaries
+            val locales = listOf(current.locale) + (if (facilitator == null) emptyList() else otherLocales(current, facilitator))
+            for (plain in locales.map { word.decapitalize(it) }.distinct()) {
+                current.personal.unlearn(plain)
+                if (current.personal.changes != before) break
+            }
+        }
         if (current.personal.changes != before) saveSoon(current)
     }
 
@@ -279,7 +300,10 @@ object SuffixChain {
     internal fun save(personal: PersonalEngine, file: File) {
         try {
             val fresh = File(file.path + ".new")
-            fresh.outputStream().use { personal.write(it) }
+            fresh.outputStream().use {
+                personal.write(it)
+                it.fd.sync() // on the disk before it replaces the old table
+            }
             if (!fresh.renameTo(file)) Log.w(TAG, "the personal table could not be replaced")
         } catch (e: Exception) {
             Log.w(TAG, "the personal table could not be written", e)
