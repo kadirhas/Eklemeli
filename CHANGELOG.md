@@ -4,8 +4,6 @@ Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://git
 
 ## 0.4.1
 
-*Not released yet.*
-
 - **Held backspace no longer writes the word twice, also for long words.** Some search fields and address bars take the keyboard's mark off a word. Version 0.3.1 handled that once per word; a long word could still be doubled (`yapıyorumduyapıyorumd`). The keyboard now stops marking existing words in such a field until another field is opened.
 - **Fewer red underlines.** The built-in spell checker asked only the dictionary of the keyboard's language. It now also accepts every Turkish form the suffix pack has, words you have used twice or more, forms of stems you have taught (`branchten`), and words of the other languages added to the keyboard.
 - **This page.** Release notes now say what the version adds.
