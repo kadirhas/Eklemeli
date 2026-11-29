@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/kadirhas/Eklemeli/releases"><b>Download the APK</b></a> ·
+  <a href="CHANGELOG.md">What each version adds</a> ·
   <a href="docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md">Design</a> ·
   <a href="docs/wp1-results.md">Measured results</a> ·
   <a href="suffix-engine/">Suffix engine</a>

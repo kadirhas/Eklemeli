@@ -80,6 +80,7 @@ public final class AndroidSpellCheckerService extends SpellCheckerService
     @Override
     public void onCreate() {
         super.onCreate();
+        io.github.kadirhas.eklemeli.SuffixChain.start(this); // Eklemeli: the spell checker may run before the keyboard
         mRecommendedThreshold = Float.parseFloat(getString(R.string.spellchecker_recommended_threshold_value));
         final SharedPreferences prefs = KtxKt.prefs(this);
         prefs.registerOnSharedPreferenceChangeListener(this);
@@ -141,6 +142,10 @@ public final class AndroidSpellCheckerService extends SpellCheckerService
     }
 
     public boolean isValidWord(final Locale locale, final String word) {
+        // Eklemeli: the dictionary of one language is not all that is right. The suffix pack has
+        // far more Turkish forms, the user has words of their own, and a keyboard with several
+        // languages types all of them.
+        if (io.github.kadirhas.eklemeli.SuffixChain.acceptsSpelling(word, locale)) return true;
         mSemaphore.acquireUninterruptibly();
         try {
             DictionaryFacilitator dictionaryFacilitatorForLocale = mDictionaryFacilitatorCache.get(locale);

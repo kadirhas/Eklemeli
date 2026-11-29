@@ -172,6 +172,27 @@ object SuffixChain {
     /** True if [word] is the beginning of a word in the pack itself. */
     fun mayBecomeWordOfPack(word: String): Boolean = loaded?.engine?.suggest(word)?.isNotEmpty() ?: false
 
+    /**
+     * For the spell checker, which by itself only asks the dictionary of [locale]: true if
+     * [word] is right all the same. That is a word of the pack, a word or a form of a stem the
+     * user has taught, and, when [locale] is the language the keyboard types, a word of any
+     * other language added to that keyboard.
+     */
+    @JvmStatic
+    fun acceptsSpelling(word: String, locale: Locale): Boolean {
+        val current = loaded ?: return false
+        val facilitator = dictionaries
+        val settings = Settings.getValues()
+        val typed = if (facilitator != null && facilitator.mainLocale.language == locale.language) {
+            (settings?.mSecondaryLocales ?: emptyList()) + facilitator.mainLocale
+        } else {
+            listOf(locale)
+        }
+        if (facilitator != null && typed.size > 1 && facilitator.isValidSpellingWord(word)) return true
+        if (!isActiveFor(typed, settings?.mSuffixSuggestionsEnabled ?: true)) return false
+        return current.engine.knows(word) || current.personal.keepsAsTyped(word, false, NO_WORD)
+    }
+
     /** True when the word usually ends at [form], so the keyboard should add the space itself. */
     @JvmStatic
     fun endsWordAfter(form: String): Boolean {

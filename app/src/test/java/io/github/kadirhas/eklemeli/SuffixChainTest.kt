@@ -203,6 +203,45 @@ class SuffixChainTest {
         }
     }
 
+    // ---- the spell checker ---------------------------------------------------------------------
+
+    @Test
+    fun theSpellCheckerAcceptsWordsOfThePackAndOfTheUser() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        assertTrue(SuffixChain.acceptsSpelling("yapacaklar", turkish))
+        assertTrue(SuffixChain.acceptsSpelling("Yapacaklar", turkish))
+        assertTrue(SuffixChain.acceptsSpelling("YAPACAKLAR", turkish))
+        assertFalse(SuffixChain.acceptsSpelling("yapacaklr", turkish))
+        assertFalse(SuffixChain.acceptsSpelling("yapacaklar", Locale.ENGLISH)) // not when English is checked
+        // the user's own: a word used twice, and forms of a learned stem
+        assertFalse(SuffixChain.acceptsSpelling("figma", turkish))
+        SuffixChain.learn("figma", false)
+        assertFalse(SuffixChain.acceptsSpelling("figma", turkish)) // once could be a typo
+        SuffixChain.learn("figma", false)
+        assertTrue(SuffixChain.acceptsSpelling("figma", turkish))
+        SuffixChain.learn("slack", false)
+        SuffixChain.learn("slackte", false)
+        assertTrue(SuffixChain.acceptsSpelling("slackten", turkish))
+        assertFalse(SuffixChain.acceptsSpelling("slacktan", turkish))
+    }
+
+    @Test
+    fun theSpellCheckerAcceptsWordsOfEveryLanguageTheKeyboardTypes() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        val mock = dictionaries(main = turkish, sentence = turkish)
+        Mockito.`when`(mock.isValidSpellingWord("branch")).thenReturn(true)
+        SuffixChain.setDictionaries(mock)
+        // without other languages on the keyboard, the keyboard's dictionaries are not asked
+        assertFalse(SuffixChain.acceptsSpelling("branch", turkish))
+        assertTrue(SuffixChain.acceptsSpelling("yapacaklar", turkish))
+    }
+
+    @Test
+    fun theSpellCheckerAcceptsNothingExtraWithoutAPack() {
+        SuffixChain.setEngineForTest(null)
+        assertFalse(SuffixChain.acceptsSpelling("yapacaklar", turkish))
+    }
+
     @Test
     fun nothingIsLearnedWithoutAPack() {
         SuffixChain.setEngineForTest(null)

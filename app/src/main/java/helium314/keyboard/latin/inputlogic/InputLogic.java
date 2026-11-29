@@ -148,9 +148,24 @@ public final class InputLogic {
     private String mChainFormBeforeSpace = null;
     private int mChainCursorAfterSpace = -1;
 
+    // Eklemeli: true once the app has taken the composing mark off a word in this text field
+    // (search bars that rewrite their own text do this). Marking a word again in such a field
+    // only starts a race: if the app's report comes later than the next key, that key writes
+    // the whole word a second time. So existing words are not marked again until another field
+    // is opened. Words that are newly typed are marked as always.
+    private boolean mFieldDropsComposingRegion = false;
+
     // Eklemeli: the form whose automatic space the last key, a backspace, deleted. If the word
     // goes on from there, the space was wrong, and the suffix engine remembers that for the form.
     private String mChainFormReopened = null;
+
+    /**
+     * Eklemeli: another text field was opened. What the last field did with the composing mark
+     * says nothing about this one. A field that only restarts its input keeps what is known.
+     */
+    public void onDifferentTextField() {
+        mFieldDropsComposingRegion = false;
+    }
 
     /** Eklemeli: called when the word goes on; reports a just deleted automatic space as wrong. */
     private void noteContinuationAfterDeletedChainSpace() {
@@ -561,6 +576,7 @@ public final class InputLogic {
         // before the delayed resume below, writes the whole word a second time behind itself.
         final boolean appDroppedComposingRegion = mWordComposer.isComposingWord()
                 && oldSelStart == newSelStart && oldSelEnd == newSelEnd;
+        if (appDroppedComposingRegion) mFieldDropsComposingRegion = true;
         // As an added small gift from the framework, it happens upon rotation when there
         // is a selection that we get a wrong cursor position delivered to startInput() that
         // does not get reflected in the oldSel{Start,End} parameters to the next call to
@@ -2001,6 +2017,11 @@ public final class InputLogic {
             mLatinIME.mHandler.postUpdateSuggestionStrip(InputStyle.RECORRECTION);
             // "unselect" the previous text
             mConnection.finishComposingText();
+            return;
+        }
+        // Eklemeli: this field takes the mark off words, so the word at the cursor stays plain text.
+        if (mFieldDropsComposingRegion) {
+            mLatinIME.setNeutralSuggestionStrip();
             return;
         }
         TextAtCursor text = mConnection.getTextAtCursor();

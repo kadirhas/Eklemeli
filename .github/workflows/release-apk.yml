@@ -60,11 +60,13 @@ jobs:
         run: |
           VERSION=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts | head -1)
           TAG="v$VERSION"
+          sh .github/release-notes.sh "$VERSION" > "$RUNNER_TEMP/notes.md"
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
           else
             gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "Eklemeli $VERSION" \
-              --notes "Download the APK below on your phone and open it to install. See the README for what this version does."
+              --notes-file "$RUNNER_TEMP/notes.md"
           fi
 
       - name: Remove the keystore

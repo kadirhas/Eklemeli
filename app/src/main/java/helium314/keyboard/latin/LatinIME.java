@@ -879,6 +879,7 @@ public class LatinIME extends InputMethodService implements
         }
 
         if (isDifferentTextField) {
+            mInputLogic.onDifferentTextField(); // Eklemeli
             mainKeyboardView.closing();
             mInputLogic.mSuggest.setAutoCorrectionThreshold(currentSettingsValues.mAutoCorrectionThreshold);
             mKeyboardSwitcher.reloadMainKeyboard();

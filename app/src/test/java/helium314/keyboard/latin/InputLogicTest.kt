@@ -1043,6 +1043,16 @@ class InputLogicTest {
         assertEquals(listOf("brancha", "branchladım"), chainSuggestions("branch").take(2)) // nothing was learned
     }
 
+    @Test fun `the spell checker accepts words of the other languages on the keyboard`() {
+        typeTwoLanguages("tr", "en-US")
+        wordsByLanguage = mapOf("en" to setOf("branch"))
+        val turkish = "tr".constructLocale()
+        assert(SuffixChain.acceptsSpelling("branch", turkish))
+        assert(SuffixChain.acceptsSpelling("yapacak", turkish))
+        assert(!SuffixChain.acceptsSpelling("branhc", turkish))
+        assert(!SuffixChain.acceptsSpelling("branch", Locale.GERMAN)) // not the language this keyboard types
+    }
+
     // ------- Eklemeli: an automatic capital I or İ follows the word's language ---------
 
     private val english = Locale.forLanguageTag("en-US")
@@ -1246,6 +1256,38 @@ class InputLogicTest {
         appDropsComposingRegion()
         functionalKeyPress(KeyCode.DELETE)
         assertEquals("mura", text)
+    }
+
+    // The field takes the mark off again after every key, and its report may come later than
+    // the next repeat of a held backspace. Once a field has shown that it does this, the
+    // keyboard must stop marking words in it, or one late report writes the word twice.
+    @Test fun `held backspace in a field that keeps dropping the composing region and reports late`() {
+        setText("yapıyorumdur ")
+        functionalKeyPress(KeyCode.DELETE) // removes the space and opens the word again
+        assertEquals("yapıyorumdur", composingText)
+        appDropsComposingRegion() // the first report arrives before the key starts repeating
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("yapıyorumdu", text)
+        // the field drops the mark again; this time the next repeat comes before its report
+        composingStart = -1
+        composingEnd = -1
+        latinIME.onEvent(Event.createSoftwareKeypressEvent(Event.NOT_A_CODE_POINT, KeyCode.DELETE, 0,
+            Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false))
+        handleMessages()
+        assertEquals("yapıyorumd", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("yapıyorum", text)
+    }
+
+    @Test fun `a new field marks words again`() {
+        setText("yapıyorum ")
+        functionalKeyPress(KeyCode.DELETE)
+        appDropsComposingRegion()
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("", composingText) // not marked again in this field
+        setText("geliyor ") // another field
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("geliyor", composingText)
     }
 
     // ------- helper functions ---------
@@ -1514,6 +1556,8 @@ class ShadowFacilitator2 {
             ClassParameter.from(String::class.java, word), ClassParameter.from(Locale::class.java, locale))
         return words[locale.language]?.contains(word) == true
     }
+    @Implementation
+    fun isValidSpellingWord(word: String): Boolean = wordsByLanguage?.values?.any { word in it } ?: false
     @Implementation
     fun getCurrentLocale(): Locale =
         sentenceLocale ?: Shadow.directlyOn<Locale, DictionaryFacilitatorImpl>(real, DictionaryFacilitatorImpl::class.java, "getCurrentLocale")

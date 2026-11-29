@@ -1,0 +1,33 @@
+name: Release notes
+# Writes what CHANGELOG.md says about each version onto that version's release page.
+# Runs when the changelog changes, so a corrected entry reaches the page without a new release.
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'CHANGELOG.md', '.github/release-notes.sh', '.github/workflows/release-notes.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update the release pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for TAG in $(gh release list --limit 100 --json tagName --jq '.[].tagName'); do
+            VERSION="${TAG#v}"
+            if grep -qx "## $VERSION" CHANGELOG.md; then
+              sh .github/release-notes.sh "$VERSION" > "$RUNNER_TEMP/notes.md"
+              gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+              echo "updated $TAG"
+            else
+              echo "no changelog entry for $TAG, left as it is"
+            fi
+          done
