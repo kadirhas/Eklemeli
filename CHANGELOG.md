@@ -4,8 +4,6 @@ Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://git
 
 ## 0.4.2
 
-*Not released yet.*
-
 - **Likely words as soon as a field opens.** In 0.4.0 the bar was filled after a space and in a field you had emptied, but a field that was just opened stayed blank until the first key. It now shows the likely words at once, unless "Auto show toolbar" is on.
 
 ## 0.4.1
