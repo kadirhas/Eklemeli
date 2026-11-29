@@ -905,6 +905,15 @@ public class LatinIME extends InputMethodService implements
             if (hasSuggestionStripView() && currentSettingsValues.mAutoShowToolbar && !tryShowClipboardSuggestion()) {
                 mSuggestionStripView.setToolbarVisibility(true);
             }
+            // Eklemeli: HeliBoard fills the bar at the start only if the cursor touches a word. With
+            // the suffix engine in use the bar is not left empty in a field that was just opened:
+            // the same delayed message shows the likely next words. Not when the user wants the
+            // toolbar there instead.
+            if (!currentSettingsValues.mAutoShowToolbar && currentSettingsValues.mBigramPredictionEnabled
+                    && io.github.kadirhas.eklemeli.SuffixChain.isActiveFor(
+                            typedLocales(currentSettingsValues), currentSettingsValues.mSuffixSuggestionsEnabled)) {
+                mHandler.postResumeSuggestions(true /* shouldDelay */);
+            }
         }
 
         mainKeyboardView.setMainDictionaryAvailability(mDictionaryFacilitator.hasAtLeastOneInitializedMainDictionary());
@@ -916,6 +925,13 @@ public class LatinIME extends InputMethodService implements
                 currentSettingsValues.mGestureFloatingPreviewTextEnabled);
 
         if (TRACE) Debug.startMethodTracing("/data/trace/latinime");
+    }
+
+    /** Eklemeli: the language of the keyboard and the languages added to it. */
+    private java.util.List<Locale> typedLocales(final SettingsValues settingsValues) {
+        final java.util.ArrayList<Locale> locales = new java.util.ArrayList<>(settingsValues.mSecondaryLocales);
+        locales.add(mDictionaryFacilitator.getMainLocale());
+        return locales;
     }
 
     @Override

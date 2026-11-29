@@ -2,6 +2,12 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.4.2
+
+*Not released yet.*
+
+- **Likely words as soon as a field opens.** In 0.4.0 the bar was filled after a space and in a field you had emptied, but a field that was just opened stayed blank until the first key. It now shows the likely words at once, unless "Auto show toolbar" is on.
+
 ## 0.4.1
 
 - **Held backspace no longer writes the word twice, also for long words.** Some search fields and address bars take the keyboard's mark off a word. Version 0.3.1 handled that once per word; a long word could still be doubled (`yapıyorumduyapıyorumd`). The keyboard now stops marking existing words in such a field until another field is opened.
