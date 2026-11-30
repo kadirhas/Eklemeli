@@ -180,6 +180,33 @@ Fields where the app asks keyboards for no suggestions keep an empty bar.
 
 A mistyped Turkish word gets suffix suggestions only if HeliBoard's spell-checker happens to know the corrected form; otherwise the user deletes and retypes. Wanted as a package of its own after package 5: the engine also looks up words that are one neighbouring key away from the typed letters, and offers the corrected word and its continuations. Learning a user's own frequent mistaps can follow later.
 
+**What HeliBoard already does.** HeliBoard corrects a neighbouring key itself, but only towards whole words in its own word list (`kwndim` → `kendim`). Since 0.2.1 a tapped correction follows the chain rule. Missing today: while the wrong letter is in the word the engine finds no word starting with those letters, so the bar has no continuations; and long forms that HeliBoard's list does not have (`yaoacaklarından`) are not corrected at all.
+
+**Approaches considered (2026-11-30).**
+
+| | 1. Neighbouring keys (chosen first) | 2. Where the finger landed | 3. Any one-letter mistake |
+|---|---|---|---|
+| How | Each typed letter may be one of the keys around it; keep the versions that begin a known word, rank by how common they are | As 1, but a tap near the edge towards the other key counts more than one in the middle of the key | Also a missing, extra or swapped letter |
+| Gain | Matches this section; measurable in the terminal with artificial typos | Better ranking; the step towards learning the user's tapping habits | Covers more typos |
+| Cost | Ranking ignores where exactly the key was hit | Touches more HeliBoard code; hard to simulate in the terminal | Many more candidates, more wrong fixes at the space |
+
+The owner chose 1 now and 2 on top of it as the next package; 3 is too generic. The final goal is learning the user's own tapping habits (the owner presses `o` for `p` more often than other mistakes), possibly with a heat map of where keys are really hit, as SwiftKey does.
+
+**Owner's decisions (2026-11-30):**
+
+- **The fix is offered in the bar and also made at the space** when it is clear, following HeliBoard's auto-correction setting. One backspace right after it puts the typed letters back.
+- **A word kept against a fix is learned on its second use, not its first.** Undoing the fix with backspace counts as a use. This is the same two-use rule as for other words no dictionary explains (package 5): one use is a filter against learning typos.
+- **A removed word is gone.** Removing a word from the bar (long press) also removes what Eklemeli learned about it, so it has to be used twice again to come back. Today the removal only reaches HeliBoard's dictionaries and the word keeps returning from Eklemeli's table.
+
+**Builder's calls (to be checked on the phone):**
+
+- **When the engine looks for a fix.** Only when the typed letters begin nothing the engine knows (pack, learned stems, the user's words, a word of another language with Turkish suffixes), the word is not a word of any enabled language, the sentence is in the pack's language, and at least three letters are typed. Correctly typed words therefore see no change. Exactly one letter may be wrong, in any position, including the first.
+- **Neighbours come from the keyboard layout** on screen: the keys around a key on its own row and the rows above and below. The engine gets them from the keyboard and stays free of any layout; the terminal tools use the Turkish QWERTY layout.
+- **The engine takes "which letter may stand for which" as a table**, not as a fixed neighbour rule, so that restoring Turkish letters from plain typing (section 12) can reuse the same lookup with its own table.
+- **What the bar shows.** The best corrected form in the centre, then its continuations and other corrections. A correction may also land on one of the user's own words (used twice) or a form of a learned stem.
+- **When the space fixes it.** The corrected form must be a complete word of the same length, clearly ahead of the next corrected complete word (the margin is set by the measurement below), and HeliBoard must have no auto-correction of its own for the word: where HeliBoard already corrects, its correction stays, so nothing gets worse than today.
+- **Measured in the terminal before the keyboard part**, on the held-back test text with one letter of each word replaced by a random neighbouring key: how often the intended word is in the bar, and at the space how often it is fixed right, fixed wrong, or left. Also the risk: how many correctly typed words the pack does not know would be changed at the space.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -245,7 +272,9 @@ Each is a stopping point. The detailed plan is written separately.
 | 3 | Suffix-chain suggestions in the bar; a tap keeps the word open | The headline feature on the phone |
 | 4 | Per-word capital i | `İyi günler` and `I think` both come out right |
 | 5 | The personal stem table (7.8): learning from the owner's typing and picks, and foreign stems with Turkish suffixes, built as one package. Also the bar that is never empty (7.9) | `branche` typed once makes `branchi`, `branchten` available; `pushladım`; picks and deleted spaces are remembered; likely words in an empty field and after a space |
-| 6 | Forgiving a wrong letter (7.10) | A mistyped word still gets its suffix suggestions |
+| 6 | Forgiving a wrong letter (7.10), approach 1: neighbouring keys. Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | A mistyped word still gets its suffix suggestions, and the space fixes it when the fix is clear |
+| 7 | Forgiving a wrong letter, approach 2: where the finger landed (7.10) | Better fixes when a key was hit near its edge |
+| 8 | Restoring Turkish letters from plain typing (section 12), on the lookup of package 6 (owner's order, 2026-11-30: after 7, because the owner does not use it and HeliBoard already fixes whole words) | `ogrendim` on a UK or US layout offers `öğrendim` and its continuations |
 
 **Order: engine first (builder's call).** The engine is the only part that might not work well, it needs no Android tooling, and the owner can judge the suggestions in a terminal before any effort goes into the phone side.
 
@@ -260,7 +289,8 @@ Each is a stopping point. The detailed plan is written separately.
 
 ## 12. Later
 
-- Restoring Turkish letters from plain typing.
+- Restoring Turkish letters from plain typing, for people who write Turkish on a UK or US layout (`ogrendim` → `öğrendim`). HeliBoard's own lookup already ignores the marks for whole words in its list (its letter table maps `ö` to `o`, `ğ` to `g`, `ş` to `s`, `ı` to `i`), but the suffix bar gets nothing. Unlike a wrong letter, several letters per word may need restoring, and the lookup must run on every word, not only when the typed letters begin nothing (`cok` → `çok`; `isi` may be `işi`, `ısı` or `isi`). Builds on the lookup of 7.10.
 - Language packs for Finnish, Hungarian, Estonian.
 - F-Droid listing.
 - Proper nouns with an apostrophe before the suffix (`Ankara'ya`).
+- Learning the user's own tapping habits for fixing wrong letters, possibly with a heat map of where keys are really hit (7.10).
