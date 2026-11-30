@@ -2,6 +2,7 @@
 package io.github.kadirhas.eklemeli
 
 import android.content.Context
+import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.latin.DictionaryFacilitator
 import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.common.decapitalize
@@ -12,6 +13,7 @@ import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.Log
 import suffixchain.engine.CompiledPack
 import suffixchain.engine.EngineOptions
+import suffixchain.engine.LetterSwaps
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.PersonalTable
 import suffixchain.engine.Suggestion
@@ -61,6 +63,14 @@ object SuffixChain {
     /** HeliBoard's dictionaries: they say what is a word of another language and which language the sentence is in. */
     @Volatile
     private var dictionaries: DictionaryFacilitator? = null
+
+    /** Which letter a typed letter may have been meant as, from the keys on screen; null until a keyboard is shown. */
+    @Volatile
+    private var keyboardSwaps: LetterSwaps? = null
+
+    /** For tests: a table that the keyboard does not replace. */
+    @Volatile
+    private var pinnedSwaps: LetterSwaps? = null
 
     private val saver: ScheduledExecutorService by lazy {
         Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "SuffixChainSaver").apply { isDaemon = true } }
@@ -150,10 +160,30 @@ object SuffixChain {
         return current.personal.knows(info.word)
     }
 
-    /** Longer forms of the word being typed, and where they come from. */
+    /** The keyboard on screen is [keyboard]: its letter keys say which letter may stand for which. */
+    @JvmStatic
+    fun useKeyboard(keyboard: Keyboard) {
+        if (pinnedSwaps != null) return
+        val locale = loaded?.locale ?: return
+        keyboardSwaps = KeyboardLetters.swapsOf(keyboard, locale)
+    }
+
+    /**
+     * Longer forms of the word being typed, and where they come from. Typed letters that begin
+     * nothing known are looked up with one letter changed, unless HeliBoard's own dictionaries
+     * of the pack's language have them as a word.
+     */
     fun answer(typed: String): PersonalEngine.Answer {
         val current = loaded ?: return NOTHING
-        return current.personal.suggest(typed, sentenceIsInPackLanguage(current), otherWords(current))
+        val swaps = (pinnedSwaps ?: keyboardSwaps)?.takeUnless { isWordOfDictionaries(typed, current) }
+        return current.personal.suggest(typed, sentenceIsInPackLanguage(current), otherWords(current), swaps)
+    }
+
+    /** True if HeliBoard's dictionaries of the pack's language, without the typing history, have [typed]. */
+    private fun isWordOfDictionaries(typed: String, current: Loaded): Boolean {
+        val facilitator = dictionaries ?: return false
+        return facilitator.isWordOfDictionaries(typed, current.locale)
+            || facilitator.isWordOfDictionaries(typed.lowercase(current.locale), current.locale)
     }
 
     @JvmStatic
@@ -266,6 +296,21 @@ object SuffixChain {
         if (current.personal.changes != before) saveSoon(current)
     }
 
+    /**
+     * The user removed [word] from the bar: what was learned about it goes, so it has to be
+     * written twice again. The engine reads capitals with the pack's rules ("FIGMA" is "fıgma"
+     * in Turkish), so the word is also tried in small letters as other languages write it.
+     */
+    @JvmStatic
+    fun forget(word: String) {
+        val current = loaded ?: return
+        val before = current.personal.changes
+        val facilitator = dictionaries
+        val locales = listOf(current.locale, Locale.ROOT) + (if (facilitator == null) emptyList() else otherLocales(current, facilitator))
+        for (written in (listOf(word) + locales.map { word.lowercase(it) }).distinct()) current.personal.forget(written)
+        if (current.personal.changes != before) saveSoon(current)
+    }
+
     /** The user deleted the automatic space behind [form] and went on with the word. */
     @JvmStatic
     fun spaceWasWrong(form: String) {
@@ -363,7 +408,15 @@ object SuffixChain {
     @JvmOverloads
     fun setEngineForTest(engine: SuffixEngine?, language: String = "tr", personalFile: File? = null) {
         started.set(true)
+        keyboardSwaps = null
+        pinnedSwaps = null
         loaded = engine?.let { Loaded(it, PersonalEngine(it, readTable(personalFile), CANDIDATES), Locale.forLanguageTag(language), personalFile) }
+    }
+
+    /** For tests: use [swaps] instead of the table from the keys on screen; null to follow the keyboard again. */
+    @JvmStatic
+    fun setLetterSwapsForTest(swaps: LetterSwaps?) {
+        pinnedSwaps = swaps
     }
 
     /** For tests: writes the table now instead of a few seconds later. */

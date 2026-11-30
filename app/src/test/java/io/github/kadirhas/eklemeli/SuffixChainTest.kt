@@ -8,6 +8,7 @@ import org.junit.runner.RunWith
 import org.mockito.Mockito
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import suffixchain.engine.LetterSwaps
 import suffixchain.engine.PersonalEngine
 import java.io.File
 import java.util.Locale
@@ -251,5 +252,41 @@ class SuffixChainTest {
         SuffixChain.clearPersonal()
         assertTrue(SuffixChain.fillWords(3).isEmpty())
         assertFalse(SuffixChain.keepsAsTyped("yapar"))
+    }
+
+    // ---- a wrong letter ----------------------------------------------------------------------
+
+    private val oToP = LetterSwaps(mapOf('o' to "p"))
+
+    @Test
+    fun aWordWithOneWrongLetterIsAnsweredAsTheWordItWasMeantAs() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        assertEquals(PersonalEngine.Source.NONE, SuffixChain.answer("yaoacak").source) // no keys known yet
+        SuffixChain.setLetterSwapsForTest(oToP)
+        val answer = SuffixChain.answer("yaoacak")
+        assertEquals(PersonalEngine.Source.CORRECTED, answer.source)
+        assertEquals("yapacak", answer.clearFix()?.text)
+    }
+
+    @Test
+    fun aWordOfHeliBoardsDictionaryInThePacksLanguageIsNotCorrected() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setLetterSwapsForTest(oToP)
+        val mock = dictionaries(main = turkish, sentence = turkish)
+        Mockito.`when`(mock.isWordOfDictionaries("yaoacak", turkish)).thenReturn(true)
+        SuffixChain.setDictionaries(mock)
+        assertFalse(SuffixChain.answer("yaoacak").source == PersonalEngine.Source.CORRECTED)
+        assertFalse(SuffixChain.answer("Yaoacak").source == PersonalEngine.Source.CORRECTED) // capital at the start of a sentence
+        assertEquals(PersonalEngine.Source.CORRECTED, SuffixChain.answer("yaoacaklar").source)
+    }
+
+    @Test
+    fun aRemovedWordIsForgottenInEveryCapitalisation() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.learn("figma", false)
+        SuffixChain.learn("figma", false)
+        assertTrue("figma" in texts("fig"))
+        SuffixChain.forget("FIGMA") // as another language writes it in capitals; Turkish would read it as "fıgma"
+        assertFalse("figma" in texts("fig"))
     }
 }

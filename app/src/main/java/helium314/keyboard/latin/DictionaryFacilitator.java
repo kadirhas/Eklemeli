@@ -140,6 +140,14 @@ public interface DictionaryFacilitator {
         return false;
     }
 
+    /**
+     * Eklemeli: as {@link #isValidWord(String, Locale)}, but a word only the typing history knows
+     * does not count: the history learns a typo the first time it is written.
+     */
+    default boolean isWordOfDictionaries(final String word, final Locale locale) {
+        return isValidWord(word, locale);
+    }
+
     void clearUserHistoryDictionary(final Context context);
 
     @NonNull List<DictionaryStats> getDictionaryStats(final Context context);

@@ -595,6 +595,14 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         return isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, group)
     }
 
+    // Eklemeli: as isValidWord(word, locale), without the typing history
+    override fun isWordOfDictionaries(word: String, locale: Locale): Boolean {
+        val group = dictionaryGroups.firstOrNull { it.locale == locale }
+            ?: dictionaryGroups.firstOrNull { it.locale.language == locale.language }
+            ?: return false
+        return isValidWord(word, DICTIONARY_TYPES_WITHOUT_HISTORY, group)
+    }
+
     // todo: move into dictionaryGroup?
     private fun isValidWord(word: String, dictionariesToCheck: Array<String>, dictionaryGroup: DictionaryGroup): Boolean {
         if (word.isEmpty() || dictionaryGroup.isBlacklisted(word)) return false
@@ -631,6 +639,10 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
         // HACK: This threshold is being used when adding a capitalized entry in the User History dictionary.
         private const val CAPITALIZED_FORM_MAX_PROBABILITY_FOR_INSERT = 140
+
+        // Eklemeli: every dictionary but the typing history
+        private val DICTIONARY_TYPES_WITHOUT_HISTORY =
+            DictionaryFacilitator.ALL_DICTIONARY_TYPES.filter { it != Dictionary.TYPE_USER_HISTORY }.toTypedArray()
 
         private fun createSubDict(
             dictType: String, context: Context, locale: Locale, dictFile: File?, dictNamePrefix: String
