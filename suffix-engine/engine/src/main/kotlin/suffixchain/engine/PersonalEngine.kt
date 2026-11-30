@@ -82,7 +82,8 @@ class PersonalEngine(
     /** One way the typed letters may have been meant, with one letter changed. */
     private class Version(val text: String, val wordWeight: Long, val answer: Answer) {
         val isWord: Boolean get() = wordWeight > 0
-        val weight: Long = maxOf(wordWeight, answer.suggestions.firstOrNull()?.score ?: 0L)
+        // The user's own forms come first with their small counts; the best score is what counts.
+        val weight: Long = maxOf(wordWeight, answer.suggestions.maxOfOrNull { it.score } ?: 0L)
 
         /** The version itself if it is a word, else its first suggestion. */
         fun top(): Suggestion? = if (isWord) Suggestion(text, wordWeight, 0) else answer.suggestions.firstOrNull()
@@ -139,7 +140,9 @@ class PersonalEngine(
             // does not stop the correction ("yaoacak" written once is still a typo).
             val guessed = plain.source == Source.GUESSED_WHOLE || plain.source == Source.GUESSED_PART
             val strict = if (guessed) plain(text, true, isOtherWord, onceWrittenIsStem = false) else plain
-            if (strict.source != Source.NONE || isKnownAsTyped(text, isOtherWord)) return plain
+            // Letters that begin a word of the pack are not a typo, even when that word is too
+            // many steps away to be offered.
+            if (strict.source != Source.NONE || engine.knownStart(text) == text.length || isKnownAsTyped(text, isOtherWord)) return plain
             return corrected(text, swaps, isOtherWord) ?: plain
         }
     }
@@ -335,7 +338,8 @@ class PersonalEngine(
 
     /**
      * The user removed [word] from the bar: every use of it is forgotten, in every
-     * capitalisation, so it has to be written twice again to come back. Stems it taught stay.
+     * capitalisation, so it has to be written twice again to come back. If [word] itself was
+     * learned as a stem, that goes too; stems it taught by carrying suffixes stay.
      */
     fun forget(word: String) {
         val text = engine.normalized(word) ?: return
@@ -348,6 +352,11 @@ class PersonalEngine(
                 forgotten = true
             }
             recent.removeAll { it.normal == text }
+            if (table.harmonyOf(text) >= 0) {
+                table.removeHarmony(text)
+                rebuildIndex() // forms read as this stem are plain words again
+                forgotten = true
+            }
             if (forgotten) changed()
         }
     }

@@ -41,6 +41,10 @@ class PersonalTable {
         harmonies[stem] = harmonyGroup
     }
 
+    fun removeHarmony(stem: String) {
+        harmonies.remove(stem)
+    }
+
     fun continuedAfterSpace(form: String): Int = continued[form] ?: 0
 
     fun addContinued(form: String) {

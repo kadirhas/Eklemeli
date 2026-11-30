@@ -33,12 +33,21 @@ Run with `suffix-engine/typos.sh` (about 2.5 minutes). Unit: occurrences of the 
 
 Scope: words of at least 3 letters that the pack has as a complete word, 18,602,824 occurrences (89.4% of all).
 
-- **Undetectable: 14.8% of the scope.** The wrong letter gives another word or the start of one (`tapacak`, `geldin` for `geldim`), so no keyboard can tell it from intent. The numbers below are shares of the other 15,841,932 occurrences.
+- **Not looked at: 14.8% of the scope.** The wrong letter gives letters the engine knows, so it does not look for a fix. In 8.3% of the scope that is another complete word (`tapacak`, `geldin` for `geldim`), which no keyboard can tell from intent. In 6.6% it is only the start of a word (`bie`, `feldi`): HeliBoard's own correction may still catch those, the engine leaves them by design. The numbers below are shares of the other 15,841,932 occurrences.
 - **Right after the wrong letter**, a slot holds the intended word or a form it starts with: **79.2%**. That is the moment the user used to delete and retype.
 - **After the whole word**, the intended word is in a slot: **99.4%**.
-- **At the space** (margin 3): **98.2% fixed right, 0.3% fixed wrong, 1.5% left as typed.**
+- **At the space** (margin 3): **98.2% fixed right, 0.3% fixed wrong, 1.5% left as typed.** Over the whole scope, including the typos it does not look at, that is about 83.7% fixed right.
 
-**The risk** is measured on words the pack does not have, written correctly. The test words cannot show it: the test set holds back a tenth of every word's occurrences, so almost all of them are in the pack. Instead: the words of the frequency list seen fewer than 3 times, which the pack leaves out (1,296,210 occurrences). The space would change **8.9%** of them. That is an upper bound: that list also holds typos (in 20 random examples about 7 were typos), and in the keyboard HeliBoard's Turkish dictionary and the user's own words protect many such words. Most of the correct words changed differ from a common form in a personal ending one key away: `tanıştırırdık` → `tanıştırırdım`, `sahnedeysem` → `sahnedeysen`.
+**The risk** is measured on words the pack does not have, written correctly. The test words cannot show it: the test set holds back a tenth of every word's occurrences, so almost all of them are in the pack. Instead: the words of the frequency list seen fewer than 3 times, which the pack leaves out (1,296,210 occurrences). The space would change **8.9%** of them. That is an estimate, not a bound: the list also holds typos (in 20 random examples about 7 were typos), and in the keyboard HeliBoard's Turkish dictionary and the user's own words protect some such words; but the list is mostly long words, while a user's own unknown words (names, brands) are often short, and short words are changed more often:
+
+| length | occurrences | changed at the space |
+|---|---|---|
+| 3-4 letters | 20,113 | 17.2% |
+| 5-6 letters | 118,280 | 12.2% |
+| 7-9 letters | 362,927 | 9.3% |
+| 10+ letters | 794,890 | 8.0% |
+
+Most of the correct long words changed differ from a common form in a personal ending one key away: `tanıştırırdık` → `tanıştırırdım`, `sahnedeysem` → `sahnedeysen`.
 
 | margin | protection | fixed right | fixed wrong | left as typed | correct unknown words changed |
 |---|---|---|---|---|---|
@@ -63,4 +72,7 @@ Why margin 3 and no protection:
 - The space: write `clearFix()` like an auto-correction, only with HeliBoard's auto-correction setting on and when HeliBoard has no correction of its own. Treat a word of HeliBoard's Turkish dictionary as a known word, like the other languages' words.
 - Undoing a fix with backspace calls `learn` for the typed word (it counts as a use).
 - Removing a word from the bar calls `forget`. Try the word lowercased by each enabled language, as `SuffixChain.unlearn` does: the engine lowercases with Turkish rules, so `FIGMA` shown by another language's rules would not be found.
+- A word of another language that is still being typed (`brea` on the way to `bread`) begins nothing Turkish and gets Turkish corrections until it is complete. When HeliBoard offers completions of the typed letters from another language, those should win over corrections.
+- A correction that lands on a word the user writes with a capital (`Figma`) comes back in small letters; use the user's spelling.
+- `SuffixChain.continues` asks without the neighbour table, so after an automatic space a tapped correction is not recognised as a continuation; pass the table there too.
 - Check on the emulator, in a freshly opened field and with Turkish + English + Swedish.

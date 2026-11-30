@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PersonalEngineTest {
@@ -494,6 +495,27 @@ class PersonalEngineTest {
     }
 
     @Test
+    fun theUsersOwnWordsDoNotPushTheRightVersionAside() {
+        val pack = LanguagePack.of("tr", listOf(PackEntry("yapacak", emptyList(), "yapacak", 500), PackEntry("yakacak", emptyList(), "yakacak", 50)))
+        val engine = PersonalEngine(SuffixEngine(pack, EngineOptions(slots = 6)), slots = 6, clock = { now })
+        repeat(2) { engine.learn("yapacakmış", true) { false } }
+        // "yapac" leads with the user's word (counted 2), but the pack passes 500 times through it
+        val answer = engine.suggest("yaoac", true, { false }, swaps('o' to "pk"))
+        assertEquals(listOf("yapacakmış", "yapacak"), answer.suggestions.take(2).map { it.text })
+    }
+
+    @Test
+    fun lettersThatBeginAWordOnlyBeyondTheStepLimitAreNotCorrected() {
+        val pack = LanguagePack.of(
+            "tr",
+            listOf(PackEntry("kal", emptyList(), "kal", 100), PackEntry("kal", listOf("A", "B"), "kalabc", 50), PackEntry("kela", emptyList(), "kela", 100)),
+        )
+        val engine = PersonalEngine(SuffixEngine(pack, EngineOptions(slots = 6, maxSteps = 1)), slots = 6, clock = { now })
+        // "kala" begins "kalabc", two steps away, so the bar has nothing; it is still not a typo for "kela"
+        assertEquals(PersonalEngine.Source.NONE, engine.suggest("kala", true, { false }, swaps('a' to "e")).source)
+    }
+
+    @Test
     fun capitalsDoNotMatter() {
         assertEquals("yapacak", personal().fix("Yaoacak", oToP).suggestions[0].text)
         assertEquals("yapacak", personal().fix("YAOACAK", oToP).clearFix()?.text)
@@ -536,6 +558,16 @@ class PersonalEngineTest {
         engine.type("göndereyim")
         engine.forget("göndereyim")
         assertEquals(StemPack.engine().suggest("gönder").map { it.text }, engine.texts("gönder"))
+    }
+
+    @Test
+    fun aRemovedWordThatWasLearnedAsAStemIsGone() {
+        val engine = personal()
+        engine.type("yaoacak", "yaoacaklar") // the second teaches "yaoacak" as a stem
+        assertTrue(engine.knows("yaoacak"))
+        engine.forget("yaoacak")
+        assertFalse(engine.knows("yaoacak"))
+        assertEquals("yapacak", engine.fix("yaoacak", oToP).clearFix()?.text)
     }
 
     @Test

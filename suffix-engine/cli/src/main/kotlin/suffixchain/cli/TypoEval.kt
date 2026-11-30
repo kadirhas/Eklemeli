@@ -49,6 +49,7 @@ class TypoEval(
         var noTypo = 0L
         var inScope = 0L
         var undetectable = 0L
+        var undetectableWords = 0L
         var onTrack = 0L
         var wholeInBar = 0L
         val right = LongArray(settings.size)
@@ -56,6 +57,8 @@ class TypoEval(
         var outside = 0L
         val changed = LongArray(settings.size)
         val changedExamples = ArrayList<String>()
+        val byLength = LongArray(LENGTHS.size)
+        val changedByLength = LongArray(LENGTHS.size)
         val wrongExamples = HashMap<String, Pair<String, Long>>()
         val typos = ArrayList<String>()
         val testWordsTheyLack = testWords.filter { !engine.knows(it.first) }
@@ -65,7 +68,12 @@ class TypoEval(
             outside += count
             val answer = ask(word)
             settings.forEachIndexed { i, it -> if (fixAt(it, word, answer) != null) changed[i] += count }
-            answer.clearFix()?.let { changedExamples.add("$word → ${it.text}") }
+            val bucket = LENGTHS.indexOfFirst { word.length in it }
+            byLength[bucket] += count
+            answer.clearFix()?.let {
+                changedExamples.add("$word → ${it.text}")
+                changedByLength[bucket] += count
+            }
         }
 
         for ((word, count) in testWords) {
@@ -79,6 +87,7 @@ class TypoEval(
             inScope += count
             if (engine.knows(typo) || personal.suggest(typo, true, { false }).source != PersonalEngine.Source.NONE) {
                 undetectable += count
+                if (engine.wordCount(typo) > 0) undetectableWords += count
                 continue
             }
             typos.add(typo)
@@ -104,14 +113,16 @@ class TypoEval(
         line("in scope: $inScope occurrences (${share(inScope, all)} of all): words of at least $SHORTEST letters that the pack has as a complete word")
         if (noTypo > 0) line("left out: $noTypo occurrences of such words with no letter on the layout")
         line()
-        line("1. Undetectable: ${share(undetectable, inScope)} of the scope. The wrong letter gives another word of the pack or the")
-        line("   start of one, so the keyboard cannot tell it from intent. Everything below is a share of the rest:")
-        line("   $detectable occurrences.")
+        line("1. Not looked at: ${share(undetectable, inScope)} of the scope. The wrong letter gives letters the engine knows, so it")
+        line("   does not look for a fix: another complete word of the pack (${share(undetectableWords, inScope)} of the scope, which no")
+        line("   keyboard can tell from intent), or only the start of one (${share(undetectable - undetectableWords, inScope)}). Everything below")
+        line("   is a share of the rest: $detectable occurrences.")
         line("2. Right after the wrong letter (the letters up to it, at least $SHORTEST), a slot holds the intended word")
         line("   or a form it starts with: ${share(onTrack, detectable)}")
         line("3. After the whole word, the intended word is in a slot: ${share(wholeInBar, detectable)}")
         line()
         val sample = if (unknownWords.isEmpty()) "test words" else "words given"
+        val chosenSetting = "margin ${f(PersonalEngine.Answer.FIX_MARGIN, 1)}, tail ${PersonalEngine.Answer.FIX_TAIL}"
         line("4. At the space. Margin: how far ahead of the next fix a fix must be. Tail: the space leaves a word")
         line("   whose letters part from every known word only in its last this many letters. The last column is")
         line("   the risk: $sample of at least $SHORTEST letters that the pack does not have, written correctly")
@@ -126,16 +137,24 @@ class TypoEval(
                 "${share(detectable - right[i] - wrong[i], detectable)} | ${share(changed[i], outside)} |")
         }
         line()
-        line("   The risk is an upper bound: in the keyboard HeliBoard's Turkish dictionary and the user's own words")
-        line("   protect many such words, and some of the words given are typos themselves.")
+        line("   The risk is an estimate: some of the words given are typos themselves, and in the keyboard HeliBoard's")
+        line("   Turkish dictionary and the user's own words protect some; but a user's own unknown words (names,")
+        line("   brands) are often short, and short words are changed more often. By length, at $chosenSetting:")
         line()
-        val chosen = "margin ${f(PersonalEngine.Answer.FIX_MARGIN, 1)}, tail ${PersonalEngine.Answer.FIX_TAIL}"
-        line("   Most frequent wrong fixes at $chosen:")
+        line("| length | occurrences | changed |")
+        line("|---|---|---|")
+        LENGTHS.forEachIndexed { i, range ->
+            val name = if (range.last > 100) "${range.first}+ letters" else "${range.first}-${range.last} letters"
+            line("| $name | ${byLength[i]} | ${share(changedByLength[i], byLength[i])} |")
+        }
+        line()
+        line()
+        line("   Most frequent wrong fixes at $chosenSetting:")
         for (example in wrongExamples.entries.sortedByDescending { it.value.second }.take(EXAMPLES)) {
             line("   - ${example.key} (${example.value.second} occurrences)")
         }
         line()
-        line("   Correct unknown words changed at $chosen, picked at random:")
+        line("   Words given that are changed at $chosenSetting, picked at random:")
         for (example in changedExamples.shuffled(Random(SEED)).take(EXAMPLES * 2)) line("   - $example")
         line()
         val timed = if (typos.size <= TIMED) typos else typos.filterIndexed { i, _ -> i % (typos.size / TIMED + 1) == 0 }
@@ -174,5 +193,6 @@ class TypoEval(
         const val SEED = 20261130L
         const val EXAMPLES = 10
         const val TIMED = 50_000
+        val LENGTHS = listOf(3..4, 5..6, 7..9, 10..1000)
     }
 }

@@ -20,4 +20,12 @@ class TypoEvalTest {
         val report = TypoEval(StemPack.engine(), TurkishQ.swaps, listOf("yapacak" to 10L, "gönderdim" to 5L)).report(listOf(TypoEval.Setting(3.0, 0)))
         assertTrue("15 occurrences" in report, report)
     }
+
+    @Test
+    fun theRiskIsSplitByWordLength() {
+        val report = TypoEval(StemPack.engine(), TurkishQ.swaps, listOf("yapacak" to 10L))
+            .report(listOf(TypoEval.Setting(3.0, 0)), listOf("bwn" to 2L, "yaoacakmış" to 1L))
+        assertTrue("| 3-4 letters | 2 |" in report, report)
+        assertTrue("| 10+ letters | 1 |" in report, report)
+    }
 }
