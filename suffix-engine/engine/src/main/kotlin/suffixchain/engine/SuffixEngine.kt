@@ -72,6 +72,15 @@ class SuffixEngine(
         return endShareOfSurface(pack.findSurface(text))
     }
 
+    /** How often the text the pack was built from had exactly this word, in any capitalisation; 0 if unknown. */
+    fun wordCount(form: String): Long {
+        val surface = normalize(form)?.let(pack::findSurface) ?: return 0L
+        if (surface < 0) return 0L
+        var count = 0L
+        for (slot in pack.firstNodeSlot(surface) until pack.firstNodeSlot(surface + 1)) count += pack.endCount(pack.nodeInSlot(slot))
+        return count
+    }
+
     private fun endShareOfSurface(surface: Int): Double {
         if (surface < 0) return 0.0
         var end = 0L

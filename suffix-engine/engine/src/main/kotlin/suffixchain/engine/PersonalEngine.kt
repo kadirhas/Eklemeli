@@ -37,9 +37,43 @@ class PersonalEngine(
 
         /** Only words the user wrote before begin like this. */
         OWN_WORD,
+
+        /**
+         * The typed letters begin nothing known, but with one letter changed they do; the
+         * suggestions are for the changed letters.
+         */
+        CORRECTED,
     }
 
-    class Answer(val suggestions: List<Suggestion>, val source: Source)
+    /**
+     * @param fixes with [Source.CORRECTED]: the complete words the typed letters may have been
+     *     meant as, with how often each is written, most frequent first
+     */
+    class Answer(val suggestions: List<Suggestion>, val source: Source, val fixes: List<Suggestion> = emptyList()) {
+        /**
+         * The word the space may write instead of the typed letters: the first of [fixes] if it
+         * is the only one or written at least [margin] times as often as the second; else null.
+         */
+        fun clearFix(margin: Double = FIX_MARGIN): Suggestion? {
+            val first = fixes.firstOrNull() ?: return null
+            val second = fixes.getOrNull(1) ?: return first
+            return if (first.score >= margin * second.score) first else null
+        }
+
+        companion object {
+            /** How far ahead of the next fix a fix must be for the space to write it. */
+            const val FIX_MARGIN = 3.0
+        }
+    }
+
+    /** One way the typed letters may have been meant, with one letter changed. */
+    private class Version(val text: String, val wordWeight: Long, val answer: Answer) {
+        val isWord: Boolean get() = wordWeight > 0
+        val weight: Long = maxOf(wordWeight, answer.suggestions.firstOrNull()?.score ?: 0L)
+
+        /** The version itself if it is a word, else its first suggestion. */
+        fun top(): Suggestion? = if (isWord) Suggestion(text, wordWeight, 0) else answer.suggestions.firstOrNull()
+    }
 
     /** One word the user wrote, under its normalised spelling. */
     private class Own(var count: Int, var written: String) {
@@ -80,31 +114,103 @@ class PersonalEngine(
      *     elsewhere may be offered suffixes by its spelling alone
      * @param isOtherWord says whether a normalised word is known from somewhere else, such as
      *     another language's dictionary
+     * @param swaps which letter a typed letter may have been meant as; with it, typed letters
+     *     that begin nothing known are looked up with one letter changed ([Source.CORRECTED])
      */
-    fun suggest(typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean): Answer {
+    fun suggest(typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, swaps: LetterSwaps? = null): Answer {
         val text = engine.normalized(typed) ?: return Answer(emptyList(), Source.NONE)
         synchronized(lock) {
-            val mine = ownCandidates(text)
-            val fromPack = engine.suggest(text)
-            val all = ArrayList<Suggestion>(mine.size + fromPack.size)
-            all.addAll(mine)
-            all.addAll(fromPack)
-            var source = if (fromPack.isEmpty()) Source.NONE else Source.PACK
-            if (fromPack.size < slots) {
-                val learned = learnedSteps(text)
-                all.addAll(learned)
-                if (source == Source.NONE && learned.isNotEmpty()) source = Source.LEARNED_STEM
-            }
-            if (source == Source.NONE && guessStems) {
-                val guess = guessedSteps(text, isOtherWord)
-                if (guess != null) {
-                    all.addAll(guess.first)
-                    source = if (guess.second) Source.GUESSED_WHOLE else Source.GUESSED_PART
-                }
-            }
-            if (source == Source.NONE && mine.isNotEmpty()) source = Source.OWN_WORD
-            return Answer(all.filter { engine.normalized(it.text) != text }.distinctBy { it.text }.take(slots), source)
+            val plain = plain(text, guessStems, isOtherWord)
+            if (swaps == null || !guessStems || text.length < SHORTEST_TO_CORRECT) return plain
+            // A word written once is not trusted yet: a reading as a stem that rests only on it
+            // does not stop the correction ("yaoacak" written once is still a typo).
+            val guessed = plain.source == Source.GUESSED_WHOLE || plain.source == Source.GUESSED_PART
+            val strict = if (guessed) plain(text, true, isOtherWord, onceWrittenIsStem = false) else plain
+            if (strict.source != Source.NONE || isKnownAsTyped(text, isOtherWord)) return plain
+            return corrected(text, swaps, isOtherWord) ?: plain
         }
+    }
+
+    /** The answer for [text], already normalised, as it is typed. Called under [lock]. */
+    private fun plain(text: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, onceWrittenIsStem: Boolean = true): Answer {
+        val mine = ownCandidates(text)
+        val fromPack = engine.suggest(text)
+        val all = ArrayList<Suggestion>(mine.size + fromPack.size)
+        all.addAll(mine)
+        all.addAll(fromPack)
+        var source = if (fromPack.isEmpty()) Source.NONE else Source.PACK
+        if (fromPack.size < slots) {
+            val learned = learnedSteps(text)
+            all.addAll(learned)
+            if (source == Source.NONE && learned.isNotEmpty()) source = Source.LEARNED_STEM
+        }
+        if (source == Source.NONE && guessStems) {
+            val guess = guessedSteps(text, isOtherWord, onceWrittenIsStem)
+            if (guess != null) {
+                all.addAll(guess.first)
+                source = if (guess.second) Source.GUESSED_WHOLE else Source.GUESSED_PART
+            }
+        }
+        if (source == Source.NONE && mine.isNotEmpty()) source = Source.OWN_WORD
+        return Answer(all.filter { engine.normalized(it.text) != text }.distinctBy { it.text }.take(slots), source)
+    }
+
+    /**
+     * True if [text] is a word as it is typed: in the pack, a form of a learned stem, a word
+     * the user wrote often enough, a word of another language, or such a word with a suffix chain.
+     */
+    private fun isKnownAsTyped(text: String, isOtherWord: (String) -> Boolean): Boolean =
+        engine.knows(text) || stemReading(text) != null || (own[text]?.count ?: 0) >= USES_TO_TRUST ||
+            isOtherWord(text) || guessedReading(text, isOtherWord, onceWrittenIsStem = false) != null
+
+    /**
+     * [text] with exactly one letter changed into one of its [swaps], ranked by how common each
+     * version is; null if no version begins anything known. A version is not read as a stem of
+     * another language: correcting words of other languages is their dictionaries' job.
+     */
+    private fun corrected(text: String, swaps: LetterSwaps, isOtherWord: (String) -> Boolean): Answer? {
+        val versions = ArrayList<Version>()
+        val letters = text.toCharArray()
+        for (i in letters.indices) {
+            val typedLetter = letters[i]
+            for (letter in swaps.of(typedLetter)) {
+                letters[i] = letter
+                val version = String(letters)
+                letters[i] = typedLetter
+                val answer = plain(version, false, isOtherWord)
+                val wordWeight = wordWeightOf(version)
+                if (answer.source != Source.NONE || wordWeight > 0) versions.add(Version(version, wordWeight, answer))
+            }
+        }
+        if (versions.isEmpty()) return null
+        versions.sortWith(compareByDescending<Version> { it.weight }.thenBy { it.text })
+        val best = versions[0]
+        val all = ArrayList<Suggestion>()
+        if (best.isWord) all.add(Suggestion(best.text, best.wordWeight, 0))
+        all.addAll(best.answer.suggestions)
+        var others = versions.drop(1)
+        val second = others.firstOrNull()
+        if (second != null && second.weight * Answer.FIX_MARGIN > best.weight) {
+            // Not clearly behind: it shows in the bar, not only in the list behind it.
+            second.top()?.let { all.add(minOf(2, all.size), it) }
+            others = others.drop(1)
+        }
+        for (version in others) version.top()?.let(all::add)
+        val fixes = versions.filter { it.isWord }.map { Suggestion(it.text, it.wordWeight, 0) }
+            .sortedWith(compareByDescending<Suggestion> { it.score }.thenBy { it.text })
+        return Answer(all.filter { engine.normalized(it.text) != text }.distinctBy { it.text }.take(slots), Source.CORRECTED, fixes)
+    }
+
+    /**
+     * How often [text] is written as a whole word: its count in the pack, else the user's count
+     * once trusted, else 1 for a form of a learned stem; 0 if it is not a complete word.
+     */
+    private fun wordWeightOf(text: String): Long {
+        val inPack = engine.wordCount(text)
+        if (inPack > 0) return inPack
+        val uses = own[text]?.count ?: 0
+        if (uses >= USES_TO_TRUST) return uses.toLong()
+        return if (stemReading(text) != null) 1L else 0L
     }
 
     /** True if [word] is a complete word of the pack, or a learned stem with a complete suffix chain. */
@@ -300,13 +406,15 @@ class PersonalEngine(
     /**
      * True if [stem] may carry suffixes as a word from outside the pack: a learned stem, a word
      * known elsewhere, or a word the user wrote that is not itself a form of something
-     * ("pushladım" is a form of "push", not a stem of its own).
+     * ("pushladım" is a form of "push", not a stem of its own). Without [onceWritten] a word the
+     * user wrote counts only once it is trusted.
      */
-    private fun isStemCandidate(stem: String, isOtherWord: (String) -> Boolean): Boolean {
+    private fun isStemCandidate(stem: String, isOtherWord: (String) -> Boolean, onceWritten: Boolean = true): Boolean {
         if (harmonyOf(stem) >= 0) return true
         val written = own[stem]
         if (written != null && written.hasReading) return false
-        return written != null || isOtherWord(stem)
+        if (written != null && (onceWritten || written.count >= USES_TO_TRUST)) return true
+        return isOtherWord(stem)
     }
 
     /**
@@ -339,12 +447,12 @@ class PersonalEngine(
      * [text] as a known word that nobody has taught as a stem yet, followed by a complete
      * suffix chain; null if it cannot be read that way.
      */
-    private fun guessedReading(text: String, isOtherWord: (String) -> Boolean): StemReading? {
+    private fun guessedReading(text: String, isOtherWord: (String) -> Boolean, onceWrittenIsStem: Boolean = true): StemReading? {
         val rule = engine.stemRule ?: return null
         if (isOtherWord(text)) return null
         for (cut in text.length - 1 downTo SHORTEST_GUESSED_STEM) {
             val stem = text.substring(0, cut)
-            if (!isStemCandidate(stem, isOtherWord)) continue
+            if (!isStemCandidate(stem, isOtherWord, onceWrittenIsStem)) continue
             val rest = text.substring(cut)
             val fits = engine.harmoniesOfChain(stem, rest)
             if (fits.isNotEmpty()) return StemReading(stem, rest, preferredHarmony(rule, stem, fits, harmonyOf(stem)))
@@ -397,12 +505,12 @@ class PersonalEngine(
     }
 
     /** The steps for a stem taken by its spelling, in both harmony groups; true if nothing follows the stem yet. */
-    private fun guessedSteps(text: String, isOtherWord: (String) -> Boolean): Pair<List<Suggestion>, Boolean>? {
+    private fun guessedSteps(text: String, isOtherWord: (String) -> Boolean, onceWrittenIsStem: Boolean = true): Pair<List<Suggestion>, Boolean>? {
         val rule = engine.stemRule ?: return null
         for (cut in text.length downTo SHORTEST_GUESSED_STEM) {
             val stem = text.substring(0, cut)
             val written = rule.harmonyOf(stem)
-            if (written < 0 || harmonyOf(stem) >= 0 || !isStemCandidate(stem, isOtherWord)) continue
+            if (written < 0 || harmonyOf(stem) >= 0 || !isStemCandidate(stem, isOtherWord, onceWrittenIsStem)) continue
             val rest = text.substring(cut)
             val asWritten = arrange(stem, rest, written)
             val alternate = rule.alternateOf(written)
@@ -451,6 +559,9 @@ class PersonalEngine(
 
         /** A stem nobody has taught yet must be at least this long to be taken by its spelling. */
         const val SHORTEST_GUESSED_STEM = 3
+
+        /** Fewer typed letters are not looked up with a letter changed. */
+        const val SHORTEST_TO_CORRECT = 3
         const val TOP_WORDS = 32
         const val MOST_WORDS = 20000
         const val RECENT_WORDS = 16

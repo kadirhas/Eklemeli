@@ -379,4 +379,116 @@ class PersonalEngineTest {
         assertEquals(5, table.count("yaptım"))
         assertEquals(2, table.count("göndereyim"))
     }
+
+    // ---- a wrong letter ----------------------------------------------------------------------
+
+    private fun swaps(vararg pairs: Pair<Char, String>) = LetterSwaps(mapOf(*pairs))
+    private val oToP = swaps('o' to "p")
+
+    private fun PersonalEngine.fix(typed: String, s: LetterSwaps, turkishSentence: Boolean = true) =
+        suggest(typed, turkishSentence, isEnglish, s)
+
+    @Test
+    fun aWrongLetterGetsTheWordItWasMeantAs() {
+        val answer = personal().fix("yaoacak", oToP)
+        assertEquals(PersonalEngine.Source.CORRECTED, answer.source)
+        assertEquals("yapacak", answer.suggestions[0].text)
+        assertTrue(answer.suggestions.map { it.text }.containsAll(listOf("yapacaklar", "yapacağım")))
+        assertEquals("yapacak", answer.clearFix()?.text)
+    }
+
+    @Test
+    fun halfWayTheBarFollowsTheChangedLetters() {
+        val answer = personal().fix("yaoac", oToP)
+        assertEquals(PersonalEngine.Source.CORRECTED, answer.source)
+        assertEquals("yapacak", answer.suggestions[0].text)
+        assertEquals(null, answer.clearFix()) // "yapac" is not a word
+    }
+
+    @Test
+    fun theFirstLetterMayBeTheWrongOne() =
+        assertEquals("yapacak", personal().fix("tapacak", swaps('t' to "y")).suggestions[0].text)
+
+    @Test
+    fun aCorrectWordIsNeverCorrected() {
+        val engine = personal()
+        val complete = engine.fix("yapacaklar", swaps('r' to "t", 'a' to "e")) // nothing follows it in the pack
+        assertEquals(PersonalEngine.Source.NONE, complete.source)
+        assertTrue(complete.suggestions.isEmpty() && complete.fixes.isEmpty())
+        assertEquals(PersonalEngine.Source.PACK, engine.fix("yapacak", oToP).source)
+    }
+
+    @Test
+    fun atLeastThreeLetters() {
+        val wToE = swaps('w' to "e")
+        assertEquals("ben", personal().fix("bwn", wToE).clearFix()?.text)
+        assertEquals(PersonalEngine.Source.NONE, personal().fix("bw", wToE).source)
+    }
+
+    @Test
+    fun onlyInASentenceOfThePacksLanguage() =
+        assertEquals(PersonalEngine.Source.NONE, personal().fix("yaoacak", oToP, turkishSentence = false).source)
+
+    @Test
+    fun aWordOfAnotherLanguageIsNotCorrected() =
+        assertEquals(PersonalEngine.Source.NONE, personal().suggest("bwn", true, { it == "bwn" }, swaps('w' to "e")).source)
+
+    @Test
+    fun aWordKeptTwiceIsNoLongerCorrected() {
+        val engine = personal()
+        engine.type("yaoacak")
+        assertEquals("yapacak", engine.fix("yaoacak", oToP).clearFix()?.text) // once is not enough
+        engine.type("yaoacak")
+        assertEquals(null, engine.fix("yaoacak", oToP).clearFix())
+        assertEquals(PersonalEngine.Source.OWN_WORD, engine.fix("yaoa", oToP).source)
+    }
+
+    @Test
+    fun aCorrectionMayLandOnTheUsersOwnWord() {
+        val engine = personal()
+        engine.type("figma", "figma")
+        val answer = engine.fix("figna", swaps('n' to "m"))
+        assertEquals("figma", answer.suggestions[0].text)
+        assertEquals("figma", answer.clearFix()?.text)
+    }
+
+    @Test
+    fun aCorrectionMayLandOnAFormOfALearnedStem() {
+        val engine = personal()
+        engine.type("branche")
+        assertEquals("branchten", engine.fix("branchtwn", swaps('w' to "e")).clearFix()?.text)
+    }
+
+    @Test
+    fun twoCloseCorrectionsAreBothShownAndTheSpaceLeavesTheWord() {
+        val pack = LanguagePack.of("tr", listOf(PackEntry("kal", emptyList(), "kal", 100), PackEntry("kel", emptyList(), "kel", 90)))
+        val engine = PersonalEngine(SuffixEngine(pack, EngineOptions(slots = 6)), slots = 6)
+        val answer = engine.suggest("kwl", true, { false }, swaps('w' to "ae"))
+        assertEquals(listOf("kal", "kel"), answer.suggestions.map { it.text })
+        assertEquals(listOf("kal", "kel"), answer.fixes.map { it.text })
+        assertEquals(null, answer.clearFix())
+        assertEquals("kal", answer.clearFix(1.05)?.text)
+    }
+
+    @Test
+    fun clearFixNeedsTheMargin() {
+        fun answer(vararg scores: Long) =
+            PersonalEngine.Answer(emptyList(), PersonalEngine.Source.CORRECTED, scores.mapIndexed { i, s -> Suggestion("w$i", s, 0) })
+        assertEquals("w0", answer(300, 100).clearFix(3.0)?.text)
+        assertEquals(null, answer(300, 101).clearFix(3.0))
+        assertEquals("w0", answer(5).clearFix(3.0)?.text)
+        assertEquals(null, answer().clearFix(3.0))
+    }
+
+    @Test
+    fun capitalsDoNotMatter() {
+        assertEquals("yapacak", personal().fix("Yaoacak", oToP).suggestions[0].text)
+        assertEquals("yapacak", personal().fix("YAOACAK", oToP).clearFix()?.text)
+    }
+
+    @Test
+    fun onlyLettersAreCorrected() {
+        assertEquals(PersonalEngine.Source.NONE, personal().fix("yao2", oToP).source)
+        assertEquals(PersonalEngine.Source.NONE, personal().fix("o".repeat(65), oToP).source)
+    }
 }
