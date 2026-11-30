@@ -317,6 +317,25 @@ class PersonalEngine(
         }
     }
 
+    /**
+     * The user removed [word] from the bar: every use of it is forgotten, in every
+     * capitalisation, so it has to be written twice again to come back. Stems it taught stay.
+     */
+    fun forget(word: String) {
+        val text = engine.normalized(word) ?: return
+        synchronized(lock) {
+            var forgotten = false
+            for ((written, count) in table.words()) {
+                if (engine.normalized(written) != text) continue
+                table.add(written, -count)
+                index(written, text, -count)
+                forgotten = true
+            }
+            recent.removeAll { it.normal == text }
+            if (forgotten) changed()
+        }
+    }
+
     /** The user deleted the automatic space behind [form] and went on with the word. */
     fun spaceWasWrong(form: String) {
         val text = engine.normalized(form) ?: return

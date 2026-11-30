@@ -491,4 +491,48 @@ class PersonalEngineTest {
         assertEquals(PersonalEngine.Source.NONE, personal().fix("yao2", oToP).source)
         assertEquals(PersonalEngine.Source.NONE, personal().fix("o".repeat(65), oToP).source)
     }
+
+    // ---- removing a word ---------------------------------------------------------------------
+
+    @Test
+    fun aRemovedWordHasToBeWrittenTwiceAgain() {
+        val engine = personal()
+        engine.type("figma", "figma")
+        assertEquals("figma", engine.texts("fig")[0])
+        engine.forget("figma")
+        assertEquals(PersonalEngine.Source.NONE, engine.source("fig"))
+        engine.type("figma")
+        assertEquals(PersonalEngine.Source.NONE, engine.source("fig"))
+        engine.type("figma")
+        assertEquals("figma", engine.texts("fig")[0])
+    }
+
+    @Test
+    fun removingCoversEveryCapitalisation() {
+        val table = PersonalTable()
+        val engine = personal(table)
+        engine.type("Figma", "figma", "Figma")
+        engine.forget("FİGMA") // "figma" in capitals by Turkish rules; "FIGMA" would be "fıgma"
+        assertEquals(0, table.count("Figma") + table.count("figma"))
+        assertTrue(engine.topWords(5).isEmpty())
+    }
+
+    @Test
+    fun removingAPackFormOnlyDropsTheUsersCounts() {
+        val engine = personal()
+        engine.type("göndereyim")
+        engine.forget("göndereyim")
+        assertEquals(StemPack.engine().suggest("gönder").map { it.text }, engine.texts("gönder"))
+    }
+
+    @Test
+    fun removingAnUnknownWordChangesNothing() {
+        val engine = personal()
+        val before = engine.changes
+        engine.forget("zzz")
+        assertEquals(before, engine.changes)
+        engine.type("figma")
+        engine.forget("figma")
+        assertTrue(engine.changes > before + 1)
+    }
 }
