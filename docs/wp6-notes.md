@@ -85,4 +85,23 @@ Limits:
 
 - **A word kept open after a tap is not fixed at the space.** HeliBoard marks such a word as resumed and never auto-corrects a resumed word. A typo typed after tapping a stem (`yap` tapped, then letters with a mistake) gets the fix in the bar, but the space leaves it.
 - **Fields that take the mark off a word** (some search bars and address bars): after an undo the word is not reopened, so it is not learned; HeliBoard's own history does not learn it there either.
-- **Measured only in tests and on the PC.** The keyboard's tests compute the bar with the real code and hand it to the input logic, because the test service shows no keyboard. The timing on a phone is not measured yet.
+- **Tests hand the bar over by hand.** The keyboard's tests compute the bar with the real code and hand it to the input logic, because the test service shows no keyboard. The emulator check below covers the real hand-over.
+
+## Emulator check (2026-11-30)
+
+Debug build 0.5.0 on the Android 15 emulator, Turkish layout with English and Swedish, an empty personal table, the messaging app's field freshly opened. Every step was read from a screenshot.
+
+| Typed | Bar | After the key |
+|---|---|---|
+| `yaoacak` (sentence start) | `Yaoacak` · **`Yapacak`** · `Yapacağım`, the fix marked to be written | space: `Yapacak ` |
+| backspace | `Yapacağım` · `Yapacak` · `Yapacağız`, nothing marked | `Yaoacak` back, open for editing |
+| space, then `yaoacak` + space | | kept once; the second time it is still fixed: `yapacak` |
+| backspace, space, `yaoacak` + space | | kept twice; the third time it stays `yaoacak` |
+| `The brea` | `brea` · **`break`** · `breaking` | HeliBoard's own English correction, as before (the sentence is English) |
+| `Bugün bir brea` | `breda` · `break` · `breaking`, nothing marked | space leaves `brea` |
+| long press on `yaoacak` in the bar, then the bin | | gone from `suffixchain_personal.tsv`; `yaoacak` + space gives `yapacak` again |
+| `dönüştürebüleceğimiz` | **`dönüştürebileceğimiz`** | |
+
+Time for the whole bar update (HeliBoard's lookups included) while typing `dönüştürebüleceğimiz`: 12 to 26 ms per key on the emulator. The phone is still to be checked.
+
+Seen along the way: a typo kept twice is one of the user's words, so it also shows among the most used words in the bar before a word (package 5). Removing it from the bar takes it out.
