@@ -48,13 +48,23 @@ class PersonalEngine(
     /**
      * @param fixes with [Source.CORRECTED]: the complete words the typed letters may have been
      *     meant as, with how often each is written, most frequent first
+     * @param unknownTail with [Source.CORRECTED]: how many typed letters follow the longest start
+     *     that begins a word of the pack
      */
-    class Answer(val suggestions: List<Suggestion>, val source: Source, val fixes: List<Suggestion> = emptyList()) {
+    class Answer(
+        val suggestions: List<Suggestion>,
+        val source: Source,
+        val fixes: List<Suggestion> = emptyList(),
+        val unknownTail: Int = 0,
+    ) {
         /**
          * The word the space may write instead of the typed letters: the first of [fixes] if it
          * is the only one or written at least [margin] times as often as the second; else null.
+         * Also null if only the last [tail] letters or fewer set the typed word apart from known
+         * words: a rare form that is written right looks like that ("bildiriyorduk").
          */
-        fun clearFix(margin: Double = FIX_MARGIN): Suggestion? {
+        fun clearFix(margin: Double = FIX_MARGIN, tail: Int = FIX_TAIL): Suggestion? {
+            if (unknownTail <= tail) return null
             val first = fixes.firstOrNull() ?: return null
             val second = fixes.getOrNull(1) ?: return first
             return if (first.score >= margin * second.score) first else null
@@ -63,6 +73,9 @@ class PersonalEngine(
         companion object {
             /** How far ahead of the next fix a fix must be for the space to write it. */
             const val FIX_MARGIN = 3.0
+
+            /** The space leaves a word whose unknown part is this many letters or fewer. */
+            const val FIX_TAIL = 0
         }
     }
 
@@ -198,7 +211,10 @@ class PersonalEngine(
         for (version in others) version.top()?.let(all::add)
         val fixes = versions.filter { it.isWord }.map { Suggestion(it.text, it.wordWeight, 0) }
             .sortedWith(compareByDescending<Suggestion> { it.score }.thenBy { it.text })
-        return Answer(all.filter { engine.normalized(it.text) != text }.distinctBy { it.text }.take(slots), Source.CORRECTED, fixes)
+        return Answer(
+            all.filter { engine.normalized(it.text) != text }.distinctBy { it.text }.take(slots), Source.CORRECTED, fixes,
+            unknownTail = text.length - engine.knownStart(text),
+        )
     }
 
     /**

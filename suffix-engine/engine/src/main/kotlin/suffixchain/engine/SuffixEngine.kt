@@ -81,6 +81,17 @@ class SuffixEngine(
         return count
     }
 
+    /** The length of the longest start of [typed] with which a word of the pack begins; 0 if none. */
+    fun knownStart(typed: String): Int {
+        val text = normalize(typed) ?: return 0
+        for (length in text.length downTo 1) {
+            val start = text.substring(0, length)
+            val at = pack.lowerBound(start)
+            if (at < pack.surfaceCount && pack.surfaceStartsWith(at, start)) return length
+        }
+        return 0
+    }
+
     private fun endShareOfSurface(surface: Int): Double {
         if (surface < 0) return 0.0
         var end = 0L

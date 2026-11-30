@@ -473,11 +473,24 @@ class PersonalEngineTest {
     @Test
     fun clearFixNeedsTheMargin() {
         fun answer(vararg scores: Long) =
-            PersonalEngine.Answer(emptyList(), PersonalEngine.Source.CORRECTED, scores.mapIndexed { i, s -> Suggestion("w$i", s, 0) })
+            PersonalEngine.Answer(emptyList(), PersonalEngine.Source.CORRECTED, scores.mapIndexed { i, s -> Suggestion("w$i", s, 0) }, unknownTail = 5)
         assertEquals("w0", answer(300, 100).clearFix(3.0)?.text)
         assertEquals(null, answer(300, 101).clearFix(3.0))
         assertEquals("w0", answer(5).clearFix(3.0)?.text)
         assertEquals(null, answer().clearFix(3.0))
+    }
+
+    @Test
+    fun theLettersAfterTheLongestKnownStartAreCounted() {
+        assertEquals(5, personal().fix("yaoacak", oToP).unknownTail) // "ya" begins words, "yao" does not
+        assertEquals(1, personal().fix("yapacaklat", swaps('t' to "r")).unknownTail)
+    }
+
+    @Test
+    fun theSpaceLeavesAWordWhoseUnknownPartIsShort() {
+        val answer = PersonalEngine.Answer(emptyList(), PersonalEngine.Source.CORRECTED, listOf(Suggestion("a", 5, 0)), unknownTail = 1)
+        assertEquals(null, answer.clearFix(3.0, tail = 1))
+        assertEquals("a", answer.clearFix(3.0, tail = 0)?.text)
     }
 
     @Test

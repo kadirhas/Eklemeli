@@ -125,12 +125,16 @@ class Eval(private val pack: CompiledPack, private val testWords: List<Pair<Stri
 
         val BUCKETS = listOf(1..4, 5..7, 8..10, 11..13, 14..1000)
 
-        fun main(packFile: File, testFile: File) {
-            val pack = openPack(packFile)
-            val testWords = testFile.readLines(Charsets.UTF_8).filter { it.isNotBlank() }.map {
+        /** The held-back words with their counts: one "word<TAB>count" per line. */
+        fun readTestWords(file: File): List<Pair<String, Long>> =
+            file.readLines(Charsets.UTF_8).filter { it.isNotBlank() }.map {
                 val (word, count) = it.split('\t')
                 word to count.toLong()
             }
+
+        fun main(packFile: File, testFile: File) {
+            val pack = openPack(packFile)
+            val testWords = readTestWords(testFile)
             val eval = Eval(pack, testWords)
             val results = ArrayList<Result>()
             results.add(eval.run("ordinary keyboard: whole words, a tap ends the word and adds the space", tapAddsSpace = true, prefixTaps = false, suggest = eval::classicSuggest))
