@@ -23,7 +23,7 @@ object Demo {
                 personal.learn(step.substring(1), true) { it in otherWords }
                 println("${step.padEnd(width)}      (written by the user)")
             } else {
-                val answer = personal.suggest(step, true) { it in otherWords }
+                val answer = personal.suggest(step, true, { it in otherWords })
                 val bar = answer.suggestions.joinToString("  ") { "[ ${it.text} ]" }.ifEmpty { "(no suggestions)" }
                 println("${step.padEnd(width)}  →  $bar   ${answer.source.name.lowercase()}, space after it: ${"%.2f".format(personal.endShare(step))}")
             }
