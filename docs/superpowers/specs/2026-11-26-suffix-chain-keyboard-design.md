@@ -249,6 +249,13 @@ Findings from reading HeliBoard's source at version 4.3-beta2:
 - **Fill words** appear only where HeliBoard would show next-word guesses, behind those guesses. The pack's most frequent words are left out when the sentence is in another language.
 - **Learning follows HeliBoard's typing history:** nothing in incognito mode, in fields without suggestions, or with "personalised suggestions" off; switching that setting off clears the table. A word deleted again within a minute is taken back.
 
+**Settled in work package 6** (see `docs/wp6-notes.md`), to be tuned on the phone:
+
+- **Neighbours** come from the letter keys on screen, in the keyboard's own units (the usual gap between keys of a row, the usual gap between rows); capital keys count as their small letters.
+- **The space writes the engine's fix** like an auto-correction, under HeliBoard's conditions for one (setting and field allow it, the word is being typed and not resumed, no digits), only where HeliBoard has no correction of its own and no suggestion of any language continues the typed letters. A word of HeliBoard's dictionaries of the pack's language is not corrected; its typing history does not count, because it learns a typo on its first use.
+- **Undoing a fix** is HeliBoard's revert; the reopened word is then committed and learned once, which is the use that counts.
+- **A word kept open after a tap** is resumed in HeliBoard's terms and so is not fixed at the space; the bar still shows the fix.
+
 Changes to HeliBoard's own files are kept as small as possible and marked, so that pulling in upstream updates stays manageable. New code lives in its own modules and packages.
 
 ## 9. Repository layout

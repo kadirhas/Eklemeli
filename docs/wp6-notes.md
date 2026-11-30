@@ -65,14 +65,24 @@ Why margin 3 and no protection:
 
 **Time:** mean 38 µs per answer for a mistyped word, slowest 0.4 ms (`dönüştürebüleceğimiz`), on the PC, fastest of 3 runs over 44,520 words. The phone is slower; the keyboard half checks it there.
 
-## Keyboard half: still to do
+## Keyboard half: what the keyboard does now
 
-- Build the neighbour table from the keys on screen (letter keys only), and pass it to the engine.
-- The bar: show `CORRECTED` answers like the engine's other answers.
-- The space: write `clearFix()` like an auto-correction, only with HeliBoard's auto-correction setting on and when HeliBoard has no correction of its own. Treat a word of HeliBoard's Turkish dictionary as a known word, like the other languages' words.
-- Undoing a fix with backspace calls `learn` for the typed word (it counts as a use).
-- Removing a word from the bar calls `forget`. Try the word lowercased by each enabled language, as `SuffixChain.unlearn` does: the engine lowercases with Turkish rules, so `FIGMA` shown by another language's rules would not be found.
-- A word of another language that is still being typed (`brea` on the way to `bread`) begins nothing Turkish and gets Turkish corrections until it is complete. When HeliBoard offers completions of the typed letters from another language, those should win over corrections.
-- A correction that lands on a word the user writes with a capital (`Figma`) comes back in small letters; use the user's spelling.
-- `SuffixChain.continues` asks without the neighbour table, so after an automatic space a tapped correction is not recognised as a continuation; pass the table there too.
-- Check on the emulator, in a freshly opened field and with Turkish + English + Swedish.
+Plan: `docs/superpowers/plans/2026-11-30-wp6-wrong-letter-keyboard.md`. Version 0.5.0 (versionCode 9).
+
+- **Neighbours from the keys on screen.** `KeyboardLetters` takes the letter keys of the keyboard that is showing, lowercases capital keys with the pack's language (`I` → `ı`, `İ` → `i`), and measures distances in the keyboard's own units: across, the usual gap between neighbouring keys of a row; down, the usual gap between rows. On the Turkish layout this gives exactly the terminal's table. The table is kept for the last keyboard shown.
+- **The bar.** `SuffixChain.answer` passes the table to the engine, so a word with one wrong letter gets the corrected word and its continuations. Not when HeliBoard's own dictionaries of the pack's language have the typed letters as a word; the typing history does not count there, because it learns a typo the first time it is written.
+- **The space.** The engine's `clearFix()` becomes an auto-correction in `Suggest.kt` when all of these hold: HeliBoard's auto-correction setting is on (and the field allows it), HeliBoard has no auto-correction of its own, the word is being typed (not resumed by moving the cursor into it), it has no digits, is not mostly capitals, and no word in HeliBoard's suggestions continues the typed letters (`brea` on the way to `bread`, in any language). The fix takes the centre slot and the typed word stays in the bar.
+- **Other languages first while they continue.** For a corrected word, HeliBoard's suggestions that continue the typed letters take two slots before the engine's one.
+- **Undo.** HeliBoard's own revert puts the typed letters back with one backspace and takes back what was learned from the fix. It then reopens the word, and the next space or punctuation commits it and teaches it once. So a word kept twice is trusted, as the two-use rule wants; no extra learning call was needed.
+- **The user's capital.** A correction that lands on a word the user writes with a capital keeps it (`fihma` → `Figma`).
+- **Removal.** Removing a word from the bar also calls `SuffixChain.forget`, which tries the word as it is, lowercased with the pack's rules, with no language's rules (`FIGMA` → `figma`) and with every other enabled language's rules.
+
+Not done, on purpose:
+
+- **The table in `SuffixChain.continues`.** The form before an automatic space is always a tapped word the engine knows, so it is never corrected, and the table changes nothing there.
+
+Limits:
+
+- **A word kept open after a tap is not fixed at the space.** HeliBoard marks such a word as resumed and never auto-corrects a resumed word. A typo typed after tapping a stem (`yap` tapped, then letters with a mistake) gets the fix in the bar, but the space leaves it.
+- **Fields that take the mark off a word** (some search bars and address bars): after an undo the word is not reopened, so it is not learned; HeliBoard's own history does not learn it there either.
+- **Measured only in tests and on the PC.** The keyboard's tests compute the bar with the real code and hand it to the input logic, because the test service shows no keyboard. The timing on a phone is not measured yet.

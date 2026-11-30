@@ -4,6 +4,7 @@ package helium314.keyboard.latin
 import java.util.Locale
 import io.github.kadirhas.eklemeli.LanguageOnly
 import io.github.kadirhas.eklemeli.SuffixChain
+import suffixchain.engine.LetterSwaps
 import io.github.kadirhas.eklemeli.TestPack
 import android.os.Handler
 import android.os.Message
@@ -19,6 +20,10 @@ import helium314.keyboard.ShadowInputMethodService.Companion.selectionEnd
 import helium314.keyboard.ShadowInputMethodService.Companion.selectionStart
 import helium314.keyboard.ShadowLocaleManagerCompat
 import helium314.keyboard.event.Event
+import helium314.keyboard.keyboard.Keyboard
+import helium314.keyboard.keyboard.KeyboardElement
+import helium314.keyboard.keyboard.KeyboardLayoutSet
+import helium314.keyboard.keyboard.internal.KeyboardParams
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
@@ -1051,6 +1056,64 @@ class InputLogicTest {
         assert(SuffixChain.acceptsSpelling("yapacak", turkish))
         assert(!SuffixChain.acceptsSpelling("branhc", turkish))
         assert(!SuffixChain.acceptsSpelling("branch", Locale.GERMAN)) // not the language this keyboard types
+    }
+
+    // ------- Eklemeli: a word with one wrong letter (a table that reads "o" as "p") ---------
+
+    private fun typeTurkishWithWrongLetters() {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        typeTurkish()
+        SuffixChain.setLetterSwapsForTest(LetterSwaps(mapOf('o' to "p")))
+    }
+
+    // The test service shows no keyboard, so the bar is not computed by itself: it is computed
+    // here by the real Suggest and handed to InputLogic, as HeliBoard's own revert test does.
+    private fun typeWord(word: String) {
+        chainInput(word)
+        val params = KeyboardParams()
+        params.GRID_HEIGHT = 1
+        params.GRID_WIDTH = 1
+        params.mId = KeyboardLayoutSet.getFakeKeyboardId(KeyboardElement.ALPHABET)
+        inputLogic.setSuggestedWords(inputLogic.mSuggest.getSuggestedWords(composer.copy(), null, NgramContext.EMPTY_PREV_WORDS_INFO,
+            Keyboard(params), settingsValues.mSettingsValuesForSuggestion, settingsValues.mAutoCorrectEnabled, InputStyle.TYPING, 0))
+    }
+
+    @Test fun `a word with one wrong letter is fixed at the space`() {
+        typeTurkishWithWrongLetters()
+        typeWord("yaoacak")
+        press(' ')
+        assertEquals("yapacak ", text)
+    }
+
+    @Test fun `backspace right after a fix puts the typed letters back`() {
+        typeTurkishWithWrongLetters()
+        typeWord("yaoacak")
+        press(' ')
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("yaoacak", text)
+    }
+
+    @Test fun `a typo kept twice is left alone`() {
+        typeTurkishWithWrongLetters()
+        repeat(2) { round ->
+            typeWord("yaoacak")
+            press(' ')
+            assertEquals("yapacak ", text.takeLast(8), "round ${round + 1}: one use is not enough to trust a word")
+            functionalKeyPress(KeyCode.DELETE) // keeps the typed letters
+            press(' ')
+            chainInput("ve ")
+        }
+        typeWord("yaoacak")
+        press(' ')
+        assertEquals("yaoacak ve yaoacak ve yaoacak ", text)
+    }
+
+    @Test fun `removing a word from the bar forgets it`() {
+        typeTurkish()
+        chainInput("figma figma ")
+        assert("figma" in chainSuggestions("fig"))
+        latinIME.removeSuggestion("figma")
+        assert("figma" !in chainSuggestions("fig"))
     }
 
     // ------- Eklemeli: an automatic capital I or İ follows the word's language ---------

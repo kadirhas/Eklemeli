@@ -2,6 +2,13 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.5.0
+
+- **One wrong letter is forgiven.** A Turkish word with one letter hit on a neighbouring key still gets its suggestions: `yaoacak` offers `yapacak`, `yapacağım`, `yapacağız`. The neighbours come from the keys on your screen.
+- **The space fixes it when the fix is clear.** With auto-correction on, the space writes the fix if no other word is nearly as likely, HeliBoard has no correction of its own, and no dictionary still continues what you typed. One backspace right after it puts your letters back.
+- **A word you keep is learned on its second use.** Undo the fix twice for the same word and it is left alone from then on. One use is not enough, so a typo is not learned by accident.
+- **A word removed from the bar is gone.** Long-pressing a suggestion away also removes what Eklemeli learned about it; it comes back only after you write it twice again.
+
 ## 0.4.2
 
 - **Likely words as soon as a field opens.** In 0.4.0 the bar was filled after a space and in a field you had emptied, but a field that was just opened stayed blank until the first key. It now shows the likely words at once, unless "Auto show toolbar" is on.

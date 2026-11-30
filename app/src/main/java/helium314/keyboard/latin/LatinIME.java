@@ -1430,6 +1430,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void removeSuggestion(final String word) {
         mDictionaryFacilitator.removeWord(word);
+        io.github.kadirhas.eklemeli.SuffixChain.forget(word); // Eklemeli: what the suffix engine learned about it goes too
     }
 
     @Override
