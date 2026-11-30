@@ -79,14 +79,17 @@ class PersonalEngine(
         }
     }
 
-    /** One way the typed letters may have been meant, with one letter changed. */
-    private class Version(val text: String, val wordWeight: Long, val answer: Answer) {
+    /**
+     * One way the typed letters may have been meant, with one letter changed.
+     * @param shown [text] as the user writes it ("Figma")
+     */
+    private class Version(val text: String, val shown: String, val wordWeight: Long, val answer: Answer) {
         val isWord: Boolean get() = wordWeight > 0
         // The user's own forms come first with their small counts; the best score is what counts.
         val weight: Long = maxOf(wordWeight, answer.suggestions.maxOfOrNull { it.score } ?: 0L)
 
         /** The version itself if it is a word, else its first suggestion. */
-        fun top(): Suggestion? = if (isWord) Suggestion(text, wordWeight, 0) else answer.suggestions.firstOrNull()
+        fun top(): Suggestion? = if (isWord) Suggestion(shown, wordWeight, 0) else answer.suggestions.firstOrNull()
     }
 
     /** One word the user wrote, under its normalised spelling. */
@@ -195,14 +198,14 @@ class PersonalEngine(
                 letters[i] = typedLetter
                 val answer = plain(version, false, isOtherWord)
                 val wordWeight = wordWeightOf(version)
-                if (answer.source != Source.NONE || wordWeight > 0) versions.add(Version(version, wordWeight, answer))
+                if (answer.source != Source.NONE || wordWeight > 0) versions.add(Version(version, spelled(version), wordWeight, answer))
             }
         }
         if (versions.isEmpty()) return null
         versions.sortWith(compareByDescending<Version> { it.weight }.thenBy { it.text })
         val best = versions[0]
         val all = ArrayList<Suggestion>()
-        if (best.isWord) all.add(Suggestion(best.text, best.wordWeight, 0))
+        if (best.isWord) all.add(Suggestion(best.shown, best.wordWeight, 0))
         all.addAll(best.answer.suggestions)
         var others = versions.drop(1)
         val second = others.firstOrNull()
@@ -212,13 +215,16 @@ class PersonalEngine(
             others = others.drop(1)
         }
         for (version in others) version.top()?.let(all::add)
-        val fixes = versions.filter { it.isWord }.map { Suggestion(it.text, it.wordWeight, 0) }
+        val fixes = versions.filter { it.isWord }.map { Suggestion(it.shown, it.wordWeight, 0) }
             .sortedWith(compareByDescending<Suggestion> { it.score }.thenBy { it.text })
         return Answer(
             all.filter { engine.normalized(it.text) != text }.distinctBy { it.text }.take(slots), Source.CORRECTED, fixes,
             unknownTail = text.length - engine.knownStart(text),
         )
     }
+
+    /** [text], already normalised, as the user writes it: with the user's capital ("Figma"), else as it is. */
+    private fun spelled(text: String): String = own[text]?.written?.takeIf { it.any(Char::isUpperCase) } ?: text
 
     /**
      * How often [text] is written as a whole word: its count in the pack, else the user's count

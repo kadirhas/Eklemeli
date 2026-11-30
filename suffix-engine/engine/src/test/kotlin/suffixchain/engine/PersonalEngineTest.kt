@@ -427,6 +427,16 @@ class PersonalEngineTest {
     }
 
     @Test
+    fun aCorrectionThatLandsOnAWordTheUserWritesWithACapitalKeepsIt() {
+        val engine = personal()
+        engine.type("Figma", "Figma")
+        val answer = engine.fix("fihma", swaps('h' to "g"))
+        assertEquals(PersonalEngine.Source.CORRECTED, answer.source)
+        assertEquals("Figma", answer.suggestions[0].text)
+        assertEquals("Figma", answer.clearFix()?.text)
+    }
+
+    @Test
     fun onlyInASentenceOfThePacksLanguage() =
         assertEquals(PersonalEngine.Source.NONE, personal().fix("yaoacak", oToP, turkishSentence = false).source)
 
