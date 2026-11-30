@@ -29,6 +29,9 @@ object SuffixBar {
      * @param engine continuations from the engine, already capitalised, best first
      * @param stockWillAutoCorrect true when `stock[0]` is about to replace the typed word
      * @param engineLanguagePreferred true when the sentence is in the pack's language
+     * @param fix the engine's fix that the space is about to write, if any; it takes the centre
+     * @param correcting true when [engine] holds corrections of a wrong letter: then any word of
+     *     [stock] that continues the typed letters, in any language, comes first
      * @return the list to show; [stock] itself when [engine] is empty
      */
     fun merge(
@@ -37,6 +40,8 @@ object SuffixBar {
         engine: List<SuggestedWordInfo>,
         stockWillAutoCorrect: Boolean,
         engineLanguagePreferred: Boolean,
+        fix: SuggestedWordInfo? = null,
+        correcting: Boolean = false,
     ): List<SuggestedWordInfo> {
         if (engine.isEmpty()) return stock
         val packLanguage = SuffixChain.locale?.language
@@ -44,17 +49,22 @@ object SuffixBar {
         // continues the typed letters; a mere spelling correction does not count, and neither
         // does the typed word itself with another capital ("Branch" for "branch").
         val others = stock.filter { info ->
-            info.sourceDict.mLocale?.language != packLanguage && info.word.startsWith(typed, ignoreCase = true)
-                && !info.word.equals(typed, ignoreCase = true)
+            (correcting || info.sourceDict.mLocale?.language != packLanguage) && continuesTyped(info.word, typed)
         }
         val head = when {
+            fix != null -> listOf(fix) + engine
             stockWillAutoCorrect && stock.isNotEmpty() -> listOf(stock[0]) + engine
+            correcting && others.isNotEmpty() -> others.take(SLOTS - 1) + engine.take(1)
             others.isEmpty() -> engine.take(SLOTS)
             engineLanguagePreferred -> engine.take(SLOTS - 1) + others.take(1)
             else -> others.take(SLOTS - 1) + engine.take(1)
         }
         return (head + engine + stock).distinctBy { it.word }
     }
+
+    /** True if [word] is the typed letters with more letters after them, in any capitalisation. */
+    fun continuesTyped(word: String, typed: String): Boolean =
+        word.length > typed.length && word.startsWith(typed, ignoreCase = true)
 
     /**
      * The bar right after an automatic space: the word just tapped may still go on, or the
@@ -79,26 +89,38 @@ object SuffixBar {
         return SuggestedWords(entries, null, null, false, false, false, InputStyle.PREDICTION, predictions.sequenceNumber)
     }
 
-    /** Engine suggestions for [typed] as suggestion entries, written the way the user is typing. */
-    fun continuations(typed: String, capsMode: CapsMode): List<SuggestedWordInfo> = answer(typed, capsMode).first
+    /**
+     * The engine's answer as the bar shows it.
+     * @param entries the suggestions, written the way the user is typing
+     * @param fix with [PersonalEngine.Source.CORRECTED]: the word the space may write instead of the
+     *     typed letters, written like [entries]; else null
+     */
+    data class BarAnswer(val entries: List<SuggestedWordInfo>, val source: PersonalEngine.Source, val fix: SuggestedWordInfo?)
 
-    /** As [continuations], together with where the suggestions come from. */
-    fun answer(typed: String, capsMode: CapsMode): Pair<List<SuggestedWordInfo>, PersonalEngine.Source> {
-        val locale = SuffixChain.locale ?: return emptyList<SuggestedWordInfo>() to PersonalEngine.Source.NONE
+    /** Engine suggestions for [typed] as suggestion entries, written the way the user is typing. */
+    fun continuations(typed: String, capsMode: CapsMode): List<SuggestedWordInfo> = answer(typed, capsMode).entries
+
+    /** As [continuations], together with where the suggestions come from and the fix for a wrong letter. */
+    fun answer(typed: String, capsMode: CapsMode): BarAnswer {
+        val locale = SuffixChain.locale ?: return BarAnswer(emptyList(), PersonalEngine.Source.NONE, null)
         val answer = SuffixChain.answer(typed)
-        return entries(answer.suggestions, capsMode, locale) to answer.source
+        val fix = if (answer.source == PersonalEngine.Source.CORRECTED) answer.clearFix() else null
+        return BarAnswer(
+            entries(answer.suggestions, capsMode, locale), answer.source,
+            fix?.let { entry(it.text, capsMode, locale, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION) },
+        )
     }
 
     private fun entries(suggestions: List<Suggestion>, capsMode: CapsMode, locale: Locale): List<SuggestedWordInfo> =
         suggestions.mapIndexed { rank, suggestion ->
-            SuggestedWordInfo(
-                capitalize(suggestion.text, capsMode, locale), "",
-                // Only the order matters; HeliBoard does not sort again after the merge.
-                SuggestedWordInfo.MAX_SCORE - 1 - rank,
-                SuggestedWordInfo.KIND_COMPLETION, SuffixChain.SOURCE,
-                SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE,
-            )
+            // Only the order matters; HeliBoard does not sort again after the merge.
+            entry(suggestion.text, capsMode, locale, SuggestedWordInfo.MAX_SCORE - 1 - rank, SuggestedWordInfo.KIND_COMPLETION)
         }
+
+    private fun entry(word: String, capsMode: CapsMode, locale: Locale, score: Int, kind: Int) = SuggestedWordInfo(
+        capitalize(word, capsMode, locale), "", score, kind, SuffixChain.SOURCE,
+        SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE,
+    )
 
     /**
      * Words for the slots HeliBoard's next-word guesses leave empty before a word is typed:

@@ -14,6 +14,7 @@ import helium314.keyboard.keyboard.KeyboardLayoutSet
 import helium314.keyboard.keyboard.internal.KeyboardParams
 import helium314.keyboard.latin.common.ComposedData
 import helium314.keyboard.latin.common.Constants
+import helium314.keyboard.latin.common.CoordinateUtils
 import helium314.keyboard.latin.common.InputPointers
 import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.dictionary.Dictionary
@@ -33,6 +34,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowLog
+import suffixchain.engine.LetterSwaps
 import java.util.*
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -660,6 +662,64 @@ class SuggestTest {
         assertEquals(listOf("gel", "geliyor", "geliyorum", "gelatin"), words(getSuggestedWords(false, "gel", CapsMode.OFF)))
     }
 
+    // ------- Eklemeli: a word with one wrong letter (TestPack, a table that reads "o" as "p") ---------
+
+    private fun typeWithWrongLetters() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setLetterSwapsForTest(LetterSwaps(mapOf('o' to "p")))
+        currentTypingLocale = turkish
+        enableAutocorrect(confidenceVeryAggressive)
+    }
+
+    @Test fun `a clear fix goes to the centre and is written at the space`() {
+        typeWithWrongLetters()
+        val results = getSuggestedWords(false, "yaoacak", CapsMode.OFF)
+        assert(results.willAutoCorrect)
+        assertEquals("yapacak", results.suggestedWordInfoList[1].word)
+        assert(results.suggestedWordInfoList[1].sourceDict === SuffixChain.SOURCE)
+        assertEquals("yaoacak", results.suggestedWordInfoList[2].word) // the typed word, to keep it
+    }
+
+    @Test fun `no fix at the space with auto-correction off`() {
+        typeWithWrongLetters()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTO_CORRECTION, false) }
+        val results = getSuggestedWords(false, "yaoacak", CapsMode.OFF)
+        assert(!results.willAutoCorrect)
+        assertEquals("yapacak", results.suggestedWordInfoList[1].word) // still offered
+    }
+
+    @Test fun `HeliBoard's own auto-correction stays`() {
+        typeWithWrongLetters()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("yapacam", 650000, turkish)))
+        val results = getSuggestedWords(false, "yaoacak", CapsMode.OFF)
+        assert(results.willAutoCorrect)
+        assertEquals("yapacam", results.suggestedWordInfoList[1].word)
+        assert(results.suggestedWordInfoList[1].sourceDict !== SuffixChain.SOURCE)
+    }
+
+    @Test fun `a completion of the typed letters wins over a correction`() {
+        typeWithWrongLetters()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("yaoacakx", 1000, Locale.ENGLISH)))
+        val results = getSuggestedWords(false, "yaoacak", CapsMode.OFF)
+        assert(!results.willAutoCorrect)
+        assertEquals("yaoacakx", results.suggestedWordInfoList[1].word)
+        assert("yapacak" in words(results).subList(1, 4))
+    }
+
+    @Test fun `no fix for a resumed word`() {
+        typeWithWrongLetters()
+        val results = getSuggestedWords(false, "yaoacak", CapsMode.OFF, resumed = true)
+        assert(!results.willAutoCorrect)
+        assert("yapacak" in words(results))
+    }
+
+    @Test fun `a fix at the start of a sentence gets the capital`() {
+        typeWithWrongLetters()
+        val results = getSuggestedWords(false, "Yaoacak", CapsMode.OFF)
+        assert(results.willAutoCorrect)
+        assertEquals("Yapacak", results.suggestedWordInfoList[1].word)
+    }
+
     // ------- Eklemeli: the personal table and the bar that is never empty ---------
 
     @Test fun `likely words fill the bar before a word is typed`() {
@@ -703,10 +763,13 @@ class SuggestTest {
         assertEquals(listOf("yap", "yapar", "yaptı", "yapacak"), words(getSuggestedWords(false, "yap", CapsMode.OFF)).take(4))
     }
 
-    private fun getSuggestedWords(gesture: Boolean, typedWord: String, capsMode: CapsMode): SuggestedWords {
+    private fun getSuggestedWords(gesture: Boolean, typedWord: String, capsMode: CapsMode, resumed: Boolean = false): SuggestedWords {
         val wc = WordComposer()
         if (gesture) wc.setBatchInputPointers(InputPointers(1))
-        if (typedWord.isNotEmpty()) {
+        if (resumed) { // Eklemeli: as when the cursor is moved into a word
+            val codePoints = StringUtils.toCodePointArray(typedWord)
+            wc.setComposingWord(codePoints, CoordinateUtils.newCoordinateArray(codePoints.size, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE))
+        } else if (typedWord.isNotEmpty()) {
             StringUtils.toCodePointArray(typedWord).forEach {
                 val e = Event.createEventForCodePointFromAlreadyTypedText(it, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE)
                 wc.applyProcessedEvent(wc.processEvent(e))

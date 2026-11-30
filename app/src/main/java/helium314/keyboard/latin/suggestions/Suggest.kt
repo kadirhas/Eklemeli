@@ -141,14 +141,26 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val chainActive = SuffixChain.isActiveFor(settingsValues.mSecondaryLocales + mDictionaryFacilitator.mainLocale, settingsValues.mSuffixSuggestionsEnabled)
         // Eklemeli: a word the user wrote before, or a word of another language with suffixes of
         // the pack's language ("branchten"), is not corrected into something else.
-        val hasAutoCorrection = stockHasAutoCorrection && !(chainActive && SuffixChain.keepsAsTyped(typedWordString))
+        var hasAutoCorrection = stockHasAutoCorrection && !(chainActive && SuffixChain.keepsAsTyped(typedWordString))
         if (chainActive && !resultsArePredictions && !wordComposer.isCursorFrontOrMiddleOfComposingWord) {
-            val (continuations, source) = SuffixBar.answer(typedWordString, capsMode)
+            SuffixChain.useKeyboard(keyboard)
+            val (continuations, source, fix) = SuffixBar.answer(typedWordString, capsMode)
             // A stem taken by its spelling, with letters after it, may as well be an unfinished
             // word of the other language: then that language keeps two of the three slots.
             val packLanguagePreferred = mDictionaryFacilitator.currentLocale.language == SuffixChain.locale?.language
                 && source != PersonalEngine.Source.GUESSED_PART
-            val merged = SuffixBar.merge(typedWordString, suggestionsContainer, continuations, hasAutoCorrection, packLanguagePreferred)
+            // A word with one wrong letter is fixed at the space like an auto-correction, under
+            // HeliBoard's own conditions for one, and only where HeliBoard has no correction of
+            // its own and no dictionary still continues the typed letters ("brea" for "bread").
+            val engineFix = fix?.takeIf {
+                isCorrectionEnabled && !hasAutoCorrection && wordComposer.isComposingWord && !wordComposer.isResumed
+                    && !wordComposer.hasDigits() && !(wordComposer.isMostlyCaps && !wordComposer.isAllUpperCase)
+                    && trailingSingleQuotesCount == 0
+                    && suggestionsContainer.none { info -> SuffixBar.continuesTyped(info.word, typedWordString) }
+            }
+            if (engineFix != null) hasAutoCorrection = true
+            val merged = SuffixBar.merge(typedWordString, suggestionsContainer, continuations, hasAutoCorrection && engineFix == null,
+                packLanguagePreferred, engineFix, source == PersonalEngine.Source.CORRECTED)
             if (merged !== suggestionsContainer) {
                 val copy = ArrayList(merged)
                 suggestionsContainer.clear()
