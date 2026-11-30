@@ -1108,6 +1108,18 @@ class InputLogicTest {
         assertEquals("yaoacak ve yaoacak ve yaoacak ", text)
     }
 
+    @Test fun `a wrong letter typed after a tapped form that stays open is fixed at the space`() {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        typeTurkish()
+        SuffixChain.setLetterSwapsForTest(LetterSwaps(mapOf('i' to "u")))
+        chainInput("ge")
+        tapContinuation("geliyor") // rarely ends the word: it stays open
+        assertEquals("geliyor", composingText)
+        typeWord("im")
+        press(' ')
+        assertEquals("geliyorum ", text)
+    }
+
     @Test fun `removing a word from the bar forgets it`() {
         typeTurkish()
         chainInput("figma figma ")

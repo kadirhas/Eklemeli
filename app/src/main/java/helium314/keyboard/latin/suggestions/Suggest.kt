@@ -151,9 +151,11 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 && source != PersonalEngine.Source.GUESSED_PART
             // A word with one wrong letter is fixed at the space like an auto-correction, under
             // HeliBoard's own conditions for one, and only where HeliBoard has no correction of
-            // its own and no dictionary still continues the typed letters ("brea" for "bread").
+            // its own and no dictionary still continues the typed letters ("grea" for "great").
+            // A word kept open by a tapped form counts as typed: the letters after it are new.
             val engineFix = fix?.takeIf {
-                isCorrectionEnabled && !hasAutoCorrection && wordComposer.isComposingWord && !wordComposer.isResumed
+                isCorrectionEnabled && !hasAutoCorrection && wordComposer.isComposingWord
+                    && (!wordComposer.isResumed || wordComposer.isKeptOpenAfterTap)
                     && !wordComposer.hasDigits() && !(wordComposer.isMostlyCaps && !wordComposer.isAllUpperCase)
                     && trailingSingleQuotesCount == 0
                     && suggestionsContainer.none { info -> SuffixBar.continuesTyped(info.word, typedWordString) }

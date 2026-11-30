@@ -272,6 +272,7 @@ public final class InputLogic {
         } else {
             final int[] codePoints = StringUtils.toCodePointArray(form);
             mWordComposer.setComposingWord(codePoints, getCoordinatesForCurrentKeyboard(codePoints));
+            mWordComposer.setKeptOpenAfterTap();
             setComposingTextInternal(getTextWithUnderline(form), 1);
             mSpaceState = SpaceState.NONE;
         }

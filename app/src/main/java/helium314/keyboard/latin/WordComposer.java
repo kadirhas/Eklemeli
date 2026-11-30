@@ -38,6 +38,9 @@ public final class WordComposer {
     private final InputPointers mInputPointers;
     private SuggestedWordInfo mAutoCorrection;
     private boolean mIsResumed;
+    // Eklemeli: the word was opened by a tapped suffix-chain form that stays open. It counts as
+    // resumed for HeliBoard, but the letters typed after the tap are new typing.
+    private boolean mIsKeptOpenAfterTap;
     private boolean mIsBatchMode;
     // A memory of the last rejected batch mode suggestion, if any. This goes like this: the user
     // gestures a word, is displeased with the results and hits backspace, then gestures again.
@@ -70,6 +73,7 @@ public final class WordComposer {
         mInputPointers = new InputPointers(MAX_WORD_LENGTH);
         mAutoCorrection = null;
         mIsResumed = false;
+        mIsKeptOpenAfterTap = false;
         mIsBatchMode = false;
         mCursorPositionWithinWord = 0;
         mRejectedBatchModeSuggestion = null;
@@ -87,6 +91,7 @@ public final class WordComposer {
         mInputPointers = other.mInputPointers; // ideally we would have an actual copy, but for current use it should be ok
         mAutoCorrection = other.mAutoCorrection;
         mIsResumed = other.mIsResumed;
+        mIsKeptOpenAfterTap = other.mIsKeptOpenAfterTap;
         mIsBatchMode = other.mIsBatchMode;
         mRejectedBatchModeSuggestion = other.mRejectedBatchModeSuggestion;
         mTypedWordCache = other.mTypedWordCache;
@@ -125,6 +130,7 @@ public final class WordComposer {
         mDigitsCount = 0;
         mIsOnlyFirstCharCapitalized = false;
         mIsResumed = false;
+        mIsKeptOpenAfterTap = false;
         mIsBatchMode = false;
         mRejectedBatchModeSuggestion = null;
         refreshTypedWordCache();
@@ -455,6 +461,16 @@ public final class WordComposer {
         return mIsResumed;
     }
 
+    /** Eklemeli: marks the word, just set with {@link #setComposingWord}, as kept open by a tapped suffix-chain form. */
+    public void setKeptOpenAfterTap() {
+        mIsKeptOpenAfterTap = true;
+    }
+
+    /** Eklemeli: true while the word was opened by a tapped suffix-chain form and not resumed since. */
+    public boolean isKeptOpenAfterTap() {
+        return mIsKeptOpenAfterTap;
+    }
+
     // `type' should be one of the LastComposedWord.COMMIT_TYPE_* constants above.
     // committedWord should contain suggestion spans if applicable.
     public LastComposedWord commitWord(final int type, final CharSequence committedWord,
@@ -482,6 +498,7 @@ public final class WordComposer {
         mAutoCorrection = null;
         mCursorPositionWithinWord = 0;
         mIsResumed = false;
+        mIsKeptOpenAfterTap = false;
         mRejectedBatchModeSuggestion = null;
         return lastComposedWord;
     }
@@ -497,6 +514,7 @@ public final class WordComposer {
         mCursorPositionWithinWord = mCodePointSize;
         mRejectedBatchModeSuggestion = null;
         mIsResumed = true;
+        mIsKeptOpenAfterTap = false;
     }
 
     public boolean isBatchMode() {

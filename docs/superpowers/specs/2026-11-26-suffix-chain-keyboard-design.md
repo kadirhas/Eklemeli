@@ -252,9 +252,9 @@ Findings from reading HeliBoard's source at version 4.3-beta2:
 **Settled in work package 6** (see `docs/wp6-notes.md`), to be tuned on the phone:
 
 - **Neighbours** come from the letter keys on screen, in the keyboard's own units (the usual gap between keys of a row, the usual gap between rows); capital keys count as their small letters.
-- **The space writes the engine's fix** like an auto-correction, under HeliBoard's conditions for one (setting and field allow it, the word is being typed and not resumed, no digits), only where HeliBoard has no correction of its own and no suggestion of any language continues the typed letters. A word of HeliBoard's dictionaries of the pack's language is not corrected; its typing history does not count, because it learns a typo on its first use.
+- **The space writes the engine's fix** like an auto-correction, under HeliBoard's conditions for one (setting and field allow it, the word is being typed and not resumed, no digits), only where HeliBoard has no correction of its own and no suggestion of any language continues the typed letters. A word of HeliBoard's dictionaries of the pack's language is not corrected, as typed, in small letters or with only the first letter capital (names); its typing history does not count, because it learns a typo on its first use.
 - **Undoing a fix** is HeliBoard's revert; the reopened word is then committed and learned once, which is the use that counts.
-- **A word kept open after a tap** is resumed in HeliBoard's terms and so is not fixed at the space; the bar still shows the fix.
+- **A word kept open after a tap** counts as typed for the engine's fix (`gidiyor` tapped, `ız` typed: the space writes `gidiyoruz`). HeliBoard's own corrections still do not run on it, as before.
 
 Changes to HeliBoard's own files are kept as small as possible and marked, so that pulling in upstream updates stays manageable. New code lives in its own modules and packages.
 

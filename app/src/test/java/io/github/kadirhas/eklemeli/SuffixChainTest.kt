@@ -281,6 +281,18 @@ class SuffixChainTest {
     }
 
     @Test
+    fun aNameOfHeliBoardsDictionaryIsNotCorrectedInAnyCapitalisation() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setLetterSwapsForTest(oToP)
+        val mock = dictionaries(main = turkish, sentence = turkish)
+        Mockito.`when`(mock.isWordOfDictionaries("Yaoacak", turkish)).thenReturn(true) // stored like a name
+        SuffixChain.setDictionaries(mock)
+        for (typed in listOf("yaoacak", "YAOACAK", "Yaoacak")) {
+            assertFalse(SuffixChain.answer(typed).source == PersonalEngine.Source.CORRECTED, typed)
+        }
+    }
+
+    @Test
     fun aRemovedWordIsForgottenInEveryCapitalisation() {
         SuffixChain.setEngineForTest(TestPack.engine())
         SuffixChain.learn("figma", false)

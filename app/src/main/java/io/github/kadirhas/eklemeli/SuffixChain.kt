@@ -179,11 +179,16 @@ object SuffixChain {
         return current.personal.suggest(typed, sentenceIsInPackLanguage(current), otherWords(current), swaps)
     }
 
-    /** True if HeliBoard's dictionaries of the pack's language, without the typing history, have [typed]. */
+    /**
+     * True if HeliBoard's dictionaries of the pack's language, without the typing history, have
+     * [typed]: as typed, in small letters, or with only its first letter capital, as names are
+     * stored ("kerem" and "KEREM" are the name "Kerem").
+     */
     private fun isWordOfDictionaries(typed: String, current: Loaded): Boolean {
         val facilitator = dictionaries ?: return false
-        return facilitator.isWordOfDictionaries(typed, current.locale)
-            || facilitator.isWordOfDictionaries(typed.lowercase(current.locale), current.locale)
+        val small = typed.lowercase(current.locale)
+        return listOf(typed, small, StringUtils.capitalizeFirstCodePoint(small, current.locale)).distinct()
+            .any { facilitator.isWordOfDictionaries(it, current.locale) }
     }
 
     @JvmStatic

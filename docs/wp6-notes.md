@@ -70,8 +70,8 @@ Why margin 3 and no protection:
 Plan: `docs/superpowers/plans/2026-11-30-wp6-wrong-letter-keyboard.md`. Version 0.5.0 (versionCode 9).
 
 - **Neighbours from the keys on screen.** `KeyboardLetters` takes the letter keys of the keyboard that is showing, lowercases capital keys with the pack's language (`I` → `ı`, `İ` → `i`), and measures distances in the keyboard's own units: across, the usual gap between neighbouring keys of a row; down, the usual gap between rows. On the Turkish layout this gives exactly the terminal's table. The table is kept for the last keyboard shown.
-- **The bar.** `SuffixChain.answer` passes the table to the engine, so a word with one wrong letter gets the corrected word and its continuations. Not when HeliBoard's own dictionaries of the pack's language have the typed letters as a word; the typing history does not count there, because it learns a typo the first time it is written.
-- **The space.** The engine's `clearFix()` becomes an auto-correction in `Suggest.kt` when all of these hold: HeliBoard's auto-correction setting is on (and the field allows it), HeliBoard has no auto-correction of its own, the word is being typed (not resumed by moving the cursor into it), it has no digits, is not mostly capitals, and no word in HeliBoard's suggestions continues the typed letters (`brea` on the way to `bread`, in any language). The fix takes the centre slot and the typed word stays in the bar.
+- **The bar.** `SuffixChain.answer` passes the table to the engine, so a word with one wrong letter gets the corrected word and its continuations. Not when HeliBoard's own dictionaries of the pack's language have the typed letters as a word, as typed, in small letters or with only the first letter capital (names: `kerem` is the name `Kerem`); the typing history does not count there, because it learns a typo the first time it is written.
+- **The space.** The engine's `clearFix()` becomes an auto-correction in `Suggest.kt` when all of these hold: HeliBoard's auto-correction setting is on (and the field allows it), HeliBoard has no auto-correction of its own, the word is being typed (not resumed by moving the cursor into it; a word kept open by a tapped form counts as typed, so `gidiyor` tapped and `ız` typed becomes `gidiyoruz`), it has no digits, is not mostly capitals, and no word in HeliBoard's suggestions continues the typed letters (`grea` on the way to `great`, in any language). The fix takes the centre slot and the typed word stays in the bar.
 - **Other languages first while they continue.** For a corrected word, HeliBoard's suggestions that continue the typed letters take two slots before the engine's one.
 - **Undo.** HeliBoard's own revert puts the typed letters back with one backspace and takes back what was learned from the fix. It then reopens the word, and the next space or punctuation commits it and teaches it once. So a word kept twice is trusted, as the two-use rule wants; no extra learning call was needed.
 - **The user's capital.** A correction that lands on a word the user writes with a capital keeps it (`fihma` → `Figma`).
@@ -83,7 +83,7 @@ Not done, on purpose:
 
 Limits:
 
-- **A word kept open after a tap is not fixed at the space.** HeliBoard marks such a word as resumed and never auto-corrects a resumed word. A typo typed after tapping a stem (`yap` tapped, then letters with a mistake) gets the fix in the bar, but the space leaves it.
+- **HeliBoard's own corrections still never run after a tap.** HeliBoard marks a word kept open by a tapped form as resumed and does not auto-correct it. The engine's fix runs there (the word carries a mark, `isKeptOpenAfterTap`), HeliBoard's own correction does not, as before this package.
 - **Fields that take the mark off a word** (some search bars and address bars): after an undo the word is not reopened, so it is not learned; HeliBoard's own history does not learn it there either.
 - **Tests hand the bar over by hand.** The keyboard's tests compute the bar with the real code and hand it to the input logic, because the test service shows no keyboard. The emulator check below covers the real hand-over.
 
@@ -98,7 +98,9 @@ Debug build 0.5.0 on the Android 15 emulator, Turkish layout with English and Sw
 | space, then `yaoacak` + space | | kept once; the second time it is still fixed: `yapacak` |
 | backspace, space, `yaoacak` + space | | kept twice; the third time it stays `yaoacak` |
 | `The brea` | `brea` · **`break`** · `breaking` | HeliBoard's own English correction, as before (the sentence is English) |
-| `Bugün bir brea` | `breda` · `break` · `breaking`, nothing marked | space leaves `brea` |
+| `Bugün bir brea` | `breda` · `break` · `breaking`, nothing marked | space leaves `brea`; the pack has no fix for `brea`, so this row does not test the guard |
+| `Bugün bir grea` (second build) | `grea` · **`great`** · `gres` | the Turkish fix `gres` is held back because English continues the letters; the space writes HeliBoard's own `great`, as before this package |
+| `Biz gid`, tap `gidiyor`, `ız` (second build) | `gidiyorız` · **`gidiyoruz`** · `gidiyoruzdur` | space: `gidiyoruz ` |
 | long press on `yaoacak` in the bar, then the bin | | gone from `suffixchain_personal.tsv`; `yaoacak` + space gives `yapacak` again |
 | `dönüştürebüleceğimiz` | **`dönüştürebileceğimiz`** | |
 
