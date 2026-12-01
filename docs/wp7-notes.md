@@ -9,8 +9,16 @@ Package 7 is built in two halves. The engine half is done and can be tried in a 
 - **Up to three wrong letters are fixed.** One wrong letter from three typed letters, as before; two from four typed letters; three from eight.
 - **Where the tap landed counts.** The engine has a picture of every letter key: the middle of the key and how far a finger scatters around it. From it comes, for each tap, how well it speaks for the keys around the one that was hit: equally well at the border between two keys, about 0.03% for a tap in the middle of its own key.
 - **A fix is scored by how common the word is, times what the taps say.** The space writes the best fix when it is clearly ahead of the next one (3 times, as before) and its score reaches a floor. So a common word needs little support from the taps and a rare word needs a tap near the border.
-  - The floor is 0.5. A tap in the middle of the wrong key still fixes a word written at least about 1,500 times in the text collection (`yao!acak` → `yapacak`); a rarer word is left as typed (`tanıştırırdık`).
-  - The user's own words and forms of learned stems are not held to the floor.
+  - The floor is 0.5. What a tap in the middle of the wrong key still fixes depends on where the meant key lies:
+
+    | the meant key | what the tap says for it | the space writes the word if it is written |
+    |---|---|---|
+    | beside the hit key, top or bottom row | 0.03% | about 1,500 times or more (`yao!acak` → `yapacak`) |
+    | beside the hit key, middle row (its keys are a little wider apart) | 0.008% | about 6,600 times or more |
+    | in the row above or below | practically nothing | never; the word is still offered in the bar (`tanıştırırdık!`, `g!e!o!i!y!o!r!`) |
+
+    Package 6 wrote `geliyor` for `geoiyor` wherever the `o` was hit. Now a clean hit in the middle of a key in the wrong row is read as meant, and the fix only shows in the bar.
+  - The user's own words and forms of learned stems are not held to the floor. With one changed letter they are fixed as in package 6, whatever the tap says. With two or three changed letters the taps must speak for the change (0.001 for all changed letters together; not measured), so that a new word near one of the user's words is not rewritten into it.
 - **A typo that still begins a word is fixed when its tap speaks for it** (`feldi` typed with the `f` near the `g`: the bar keeps `feldispat`, the space writes `geldi`). The tap has to speak at least 0.3 for the other key. Package 6 left all of these alone.
 - **A complete word is never changed**, wherever its taps landed (`gelsin` with the `n` tapped next to `m` stays).
 - **The engine still knows no keyboard.** It gets, for every typed letter, the letters it may have been meant as, each with a number between 0 and 1. The letter table of package 6 is one way to give that (every neighbour counts fully, one wrong letter, no floor); the picture of the keys with the touch points is the other.
@@ -26,8 +34,9 @@ yao/lan          →  [ yalan ]  [ yalancı ]  [ yalanla ]   corrected; the spac
 yao!an           →  [ yapan ]  [ yapanlar ]  [ yapana ]   corrected; the space writes yapan
 f/geldi          →  [ feldispat ]; the space writes geldi
 f!eldi           →  [ feldispat ]
-tanıştırırdık!   →  (no suggestions)
+tanıştırırdık!   →  [ tanıştırırdım ]   corrected
 tanıştırırdık/m  →  [ tanıştırırdım ]   corrected; the space writes tanıştırırdım
+g!e!o!i!y!o!r!   →  [ geliyor ]  [ geliyorum ]  [ geliyorlar ]   corrected
 gelsin/m         →  [ gelsinler ]
 ```
 
@@ -35,11 +44,11 @@ gelsin/m         →  [ gelsinler ]
 
 ## Measurement
 
-Run with `suffix-engine/taps.sh` (about 6 minutes; the full report is written to `suffix-engine/data/taps-report.txt`).
+Run with `suffix-engine/taps.sh` (about 13 minutes; the full report is written to `suffix-engine/data/taps-report.txt`).
 
 **What is assumed.** The terminal has no real taps, so a simulated finger types the words: every tap is drawn from a normal scatter around the middle of its key, round on the glass, and the key under the tap is the letter typed. How wide a real finger scatters is not known here. The measurement therefore runs three fingers, chosen by how many letters they send to a wrong key, and the engine's picture of the keys stays at its default (0.25 of a key width) for all three, because the keyboard does not know the user's finger either. The numbers show direction and size under this assumption; they are not a measurement of anyone's real typing. Real taps come with package 8.
 
-**Unit and scope.** Occurrences of the held-back test words, each word counted as often as it occurs (20,813,020 occurrences). In scope: words of at least 3 letters that the pack has as a complete word, 18,602,824 occurrences (89.4%). A word is typed once for every 500 of its occurrences, at most 200 times, so that one draw of a very frequent word does not decide a share. Turkish sentence, empty personal table, no other language. "Package 6 rule" is the rule of package 6 applied to the same typed letters.
+**Unit and scope.** Occurrences of the held-back test words, each word counted as often as it occurs (20,813,020 occurrences). In scope: words of at least 3 letters that the pack has as a complete word, 18,602,824 occurrences (89.4%). A word is typed once for every 500 of its occurrences, at most 200 times, so that one draw of a very frequent word does not decide a share. Words with a letter that has no key on the layout are left out (33,132 occurrences, 0.18% of the scope). Turkish sentence, empty personal table, no other language. "Package 6 rule" is the rule of package 6 applied to the same typed letters.
 
 | finger: scatter, in key widths | letters on a wrong key (worked out from the scatter, not counted) | words with a wrong letter | of those: one, two, three or more wrong letters |
 |---|---|---|---|
@@ -87,7 +96,7 @@ As in package 6 this list also holds typos: of 20 changed words picked at random
 
 **A finger that is off to one side on one key.** Scatter 0.25, the `p` aimed 0.4 key widths towards `o`. Of the words with a `p`, 29.0% come out with only that letter wrong (261,997 occurrences). Package 6 rule: 94.5% fixed right, 1.3% wrong. With taps: 94.0% right, 0.1% wrong. The design expected a clear loss here; with the floor at 0.5 it is half a point, because most such words are common enough to be fixed whatever the tap says.
 
-**Time:** mean 10 µs per answer for a word with a wrong letter, slowest 0.13 ms, on the PC. The phone is slower; the keyboard half checks it there.
+**Time:** mean 37 µs per answer for a word with a wrong letter at the narrow and middle finger, 39 µs at the wide one; slowest 0.34 ms (`kuşkulanur`), on the PC. Package 6 measured 38 µs. After a learned stem from outside the pack the search is held to the letters a suffix chain can begin with; a unit test keeps a 46-letter word there under 20 ms. The phone is slower; the keyboard half checks it there.
 
 ## Why these numbers
 
@@ -97,11 +106,12 @@ The rule table at the end of `taps-report.txt` compares the chosen rule with rul
 |---|---|---|---|---|---|
 | package 6 rule | 78.0% | 1.1% | 74.7 | 9.0% | 0% |
 | **chosen: floor 0.5, two wrong from 4 letters, three from 8, starts from 0.3** | **88.5%** | **0.3%** | **87.6** | **1.1%** | **0.4%** |
-| floor 0 | 89.7% | 0.4% | 88.7 | 6.9% | 0.4% |
+| floor 0 | 89.7% | 0.4% | 88.5 | 14.0% | 0.4% |
 | floor 0.1 | 89.3% | 0.3% | 88.3 | 1.8% | 0.4% |
 | floor 1 | 87.9% | 0.3% | 87.0 | 0.9% | 0.4% |
 | floor 10 | 83.3% | 0.3% | 82.4 | 0.3% | 0.4% |
-| two wrong letters never | 85.3% | 0.6% | 83.6 | 1.1% | 0.4% |
+| one wrong letter only | 79.9% | 0.8% | 77.4 | 1.1% | 0.4% |
+| two wrong letters from 6 letters | 87.3% | 0.5% | 85.9 | 1.1% | 0.4% |
 | two wrong letters from 3 letters | 88.7% | 0.2% | 88.1 | 1.1% | 0.4% |
 | three wrong letters never | 88.1% | 0.3% | 87.2 | 1.1% | 0.4% |
 | three wrong letters from 6 letters | 88.7% | 0.3% | 87.7 | 1.1% | 0.4% |
@@ -110,12 +120,13 @@ The rule table at the end of `taps-report.txt` compares the chosen rule with rul
 | margin 1.5 | 88.7% | 0.4% | 87.6 | 1.1% | 0.4% |
 | margin 10 | 88.1% | 0.2% | 87.4 | 1.1% | 0.4% |
 
-- **The floor.** Without a floor the balance is best, but 6.9% of correct unknown words are changed, and a tap in the middle of a key would never count as meant. The first small floor takes most of that away (0.1: 1.8%) for little; beyond 1 every step costs more fixes than it protects words. Counted per 100 typed words at the middle finger, with a changed correct word weighed like a wrong fix and 2 unknown correct words assumed in 100, the floors from 0.1 to 0.5 are within a tenth of a word of each other; 0.5 is the careful end of that flat stretch.
+- **The floor.** Without a floor the balance is best, but 14.0% of correct unknown words are changed, more than with the rule of package 6, and a tap in the middle of a key would never count as meant. The first small floor takes most of that away (0.1: 1.8%) for little; beyond 1 every step costs more fixes than it protects words. Counted per 100 typed words at the middle finger, with a changed correct word weighed like a wrong fix and 2 unknown correct words assumed in 100, the floors from 0.1 to 0.5 are within a tenth of a word of each other; 0.5 is the careful end of that flat stretch.
 - **Two wrong letters from 4 typed letters.** Allowing them in shorter words gives more right fixes and fewer wrong ones: without the second letter, a short word with two typos gets a wrong one-letter fix. From 3 letters measures half a point better still, but a three-letter word with two letters changed is mostly another word, and short correct unknown words are the ones changed most (5.0% against 4.8%). 4 was taken.
 - **Three wrong letters from 8.** Fixed wrong among words with three or more wrong letters falls from 2.0% to 0.6%, below the share for two wrong letters (2.8%), which was the condition. From 6 or 7 letters measures a tenth of a point better; 8 was taken as the careful value.
 - **Starts from support 0.3.** Plus 1.8 points of balance for a fix named at 0.4% of correct starts, under the limit of 0.5% set before the measurement. On the phone this part is still conditional, see below.
 - **Margin 3** stays: 1.5 and 10 are no better.
-- **Not measured:** the number for a letter without a touch point (0.05, `TapModel.NO_TAP`), and how the user's own words fare against pack words when taps count; the test words are typed with an empty personal table.
+- **Not measured:** the number for a letter without a touch point (0.05, `TapModel.NO_TAP`; in the terminal demo, which mixes letters with and without touch points, such a letter is far more suspect than one tapped in its middle), the support the user's own words need with several changed letters (0.001), and how the user's own words fare against pack words when taps count; the test words are typed with an empty personal table.
+- **The pack in the measurement holds back a tenth of the text** for testing. The shipped pack counts every word about 11% higher, so the floor of 0.5 acts like 0.45 there.
 
 ## Hand-offs for the keyboard half
 
@@ -123,6 +134,7 @@ The rule table at the end of `taps-report.txt` compares the chosen rule with rul
 - **The middle of a key.** The picture uses the drawn centre. HeliBoard's own touch correction assumes fingers land a little off it. On the emulator, log where taps land against the centres before trusting the drawn centre.
 - **Tapped forms.** The word composer has to remember how many letters came from a tapped form (`keptLetters`); those letters are never replaced. A reopened word is not fixed at the space, as before.
 - **Letters without a touch point** (popup letters, a hardware keyboard, the capital first letter of a tapped form): pass null for them.
+- **A touch point that is not on its letter's key.** The picture then gives every nearer key full support, which is the behaviour of package 6 for that letter. If the phone produces such points, treat them as "no touch point" instead. `TapModel.reading` keeps the list of taps it is given; hand it a copy.
 - **`SuffixBar.answer` only takes the fix of a corrected answer today.** An answer with `startIsKnown` carries a fix too, with the bar's continuations untouched; the bar needs a rule for it (the fix in the centre, continuations in the other two slots).
 - **Typos that still begin a word, on the phone.** The space refuses the engine's fix whenever a HeliBoard suggestion continues the typed letters, and HeliBoard's own correction may already fix the common cases. First check on the emulator what version 0.5.0 does with `feldi` and `bie`; only if a share worth having is left, let a continuation from HeliBoard's Turkish dictionaries no longer block a fix of this kind (design 7.11).
 - **The emulator taps the middle of a key** unless told otherwise. With the floor at 0.5 a common word is fixed even so; the check "the same wrong letter near the border and in the middle gives different results" needs a rare word (`tanıştırırdık`) or a pair like `yaoan`.
