@@ -3,6 +3,8 @@ package helium314.keyboard.latin
 
 import io.github.kadirhas.eklemeli.SuffixChain
 import io.github.kadirhas.eklemeli.TestPack
+import io.github.kadirhas.eklemeli.TouchPoints
+import io.github.kadirhas.eklemeli.TurkishKeys
 import androidx.core.content.edit
 import helium314.keyboard.ShadowBinaryDictionaryUtils
 import helium314.keyboard.ShadowInputMethodManager2
@@ -756,6 +758,98 @@ class SuggestTest {
         assert("firma" in words(results)) // still offered, just not applied
     }
 
+    // ------- Eklemeli: where the letters were touched (TestPack, the picture of the Turkish keys) ---------
+
+    private fun typeWithTouchPoints() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        currentTypingLocale = turkish
+        enableAutocorrect(confidenceVeryAggressive)
+    }
+
+    private fun typed(word: String, vararg towards: Pair<Int, Char>, resumed: Boolean = false) =
+        getSuggestedWords(false, word, CapsMode.OFF, resumed, TurkishKeys.points(word, *towards))
+
+    @Test fun `two wrong letters near their borders are fixed at the space`() {
+        typeWithTouchPoints()
+        val results = typed("yaoacsk", 2 to 'p', 5 to 'a')
+        assert(results.willAutoCorrect)
+        assertEquals("yapacak", results.suggestedWordInfoList[1].word)
+        assert(results.suggestedWordInfoList[1].sourceDict === SuffixChain.SOURCE)
+        assertEquals("yaoacsk", results.suggestedWordInfoList[2].word) // the typed word, to keep it
+    }
+
+    @Test fun `a wrong letter tapped in the middle of its key is offered and not written`() {
+        typeWithTouchPoints()
+        val results = typed("yaoacak")
+        assert(!results.willAutoCorrect)
+        assert("yapacak" in words(results).subList(1, 4))
+    }
+
+    @Test fun `a typo that still begins a word is fixed when its tap speaks for it`() {
+        typeWithTouchPoints()
+        val results = typed("bie", 2 to 'r')
+        assert(results.willAutoCorrect)
+        // the typed word, the fix, the typed word again to keep it, the continuation
+        assertEquals(listOf("bie", "bir", "bie", "bienal"), words(results).take(4))
+        assert(results.suggestedWordInfoList[1].sourceDict === SuffixChain.SOURCE)
+    }
+
+    @Test fun `the same typo tapped in the middle keeps its continuations`() {
+        typeWithTouchPoints()
+        val results = typed("bie")
+        assert(!results.willAutoCorrect)
+        assert("bir" !in words(results))
+        assertEquals("bienal", results.suggestedWordInfoList[1].word)
+    }
+
+    @Test fun `a start fix is not shown with auto-correction off`() {
+        typeWithTouchPoints()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTO_CORRECTION, false) }
+        val results = typed("bie", 2 to 'r')
+        assert(!results.willAutoCorrect)
+        assert("bir" !in words(results))
+    }
+
+    @Test fun `a word of another language that continues the letters holds a start fix back`() {
+        typeWithTouchPoints()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("biennial", 1000, Locale.ENGLISH)))
+        val results = typed("bie", 2 to 'r')
+        assert(!results.willAutoCorrect)
+        assert("bir" !in words(results))
+    }
+
+    @Test fun `a Turkish continuation from HeliBoard does not hold a start fix back`() {
+        typeWithTouchPoints()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("bienal", 1000, turkish)))
+        val results = typed("bie", 2 to 'r')
+        assert(results.willAutoCorrect)
+        assertEquals("bir", results.suggestedWordInfoList[1].word)
+    }
+
+    @Test fun `a Turkish continuation from HeliBoard still holds back a fix for letters that begin nothing`() {
+        typeWithTouchPoints()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("yaoacskx", 1000, turkish)))
+        val results = typed("yaoacsk", 2 to 'p', 5 to 'a')
+        assert(!results.willAutoCorrect)
+    }
+
+    @Test fun `HeliBoard's own correction stays for a typo that begins a word`() {
+        typeWithTouchPoints()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("bit", 650000, turkish)))
+        val results = typed("bie", 2 to 'r')
+        assert(results.willAutoCorrect)
+        assertEquals("bit", results.suggestedWordInfoList[1].word)
+        assert("bir" !in words(results))
+    }
+
+    @Test fun `no fix for a resumed word, wherever its points lie`() {
+        typeWithTouchPoints()
+        val results = typed("yaoacsk", 2 to 'p', 5 to 'a', resumed = true)
+        assert(!results.willAutoCorrect)
+        assert("yapacak" in words(results))
+    }
+
     @Test fun `the user's own form leads the continuations`() {
         SuffixChain.setEngineForTest(TestPack.engine())
         currentTypingLocale = turkish
@@ -763,15 +857,19 @@ class SuggestTest {
         assertEquals(listOf("yap", "yapar", "yaptı", "yapacak"), words(getSuggestedWords(false, "yap", CapsMode.OFF)).take(4))
     }
 
-    private fun getSuggestedWords(gesture: Boolean, typedWord: String, capsMode: CapsMode, resumed: Boolean = false): SuggestedWords {
+    private fun getSuggestedWords(gesture: Boolean, typedWord: String, capsMode: CapsMode, resumed: Boolean = false,
+                                  points: TouchPoints? = null): SuggestedWords { // Eklemeli: where the letters were touched
         val wc = WordComposer()
         if (gesture) wc.setBatchInputPointers(InputPointers(1))
         if (resumed) { // Eklemeli: as when the cursor is moved into a word
             val codePoints = StringUtils.toCodePointArray(typedWord)
-            wc.setComposingWord(codePoints, CoordinateUtils.newCoordinateArray(codePoints.size, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE))
+            val coordinates = CoordinateUtils.newCoordinateArray(codePoints.size, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE)
+            if (points != null) codePoints.indices.forEach { CoordinateUtils.setXYInArray(coordinates, it, points.xs[it], points.ys[it]) }
+            wc.setComposingWord(codePoints, coordinates)
         } else if (typedWord.isNotEmpty()) {
-            StringUtils.toCodePointArray(typedWord).forEach {
-                val e = Event.createEventForCodePointFromAlreadyTypedText(it, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE)
+            StringUtils.toCodePointArray(typedWord).forEachIndexed { index, it ->
+                val e = Event.createEventForCodePointFromAlreadyTypedText(it,
+                    points?.xs?.get(index) ?: Constants.NOT_A_COORDINATE, points?.ys?.get(index) ?: Constants.NOT_A_COORDINATE)
                 wc.applyProcessedEvent(wc.processEvent(e))
             }
         }

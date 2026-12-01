@@ -92,22 +92,33 @@ object SuffixBar {
     /**
      * The engine's answer as the bar shows it.
      * @param entries the suggestions, written the way the user is typing
-     * @param fix with [PersonalEngine.Source.CORRECTED]: the word the space may write instead of the
-     *     typed letters, written like [entries]; else null
+     * @param fix the word the space may write instead of the typed letters, written like
+     *     [entries]; null if there is none
+     * @param fixIsForStart true if the typed letters begin a known word and are not one: then
+     *     [entries] are their continuations and do not hold [fix]
      */
-    data class BarAnswer(val entries: List<SuggestedWordInfo>, val source: PersonalEngine.Source, val fix: SuggestedWordInfo?)
+    data class BarAnswer(
+        val entries: List<SuggestedWordInfo>,
+        val source: PersonalEngine.Source,
+        val fix: SuggestedWordInfo?,
+        val fixIsForStart: Boolean = false,
+    )
 
     /** Engine suggestions for [typed] as suggestion entries, written the way the user is typing. */
     fun continuations(typed: String, capsMode: CapsMode): List<SuggestedWordInfo> = answer(typed, capsMode).entries
 
-    /** As [continuations], together with where the suggestions come from and the fix for a wrong letter. */
-    fun answer(typed: String, capsMode: CapsMode): BarAnswer {
+    /**
+     * As [continuations], together with where the suggestions come from and the fix for wrong letters.
+     * @param points where the letters of [typed] were touched; null if that is not known
+     */
+    fun answer(typed: String, capsMode: CapsMode, points: TouchPoints? = null): BarAnswer {
         val locale = SuffixChain.locale ?: return BarAnswer(emptyList(), PersonalEngine.Source.NONE, null)
-        val answer = SuffixChain.answer(typed)
-        val fix = if (answer.source == PersonalEngine.Source.CORRECTED) answer.clearFix() else null
+        val answer = SuffixChain.answer(typed, points)
+        val fix = if (answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown) answer.clearFix() else null
         return BarAnswer(
             entries(answer.suggestions, capsMode, locale), answer.source,
             fix?.let { entry(it.text, capsMode, locale, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION) },
+            answer.startIsKnown,
         )
     }
 

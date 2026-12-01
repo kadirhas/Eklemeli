@@ -33,6 +33,7 @@ import helium314.keyboard.latin.utils.WordData
 import helium314.keyboard.latin.utils.useBackgroundGathering
 import io.github.kadirhas.eklemeli.SuffixBar
 import io.github.kadirhas.eklemeli.SuffixChain
+import io.github.kadirhas.eklemeli.TouchPoints
 import suffixchain.engine.PersonalEngine
 import java.util.Locale
 import kotlin.math.max
@@ -144,21 +145,30 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         var hasAutoCorrection = stockHasAutoCorrection && !(chainActive && SuffixChain.keepsAsTyped(typedWordString))
         if (chainActive && !resultsArePredictions && !wordComposer.isCursorFrontOrMiddleOfComposingWord) {
             SuffixChain.useKeyboard(keyboard)
-            val (continuations, source, fix) = SuffixBar.answer(typedWordString, capsMode)
+            val (continuations, source, fix, fixIsForStart) = SuffixBar.answer(typedWordString, capsMode, TouchPoints.of(wordComposer))
             // A stem taken by its spelling, with letters after it, may as well be an unfinished
             // word of the other language: then that language keeps two of the three slots.
             val packLanguagePreferred = mDictionaryFacilitator.currentLocale.language == SuffixChain.locale?.language
                 && source != PersonalEngine.Source.GUESSED_PART
-            // A word with one wrong letter is fixed at the space like an auto-correction, under
+            // A word with wrong letters is fixed at the space like an auto-correction, under
             // HeliBoard's own conditions for one, and only where HeliBoard has no correction of
             // its own and no dictionary still continues the typed letters ("grea" for "great").
             // A word kept open by a tapped form counts as typed: the letters after it are new.
+            // Letters that begin a word of the pack's language ("feldi", on the way to
+            // "feldispat") are continued by that language's dictionaries as a matter of course:
+            // there the engine decided on where the wrong letter was touched, and only a
+            // continuation in another language holds the fix back. Such a fix is shown only
+            // when the space will write it; otherwise the bar keeps its continuations.
+            val packLanguage = SuffixChain.locale?.language
             val engineFix = fix?.takeIf {
                 isCorrectionEnabled && !hasAutoCorrection && wordComposer.isComposingWord
                     && (!wordComposer.isResumed || wordComposer.isKeptOpenAfterTap)
                     && !wordComposer.hasDigits() && !(wordComposer.isMostlyCaps && !wordComposer.isAllUpperCase)
                     && trailingSingleQuotesCount == 0
-                    && suggestionsContainer.none { info -> SuffixBar.continuesTyped(info.word, typedWordString) }
+                    && suggestionsContainer.none { info ->
+                        SuffixBar.continuesTyped(info.word, typedWordString)
+                            && !(fixIsForStart && info.sourceDict.mLocale?.language == packLanguage)
+                    }
             }
             if (engineFix != null) hasAutoCorrection = true
             val merged = SuffixBar.merge(typedWordString, suggestionsContainer, continuations, hasAutoCorrection && engineFix == null,
