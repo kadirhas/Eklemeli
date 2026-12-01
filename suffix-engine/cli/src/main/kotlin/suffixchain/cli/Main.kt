@@ -48,17 +48,20 @@ private fun run(args: Array<String>) {
         args.size == 3 && args[0] == "eval" -> Eval.main(File(args[1]), File(args[2]))
         args.size in 3..4 && args[0] == "taps" -> {
             val two = 6
-            val floors = listOf(0.0, 3.0, 10.0, 30.0, 100.0).map { FixRule(floor = it, twoWrongFrom = two) }
-            val others = listOf(
-                FixRule(floor = 10.0, twoWrongFrom = 5), FixRule(floor = 10.0, twoWrongFrom = 7), FixRule(floor = 10.0),
-                FixRule(floor = 10.0, twoWrongFrom = two, threeWrongFrom = 9),
-                FixRule(floor = 10.0, twoWrongFrom = two, startSupport = 0.3), FixRule(floor = 10.0, twoWrongFrom = two, startSupport = 0.5),
-                FixRule(floor = 10.0, twoWrongFrom = two, startSupport = 0.7),
-                FixRule(margin = 1.5, floor = 10.0, twoWrongFrom = two), FixRule(margin = 10.0, floor = 10.0, twoWrongFrom = two),
-            )
+            val floors = listOf(0.0, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 30.0, 100.0).map { FixRule(floor = it, twoWrongFrom = two) }
+            // Around three floors: other lengths for two and three wrong letters, starts, other margins.
+            val others = listOf(1.0, 3.0, 10.0).flatMap { floor ->
+                listOf(
+                    FixRule(floor = floor), FixRule(floor = floor, twoWrongFrom = 5), FixRule(floor = floor, twoWrongFrom = 7),
+                    FixRule(floor = floor, twoWrongFrom = two, threeWrongFrom = 9), FixRule(floor = floor, twoWrongFrom = two, threeWrongFrom = 8),
+                    FixRule(floor = floor, twoWrongFrom = two, startSupport = 0.3), FixRule(floor = floor, twoWrongFrom = two, startSupport = 0.5),
+                    FixRule(floor = floor, twoWrongFrom = two, startSupport = 0.7),
+                    FixRule(margin = 1.5, floor = floor, twoWrongFrom = two), FixRule(margin = 10.0, floor = floor, twoWrongFrom = two),
+                )
+            }
             val fingers = listOf(Finger(0.20), Finger(0.25), Finger(0.30), Finger(0.25, mapOf('p' to (-0.4 to 0.0))))
             print(TapEval(SuffixEngine(Eval.openPack(File(args[1]))), Eval.readTestWords(File(args[2])))
-                .report(fingers, floors + others, rareWords(args.getOrNull(3)), every = 5))
+                .report(fingers, floors + others, rareWords(args.getOrNull(3))))
         }
         args.size in 3..4 && args[0] == "typos" -> {
             val rare = rareWords(args.getOrNull(3))

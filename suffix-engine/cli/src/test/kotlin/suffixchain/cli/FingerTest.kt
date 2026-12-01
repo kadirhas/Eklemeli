@@ -58,4 +58,12 @@ class FingerTest {
 
     @Test
     fun aWordWithALetterWithoutAKeyIsNotTyped() = assertEquals(null, Finger(0.25).type("yâp"))
+
+    @Test
+    fun aCleanDrawCanStartAtAnyAttempt() {
+        val finger = Finger(0.30)
+        val clean = (0 until 5).map { finger.typeCleanly("yapacaklar", attempts = 40, from = it * 40)!! }
+        assertTrue(clean.all { it.wrong == 0 && it.letters == "yapacaklar" })
+        assertTrue(clean.map { it.taps[0].x }.distinct().size > 1)
+    }
 }

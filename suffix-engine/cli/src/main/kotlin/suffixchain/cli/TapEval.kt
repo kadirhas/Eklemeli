@@ -58,10 +58,30 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
         }
     }
 
+    /**
+     * Types [word] once for every [PER_DRAW] of its [count] occurrences, at most [MOST_DRAWS]
+     * times, and shares the occurrences among the draws: one draw of a very frequent word
+     * would put all of its occurrences on one side.
+     */
+    private inline fun eachDraw(word: String, count: Long, type: (attempt: Int) -> Finger.Typed?, block: (Finger.Typed, Long) -> Unit) {
+        val draws = (count / PER_DRAW).coerceIn(1, MOST_DRAWS).toInt()
+        for (draw in 0 until draws) {
+            val typed = type(draw) ?: continue
+            block(typed, count / draws + if (draw < count % draws) 1 else 0)
+        }
+    }
+
+    private inline fun eachTyped(finger: Finger, word: String, count: Long, block: (Finger.Typed, Long) -> Unit) =
+        eachDraw(word, count, { finger.type(word, it) }, block)
+
+    /** As [eachTyped], but only draws in which every tap hits its key. */
+    private inline fun eachClean(finger: Finger, word: String, count: Long, block: (Finger.Typed, Long) -> Unit) =
+        eachDraw(word, count, { finger.typeCleanly(word, CLEAN_TRIES, MOST_DRAWS.toInt() + it * CLEAN_TRIES) }, block)
+
     /** Occurrences of the words in scope typed by [finger] with no, one, two, and three or more wrong letters. */
     fun wrongLetters(finger: Finger): LongArray {
         val counts = LongArray(4)
-        for ((word, count) in inScope) finger.type(word)?.let { counts[minOf(it.wrong, 3)] += count }
+        for ((word, count) in inScope) eachTyped(finger, word, count) { typed, share -> counts[minOf(typed.wrong, 3)] += share }
         return counts
     }
 
@@ -79,6 +99,7 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
         line("Unit: occurrences of the held-back test words; each word counts as often as it occurs.")
         line("A simulated finger types every word: each tap is drawn around the middle of its key (Turkish Q")
         line("layout), round on the glass, and the key under the tap is the letter typed. The same every run.")
+        line("A word is typed once for every $PER_DRAW of its occurrences, at most $MOST_DRAWS times.")
         line("Turkish sentence, empty personal table, no other language. The engine's picture of the keys")
         line("always has the default scatter (${f(TapModel.SPREAD, 2)} of a key width), whatever the finger's is.")
         line()
@@ -113,17 +134,18 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
         val wrongExamples = HashMap<String, Long>()
         val timed = ArrayList<Finger.Typed>()
         var seen = 0
-        for ((word, count) in inScope) {
-            val typed = finger.type(word) ?: continue
-            counts[minOf(typed.wrong, 3)] += count
-            if (typed.wrong == 0) continue
-            val row = minOf(typed.wrong, 3) - 1
-            val kind = kindOf(typed.letters).ordinal
-            table[row][kind].add(askTable(typed.letters).clearFix()?.text, word, count)
-            val fix = askTaps(typed, FixRule.TAPS).clearFix()?.text
-            taps[row][kind].add(fix, word, count)
-            if (withExamples && fix != null && fix != word) wrongExamples["${typed.letters} → $fix, meant $word"] = count
-            if (seen++ % TIMED_EVERY == 0) timed.add(typed)
+        for ((word, wordCount) in inScope) {
+            eachTyped(finger, word, wordCount) { typed, count ->
+                counts[minOf(typed.wrong, 3)] += count
+                if (typed.wrong == 0) return@eachTyped
+                val row = minOf(typed.wrong, 3) - 1
+                val kind = kindOf(typed.letters).ordinal
+                table[row][kind].add(askTable(typed.letters).clearFix()?.text, word, count)
+                val fix = askTaps(typed, FixRule.TAPS).clearFix()?.text
+                taps[row][kind].add(fix, word, count)
+                if (withExamples && fix != null && fix != word) wrongExamples.merge("${typed.letters} → $fix, meant $word", count, Long::plus)
+                if (seen++ % TIMED_EVERY == 0) timed.add(typed)
+            }
         }
         val total = counts.sum()
         line("1. Of $total occurrences: no wrong letter: ${share(counts[0], total)}, one: ${share(counts[1], total)}, two: ${share(counts[2], total)}, three or more: ${share(counts[3], total)}")
@@ -154,7 +176,7 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
         val changedByLength = LongArray(LENGTHS.size)
         val changedExamples = ArrayList<String>()
         for ((word, count) in unknown) {
-            val typed = finger.typeCleanly(word)
+            val typed = finger.typeCleanly(word, CLEAN_TRIES)
             if (typed == null) {
                 skipped += count
                 continue
@@ -177,12 +199,13 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
 
         var starts = 0L
         var taken = 0L
-        for ((word, count) in inScope) {
-            val typed = finger.typeCleanly(word) ?: continue
-            for (letters in SHORTEST until word.length) {
-                if (engine.wordCount(word.substring(0, letters)) > 0) continue
-                starts += count
-                if (askTaps(typed, FixRule.TAPS, letters).clearFix() != null) taken += count
+        for ((word, wordCount) in inScope) {
+            eachClean(finger, word, wordCount) { typed, count ->
+                for (letters in SHORTEST until word.length) {
+                    if (engine.wordCount(word.substring(0, letters)) > 0) continue
+                    starts += count
+                    if (askTaps(typed, FixRule.TAPS, letters).clearFix() != null) taken += count
+                }
             }
         }
         line("4. Correct words in the middle of typing, every tap on its key: of their starts of at least $SHORTEST letters")
@@ -207,14 +230,15 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
         var withLetter = 0L
         val table = Tally()
         val taps = Tally()
-        for ((word, count) in inScope) {
+        for ((word, wordCount) in inScope) {
             if (word.none { it in finger.shiftedLetters }) continue
-            val typed = finger.type(word) ?: continue
-            withLetter += count
-            if (typed.wrong == 0) continue
-            if (word.indices.any { word[it] != typed.letters[it] && word[it] !in finger.shiftedLetters }) continue
-            table.add(askTable(typed.letters).clearFix()?.text, word, count)
-            taps.add(askTaps(typed, FixRule.TAPS).clearFix()?.text, word, count)
+            eachTyped(finger, word, wordCount) { typed, count ->
+                withLetter += count
+                if (typed.wrong == 0) return@eachTyped
+                if (word.indices.any { word[it] != typed.letters[it] && word[it] !in finger.shiftedLetters }) return@eachTyped
+                table.add(askTable(typed.letters).clearFix()?.text, word, count)
+                taps.add(askTaps(typed, FixRule.TAPS).clearFix()?.text, word, count)
+            }
         }
         val letters = finger.shiftedLetters.joinToString(", ")
         line("Words with the letter $letters: $withLetter occurrences. In ${share(taps.all, withLetter)} of them only that letter came out wrong (${taps.all} occurrences).")
@@ -244,10 +268,10 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
         var tableChanged = 0L
         var risked = 0L
         var starts = 0L
-        inScope.forEachIndexed { index, (word, count) ->
+        inScope.forEachIndexed { index, (word, wordCount) ->
             if (index % every != 0) return@forEachIndexed
-            val typed = finger.type(word) ?: return@forEachIndexed
-            if (typed.wrong > 0) {
+            eachTyped(finger, word, wordCount) { typed, count ->
+                if (typed.wrong == 0) return@eachTyped
                 table.add(askTable(typed.letters).clearFix()?.text, word, count)
                 for ((search, group) in groups) {
                     val answer = askTaps(typed, search)
@@ -259,19 +283,20 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
                     }
                 }
             }
-            val clean = (if (typed.wrong == 0) typed else finger.typeCleanly(word)) ?: return@forEachIndexed
-            for (letters in SHORTEST until word.length) {
-                if (engine.wordCount(word.substring(0, letters)) > 0) continue
-                starts += count
-                for ((search, group) in groups) {
-                    val answer = askTaps(clean, search, letters)
-                    for (row in group) if (answer.clearFix(row.rule) != null) row.taken += count
+            eachClean(finger, word, wordCount) { clean, count ->
+                for (letters in SHORTEST until word.length) {
+                    if (engine.wordCount(word.substring(0, letters)) > 0) continue
+                    starts += count
+                    for ((search, group) in groups) {
+                        val answer = askTaps(clean, search, letters)
+                        for (row in group) if (answer.clearFix(row.rule) != null) row.taken += count
+                    }
                 }
             }
         }
         unknown.forEachIndexed { index, (word, count) ->
             if (index % every != 0) return@forEachIndexed
-            val typed = finger.typeCleanly(word) ?: return@forEachIndexed
+            val typed = finger.typeCleanly(word, CLEAN_TRIES) ?: return@forEachIndexed
             risked += count
             if (askTable(word).clearFix() != null) tableChanged += count
             for ((search, group) in groups) {
@@ -336,6 +361,9 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
         const val SEED = 20261201L
         const val EXAMPLES = 10
         const val TIMED_EVERY = 10
+        const val PER_DRAW = 500L
+        const val MOST_DRAWS = 200L
+        const val CLEAN_TRIES = 20
         val LENGTHS = listOf(3..4, 5..6, 7..9, 10..1000)
     }
 }

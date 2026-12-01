@@ -48,9 +48,9 @@ class Finger(
         return Typed(letters.toString(), taps, wrong)
     }
 
-    /** The first of [attempts] draws of [word] in which every tap hits its key; null if none does. */
-    fun typeCleanly(word: String, attempts: Int = 20): Typed? {
-        for (attempt in 0 until attempts) {
+    /** The first of [attempts] draws of [word], beginning with draw [from], in which every tap hits its key; null if none does. */
+    fun typeCleanly(word: String, attempts: Int = 20, from: Int = 0): Typed? {
+        for (attempt in from until from + attempts) {
             val typed = type(word, attempt) ?: return null
             if (typed.wrong == 0) return typed
         }

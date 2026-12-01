@@ -46,4 +46,12 @@ class TapEvalTest {
         val report = eval().report(listOf(Finger(0.01)), listOf(FixRule.TAPS), listOf("yaoacakmış" to 2L, "yapacak" to 7L, "ab" to 9L))
         assertTrue("(2 occurrences)" in report, report) // "yapacak" is in the pack, "ab" is too short
     }
+
+    @Test
+    fun aFrequentWordIsTypedManyTimes() {
+        // one draw would put all its occurrences on one side
+        val counts = TapEval(StemPack.engine(), listOf("yapacak" to 100_000L)).wrongLetters(Finger(0.30))
+        assertEquals(100_000L, counts.sum())
+        assertTrue(counts[0] in 20_000L..80_000L, counts.toList().toString())
+    }
 }
