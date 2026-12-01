@@ -5,7 +5,9 @@ import java.io.File
 import kotlin.system.exitProcess
 
 private const val USAGE = """usage:
-  demo <pack> [word ...]         show the suggestion bar for each word; no words: interactive
+  demo <pack> [word ...]         show the suggestion bar for each word; no words: interactive.
+                                 A plain letter has no touch point; o/p is an o tapped near the border
+                                 towards p; o! is an o tapped in the middle of its key (Turkish Q layout)
   eval <pack> <test.tsv>         type the held-back words with a simulated typist
   typos <pack> <test.tsv> [<freq.txt>]
                                  one wrong letter in each held-back word: what the bar and the space make of it;
@@ -16,6 +18,15 @@ private const val USAGE = """usage:
 """
 
 fun main(args: Array<String>) {
+    try {
+        run(args)
+    } catch (e: IllegalArgumentException) {
+        System.err.println(e.message)
+        exitProcess(2)
+    }
+}
+
+private fun run(args: Array<String>) {
     when {
         args.size >= 2 && args[0] == "demo" -> {
             val engine = SuffixEngine(Eval.openPack(File(args[1])))
