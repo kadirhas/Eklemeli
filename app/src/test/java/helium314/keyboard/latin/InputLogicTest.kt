@@ -4,6 +4,7 @@ package helium314.keyboard.latin
 import java.util.Locale
 import io.github.kadirhas.eklemeli.LanguageOnly
 import io.github.kadirhas.eklemeli.SuffixChain
+import io.github.kadirhas.eklemeli.TurkishKeys
 import suffixchain.engine.LetterSwaps
 import io.github.kadirhas.eklemeli.TestPack
 import android.os.Handler
@@ -1070,6 +1071,10 @@ class InputLogicTest {
     // here by the real Suggest and handed to InputLogic, as HeliBoard's own revert test does.
     private fun typeWord(word: String) {
         chainInput(word)
+        handBarOver()
+    }
+
+    private fun handBarOver() {
         val params = KeyboardParams()
         params.GRID_HEIGHT = 1
         params.GRID_WIDTH = 1
@@ -1118,6 +1123,84 @@ class InputLogicTest {
         typeWord("im")
         press(' ')
         assertEquals("geliyorum ", text)
+    }
+
+    // ------- Eklemeli: where the letters were touched (the picture of the Turkish keys) ---------
+
+    private fun typeTurkishWithTouchPoints() {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        typeTurkish()
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+    }
+
+    /** A key press as the keyboard view sends it: the letter and where its key was touched. */
+    private fun tap(letter: Char, at: Pair<Int, Int>) {
+        latinIME.onEvent(Event.createSoftwareKeypressEvent(letter.code, 0, at.first, at.second, false))
+        handleMessages()
+        checkConnectionConsistency()
+    }
+
+    /** Types [word] with every letter in the middle of its key, except the positions in [towards], which lie towards that key. */
+    private fun typeTapped(word: String, vararg towards: Pair<Int, Char>) {
+        val other = towards.toMap()
+        word.forEachIndexed { index, letter -> tap(letter, other[index]?.let { TurkishKeys.towards(letter, it) } ?: TurkishKeys.centre(letter)) }
+        handBarOver()
+    }
+
+    @Test fun `two wrong letters near their borders are fixed at the space`() {
+        typeTurkishWithTouchPoints()
+        typeTapped("yaoacsk", 2 to 'p', 5 to 'a')
+        press(' ')
+        assertEquals("yapacak ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("yaoacsk", text)
+    }
+
+    @Test fun `a wrong letter tapped in the middle of its key stays`() {
+        typeTurkishWithTouchPoints()
+        typeTapped("yaoacak")
+        press(' ')
+        assertEquals("yaoacak ", text)
+    }
+
+    @Test fun `a letter deleted and typed again counts where it was touched last`() {
+        typeTurkishWithTouchPoints()
+        "yao".forEach { tap(it, TurkishKeys.centre(it)) }
+        functionalKeyPress(KeyCode.DELETE)
+        tap('o', TurkishKeys.towards('o', 'p'))
+        typeTapped("acak")
+        press(' ')
+        assertEquals("yapacak ", text)
+    }
+
+    @Test fun `letters typed after a tapped form are read by their taps`() {
+        typeTurkishWithTouchPoints()
+        chainInput("ge")
+        tapContinuation("geliyor") // rarely ends the word: it stays open
+        typeTapped("ım", 0 to 'u')
+        press(' ')
+        assertEquals("geliyorum ", text)
+    }
+
+    @Test fun `a typo that still begins a word is fixed when its tap speaks for it`() {
+        typeTurkishWithTouchPoints()
+        typeTapped("bie", 2 to 'r')
+        press(' ')
+        assertEquals("bir ", text)
+    }
+
+    @Test fun `a typo that still begins a word stays when it was tapped in the middle of its key`() {
+        typeTurkishWithTouchPoints()
+        typeTapped("bie")
+        press(' ')
+        assertEquals("bie ", text)
+    }
+
+    @Test fun `a word with a capital is fixed with its capital`() {
+        typeTurkishWithTouchPoints()
+        typeTapped("Yaoacsk", 2 to 'p', 5 to 'a')
+        press(' ')
+        assertEquals("Yapacak ", text)
     }
 
     // ------- Eklemeli: the letters of a tapped form are remembered as kept ---------
