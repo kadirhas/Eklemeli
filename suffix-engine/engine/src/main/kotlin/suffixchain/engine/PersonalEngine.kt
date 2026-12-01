@@ -63,6 +63,9 @@ class PersonalEngine(
      * @param unknownTail with [Source.CORRECTED]: how many typed letters follow the longest start
      *     that begins a word of the pack
      * @param rule the rule that came with the evidence the fixes were found by
+     * @param startIsKnown true if the typed letters begin something known and are not a word
+     *     themselves; then [suggestions] and [source] are for the letters as typed, and [fixes]
+     *     are what the letters may have been meant as instead
      */
     class Answer(
         val suggestions: List<Suggestion>,
@@ -70,17 +73,23 @@ class PersonalEngine(
         val fixes: List<Fix> = emptyList(),
         val unknownTail: Int = 0,
         val rule: FixRule = FixRule.ONE_LETTER,
+        val startIsKnown: Boolean = false,
     ) {
         /**
          * The word the space may write instead of the typed letters: the first of [fixes] if its
          * score is at least [FixRule.margin] times the second's and, for a word of the pack, at
          * least [FixRule.floor]; else null. Also null if only the last [FixRule.tail] letters or
          * fewer set the typed word apart from known words: a rare form that is written right
-         * looks like that ("bildiriyorduk").
+         * looks like that ("bildiriyorduk"). With [startIsKnown] the changed letter also needs
+         * [FixRule.startSupport], and the tail does not count.
          */
         fun clearFix(rule: FixRule = this.rule): Suggestion? {
-            if (unknownTail <= rule.tail) return null
             val first = fixes.firstOrNull() ?: return null
+            if (startIsKnown) {
+                if (first.support < rule.startSupport) return null
+            } else if (unknownTail <= rule.tail) {
+                return null
+            }
             if (first.held && first.score < rule.floor) return null
             val second = fixes.getOrNull(1)
             if (second != null && first.score < rule.margin * second.score) return null
@@ -155,7 +164,8 @@ class PersonalEngine(
             val strict = if (guessed) plain(text, true, isOtherWord, onceWrittenIsStem = false) else plain
             // Letters that begin a word of the pack are not a typo, even when that word is too
             // many steps away to be offered.
-            if (strict.source != Source.NONE || engine.knownStart(text) == text.length || isKnownAsTyped(text, isOtherWord)) return plain
+            if (isKnownAsTyped(text, isOtherWord)) return plain
+            if (strict.source != Source.NONE || engine.begins(text)) return if (guessed) plain else withStartFixes(plain, text, meant)
             return corrected(text, meant, isOtherWord) ?: plain
         }
     }
@@ -248,6 +258,36 @@ class PersonalEngine(
             all.filter { engine.normalized(it.text) != text }.distinctBy { it.text }.take(slots), Source.CORRECTED, fixes,
             unknownTail = text.length - engine.knownStart(text), rule = rule,
         )
+    }
+
+    /**
+     * [plain], the answer for typed letters that begin something known but are not a word, with
+     * the complete words they become when one letter is changed. The evidence must speak for the
+     * change by itself ([START_SEARCH_SUPPORT] to be looked at, [FixRule.startSupport] for the
+     * space to write it): the user may simply not be done with the word.
+     */
+    private fun withStartFixes(plain: Answer, text: String, meant: Meant): Answer {
+        val rule = meant.rule
+        if (rule.startSupport == Double.POSITIVE_INFINITY) return plain
+        var fixes: ArrayList<Fix>? = null
+        val letters = text.toCharArray()
+        for (at in letters.indices) {
+            val typedLetter = letters[at]
+            for (guess in meant.at(at, typedLetter)) {
+                if (guess.support < START_SEARCH_SUPPORT) continue
+                letters[at] = guess.letter
+                val version = String(letters)
+                val wordWeight = wordWeightOf(version)
+                if (wordWeight > 0) {
+                    val found = fixes ?: ArrayList<Fix>().also { fixes = it }
+                    found.add(Fix(spelled(version), wordWeight, guess.support, engine.wordCount(version) > 0))
+                }
+            }
+            letters[at] = typedLetter
+        }
+        val found = fixes ?: return plain
+        found.sortWith(compareByDescending<Fix> { it.score }.thenBy { it.text })
+        return Answer(plain.suggestions, plain.source, found, rule = rule, startIsKnown = true)
     }
 
     /**
@@ -649,6 +689,9 @@ class PersonalEngine(
 
         /** Changed letters whose supports multiply to less than this are not looked at. */
         const val LEAST_SUPPORT = 1e-6
+
+        /** For typed letters that begin a known word: a changed letter with less support is not looked at. */
+        const val START_SEARCH_SUPPORT = 0.2
         const val TOP_WORDS = 32
         const val MOST_WORDS = 20000
         const val RECENT_WORDS = 16

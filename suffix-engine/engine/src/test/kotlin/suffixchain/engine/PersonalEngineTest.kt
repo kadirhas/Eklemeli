@@ -747,4 +747,76 @@ class PersonalEngineTest {
         assertEquals("a", answer(held = true).clearFix(FixRule(floor = 5.0))?.text)
         assertEquals("a", answer(held = false).clearFix(FixRule(floor = 10.0))?.text)
     }
+
+    // ---- typed letters that begin a known word but are not one -------------------------------------
+
+    private val starts = FixRule(floor = 10.0, startSupport = 0.5)
+    private fun startPack() = packOf("geldi" to 5000L, "feldispat" to 20L, "yap" to 1000L, "yapı" to 500L, "kap" to 5000L, "nadir" to 5L, "badire" to 30L)
+
+    @Test
+    fun aStartThatIsNotAWordIsFixedWhenTheTapSpeaksForIt() {
+        val engine = startPack()
+        val answer = engine.ask("feldi", meant(starts, 0 to guess('g', 0.8)))
+        val without = engine.suggest("feldi", true, isEnglish)
+        assertEquals(PersonalEngine.Source.PACK, answer.source)
+        assertEquals(listOf("feldispat"), answer.suggestions.map { it.text })
+        assertEquals(without.suggestions, answer.suggestions)
+        assertTrue(answer.startIsKnown)
+        assertEquals("geldi", answer.clearFix()?.text)
+        assertEquals(0.8, answer.fixes[0].support, 1e-9)
+    }
+
+    @Test
+    fun aStartTypedWithCleanTapsKeepsItsBar() {
+        val answer = startPack().ask("feldi", meant(starts, 0 to guess('g', 0.1)))
+        assertTrue(answer.fixes.isEmpty())
+        assertEquals(null, answer.clearFix())
+        assertEquals(listOf("feldispat"), answer.suggestions.map { it.text })
+    }
+
+    @Test
+    fun aStartNeedsMoreSupportThanTheSearchAsks() {
+        val answer = startPack().ask("feldi", meant(starts, 0 to guess('g', 0.3)))
+        assertEquals(listOf("geldi"), answer.fixes.map { it.text })
+        assertEquals(null, answer.clearFix())
+        assertEquals("geldi", answer.clearFix(FixRule(floor = 10.0, startSupport = 0.25))?.text)
+    }
+
+    @Test
+    fun aRareWordIsNotWrittenOverAStartEither() {
+        // "badir" begins "badire"; "nadir" is written 5 times: 5 × 0.9 does not reach the floor
+        val answer = startPack().ask("badir", meant(starts, 0 to guess('n', 0.9)))
+        assertEquals(listOf("nadir"), answer.fixes.map { it.text })
+        assertEquals(null, answer.clearFix())
+    }
+
+    @Test
+    fun startsAreLeftAloneUnlessTheRuleAsksForThem() {
+        val engine = startPack()
+        for (answer in listOf(engine.fix("feldi", swaps('f' to "g")), engine.ask("feldi", meant(FixRule(floor = 10.0), 0 to guess('g', 0.9))))) {
+            assertFalse(answer.startIsKnown)
+            assertTrue(answer.fixes.isEmpty())
+            assertEquals(null, answer.clearFix())
+        }
+    }
+
+    @Test
+    fun aCompleteWordThatAlsoBeginsOthersIsLeft() {
+        val answer = startPack().ask("yap", meant(starts, 0 to guess('k', 1.0)))
+        assertFalse(answer.startIsKnown)
+        assertTrue(answer.fixes.isEmpty())
+    }
+
+    @Test
+    fun aStartThatIsAWordOfAnotherLanguageIsLeft() {
+        val answer = startPack().suggest("feldi", true, { it == "feldi" }, meant(starts, 0 to guess('g', 0.9)))
+        assertTrue(answer.fixes.isEmpty())
+    }
+
+    @Test
+    fun aStartIsOnlyFixedInASentenceOfThePacksLanguageAndFromThreeLetters() {
+        val engine = packOf("ge" to 10L, "gel" to 5000L, "fel" to 0L + 1, "felç" to 50L, "hele" to 900L, "gele" to 3L, "gelen" to 700L)
+        assertTrue(engine.suggest("gele", false, isEnglish, meant(starts, 0 to guess('h', 0.9))).fixes.isEmpty())
+        assertTrue(engine.ask("fe", meant(starts, 0 to guess('g', 0.9))).fixes.isEmpty())
+    }
 }
