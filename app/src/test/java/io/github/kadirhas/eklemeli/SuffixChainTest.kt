@@ -354,7 +354,11 @@ class SuffixChainTest {
     @Test
     fun theWordsBeforeShowTheSentencesLanguage() {
         SuffixChain.setEngineForTest(TestPack.engine())
-        SuffixChain.setDictionaries(dictionaries(main = Locale.ENGLISH, sentence = turkish, "bie", "in"))
+        val mock = dictionaries(main = Locale.ENGLISH, sentence = turkish, "bie", "in", "Ben")
+        // HeliBoard's Turkish dictionary has names the pack lacks; "Ben" is a name in English too
+        Mockito.`when`(mock.isWordOfDictionaries("Hayriye", turkish)).thenReturn(true)
+        Mockito.`when`(mock.isWordOfDictionaries("ben", turkish)).thenReturn(true)
+        SuffixChain.setDictionaries(mock)
         fun after(vararg nearestFirst: NgramContext.WordInfo) = SuffixChain.wordsBeforeShowPackLanguage(NgramContext(*nearestFirst))
         fun word(text: String) = NgramContext.WordInfo(text)
         assertTrue(after(word("geliyorum")))
@@ -362,6 +366,8 @@ class SuffixChainTest {
         assertFalse(after(word("in"))) // a word of both languages says nothing
         assertFalse(after(word("bie"))) // a word of the other language only
         assertFalse(after(word("zzxq"))) // a word nobody knows
+        assertTrue(after(word("hayriye"))) // a name of HeliBoard's Turkish dictionary
+        assertFalse(after(word("ben"))) // in that dictionary, but a word elsewhere too
         assertTrue(after(word("in"), word("kitap"))) // the word before the last one counts too
         assertFalse(SuffixChain.wordsBeforeShowPackLanguage(NgramContext.EMPTY_PREV_WORDS_INFO))
         assertFalse(SuffixChain.wordsBeforeShowPackLanguage(NgramContext.BEGINNING_OF_SENTENCE))

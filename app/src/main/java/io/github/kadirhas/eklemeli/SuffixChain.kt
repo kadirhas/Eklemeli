@@ -198,7 +198,8 @@ object SuffixChain {
     /**
      * True if one of the words before the one being typed, in the same sentence, is a word of
      * the pack's language and of no other enabled language ("geliyorum", not "ben", which is
-     * also Swedish). Then the sentence is taken to be in the pack's language, and a word of
+     * also Swedish). A word of the pack's language is one the pack or the user's table has, or
+     * one of HeliBoard's dictionaries of that language, names included. Then the sentence is taken to be in the pack's language, and a word of
      * another language no longer holds back a fix for a typo that begins a word of the pack.
      * False at the start of a sentence: there is nothing to go by yet.
      */
@@ -208,7 +209,9 @@ object SuffixChain {
         for (n in 1..wordsBefore.prevWordCount) {
             if (wordsBefore.isNthPrevWordBeginningOfSentence(n)) return false
             val word = wordsBefore.getNthPrevWord(n)?.toString() ?: continue
-            if (current.personal.knows(word) && !isOtherWord(word.lowercase(current.locale))) return true
+            // The pack has no names; HeliBoard's dictionaries of the pack's language do ("Hayriye").
+            val ofPackLanguage = current.personal.knows(word) || isWordOfDictionaries(word, current)
+            if (ofPackLanguage && !isOtherWord(word.lowercase(current.locale))) return true
         }
         return false
     }

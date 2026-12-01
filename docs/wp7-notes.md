@@ -179,13 +179,28 @@ Limits:
 
 The owner's point: nobody writes a bare foreign word like `vet` in the middle of a Turkish sentence ("ben vet hayri"); the foreign words that do appear there are a few of the user's own, mostly with Turkish endings ("ben hayriye swishledim").
 
-- **What counts as a Turkish sentence.** One of the words before the one being typed, in the same sentence, is a word of the pack's language (a pack form, or a form of a taught stem) and of no other enabled language. `geldim` and `bugün` count; `ben` does not, because it is also a Swedish word. HeliBoard hands over up to three words back, and none from before the start of the sentence. `SuffixChain.wordsBeforeShowPackLanguage`.
+- **What counts as a Turkish sentence.** One of the words before the one being typed, in the same sentence, is a word of the pack's language and of no other enabled language. A word of the pack's language is a pack form, a form of a taught stem, or a word of HeliBoard's Turkish dictionaries, which have the names the pack lacks (`Hayriye`). `geldim`, `bugün` and `hayriye` count; `ben` does not, because it is also a Swedish word. HeliBoard hands over up to three words back, and none from before the start of the sentence. `SuffixChain.wordsBeforeShowPackLanguage`.
 - **What it changes**, only for a typo that still begins a Turkish word, and only when its tap speaks for the fix:
   - letters that are a whole word of another language (`vet`) get their fix (`ver`);
   - a suggestion of another language that continues the letters (`version` for `versi`) no longer holds the fix back.
 - **What stays.** At the start of a sentence, and after words that other languages share, nothing changes. A word written twice is the user's word in any sentence. Letters that begin nothing Turkish (`swishledim`, `grea`) are not touched by this rule. HeliBoard's own correction still wins.
 - **The cost.** A bare foreign word meant as written, used for the first time in a Turkish sentence, is rewritten if it begins a Turkish word, sits one key from a Turkish word, and that letter was tapped near the border. One backspace undoes it; the second use is trusted.
-- **Tested** in the engine (`aWordOfAnotherLanguageYieldsToAStartFixInASentenceOfThePacksLanguage`), in `SuffixChainTest` and in `SuggestTest`. **Not yet checked on the emulator**: the tables below were made before this rule. To check: `vet/r` as a first word and after `ben` stays; after `ben geldim` it becomes `ver`; `bugün geldim vers/di` becomes `verdi`; `ben geldim vet` with every letter in the middle stays.
+- **Tested** in the engine (`aWordOfAnotherLanguageYieldsToAStartFixInASentenceOfThePacksLanguage`), in `SuffixChainTest` and in `SuggestTest`.
+
+Checked on the emulator (debug build, Turkish with English and Swedish, the personal table deleted before each group, the field emptied before each line; `a/b` as in the tables below, which were made before this rule):
+
+| Typed | After the space |
+|---|---|
+| `vet/r` as the first word | `Vet`, left: nothing to go by yet |
+| `ben vet/r` | `Ben vet`, left: `ben` is also a Swedish word |
+| `ben geldim vet/r` | `Ben geldim ver`; the bar showed `vet` · **`ver`** · `veteriner` |
+| `ben hayriye vet/r` | `Ben hayriye ver` |
+| `bugün geldim vers/di` | `Bugün geldim verdi` |
+| `ben geldim n/bak` | `Ben geldim bak` |
+| `bugün geldim versi`, every letter in the middle | left |
+| `the vet/r` | `The vet`, left: the sentence is English |
+| `ben hayriye swishledim` | left as typed |
+| `ben geldim vet/r` after `vet` had been left twice | left: a word used twice is the user's word |
 
 ## Emulator check (2026-12-01)
 
