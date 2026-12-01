@@ -1,47 +1,114 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.kadirhas.eklemeli
 
-import suffixchain.engine.LetterSwaps
+import helium314.keyboard.latin.WordComposer
+import helium314.keyboard.latin.common.Constants
+import helium314.keyboard.latin.common.CoordinateUtils
+import helium314.keyboard.latin.common.StringUtils
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import suffixchain.engine.LetterGuess
+import suffixchain.engine.Tap
+import suffixchain.engine.TapModel
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+@RunWith(RobolectricTestRunner::class)
 class KeyboardLettersTest {
     private val turkish = Locale.forLanguageTag("tr")
-    private val rows = listOf("qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç")
-    private val capitalRows = listOf("QWERTYUIOPĞÜ", "ASDFGHJKLŞİ", "ZXCVBNMÖÇ")
+    private val letters = TurkishKeys.rows.joinToString("")
 
-    /** Pixel x of the n-th key in each row and pixel y of each row, as on a screen 1080 pixels wide. */
-    private fun x(row: Int, n: Int) = when (row) {
-        0 -> 45 + 90 * n
-        1 -> 50 + 98 * n
-        else -> 180 + 90 * n
-    }
-    private val y = listOf(1685, 1850, 2015)
-
-    private fun keys(letterRows: List<String>) = letterRows.flatMapIndexed { row, letters ->
-        letters.mapIndexed { n, letter -> LetterKey(letter.code, x(row, n), y[row]) }
-    }
-
-    /** The same keys in key widths and rows, as the terminal tools give them. */
-    private val expected = LetterSwaps.fromKeyCentres(
-        rows.flatMapIndexed { row, letters -> letters.mapIndexed { n, letter -> letter to (x(row, n) / 90.0 to row.toDouble()) } }.toMap(),
+    /** The same keys in key widths and rows, as the terminal tools give them, round on the glass. */
+    private val terminal = TapModel.fromKeyCentres(
+        TurkishKeys.rows.flatMapIndexed { row, keys -> keys.mapIndexed { n, letter -> letter to (TurkishKeys.x(row, n) / 90.0 to row.toDouble()) } }.toMap(),
+        0.25, 0.25 * 90 / 165,
     )
 
-    private fun assertSameTable(actual: LetterSwaps) {
-        for (letter in rows.joinToString("")) assertEquals(expected.of(letter), actual.of(letter), "neighbours of $letter")
+    /** What [picture] says about [letter] typed alone and touched at ([x], [y]). */
+    private fun guesses(picture: KeyboardPicture, letter: Char, x: Int, y: Int): List<LetterGuess> =
+        picture.reading(TouchPoints(intArrayOf(x), intArrayOf(y), 0), letter.toString()).at(0, letter)
+
+    private fun assertSame(expected: List<LetterGuess>, actual: List<LetterGuess>, what: String) {
+        assertEquals(expected.map { it.letter }, actual.map { it.letter }, what)
+        expected.zip(actual).forEach { (a, b) -> assertEquals(a.support, b.support, 1e-9, "$what: ${a.letter}") }
     }
 
-    @Test fun `the Turkish layout in pixels gives the terminal's table`() {
-        val swaps = KeyboardLetters.swapsOf(keys(rows), turkish)
-        assertSameTable(swaps)
-        assertTrue('p' in swaps.of('o'))
+    /** [picture] reads a touch 40 pixels right of every key's centre as the terminal's picture does. */
+    private fun assertTerminalPicture(picture: KeyboardPicture) {
+        for (letter in letters) {
+            val (x, y) = TurkishKeys.centre(letter)
+            val row = TurkishKeys.rowY.indexOf(y)
+            assertSame(terminal.guesses(letter, Tap((x + 40) / 90.0, row.toDouble())), guesses(picture, letter, x + 40, y), "guesses for $letter")
+        }
     }
 
-    @Test fun `capital keys give the neighbours of their small letters`() =
-        assertSameTable(KeyboardLetters.swapsOf(keys(capitalRows), turkish))
+    @Test fun `the Turkish layout in pixels gives the terminal's picture`() = assertTerminalPicture(TurkishKeys.picture)
+
+    @Test fun `capital keys give the picture of their small letters`() =
+        assertTerminalPicture(KeyboardLetters.pictureOf(TurkishKeys.keys(listOf("QWERTYUIOPĞÜ", "ASDFGHJKLŞİ", "ZXCVBNMÖÇ")), turkish))
 
     @Test fun `keys that are not letters are left out`() =
-        assertSameTable(KeyboardLetters.swapsOf(keys(rows) + LetterKey(','.code, 215, 2180) + LetterKey(' '.code, 540, 2180), turkish))
+        assertTerminalPicture(KeyboardLetters.pictureOf(TurkishKeys.keys + LetterKey(','.code, 215, 2180) + LetterKey(' '.code, 540, 2180), turkish))
+
+    @Test fun `a tap at the border speaks equally for both keys`() {
+        val points = TurkishKeys.points("yaoan")
+        points.xs[2] = 810 // the border between o and p
+        val first = TurkishKeys.picture.reading(points, "yaoan").at(2, 'o').first()
+        assertEquals('p', first.letter)
+        assertTrue(first.support > 0.99, "support ${first.support}")
+    }
+
+    @Test fun `a tap in the middle of a key hardly speaks for its neighbour`() {
+        val p = TurkishKeys.picture.reading(TurkishKeys.points("yaoan"), "yaoan").at(2, 'o').first { it.letter == 'p' }
+        assertTrue(p.support < 0.001, "support ${p.support}")
+    }
+
+    private fun assertNoTouchPoint(guesses: List<LetterGuess>) {
+        assertTrue(guesses.isNotEmpty())
+        guesses.forEach { assertEquals(TapModel.NO_TAP, it.support, 0.0, "support for ${it.letter}") }
+    }
+
+    @Test fun `a point far from its letter's key is no touch point`() {
+        val (x, y) = TurkishKeys.centre('p')
+        assertNoTouchPoint(guesses(TurkishKeys.picture, 'o', x, y))
+    }
+
+    @Test fun `a letter without a point is no touch point`() {
+        assertNoTouchPoint(guesses(TurkishKeys.picture, 'o', Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE))
+        val one = TurkishKeys.points("o")
+        assertNoTouchPoint(TurkishKeys.picture.reading(one, "oo").at(1, 'o')) // a word longer than its points
+        assertNoTouchPoint(TurkishKeys.picture.reading(null, "oo").at(1, 'o'))
+    }
+
+    @Test fun `a reopened word has no touch points`() {
+        val composer = WordComposer()
+        val codePoints = StringUtils.toCodePointArray("geliyor")
+        composer.setComposingWord(codePoints, CoordinateUtils.newCoordinateArray(codePoints.size, 100, 100))
+        assertNull(TouchPoints.of(composer))
+        composer.setKeptOpenAfterTap()
+        assertEquals(7, assertNotNull(TouchPoints.of(composer)).keptLetters)
+    }
+
+    @Test fun `the letters of a tapped form are never replaced`() {
+        val reading = TurkishKeys.picture.reading(TurkishKeys.points("yapacak", keptLetters = 3), "yapacak")
+        for (index in 0..2) assertTrue(reading.at(index, "yapacak"[index]).isEmpty(), "letter $index")
+        assertTrue(reading.at(3, 'a').isNotEmpty())
+    }
+
+    @Test fun `small letters that do not match the typed letters one to one give no touch points`() {
+        val picture = KeyboardLetters.pictureOf(TurkishKeys.keys, Locale.ROOT)
+        val (x, y) = TurkishKeys.centre('s')
+        val points = TouchPoints(intArrayOf(x, x), intArrayOf(y, y), 0)
+        assertNoTouchPoint(picture.reading(points, "İs").at(1, 's')) // "İ" is two characters in small letters without Turkish rules
+    }
+
+    @Test fun `the distances of the touch points are given without the letters`() {
+        val text = TurkishKeys.picture.offsets(TurkishKeys.points("yao", 2 to 'p'), "yao")
+        assertEquals("0.00,0.00 0.00,0.00 0.46,0.00", text)
+        assertEquals("- -", TurkishKeys.picture.offsets(null, "ya"))
+    }
 }
