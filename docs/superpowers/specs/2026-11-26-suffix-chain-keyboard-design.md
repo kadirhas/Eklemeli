@@ -303,6 +303,126 @@ The scatter of a real finger is an assumption. The measurement runs at three wid
 
 **Left to the builder.** The shape of the picture (one scatter for all keys or per row; the exact curve). The numbers: scatter widths for the measurement, the default width in the keyboard, margin, floor, the number for a letter without a touch point, the length from which two wrong letters are tried. Whether the middle of a key is its drawn centre or shifted as HeliBoard's own touch correction assumes. How the touch points travel from `Suggest.kt` to the engine. The search's time limit. Whether `LetterSwaps` stays.
 
+### 7.12 Recording mode (owner's decision, 2026-12-01)
+
+**Intent.** Seven packages added many behaviours, and most of the builder's calls in them were never checked against real use: the questions were asked, and the owner could not answer them from memory. The measurements so far use a simulated finger whose scatter is an assumption (7.11). The owner wants a mode that, while switched on, writes down exactly how the keyboard is used, so that real typing answers those questions and package 8 (learning the owner's tapping habits) is designed on real taps. The owner switches it on quickly from the keyboard, only in conversations where nothing matters, and brings the file to the PC by sharing it from the phone.
+
+**Goals.**
+
+1. While recording is on, the whole history is kept, in order: every key with its time and where the finger landed, every backspace, every cursor move, what the bar showed, which slot was tapped, what the space wrote and whether it was taken back. From the file alone one can follow a misspelling to its repair, including a wrong word accepted by mistake and fixed some words later.
+2. The record includes the typed text. The owner: "that's the whole point".
+3. Switching on and off takes one or two taps on the keyboard, and it is always visible on the keyboard that recording is on.
+4. Recording ends by itself, so that a forgotten switch does not record a conversation that matters.
+5. The file holds enough to read the taps again on the PC with other rules: the positions of the keys, and with each answer of the engine what the keyboard had told it about the typed word. This is an approximate second run, not an exact one: the engine also asks HeliBoard's dictionaries about other strings while it searches, and those answers are not recorded. Where a second run would need one, it counts the case as undecidable and reports how many there were.
+6. The file reaches the PC as one text file that the owner shares from the phone (for example as an email attachment to themselves). The keyboard sends nothing by itself and fills in no address.
+
+**Non-goals.**
+
+- Statistics or charts on the phone. The analysis happens on the PC.
+- The analysis itself, and running the engine again with other rules: that is the design work of package 8. This package ends with a reader that proves a file can be read.
+- Recording words written by sliding a finger over the keys. A slide is noted as one event with the word it gave.
+- Knowing which conversation the owner is in. The keyboard knows the app, not the chat.
+
+**Anti-goals.**
+
+- Anything is recorded while the mark is not on screen, or in a field for a password.
+- A recording leaves the phone in any way other than the owner pressing Share: not through the network (the app has no permission for it), not through Android's backup, not through HeliBoard's settings backup.
+- Typing gets slower, with recording on or off.
+- A real recording ends up in the repository.
+
+**This changes 7.11 on purpose.** Package 7 said "nothing about taps is stored". That stays true for the keyboard in normal use. Taps are stored only while recording is on, only in the recording file.
+
+**Constraints, found in the code.**
+
+- The app asks for no network permission (checked in the built 0.6.0 release APK), so it cannot send a file anywhere.
+- HeliBoard already carries machinery of this kind for its swipe-typing study (`helium314.keyboard.latin.utils.GestureDataGathering.kt`, `GestureDataGatheringSettings.kt`, `settings/screens/gesturedata/`): a toolbar key (`ToolbarKey.BACKGROUND_GATHERING`, `KeyCode.BACKGROUND_GATHERING`) handled in `KeyboardActionListenerImpl.onCodeInput`, a check per field for where it may run (`isBackgroundGatheringUsed`: not in incognito, password, no-learning, email-address or non-text fields), one-line calls from `InputLogic.java` and `Suggest.kt`, and sharing a file through a `FileProvider` (`gesturedata/Share.kt`, manifest entry `GestureFileProvider`). It only runs when the swipe library is loaded, which this app does not ship, so it is asleep here. Upstream marks it for removal (its end date in the code is 1 January 2027).
+- A toolbar key shows its on/off state through `setToolbarButtonActivatedState` in `ToolbarUtils.kt`. Which keys are in the toolbar is a setting (`PREF_TOOLBAR_KEYS`); `upgradeToolbarPrefs` adds a new key to existing settings as "not shown". With the default toolbar mode the keys sit behind the arrow at the left of the bar; a key can be pinned beside the bar in the settings.
+- The arrow at the left of the bar is already replaced by an icon while incognito mode is on (`SuggestionStripView.updateKeys`), and is then shown also where the toolbar is not expandable.
+- The bar is not always on screen: there is none with the toolbar mode "hidden" and while the phone is locked (`LatinIME.java`, `SettingsValues.java`), the emoji and clipboard views cover it while their keys still write text, a hardware keyboard hides the whole keyboard, and the bar can be swiped away (`KeyboardSwitcher.kt`, `SuggestionStripView.kt`).
+- The debug settings page (`settings/screens/DebugScreen.kt`) is hidden in a release build until the version line on the About page has been tapped five times.
+- The manifest has `android:allowBackup="true"`, so Android's own backup may copy the app's files. Files under `Context.getNoBackupFilesDir()` are never copied. HeliBoard's settings backup copies only files that match its own list of patterns (`BackupRestorePreference.kt`).
+- Where each letter of the word being typed was touched is in `WordComposer.getInputPointers()`; `KeyboardLetters.pictureOf` already reads the letter keys of the keyboard on screen. Each key press reaches `KeyboardActionListenerImpl.onCodeInput(primaryCode, x, y, isKeyRepeat)`.
+- The events to record already pass through a few places: `InputLogic.onCodeInput`, `handleBackspaceEvent`, `onPickSuggestionManually` and `onPickSuffixContinuation`, `commitCurrentAutoCorrection`, `commitChosenWord`, `revertCommit`, `onUpdateSelection`; the bar in `LatinIME.showSuggestionStrip` / `setSuggestedWords`; the engine's answer in `Suggest.kt`; a field opening in `LatinIME.onStartInputViewInternal`; learning in `SuffixChain.learn`, `unlearn`, `forget`, `spaceWasWrong`.
+
+**Approaches considered (2026-12-01).**
+
+| | A. A second APK from the same code | B. One APK, the mode hidden in the debug settings (chosen) | C. Built only on the PC, never published |
+|---|---|---|---|
+| How | The recording code is compiled only into `Eklemeli_<version>-recording.apk`, attached to each release next to the normal one | The recording code is in the one published APK; it does nothing until the mode is enabled on the hidden debug page | A private build moved to the phone by hand |
+| Gain | The normal APK contains no recording code | Least work; one file to install; nothing new in the release workflow | Nothing about it is public |
+| Cost | Two APKs per release; a second build to test | The public app carries code that can record typed text, behind a hidden switch | Breaks the rule that the phone installs from the releases page; a hand-made step for every version |
+
+The owner chose B ("B is least work, I prefer B at this point").
+
+Decided before that, as one way with no real alternative: the recorder is the keyboard's own code beside HeliBoard's study, called from the same kinds of places, not built on top of the study's classes, because upstream is about to delete those.
+
+**The owner's decisions.**
+
+- The record includes the typed text, and the whole tap history.
+- The switch is on the keyboard.
+- Recording stops by itself when the owner leaves the app or after 15 minutes, whichever comes first.
+- The file comes to the PC as a text file the owner shares from the phone, "without sending it to anyone".
+- HeliBoard's swipe-typing study is switched off in this app completely, so that the only recording in the app is this one.
+- The picture below of how it looks and behaves ("everything looks great").
+
+**What the owner sees.**
+
+- **Enabling the mode, once.** About → tap the version five times → Debug settings → "Recording mode". This puts a Record key into the toolbar and shows three more lines on the debug page: the size of the recording, Share, Delete. Switching "Recording mode" off again takes the key out of the toolbar and stops a running recording; it does not delete the file.
+- **The switch.** The Record key in the toolbar: the arrow at the left of the bar, then the key. Pinned beside the bar in the toolbar settings, it is one tap. The key shows as activated while recording is on.
+- **The mark.** While recording is on in the field being typed in, the arrow at the left of the bar is a red dot, also where the toolbar is not expandable:
+  ```
+  off:  [>]  yapacak | yapacaklar | yapacağım
+  on:   [●]  yapacak | yapacaklar | yapacağım
+  ```
+- **Stopping.** Recording stops when the owner taps the key again, when a field of another app opens, 15 minutes after it was switched on, when the file reaches its size limit, and when the keyboard is restarted by the system. When it stops by itself, a short message on screen says so and why. It never starts by itself.
+- **Pausing.** In a password field, a field that asks for no learning (a private browser tab), with HeliBoard's incognito mode on, in an email-address field and in a field that is not for text (numbers, phone), nothing is recorded and the dot is not shown; the 15 minutes keep running. Back in an ordinary field of the same app, the dot and the recording return.
+- **No bar, no recording.** Whenever the bar, and so the dot, is not on screen, recording pauses in the same way: in the emoji and clipboard views, with a hardware keyboard, while the bar is swiped away, on the lock screen. The file notes only that the view was opened and closed. With the toolbar mode "hidden" the mode cannot be used; the debug page says so instead of enabling it.
+- **The file.** Share opens Android's share sheet with the recording as a text file named `eklemeli-recording-<date>.txt`, with no address, subject or text filled in. Delete asks once and then removes the file. Sharing does not delete.
+
+**How it works (builder's calls).**
+
+- **One recorder object in the keyboard's own package** (`io.github.kadirhas.eklemeli.recording`), called through one-line, marked calls from the HeliBoard files named under the constraints. Every call starts with one check of "is recording on in this field"; with recording off that check is all that runs.
+- **Where the state lives.** Whether the mode is enabled is a setting. Whether recording is running, in which app it was switched on and when it ends are kept in memory only, so a restart of the keyboard always comes back with recording off. "Leaving the app" means: a field opens whose app (`EditorInfo.packageName`) is not the one in which recording was switched on. Hiding the keyboard and coming back to the same app keeps it on. The 15 minutes run from the switch-on and are checked at every event and by a timer, so the dot goes out on time even while nothing is typed.
+- **Writing.** Events are put in a queue and written by a background thread; the file is brought up to date when a word ends and when a field closes. The typing thread never waits for the disk.
+- **The file** is one text file under `getNoBackupFilesDir()`, private to the app: one line per event, each a small JSON object with a kind, the milliseconds since the session began, and its fields. Sessions follow each other in the same file. The limit is 10 MB (mail attachments are usually limited to 20–25 MB); at the limit recording stops with the message.
+- **Sharing** copies the file to the app's cache folder under the dated name and hands it to the share sheet through a small file provider of the keyboard's own (a marked addition to the manifest). The personal table (7.8) is not part of the file: it holds words from everything the owner has typed, not only from the recorded conversations. What the PC needs from it is recorded word by word instead (see the bar and the engine's answer below).
+- **HeliBoard's study** is switched off with one marked constant that the study's own checks read: it never records, its page, its reminder pop-ups and its toolbar key are not shown. Its code and its manifest entry stay, so that pulling in upstream's own removal stays simple.
+- **Version** 0.7.0. The work-package number is "R" (it sits between 7 and 8, and the later packages keep their numbers); notes go to `docs/wpR-notes.md`.
+
+**What is recorded.** One line per event; the names are the builder's to choose.
+
+| Event | Holds |
+|---|---|
+| Session begins | date and time; the app version; the app being typed in; the enabled languages; the settings that change behaviour (auto-correction, the automatic-space share of 7.3, automatic space after punctuation, personalised suggestions, one-handed mode, upright or landscape) |
+| Keyboard shown | every key of the keyboard on screen with what it writes and its rectangle in pixels; again whenever the keyboard changes (symbols, shift layer with other letters, rotation, one-handed mode) |
+| Field opened | the kind of field; up to 100 characters before the cursor and 40 after it |
+| Key | what the key wrote; the touch point the keyboard works with (the one `WordComposer` stores); whether it is a repeat of a held key or a letter from a long-press popup |
+| Backspace | what was deleted (a letter, a selection, a word); whether it is a repeat |
+| Bar | the whole list of suggestions in order (the first ones are the slots on screen), each with its kind (continuation, fix, HeliBoard suggestion, fill word, the typed word) and whether it comes from the owner's own words or a learned stem; which one the space would write, and whether that is HeliBoard's own correction; how long it took from the key to the bar |
+| Engine's answer | the fix it named, if any, and whether it is a fix for a typo that begins a word; what the keyboard told the engine about the typed word: whether HeliBoard's dictionaries of the pack's language have it, whether it is a word of another enabled language, and both readings of the sentence's language (the one for the engine and the one for the bar); the conditions in `Suggest.kt` that decided whether the space may write the fix (HeliBoard's own correction, a suggestion that continues the typed letters) |
+| Slot tapped | which slot, the word, its kind; whether the word stayed open; whether an automatic space was added |
+| Word written | the letters typed, the word written into the field, and who decided it: as typed, the engine's fix, HeliBoard's correction, a tapped slot, the capital-letter rule of package 4 |
+| Taken back | a fix or an automatic space undone with backspace, and what was put back |
+| Cursor moved | when the owner moves the cursor or selects text: the old and new place, and the text around the new place (100 before, 40 after) |
+| Text not from keys | a paste, a clipboard suggestion, a slide over the keys: the kind and the length; for a slide also the word. The pasted text itself is not recorded: it was not typed, and the clipboard may hold something that matters. Voice input belongs to another app: only the press of the voice key is noted |
+| View opened or closed | the emoji or clipboard view, during which nothing is recorded |
+| Table changed | a word or stem learned, taken back, or removed from the bar by a long press (7.8, 7.10) |
+| Session ends | why: the key, another app, the 15 minutes, the size limit, the mode switched off. After a restart of the keyboard by the system this line is missing, and no message can be shown |
+
+A typo that the owner leaves as it is cannot be seen from the events. Those are marked on the PC by reading the text.
+
+**On the PC.** The engine's command-line tool gets a command that reads a recording and prints a summary per session: minutes, keys, words, fixes written and taken back, slots tapped, automatic spaces deleted, the slowest bar. It refuses a file with a line it does not understand and says which, and it accepts a session without an end line. This is the check that the file is complete and readable; the analysis is package 8's work. The repository holds only a made-up recording for the tests. A real recording is the owner's private text: it is analysed outside the project folder and never committed; `.gitignore` gets a pattern for the shared file's name as a second guard.
+
+**README.** Because the published app now carries the recorder, the top part of the README gets one sentence: recording exists only behind a hidden debug switch, is off unless switched on, keeps its file on the phone, and nothing leaves the phone unless the user shares the file. (Builder's call; the owner had said no README change was needed while a separate APK was planned.)
+
+**Tests and the emulator check.**
+
+- Unit tests with a clock that the test moves: recording stops at 15 minutes, at another app, at the size limit, and after a restart; it pauses in each kind of field listed and whenever the bar is not on screen, and comes back; nothing is written while off or paused; a line of each kind reads back as written.
+- Tests in the style of `InputLogicTest`: typing a word, a fix at the space, taking it back, a tapped form with an automatic space and its deletion, a held backspace, and a cursor move each leave the expected events in order.
+- On the emulator (Turkish with English and Swedish, a field just opened): the key and the dot; the same wrong letter typed near the border and in the middle of the key gives two different recorded touch points; leaving the app stops it with the message; a password field pauses it; the file is read from the phone and passed through the PC reader; Share opens the share sheet with the file attached; Delete removes it; the time per key with recording on against off.
+
+**Left to the builder.** The names of events and fields. The icon of the key and the exact look of the dot. The wording of the on-screen messages. The size limit and the numbers of characters around the cursor. Whether the finger's first touch (place and time) can be recorded next to the stored touch point without cost, and whether the engine's best other candidates and their scores can be added to its answer without slowing it; both are wanted if cheap. How the timer is kept. Whether the file provider is new or shares an existing one. Test strategy beyond the list above.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -383,7 +503,8 @@ Each is a stopping point. The detailed plan is written separately.
 | 5 | The personal stem table (7.8): learning from the owner's typing and picks, and foreign stems with Turkish suffixes, built as one package. Also the bar that is never empty (7.9) | `branche` typed once makes `branchi`, `branchten` available; `pushladım`; picks and deleted spaces are remembered; likely words in an empty field and after a space |
 | 6 | Forgiving a wrong letter (7.10), approach 1: neighbouring keys. Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | A mistyped word still gets its suffix suggestions, and the space fixes it when the fix is clear |
 | 7 | Where the finger landed, and several wrong letters (7.11; owner's decision, 2026-12-01). Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | A word with two wrong letters is fixed at the space; in a rare word, a wrong letter typed near the border of its key is fixed and the same letter typed in the middle of the key is left |
-| 8 | Learning the owner's own tapping habits, on the numbers per key of package 7 (owner's order, 2026-12-01). To be designed | The keyboard grows more sure of the mistakes the owner makes most |
+| R | Recording mode (7.12; owner's decision, 2026-12-01), before package 8 | Switch recording on in a chat, see the red dot, share the file, and get a summary of the session from the PC |
+| 8 | Learning the owner's own tapping habits, on the numbers per key of package 7 (owner's order, 2026-12-01). To be designed, on what the recordings of package R show | The keyboard grows more sure of the mistakes the owner makes most |
 | 9 | Restoring Turkish letters from plain typing (section 12), on the lookup of package 6 (owner's order: after wrong letters and learning, because the owner does not use it and HeliBoard already fixes whole words) | `ogrendim` on a UK or US layout offers `öğrendim` and its continuations |
 
 **Order: engine first (builder's call).** The engine is the only part that might not work well, it needs no Android tooling, and the owner can judge the suggestions in a terminal before any effort goes into the phone side.
