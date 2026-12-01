@@ -211,6 +211,8 @@ The ten typos that still begin a word, after `Bugün `:
 
 Seven of the ten come out as meant, against four in version 0.5.0.
 
+After the independent review, on a rebuilt debug build: `deneb/n` (meant `denen`; `deneb` begins only words too many steps away to be offered, so the bar has no continuation to show) becomes `denen` at the space. Before the fix the space wrote HeliBoard's first suggestion there, or the keyboard stopped.
+
 **Time** for the whole bar update (HeliBoard's lookups included), per key, on the emulator: 9 to 31 ms while typing `dönüştürebüleceğimiz` with three letters near borders, in two runs; package 6 measured 12 to 26 ms. The first key after the field was emptied took 122 and 132 ms. A temporary log around Eklemeli's part, on a freshly installed build that was slow all over, put that part at 51 of 490 ms for the first key and at 1 to 10 ms for most later keys, with one key at 72 of 145 ms that the two warm runs did not show. Whether version 0.5.0 has the same slow first key was not measured. The phone is still to be checked.
 
 **Release build.** Signed 0.6.0 installed over a locally signed 0.4.0 that was on the emulator (not over the published 0.5.0): `yao/pacakls/ar` becomes `yapacaklar` and comes back with backspace, `sahnedeysem` stays and `sahnedeysem/n` becomes `sahnedeysen`, `f/geldi` becomes `geldi`.
