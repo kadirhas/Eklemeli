@@ -111,10 +111,11 @@ object SuffixBar {
     /**
      * As [continuations], together with where the suggestions come from and the fix for wrong letters.
      * @param points where the letters of [typed] were touched; null if that is not known
+     * @param packSentence true if the words before show that the sentence is in the pack's language
      */
-    fun answer(typed: String, capsMode: CapsMode, points: TouchPoints? = null): BarAnswer {
+    fun answer(typed: String, capsMode: CapsMode, points: TouchPoints? = null, packSentence: Boolean = false): BarAnswer {
         val locale = SuffixChain.locale ?: return BarAnswer(emptyList(), PersonalEngine.Source.NONE, null)
-        val answer = SuffixChain.answer(typed, points)
+        val answer = SuffixChain.answer(typed, points, packSentence)
         val fix = if (answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown) answer.clearFix() else null
         return BarAnswer(
             entries(answer.suggestions, capsMode, locale), answer.source,

@@ -156,8 +156,14 @@ class PersonalEngine(
      *     another language's dictionary
      * @param meant which letter a typed letter may have been meant as; with it, typed letters
      *     that begin nothing known are looked up with letters changed ([Source.CORRECTED])
+     * @param packSentence true when the words before show that the sentence is in the pack's
+     *     language. Then letters that begin a word of the pack get their fix although they are a
+     *     word of another language as typed ("vet" for "ver"): a bare word of another language
+     *     in the middle of such a sentence is rare. A word the user wrote twice stays.
      */
-    fun suggest(typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant? = null): Answer {
+    fun suggest(
+        typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant? = null, packSentence: Boolean = false,
+    ): Answer {
         val text = engine.normalized(typed) ?: return Answer(emptyList(), Source.NONE)
         synchronized(lock) {
             val plain = plain(text, guessStems, isOtherWord)
@@ -168,7 +174,7 @@ class PersonalEngine(
             val strict = if (guessed) plain(text, true, isOtherWord, onceWrittenIsStem = false) else plain
             // Letters that begin a word of the pack are not a typo, even when that word is too
             // many steps away to be offered.
-            if (strict.source != Source.NONE || engine.begins(text)) return if (guessed) plain else withStartFixes(plain, text, meant, isOtherWord)
+            if (strict.source != Source.NONE || engine.begins(text)) return if (guessed) plain else withStartFixes(plain, text, meant, isOtherWord, packSentence)
             if (isKnownAsTyped(text, isOtherWord)) return plain
             return corrected(text, meant, isOtherWord) ?: plain
         }
@@ -204,10 +210,14 @@ class PersonalEngine(
      *
      * @param bySpellingToo false to leave out the last: a word of another language that nobody
      *     has taught as a stem, read with a suffix chain by its spelling alone
+     * @param otherWordToo false to leave out a word of another language as well
      */
-    private fun isKnownAsTyped(text: String, isOtherWord: (String) -> Boolean, bySpellingToo: Boolean = true): Boolean =
+    private fun isKnownAsTyped(
+        text: String, isOtherWord: (String) -> Boolean, bySpellingToo: Boolean = true, otherWordToo: Boolean = true,
+    ): Boolean =
         engine.knows(text) || stemReading(text) != null || (own[text]?.count ?: 0) >= USES_TO_TRUST ||
-            isOtherWord(text) || (bySpellingToo && guessedReading(text, isOtherWord, onceWrittenIsStem = false) != null)
+            (otherWordToo && isOtherWord(text)) ||
+            (bySpellingToo && guessedReading(text, isOtherWord, onceWrittenIsStem = false) != null)
 
     /**
      * [text] with letters changed into what they may have been [meant] as, as many as the rule
@@ -273,7 +283,7 @@ class PersonalEngine(
      * change by itself ([START_SEARCH_SUPPORT] to be looked at, [FixRule.startSupport] for the
      * space to write it): the user may simply not be done with the word.
      */
-    private fun withStartFixes(plain: Answer, text: String, meant: Meant, isOtherWord: (String) -> Boolean): Answer {
+    private fun withStartFixes(plain: Answer, text: String, meant: Meant, isOtherWord: (String) -> Boolean, packSentence: Boolean): Answer {
         val rule = meant.rule
         if (rule.startSupport == Double.POSITIVE_INFINITY) return plain
         var fixes: ArrayList<Fix>? = null
@@ -299,7 +309,8 @@ class PersonalEngine(
         // and the tap speaks for a complete one, which explains them better than a guess by
         // spelling. With three-letter words of other languages everywhere, that guess would
         // leave hardly any such typo to fix.
-        if (isKnownAsTyped(text, isOtherWord, bySpellingToo = false)) return plain
+        // In a sentence of the pack's language a whole word of another language yields too.
+        if (isKnownAsTyped(text, isOtherWord, bySpellingToo = false, otherWordToo = !packSentence)) return plain
         found.sortWith(compareByDescending<Fix> { it.score }.thenBy { it.text })
         return Answer(plain.suggestions, plain.source, found, rule = rule, startIsKnown = true)
     }

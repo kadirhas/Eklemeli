@@ -4,6 +4,7 @@ package io.github.kadirhas.eklemeli
 import android.content.Context
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.latin.DictionaryFacilitator
+import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.common.decapitalize
 import helium314.keyboard.latin.define.DebugFlags
@@ -180,16 +181,36 @@ object SuffixChain {
      * have them as a word.
      *
      * @param points where the letters were touched; null if that is not known
+     * @param packSentence true if the words before show that the sentence is in the pack's
+     *     language ([wordsBeforeShowPackLanguage])
      */
     @JvmOverloads
-    fun answer(typed: String, points: TouchPoints? = null): PersonalEngine.Answer {
+    fun answer(typed: String, points: TouchPoints? = null, packSentence: Boolean = false): PersonalEngine.Answer {
         val current = loaded ?: return NOTHING
         val meant = if (isWordOfDictionaries(typed, current)) null else pinnedSwaps ?: (pinnedPicture ?: keyboardPicture)?.let { picture ->
             // Distances only, never letters, and only in debug mode: to check where taps land.
             if (points != null && DebugFlags.DEBUG_ENABLED) Log.d(TAG, "tap offsets: " + picture.offsets(points, typed))
             picture.reading(points, typed)
         }
-        return current.personal.suggest(typed, sentenceIsInPackLanguage(current), otherWords(current), meant)
+        return current.personal.suggest(typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence)
+    }
+
+    /**
+     * True if one of the words before the one being typed, in the same sentence, is a word of
+     * the pack's language and of no other enabled language ("geliyorum", not "ben", which is
+     * also Swedish). Then the sentence is taken to be in the pack's language, and a word of
+     * another language no longer holds back a fix for a typo that begins a word of the pack.
+     * False at the start of a sentence: there is nothing to go by yet.
+     */
+    fun wordsBeforeShowPackLanguage(wordsBefore: NgramContext): Boolean {
+        val current = loaded ?: return false
+        val isOtherWord = otherWords(current)
+        for (n in 1..wordsBefore.prevWordCount) {
+            if (wordsBefore.isNthPrevWordBeginningOfSentence(n)) return false
+            val word = wordsBefore.getNthPrevWord(n)?.toString() ?: continue
+            if (current.personal.knows(word) && !isOtherWord(word.lowercase(current.locale))) return true
+        }
+        return false
     }
 
     /**

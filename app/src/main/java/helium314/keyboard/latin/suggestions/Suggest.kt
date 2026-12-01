@@ -145,7 +145,10 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         var hasAutoCorrection = stockHasAutoCorrection && !(chainActive && SuffixChain.keepsAsTyped(typedWordString))
         if (chainActive && !resultsArePredictions && !wordComposer.isCursorFrontOrMiddleOfComposingWord) {
             SuffixChain.useKeyboard(keyboard)
-            val (continuations, source, fix, fixIsForStart) = SuffixBar.answer(typedWordString, capsMode, TouchPoints.of(wordComposer))
+            // Words before that only the pack's language has show which language the sentence is in.
+            val packSentence = SuffixChain.wordsBeforeShowPackLanguage(ngramContext)
+            val (continuations, source, fix, fixIsForStart) =
+                SuffixBar.answer(typedWordString, capsMode, TouchPoints.of(wordComposer), packSentence)
             // A stem taken by its spelling, with letters after it, may as well be an unfinished
             // word of the other language: then that language keeps two of the three slots.
             val packLanguagePreferred = mDictionaryFacilitator.currentLocale.language == SuffixChain.locale?.language
@@ -157,8 +160,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             // Letters that begin a word of the pack's language ("feldi", on the way to
             // "feldispat") are continued by that language's dictionaries as a matter of course:
             // there the engine decided on where the wrong letter was touched, and only a
-            // continuation in another language holds the fix back. Such a fix is shown only
-            // when the space will write it; otherwise the bar keeps its continuations.
+            // continuation in another language holds the fix back, and not even that once the
+            // words before show the sentence to be in the pack's language. Such a fix is shown
+            // only when the space will write it; otherwise the bar keeps its continuations.
             val packLanguage = SuffixChain.locale?.language
             val engineFix = fix?.takeIf {
                 isCorrectionEnabled && !hasAutoCorrection && wordComposer.isComposingWord
@@ -167,7 +171,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                     && trailingSingleQuotesCount == 0
                     && suggestionsContainer.none { info ->
                         SuffixBar.continuesTyped(info.word, typedWordString)
-                            && !(fixIsForStart && info.sourceDict.mLocale?.language == packLanguage)
+                            && !(fixIsForStart && (packSentence || info.sourceDict.mLocale?.language == packLanguage))
                     }
             }
             if (engineFix != null) hasAutoCorrection = true

@@ -168,12 +168,24 @@ Limits:
 
 - **The same picture for every finger**, until package 8 learns the user's own.
 - **HeliBoard's own correction does not read a tap in the middle of a key as meant.** Where HeliBoard corrects a word itself, it does so wherever the key was hit, as before (`çol` becomes `çöl`).
-- **Other languages hold back fixes for typos that begin a word.** With English and Swedish added, `vet` (meant `ver`) is a Swedish word and `versi` (meant `verdi`) is continued by `version`; both stay as typed. `nak` (meant `bak`) is fixed in one run and held back in another, depending on whether HeliBoard suggests Swedish `nakna` at that moment.
+- **Other languages hold back fixes for typos that begin a word**, at the start of a sentence and until a word that only Turkish has is written (see "The sentence's language" below). With English and Swedish added, `vet` (meant `ver`) is a Swedish word and `versi` (meant `verdi`) is continued by `version`; both stay as typed. `nak` (meant `bak`) is fixed in one run and held back in another, depending on whether HeliBoard suggests Swedish `nakna` at that moment.
 - **A typo of this kind that is left and written twice is the user's word**, as with any other word. Written once and left, it can also teach a stem when its start is a word of another language (`feldi` taught `fel`), and the forms of a taught stem are not fixed.
 - **A foreign word with a Turkish ending, written for the first time, can now be rewritten** if it also begins a Turkish word, sits one key from a Turkish word, and that letter was tapped near the border. One backspace undoes it, and its second use is trusted.
   - Sized by the independent review on the shipped pack, with 466 hand-picked English and Swedish stems and the Turkish endings (not a dictionary, so the real number of such forms is larger): of 32,802 forms that package 5 keeps as typed, 410 also begin a Turkish word, and 224 of those can now be rewritten by one tap near a border; before, none. Typed correctly by the simulated finger of the engine half, such a form was rewritten in 1.75% of tries on average, at most 6.4% (`keyi` → `leyi`, `hubu` → `hunu`). After one use the form was left alone.
 - **A clean hit on a key in the wrong row is only offered**, as the engine half says: `dönüştürebüleceğimiz` (the `ü` is a row above the `i`) shows `dönüştürebileceğimiz` in the bar, where version 0.5.0 wrote it.
 - **That holds with the phone upright only.** The scatter is a share of the key gap and as far down as across. On its side the keys are wide and the rows low, so the same scatter reaches the next row. Worked out, not checked on the emulator: with rows 0.6 of a key gap apart (the review's estimate for the layout on its side; upright it is 1.8), a tap in the middle of a key speaks about 0.05 for the key straight above or below, as much as a letter with no touch point. A clean hit in the wrong row is then written for most words, as in 0.5.0. All checks in this file were made upright.
+
+## The sentence's language (owner's idea, 2026-12-01, after the emulator check)
+
+The owner's point: nobody writes a bare foreign word like `vet` in the middle of a Turkish sentence ("ben vet hayri"); the foreign words that do appear there are a few of the user's own, mostly with Turkish endings ("ben hayriye swishledim").
+
+- **What counts as a Turkish sentence.** One of the words before the one being typed, in the same sentence, is a word of the pack's language (a pack form, or a form of a taught stem) and of no other enabled language. `geldim` and `bugün` count; `ben` does not, because it is also a Swedish word. HeliBoard hands over up to three words back, and none from before the start of the sentence. `SuffixChain.wordsBeforeShowPackLanguage`.
+- **What it changes**, only for a typo that still begins a Turkish word, and only when its tap speaks for the fix:
+  - letters that are a whole word of another language (`vet`) get their fix (`ver`);
+  - a suggestion of another language that continues the letters (`version` for `versi`) no longer holds the fix back.
+- **What stays.** At the start of a sentence, and after words that other languages share, nothing changes. A word written twice is the user's word in any sentence. Letters that begin nothing Turkish (`swishledim`, `grea`) are not touched by this rule. HeliBoard's own correction still wins.
+- **The cost.** A bare foreign word meant as written, used for the first time in a Turkish sentence, is rewritten if it begins a Turkish word, sits one key from a Turkish word, and that letter was tapped near the border. One backspace undoes it; the second use is trusted.
+- **Tested** in the engine (`aWordOfAnotherLanguageYieldsToAStartFixInASentenceOfThePacksLanguage`), in `SuffixChainTest` and in `SuggestTest`. **Not yet checked on the emulator**: the tables below were made before this rule. To check: `vet/r` as a first word and after `ben` stays; after `ben geldim` it becomes `ver`; `bugün geldim vers/di` becomes `verdi`; `ben geldim vet` with every letter in the middle stays.
 
 ## Emulator check (2026-12-01)
 

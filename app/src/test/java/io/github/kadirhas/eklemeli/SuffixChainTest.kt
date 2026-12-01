@@ -2,6 +2,7 @@
 package io.github.kadirhas.eklemeli
 
 import helium314.keyboard.latin.DictionaryFacilitator
+import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import org.junit.runner.RunWith
@@ -339,6 +340,33 @@ class SuffixChainTest {
         assertTrue("bienal" in nearTheBorder.suggestions.map { it.text })
         assertEquals("bir", nearTheBorder.clearFix()?.text)
         assertNull(SuffixChain.answer("bie", TurkishKeys.points("bie")).clearFix())
+    }
+
+    @Test
+    fun aBareWordOfAnotherLanguageYieldsToAStartFixInASentenceOfThePacksLanguage() {
+        withThePictureOfTheKeys()
+        SuffixChain.setDictionaries(dictionaries(main = Locale.ENGLISH, sentence = turkish, "bie"))
+        val points = TurkishKeys.points("bie", 2 to 'r')
+        assertNull(SuffixChain.answer("bie", points).clearFix())
+        assertEquals("bir", SuffixChain.answer("bie", points, packSentence = true).clearFix()?.text)
+    }
+
+    @Test
+    fun theWordsBeforeShowTheSentencesLanguage() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setDictionaries(dictionaries(main = Locale.ENGLISH, sentence = turkish, "bie", "in"))
+        fun after(vararg nearestFirst: NgramContext.WordInfo) = SuffixChain.wordsBeforeShowPackLanguage(NgramContext(*nearestFirst))
+        fun word(text: String) = NgramContext.WordInfo(text)
+        assertTrue(after(word("geliyorum")))
+        assertTrue(after(word("Geliyorum")))
+        assertFalse(after(word("in"))) // a word of both languages says nothing
+        assertFalse(after(word("bie"))) // a word of the other language only
+        assertFalse(after(word("zzxq"))) // a word nobody knows
+        assertTrue(after(word("in"), word("kitap"))) // the word before the last one counts too
+        assertFalse(SuffixChain.wordsBeforeShowPackLanguage(NgramContext.EMPTY_PREV_WORDS_INFO))
+        assertFalse(SuffixChain.wordsBeforeShowPackLanguage(NgramContext.BEGINNING_OF_SENTENCE))
+        // words before the start of the sentence do not count
+        assertFalse(after(NgramContext.WordInfo.BEGINNING_OF_SENTENCE_WORD_INFO, word("kitap")))
     }
 
     @Test

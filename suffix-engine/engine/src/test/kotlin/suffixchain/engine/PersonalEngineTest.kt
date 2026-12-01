@@ -814,6 +814,19 @@ class PersonalEngineTest {
     }
 
     @Test
+    fun aWordOfAnotherLanguageYieldsToAStartFixInASentenceOfThePacksLanguage() {
+        val isFeldi: (String) -> Boolean = { it == "feldi" }
+        val tap = meant(starts, 0 to guess('g', 0.9))
+        val answer = startPack().suggest("feldi", true, isFeldi, tap, packSentence = true)
+        assertTrue(answer.startIsKnown)
+        assertEquals("geldi", answer.clearFix()?.text)
+        // written twice it is the user's word, whatever the sentence
+        val engine = startPack()
+        repeat(2) { engine.learn("feldi", true, isFeldi) }
+        assertTrue(engine.suggest("feldi", true, isFeldi, tap, packSentence = true).fixes.isEmpty())
+    }
+
+    @Test
     fun aStartThatOnlyReadsAsAForeignWordWithAnEndingIsStillFixed() {
         // "nete" may be English "net" with a Turkish ending, which nobody has written yet. It also
         // begins a Turkish word, and its tap speaks for "nere": the tap decides.

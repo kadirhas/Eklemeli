@@ -767,8 +767,9 @@ class SuggestTest {
         enableAutocorrect(confidenceVeryAggressive)
     }
 
-    private fun typed(word: String, vararg towards: Pair<Int, Char>, resumed: Boolean = false) =
-        getSuggestedWords(false, word, CapsMode.OFF, resumed, TurkishKeys.points(word, *towards))
+    private fun typed(word: String, vararg towards: Pair<Int, Char>, resumed: Boolean = false, before: String? = null) =
+        getSuggestedWords(false, word, CapsMode.OFF, resumed, TurkishKeys.points(word, *towards),
+            if (before == null) NgramContext.EMPTY_PREV_WORDS_INFO else NgramContext(NgramContext.WordInfo(before)))
 
     @Test fun `two wrong letters near their borders are fixed at the space`() {
         typeWithTouchPoints()
@@ -832,6 +833,24 @@ class SuggestTest {
         assert("bir" !in words(results))
     }
 
+    @Test fun `after a Turkish word a continuation in another language does not hold a start fix back`() {
+        typeWithTouchPoints()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("biennial", 1000, Locale.ENGLISH)))
+        val results = typed("bie", 2 to 'r', before = "geliyorum")
+        assert(results.willAutoCorrect)
+        assertEquals("bir", results.suggestedWordInfoList[1].word)
+        // tapped in the middle of the key, the other language keeps its place
+        val centre = typed("bie", before = "geliyorum")
+        assert(!centre.willAutoCorrect)
+        assert("biennial" in words(centre))
+    }
+
+    @Test fun `after a Turkish word a continuation in another language still holds back a fix for letters that begin nothing`() {
+        typeWithTouchPoints()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("yaoacskx", 1000, Locale.ENGLISH)))
+        assert(!typed("yaoacsk", 2 to 'p', 5 to 'a', before = "geliyorum").willAutoCorrect)
+    }
+
     @Test fun `a Turkish continuation from HeliBoard does not hold a start fix back`() {
         typeWithTouchPoints()
         tapTypingSuggestions = suggestionResults(listOf(suggestion("bienal", 1000, turkish)))
@@ -871,7 +890,8 @@ class SuggestTest {
     }
 
     private fun getSuggestedWords(gesture: Boolean, typedWord: String, capsMode: CapsMode, resumed: Boolean = false,
-                                  points: TouchPoints? = null): SuggestedWords { // Eklemeli: where the letters were touched
+                                  points: TouchPoints? = null, // Eklemeli: where the letters were touched
+                                  ngramContext: NgramContext = NgramContext.EMPTY_PREV_WORDS_INFO): SuggestedWords { // Eklemeli: the words before
         val wc = WordComposer()
         if (gesture) wc.setBatchInputPointers(InputPointers(1))
         if (resumed) { // Eklemeli: as when the cursor is moved into a word
@@ -904,7 +924,7 @@ class SuggestTest {
 
         suggest.clearNextWordSuggestionsCache()
         return suggest.getSuggestedWords(
-            wc, null, NgramContext.EMPTY_PREV_WORDS_INFO, Keyboard(params), Settings.getValues().mSettingsValuesForSuggestion,
+            wc, null, ngramContext, Keyboard(params), Settings.getValues().mSettingsValuesForSuggestion,
             Settings.getValues().mAutoCorrectEnabled, InputStyle.NONE, 0
         )
     }
