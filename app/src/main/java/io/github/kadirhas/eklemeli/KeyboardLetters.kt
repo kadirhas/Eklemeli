@@ -2,7 +2,6 @@
 package io.github.kadirhas.eklemeli
 
 import helium314.keyboard.keyboard.Keyboard
-import suffixchain.engine.LetterSwaps
 import java.lang.ref.WeakReference
 import java.util.Locale
 
@@ -10,41 +9,20 @@ import java.util.Locale
 internal class LetterKey(val code: Int, val centreX: Int, val centreY: Int)
 
 /**
- * Which letter a typed letter may have been meant as, taken from the letter keys the keyboard
- * shows: the keys around each key, as [LetterSwaps.fromKeyCentres] decides them.
+ * The letter keys the keyboard shows, measured for the suffix engine: where the middle of each
+ * key lies, in the keyboard's own units.
  */
 object KeyboardLetters {
-    private class Cached(val keyboard: WeakReference<Keyboard>, val locale: Locale, val swaps: LetterSwaps)
+    private class Cached(val keyboard: WeakReference<Keyboard>, val locale: Locale, val picture: KeyboardPicture)
 
     @Volatile
     private var cached: Cached? = null
 
-    /** The table for [keyboard]; capital keys count as their small letters in [locale]. */
-    fun swapsOf(keyboard: Keyboard, locale: Locale): LetterSwaps {
-        cached?.let { if (it.keyboard.get() === keyboard && it.locale == locale) return it.swaps }
-        val keys = keyboard.sortedKeys.map { LetterKey(it.code, it.x + it.width / 2, it.y + it.height / 2) }
-        return swapsOf(keys, locale).also { cached = Cached(WeakReference(keyboard), locale, it) }
-    }
-
-    /**
-     * The table for [keys]. Distances are measured in the keyboard's own units: across, the
-     * usual gap between neighbouring keys of a row; down, the usual gap between rows.
-     */
-    internal fun swapsOf(keys: List<LetterKey>, locale: Locale): LetterSwaps {
-        val measured = measure(keys, locale) ?: return LetterSwaps(emptyMap())
-        return LetterSwaps.fromKeyCentres(measured.centres)
-    }
-
-    private class PictureCached(val keyboard: WeakReference<Keyboard>, val locale: Locale, val picture: KeyboardPicture)
-
-    @Volatile
-    private var cachedPicture: PictureCached? = null
-
     /** The picture of the letter keys of [keyboard]; capital keys count as their small letters in [locale]. */
     fun pictureOf(keyboard: Keyboard, locale: Locale): KeyboardPicture {
-        cachedPicture?.let { if (it.keyboard.get() === keyboard && it.locale == locale) return it.picture }
+        cached?.let { if (it.keyboard.get() === keyboard && it.locale == locale) return it.picture }
         val keys = keyboard.sortedKeys.map { LetterKey(it.code, it.x + it.width / 2, it.y + it.height / 2) }
-        return pictureOf(keys, locale).also { cachedPicture = PictureCached(WeakReference(keyboard), locale, it) }
+        return pictureOf(keys, locale).also { cached = Cached(WeakReference(keyboard), locale, it) }
     }
 
     /** The picture of [keys]: every key's middle is its drawn centre, in the keyboard's own units. */

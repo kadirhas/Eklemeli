@@ -63,6 +63,9 @@ object TestPack {
         entry("in", "in", 200),
         entry("iste", "iste", 100),
         entry("iste|Prog", "istiyor", 200),
+        // Rare on purpose: "bie" begins "bienal" and is one key away from "bir".
+        entry("bir", "bir", 40),
+        entry("bienal", "bienal", 2),
     )
 
     fun engine(): SuffixEngine = SuffixEngine(LanguagePack.of("tr", entries, rule), EngineOptions(slots = 6))

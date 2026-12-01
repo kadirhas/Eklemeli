@@ -301,4 +301,50 @@ class SuffixChainTest {
         SuffixChain.forget("FIGMA") // as another language writes it in capitals; Turkish would read it as "fıgma"
         assertFalse("figma" in texts("fig"))
     }
+
+    // ---- where the letters were touched -------------------------------------------------------
+
+    private fun withThePictureOfTheKeys() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+    }
+
+    @Test
+    fun twoWrongLettersNearTheirBordersAreAnsweredAsTheWordTheyWereMeantAs() {
+        withThePictureOfTheKeys()
+        val answer = SuffixChain.answer("yaoacsk", TurkishKeys.points("yaoacsk", 2 to 'p', 5 to 'a'))
+        assertEquals(PersonalEngine.Source.CORRECTED, answer.source)
+        assertEquals("yapacak", answer.clearFix()?.text)
+    }
+
+    @Test
+    fun aWrongLetterTappedInTheMiddleOfItsKeyIsOfferedAndNotWritten() {
+        withThePictureOfTheKeys()
+        val answer = SuffixChain.answer("yaoacak", TurkishKeys.points("yaoacak"))
+        assertEquals("yapacak", answer.suggestions[0].text)
+        assertNull(answer.clearFix())
+    }
+
+    @Test
+    fun withoutTouchPointsACommonWordIsStillFixed() {
+        withThePictureOfTheKeys()
+        assertEquals("yapacak", SuffixChain.answer("yaoacak").clearFix()?.text)
+    }
+
+    @Test
+    fun aTypoThatStillBeginsAWordGetsItsFixFromTheTap() {
+        withThePictureOfTheKeys()
+        val nearTheBorder = SuffixChain.answer("bie", TurkishKeys.points("bie", 2 to 'r'))
+        assertTrue(nearTheBorder.startIsKnown)
+        assertTrue("bienal" in nearTheBorder.suggestions.map { it.text })
+        assertEquals("bir", nearTheBorder.clearFix()?.text)
+        assertNull(SuffixChain.answer("bie", TurkishKeys.points("bie")).clearFix())
+    }
+
+    @Test
+    fun aPinnedLetterTableStillDecides() {
+        withThePictureOfTheKeys()
+        SuffixChain.setLetterSwapsForTest(oToP)
+        assertEquals("yapacak", SuffixChain.answer("yaoacak", TurkishKeys.points("yaoacak")).clearFix()?.text)
+    }
 }

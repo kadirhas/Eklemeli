@@ -6,6 +6,7 @@ import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.latin.DictionaryFacilitator
 import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.common.decapitalize
+import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
@@ -64,11 +65,15 @@ object SuffixChain {
     @Volatile
     private var dictionaries: DictionaryFacilitator? = null
 
-    /** Which letter a typed letter may have been meant as, from the keys on screen; null until a keyboard is shown. */
+    /** The letter keys on screen as fingers hit them; null until a keyboard is shown. */
     @Volatile
-    private var keyboardSwaps: LetterSwaps? = null
+    private var keyboardPicture: KeyboardPicture? = null
 
-    /** For tests: a table that the keyboard does not replace. */
+    /** For tests: a picture that the keyboard does not replace. */
+    @Volatile
+    private var pinnedPicture: KeyboardPicture? = null
+
+    /** For tests: a letter table that decides instead of any picture, as before touch points counted. */
     @Volatile
     private var pinnedSwaps: LetterSwaps? = null
 
@@ -160,23 +165,31 @@ object SuffixChain {
         return current.personal.knows(info.word)
     }
 
-    /** The keyboard on screen is [keyboard]: its letter keys say which letter may stand for which. */
+    /** The keyboard on screen is [keyboard]: its letter keys say what a touch may have been meant as. */
     @JvmStatic
     fun useKeyboard(keyboard: Keyboard) {
-        if (pinnedSwaps != null) return
+        if (pinnedPicture != null) return
         val locale = loaded?.locale ?: return
-        keyboardSwaps = KeyboardLetters.swapsOf(keyboard, locale)
+        keyboardPicture = KeyboardLetters.pictureOf(keyboard, locale)
     }
 
     /**
-     * Longer forms of the word being typed, and where they come from. Typed letters that begin
-     * nothing known are looked up with one letter changed, unless HeliBoard's own dictionaries
-     * of the pack's language have them as a word.
+     * Longer forms of the word being typed, and where they come from. Typed letters that are no
+     * known word are also looked up with letters changed into what they may have been meant as,
+     * judged by where each was touched, unless HeliBoard's own dictionaries of the pack's language
+     * have them as a word.
+     *
+     * @param points where the letters were touched; null if that is not known
      */
-    fun answer(typed: String): PersonalEngine.Answer {
+    @JvmOverloads
+    fun answer(typed: String, points: TouchPoints? = null): PersonalEngine.Answer {
         val current = loaded ?: return NOTHING
-        val swaps = (pinnedSwaps ?: keyboardSwaps)?.takeUnless { isWordOfDictionaries(typed, current) }
-        return current.personal.suggest(typed, sentenceIsInPackLanguage(current), otherWords(current), swaps)
+        val meant = if (isWordOfDictionaries(typed, current)) null else pinnedSwaps ?: (pinnedPicture ?: keyboardPicture)?.let { picture ->
+            // Distances only, never letters, and only in debug mode: to check where taps land.
+            if (points != null && DebugFlags.DEBUG_ENABLED) Log.d(TAG, "tap offsets: " + picture.offsets(points, typed))
+            picture.reading(points, typed)
+        }
+        return current.personal.suggest(typed, sentenceIsInPackLanguage(current), otherWords(current), meant)
     }
 
     /**
@@ -413,12 +426,19 @@ object SuffixChain {
     @JvmOverloads
     fun setEngineForTest(engine: SuffixEngine?, language: String = "tr", personalFile: File? = null) {
         started.set(true)
-        keyboardSwaps = null
+        keyboardPicture = null
+        pinnedPicture = null
         pinnedSwaps = null
         loaded = engine?.let { Loaded(it, PersonalEngine(it, readTable(personalFile), CANDIDATES), Locale.forLanguageTag(language), personalFile) }
     }
 
-    /** For tests: use [swaps] instead of the table from the keys on screen; null to follow the keyboard again. */
+    /** For tests: use [picture] instead of the picture of the keys on screen; null to follow the keyboard again. */
+    @JvmStatic
+    fun setPictureForTest(picture: KeyboardPicture?) {
+        pinnedPicture = picture
+    }
+
+    /** For tests: let [swaps] decide instead of any picture, with one wrong letter and no touch points; null to use the picture again. */
     @JvmStatic
     fun setLetterSwapsForTest(swaps: LetterSwaps?) {
         pinnedSwaps = swaps
