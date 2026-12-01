@@ -1,8 +1,8 @@
 # Work package 7 notes
 
-Date: 2026-12-01. Design: section 7.11 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md`. Plan for the engine half: `docs/superpowers/plans/2026-12-01-wp7-taps-engine.md`.
+Date: 2026-12-01. Design: section 7.11 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md`. Plans: `docs/superpowers/plans/2026-12-01-wp7-taps-engine.md` for the engine half, `docs/superpowers/plans/2026-12-01-wp7-taps-keyboard.md` for the keyboard half.
 
-Package 7 is built in two halves. The engine half is done and can be tried in a terminal; the keyboard on the phone does not change until the keyboard half.
+Package 7 was built in two halves: first the engine, which can be tried in a terminal, then the keyboard (version 0.6.0). The sections follow that order.
 
 ## Engine half: what the engine does now
 
@@ -130,7 +130,7 @@ The rule table at the end of `taps-report.txt` compares the chosen rule with rul
 
 ## Keyboard half: what 0.5.0 does with typos that still begin a word
 
-Plan for the keyboard half: `docs/superpowers/plans/2026-12-01-wp7-taps-keyboard.md`. Checked on the emulator on 2026-12-01 before any change, with a debug build that behaves as version 0.5.0: Turkish layout with English and Swedish, an empty personal table, after `Bugün ` so that the sentence is Turkish. Ten typos that begin a known word but are not one, each with its wrong letter tapped near the border towards the meant key (where the tap speaks half as well for the meant key as for the hit one). In the terminal the engine's new rule writes the meant word for all ten.
+Plan for the keyboard half: `docs/superpowers/plans/2026-12-01-wp7-taps-keyboard.md`. Checked on the emulator on 2026-12-01 before any change, with a debug build that behaves as version 0.5.0: Turkish layout with English and Swedish, after `Bugün ` so that the sentence is Turkish. The personal table held a few words from earlier checks, none of the ten typos; version 0.5.0 never fixes a typo of this kind itself, and HeliBoard's own correction does not read that table. Ten typos that begin a known word but are not one, each with its wrong letter tapped near the border towards the meant key (where the tap speaks half as well for the meant key as for the hit one). In the terminal the engine's new rule writes the meant word for all ten.
 
 | Typed (meant) | Bar: left · centre · right | After the space |
 |---|---|---|
@@ -147,15 +147,68 @@ Plan for the keyboard half: `docs/superpowers/plans/2026-12-01-wp7-taps-keyboard
 
 HeliBoard's own correction puts 4 of the 10 right, changes 1 into another word, and leaves 5 as typed. **Decision** (the plan's rule: 3 or more left): a continuation from HeliBoard's Turkish dictionaries no longer holds back a fix of this kind. A continuation in another language still does, and HeliBoard's own correction still wins, so `çol` stays HeliBoard's `çöl`.
 
-## Hand-offs for the keyboard half
+## Keyboard half: what the keyboard does now
 
-- **Touch points.** `Suggest.kt` has the word composer; its input pointers hold x and y per letter in the pixels of the keys. They have to be turned into the units of the picture (key widths across, rows down), as `KeyboardLetters` measures the keys today, and handed over with `TapModel.reading(taps, keptLetters = …)`. The picture is built from the keys on screen with `TapModel.fromKeyCentres`; its scatter down is the scatter across times key gap over row gap, so that it is round on the glass.
-- **The middle of a key.** The picture uses the drawn centre. HeliBoard's own touch correction assumes fingers land a little off it. On the emulator, log where taps land against the centres before trusting the drawn centre.
-- **Tapped forms.** The word composer has to remember how many letters came from a tapped form (`keptLetters`); those letters are never replaced. A reopened word is not fixed at the space, as before.
-- **Letters without a touch point** (popup letters, a hardware keyboard, the capital first letter of a tapped form): pass null for them.
-- **A touch point that is not on its letter's key.** The picture then gives every nearer key full support, which is the behaviour of package 6 for that letter. If the phone produces such points, treat them as "no touch point" instead. `TapModel.reading` keeps the list of taps it is given; hand it a copy.
-- **`SuffixBar.answer` only takes the fix of a corrected answer today.** An answer with `startIsKnown` carries a fix too, with the bar's continuations untouched; the bar needs a rule for it (the fix in the centre, continuations in the other two slots).
-- **Typos that still begin a word, on the phone.** The space refuses the engine's fix whenever a HeliBoard suggestion continues the typed letters, and HeliBoard's own correction may already fix the common cases. First check on the emulator what version 0.5.0 does with `feldi` and `bie`; only if a share worth having is left, let a continuation from HeliBoard's Turkish dictionaries no longer block a fix of this kind (design 7.11).
-- **The emulator taps the middle of a key** unless told otherwise. With the floor at 0.5 a common word is fixed even so; the check "the same wrong letter near the border and in the middle gives different results" needs a rare word (`tanıştırırdık`) or a pair like `yaoan`.
-- **Time on the phone**, on long words with several taps near borders.
-- Everything package 6 settled stays: when the engine looks for a fix at all, undo with one backspace, the two-use rule, removal from the bar.
+Version 0.6.0 (versionCode 10).
+
+- **The picture of the keys comes from the keyboard on screen.** `KeyboardLetters.pictureOf` takes the letter keys that are showing; capital keys count as their small letters. The middle of a key is its drawn centre: HeliBoard adds no shift to touch points, and on the emulator a tap on a key's centre is reported within 0.01 of a key width of it. Units as in package 6: across, the usual gap between neighbouring keys of a row; down, the usual gap between rows. The scatter is `TapModel.SPREAD` across and the same distance on the glass down.
+- **The touch points come from the word being typed.** HeliBoard already stores one per letter. `Suggest.kt` copies them (`TouchPoints.of`) and `KeyboardPicture.reading` turns them into the picture's units for the engine.
+- **Letters without a touch point** count `TapModel.NO_TAP` for each key around them, so a common word is still fixed as in package 6. These are:
+  - a letter from a long-press popup or a hardware keyboard;
+  - every letter of a word reopened by moving the cursor into it. HeliBoard gives those the centres of their keys, which would read as clean taps;
+  - a point more than 0.75 of a key gap across, or of a row gap down, from the middle of its own letter's key. Such a point was not made on the keyboard as it is now (it was turned or resized since). A key ends at 0.5, so a tap just across a border still counts.
+- **The letters of a tapped form are never replaced.** The word composer remembers how many letters came from the tap (`WordComposer.getKeptLetters`); deleting into the form shortens that. The letters typed after it are read by their taps (`gidiyor` tapped, `ız` typed with the `ı` near `u`: the space writes `gidiyoruz`).
+- **A typo that still begins a word.** The bar shows the typed word, the fix, and the best continuation, and the space writes the fix. This is shown only when the space will write it: with auto-correction off, or when anything else holds the fix back, the bar keeps its continuations as before.
+  - HeliBoard shows the typed word whenever a correction is pending, which is the way to keep it. So one continuation stays visible, not two.
+  - A suggestion from HeliBoard's Turkish dictionaries that continues the typed letters no longer holds such a fix back (the decision above). A continuation in another language still does (`versi` on the way to English `version`), and so does HeliBoard's own correction.
+- **One change in the engine.** With English and Swedish added to the keyboard, the engine read `feldi` as Swedish `fel` with the ending `-di`, a word of another language with Turkish suffixes that nobody has written yet, and gave no fix for it, however the `f` was touched. Three-letter words of other languages are everywhere (`fel`, `ols`, `vers`), so hardly any typo of this kind was left to fix. Now, for letters that begin a Turkish word, that reading by spelling alone no longer stops the fix. A whole word of another language (`vet`), a taught stem and a word written twice still do. Letters that begin nothing Turkish keep the old rule (`branchte` is left alone).
+- **A log line in debug mode** (`tap offsets:`) gives, per letter, how far it was touched from the middle of its key. It holds no letters, and nothing about taps is stored.
+
+Limits:
+
+- **The same picture for every finger**, until package 8 learns the user's own.
+- **HeliBoard's own correction does not read a tap in the middle of a key as meant.** Where HeliBoard corrects a word itself, it does so wherever the key was hit, as before (`çol` becomes `çöl`).
+- **Other languages hold back fixes for typos that begin a word.** With English and Swedish added, `vet` (meant `ver`) is a Swedish word and `versi` (meant `verdi`) is continued by `version`; both stay as typed. `nak` (meant `bak`) is fixed in one run and held back in another, depending on whether HeliBoard suggests Swedish `nakna` at that moment.
+- **A typo of this kind that is left and written twice is the user's word**, as with any other word. Written once and left, it can also teach a stem when its start is a word of another language (`feldi` taught `fel`), and the forms of a taught stem are not fixed.
+- **A foreign word with a Turkish ending, written for the first time, can now be rewritten** if it also begins a Turkish word, sits one key from a Turkish word, and that letter was tapped near the border. One backspace undoes it, and its second use is trusted.
+- **A clean hit on a key in the wrong row is only offered**, as the engine half says: `dönüştürebüleceğimiz` (the `ü` is a row above the `i`) shows `dönüştürebileceğimiz` in the bar, where version 0.5.0 wrote it.
+
+## Emulator check (2026-12-01)
+
+Debug build 0.6.0 on the Android 15 emulator, Turkish layout with English and Swedish, the personal table deleted before the run, the messaging app's field. `a/b` is the letter `a` tapped near the border towards `b`, at the spot where the tap speaks half as well for `b` as for `a`; any other letter is tapped in the middle of its key. Text was read from the field, bars from screenshots.
+
+| Typed | Bar: left · centre · right | After the key |
+|---|---|---|
+| `yapacak` | | the log gives `0.01,0.01` or `0.01,0.00` for every letter |
+| `yao/pacakls/ar` | | space: `yapacaklar `; backspace: `yaoacaklsr` |
+| `sahnedeysem` | `sahnedeyken` · `sahnedeysen` · `sahnede yem`, nothing marked | space: stays |
+| `sahnedeysem/n` | `sahnedeysem` · **`sahnedeysen`** · `sahnedeyken` | space: `sahnedeysen ` |
+| `kitaplarımızdam` | `kitaplarınızdan` · `kitaplarımızdan` · `kitaplarınızdaki`, nothing marked | space: stays |
+| `kitaplarımızdam/n` | `kitaplarımızdam` · **`kitaplarımızdan`** · `kitaplarınızdan` | space: `kitaplarımızdan ` |
+| `Biz gid`, tap `gidiyor`, `ı/uz` | `gidiyorız` · **`gidiyoruz`** · `gidiyoruzdur` | space: `gidiyoruz ` |
+| `Bugün bir grea` | `grea` · **`great`** · `gres` | space: HeliBoard's own `great`, as before |
+| `yaoacak`, space, backspace, space, three times | | fixed the first and the second time, left the third: kept twice |
+| `dönüştürebüleceğimiz` with three other letters near borders | `Dönüştürebileceğimiz` offered | space: stays (the `ü` is in another row than `i`) |
+
+The ten typos that still begin a word, after `Bugün `:
+
+| Typed (meant) | Bar | After the space | In 0.5.0 |
+|---|---|---|---|
+| `f/geldi` (geldi) | `feldi` · **`geldi`** · `feldispat` | `geldi` | left |
+| `bie/r` (bir) | `bie` · **`bir`** · `bienal` | `bir` | `bir` |
+| `bem/n` (ben) | `bem` · **`ben`** · `bembeyaz` | `ben` | `ben` |
+| `ols/du` (oldu) | `olsu` · **`oldu`** · `olsun` | `oldu` | left |
+| `vet/r` (ver) | `veterinere` · `veteriner` · `veta` | left: `vet` is a Swedish word | left |
+| `olam/n` (olan) | `olam` · **`olan`** · `olamaz` | `olan` | `olan` |
+| `büyül/k` (büyük) | `büyül` · **`büyük`** · `büyüle` | `büyük` | `büyük` |
+| `vers/di` (verdi) | `versiyon` · `versin` · `version` | left: English `version` continues it | left |
+| `n/bak` (bak) | `nak` · **`bak`** · `nakit` | `bak` (held back in another run, see Limits) | left |
+| `çol/k` (çok) | `çol` · **`çöl`** · `çoluk` | `çöl`, HeliBoard's own | `çöl` |
+| `feldi`, every letter in the middle | `geldi` · `feldispat` · `geldiği`, nothing marked | stays | |
+| `olsu`, every letter in the middle | `olsunlar` · `olsun` · `olsunlardı`, nothing marked | stays | |
+
+Seven of the ten come out as meant, against four in version 0.5.0.
+
+**Time** for the whole bar update (HeliBoard's lookups included), per key, on the emulator: 9 to 31 ms while typing `dönüştürebüleceğimiz` with three letters near borders, in two runs; package 6 measured 12 to 26 ms. The first key after the field was emptied took 122 and 132 ms. A temporary log around Eklemeli's part, on a freshly installed build that was slow all over, put that part at 51 of 490 ms for the first key and at 1 to 10 ms for most later keys, with one key at 72 of 145 ms that the two warm runs did not show. Whether version 0.5.0 has the same slow first key was not measured. The phone is still to be checked.
+
+**Release build.** Signed 0.6.0 installed over a locally signed 0.4.0 that was on the emulator (not over the published 0.5.0): `yao/pacakls/ar` becomes `yapacaklar` and comes back with backspace, `sahnedeysem` stays and `sahnedeysem/n` becomes `sahnedeysen`, `f/geldi` becomes `geldi`.

@@ -292,6 +292,14 @@ The scatter of a real finger is an assumption. The measurement runs at three wid
 
 **Built in two halves with a stop between**, as package 6 was: the engine with the terminal measurement, then the keyboard. Version 0.6.0.
 
+**Set in the keyboard half** (emulator check and reasons in `docs/wp7-notes.md`):
+
+- The middle of a key is its drawn centre. HeliBoard adds no shift to touch points.
+- A touch point more than 0.75 of a key gap across, or of a row gap down, from its own letter's key counts as no touch point, and so does every letter of a reopened word.
+- For a typo that still begins a word the bar shows the typed word, the fix and one continuation, and only when the space will write the fix.
+- Version 0.5.0 left 5 of 10 such typos as typed on the emulator, so a continuation from HeliBoard's dictionaries of the pack's language no longer holds such a fix back.
+- For letters that begin a word of the pack, a reading as an untaught word of another language with a suffix chain (`feldi` as Swedish `fel` with `-di`) no longer stops the fix. This is a change to the engine made in the keyboard half: with English and Swedish added it had left almost no such typo to fix.
+
 **Left to the builder.** The shape of the picture (one scatter for all keys or per row; the exact curve). The numbers: scatter widths for the measurement, the default width in the keyboard, margin, floor, the number for a letter without a touch point, the length from which two wrong letters are tried. Whether the middle of a key is its drawn centre or shifted as HeliBoard's own touch correction assumes. How the touch points travel from `Suggest.kt` to the engine. The search's time limit. Whether `LetterSwaps` stays.
 
 ## 8. How it plugs into HeliBoard
@@ -340,6 +348,12 @@ Findings from reading HeliBoard's source at version 4.3-beta2:
 - **The space writes the engine's fix** like an auto-correction, under HeliBoard's conditions for one (setting and field allow it, the word is being typed and not resumed, no digits), only where HeliBoard has no correction of its own and no suggestion of any language continues the typed letters. A word of HeliBoard's dictionaries of the pack's language is not corrected, as typed, in small letters or with only the first letter capital (names); its typing history does not count, because it learns a typo on its first use.
 - **Undoing a fix** is HeliBoard's revert; the reopened word is then committed and learned once, which is the use that counts.
 - **A word kept open after a tap** counts as typed for the engine's fix (`gidiyor` tapped, `ız` typed: the space writes `gidiyoruz`). HeliBoard's own corrections still do not run on it, as before.
+
+**Settled in work package 7** (see `docs/wp7-notes.md`), to be tuned on the phone:
+
+- **The picture of the keys** comes from the letter keys on screen, in the units of package 6; `Suggest.kt` hands the engine the touch points HeliBoard already stores for the word being typed.
+- **The word composer remembers how many letters came from a tapped form** (`getKeptLetters`), a marked addition to a HeliBoard file. Those letters are never replaced.
+- **A fix for a typo that still begins a word** takes the centre slot only when the space will write it, under the conditions of package 6, except that a continuation in the pack's own language does not hold it back.
 
 Changes to HeliBoard's own files are kept as small as possible and marked, so that pulling in upstream updates stays manageable. New code lives in its own modules and packages.
 

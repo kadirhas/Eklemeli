@@ -2,6 +2,14 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.6.0
+
+- **Where your finger landed counts.** A letter tapped near the edge of its key, towards another key, may have been meant as that key; a letter tapped in the middle of its key is taken as meant. So `yaoan` becomes `yapan` or `yalan` by where the `o` was hit, and a rare word that is typed cleanly is left alone far more often than in 0.5.0.
+- **Up to three wrong letters are fixed.** Two from four typed letters, three from eight: `yaoacaklsr` becomes `yapacaklar` when the taps speak for it. One backspace right after the space still puts your letters back.
+- **A typo that still begins another word is fixed too**, when its tap speaks for it: `feldi` with the `f` hit near the `g` becomes `geldi`, although `feldispat` begins like that. The bar then shows your letters, the fix and one continuation. Tapped in the middle of the key, nothing changes. This needs auto-correction to be on.
+- **The letters of a suggestion you tapped are never changed.** Only what you type after it can be fixed.
+- **Still the same for everyone.** The keyboard does not learn your own tapping habits yet; that is the next step. A clean hit on a wrong key in another row is offered in the bar and no longer written by the space.
+
 ## 0.5.0
 
 - **One wrong letter is forgiven.** A Turkish word with one letter hit on a neighbouring key still gets its suggestions: `yaoacak` offers `yapacak`, `yapacağım`, `yapacağız`. The neighbours come from the keys on your screen.
