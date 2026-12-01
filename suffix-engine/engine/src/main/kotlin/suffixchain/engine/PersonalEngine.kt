@@ -52,8 +52,9 @@ class PersonalEngine(
      * @param support how well the evidence speaks for the changed letters, all of them together
      * @param held true for a word of the pack, which is held to [FixRule.floor]; the user's own
      *     words and the forms of learned stems are not
+     * @param changed how many letters were changed
      */
-    class Fix(val text: String, val count: Long, val support: Double, val held: Boolean) {
+    class Fix(val text: String, val count: Long, val support: Double, val held: Boolean, val changed: Int = 1) {
         val score: Double get() = count * support
     }
 
@@ -91,6 +92,9 @@ class PersonalEngine(
                 return null
             }
             if (first.held && first.score < rule.floor) return null
+            // One of the user's own words pulls in what is one letter away, as before; further
+            // away the evidence has to speak for it, or every new word near it would be changed.
+            if (!first.held && first.changed > 1 && first.support < rule.ownSupport) return null
             val second = fixes.getOrNull(1)
             if (second != null && first.score < rule.margin * second.score) return null
             return Suggestion(first.text, first.count, 0)
@@ -102,7 +106,7 @@ class PersonalEngine(
      * @param shown [text] as the user writes it ("Figma")
      * @param support how well the evidence speaks for the changed letters, all of them together
      */
-    private class Version(val text: String, val shown: String, val wordWeight: Long, val answer: Answer, val support: Double) {
+    private class Version(val text: String, val shown: String, val wordWeight: Long, val answer: Answer, val support: Double, val changed: Int) {
         val isWord: Boolean get() = wordWeight > 0
         // The user's own forms come first with their small counts; the best score is what counts.
         val weight: Double = maxOf(wordWeight, answer.suggestions.maxOfOrNull { it.score } ?: 0L) * support
@@ -164,8 +168,8 @@ class PersonalEngine(
             val strict = if (guessed) plain(text, true, isOtherWord, onceWrittenIsStem = false) else plain
             // Letters that begin a word of the pack are not a typo, even when that word is too
             // many steps away to be offered.
+            if (strict.source != Source.NONE || engine.begins(text)) return if (guessed) plain else withStartFixes(plain, text, meant, isOtherWord)
             if (isKnownAsTyped(text, isOtherWord)) return plain
-            if (strict.source != Source.NONE || engine.begins(text)) return if (guessed) plain else withStartFixes(plain, text, meant)
             return corrected(text, meant, isOtherWord) ?: plain
         }
     }
@@ -223,15 +227,15 @@ class PersonalEngine(
                 val version = String(letters)
                 val answer = plain(version, false, isOtherWord)
                 val wordWeight = wordWeightOf(version)
-                if (answer.source != Source.NONE || wordWeight > 0) versions.add(Version(version, spelled(version), wordWeight, answer, support))
+                if (answer.source != Source.NONE || wordWeight > 0) versions.add(Version(version, spelled(version), wordWeight, answer, support, wrong))
                 return
             }
             val typedLetter = letters[at]
             if (mayBegin(String(letters, 0, at + 1))) walk(at + 1, wrong, support)
             if (wrong == mostWrong) return
             for (guess in meant.at(at, typedLetter)) {
-                val together = support * guess.support
-                if (together < LEAST_SUPPORT) continue
+                // Never nothing: a word the evidence hardly speaks for is still offered in the bar.
+                val together = support * maxOf(guess.support, LEAST_SUPPORT)
                 letters[at] = guess.letter
                 if (mayBegin(String(letters, 0, at + 1))) walk(at + 1, wrong + 1, together)
             }
@@ -252,7 +256,7 @@ class PersonalEngine(
             others = others.drop(1)
         }
         for (version in others) version.top()?.let(all::add)
-        val fixes = versions.filter { it.isWord }.map { Fix(it.shown, it.wordWeight, it.support, engine.wordCount(it.text) > 0) }
+        val fixes = versions.filter { it.isWord }.map { Fix(it.shown, it.wordWeight, it.support, engine.wordCount(it.text) > 0, it.changed) }
             .sortedWith(compareByDescending<Fix> { it.score }.thenBy { it.text })
         return Answer(
             all.filter { engine.normalized(it.text) != text }.distinctBy { it.text }.take(slots), Source.CORRECTED, fixes,
@@ -266,7 +270,7 @@ class PersonalEngine(
      * change by itself ([START_SEARCH_SUPPORT] to be looked at, [FixRule.startSupport] for the
      * space to write it): the user may simply not be done with the word.
      */
-    private fun withStartFixes(plain: Answer, text: String, meant: Meant): Answer {
+    private fun withStartFixes(plain: Answer, text: String, meant: Meant, isOtherWord: (String) -> Boolean): Answer {
         val rule = meant.rule
         if (rule.startSupport == Double.POSITIVE_INFINITY) return plain
         var fixes: ArrayList<Fix>? = null
@@ -286,6 +290,8 @@ class PersonalEngine(
             letters[at] = typedLetter
         }
         val found = fixes ?: return plain
+        // Asked last: it costs lookups in other dictionaries, and most starts have no candidate.
+        if (isKnownAsTyped(text, isOtherWord)) return plain
         found.sortWith(compareByDescending<Fix> { it.score }.thenBy { it.text })
         return Answer(plain.suggestions, plain.source, found, rule = rule, startIsKnown = true)
     }
@@ -295,7 +301,18 @@ class PersonalEngine(
      * the user wrote, or a learned stem with or without letters after it. Called under [lock].
      */
     private fun mayBegin(start: String): Boolean =
-        engine.begins(start) || own.ceilingKey(start)?.startsWith(start) == true || table.isOnStemPath(start)
+        engine.begins(start) || own.ceilingKey(start)?.startsWith(start) == true || table.hasStemStarting(start) || continuesLearnedStem(start)
+
+    /** True if [start] is a learned stem followed by letters with which a suffix chain of its class begins. */
+    private fun continuesLearnedStem(start: String): Boolean {
+        if (!table.hasStems) return false
+        for (cut in start.length downTo SHORTEST_STEM) {
+            val stem = start.substring(0, cut)
+            val harmony = harmonyOf(stem)
+            if (harmony >= 0 && engine.stemChainBegins(stem, start.substring(cut), harmony)) return true
+        }
+        return false
+    }
 
     /** [text], already normalised, as the user writes it: with the user's capital ("Figma"), else as it is. */
     private fun spelled(text: String): String = own[text]?.written?.takeIf { it.any(Char::isUpperCase) } ?: text
@@ -687,8 +704,8 @@ class PersonalEngine(
         /** Fewer typed letters are not looked up with a letter changed. */
         const val SHORTEST_TO_CORRECT = 3
 
-        /** Changed letters whose supports multiply to less than this are not looked at. */
-        const val LEAST_SUPPORT = 1e-6
+        /** A changed letter counts at least this much, however little the evidence speaks for it. */
+        const val LEAST_SUPPORT = 1e-12
 
         /** For typed letters that begin a known word: a changed letter with less support is not looked at. */
         const val START_SEARCH_SUPPORT = 0.2

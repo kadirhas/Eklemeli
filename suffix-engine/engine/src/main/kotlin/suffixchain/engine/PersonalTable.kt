@@ -37,13 +37,10 @@ class PersonalTable {
     /** The harmony group learned for [stem], or -1. */
     fun harmonyOf(stem: String): Int = harmonies[stem] ?: -1
 
-    /** True if a learned stem begins with [start], or [start] begins with a learned stem. */
-    fun isOnStemPath(start: String): Boolean {
-        if (harmonies.isEmpty()) return false
-        if (harmonies.ceilingKey(start)?.startsWith(start) == true) return true
-        for (cut in start.length - 1 downTo 1) if (harmonies.containsKey(start.substring(0, cut))) return true
-        return false
-    }
+    val hasStems: Boolean get() = harmonies.isNotEmpty()
+
+    /** True if a learned stem begins with [start], or is it. */
+    fun hasStemStarting(start: String): Boolean = harmonies.ceilingKey(start)?.startsWith(start) == true
 
     fun setHarmony(stem: String, harmonyGroup: Int) {
         harmonies[stem] = harmonyGroup

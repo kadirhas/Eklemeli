@@ -132,6 +132,15 @@ class SuffixEngine(
     }
 
     /**
+     * True if a suffix chain of [stem]'s class in harmony group [harmony] begins with [rest], or
+     * is it: used as it is, the way a noun is, or made into a verb.
+     */
+    fun stemChainBegins(stem: String, rest: String, harmony: Int): Boolean {
+        val rule = stemRule ?: return false
+        return begins(rule.nounMark(harmony, rule.endingOf(stem)) + rest) || begins(rule.verbMark(harmony) + rest)
+    }
+
+    /**
      * The verb form to show first for [stem] in harmony group [harmony] ("pushladım"), as the
      * pack's rule names it, or null if the class does not have it.
      */

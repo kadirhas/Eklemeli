@@ -52,11 +52,12 @@ private fun run(args: Array<String>) {
             fun rule(
                 margin: Double = base.margin, floor: Double = base.floor, two: Int = base.twoWrongFrom,
                 three: Int = base.threeWrongFrom, start: Double = base.startSupport,
-            ) = FixRule(margin, floor, two, three, start, base.tail)
+            ) = FixRule(margin, floor, two, three, start, base.tail, base.ownSupport)
             val never = Int.MAX_VALUE
             val rules = listOf(base) +
                 listOf(0.0, 0.1, 0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 30.0).map { rule(floor = it) } +
-                listOf(never, 6, 5, 4, 3).map { rule(two = it) } +
+                listOf(rule(two = never, three = never)) + // one wrong letter only
+                listOf(6, 5, 4, 3).map { rule(two = it) } +
                 listOf(never, 9, 8, 7, 6).map { rule(three = it) } +
                 listOf(Double.POSITIVE_INFINITY, 0.3, 0.5, 0.7).map { rule(start = it) } +
                 listOf(1.5, 3.0, 10.0).map { rule(margin = it) }

@@ -106,6 +106,8 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
         line("all test words: ${testWords.sumOf { it.second }} occurrences")
         val scope = inScope.sumOf { it.second }
         line("in scope: $scope occurrences (${share(scope, testWords.sumOf { it.second })} of all): words of at least $SHORTEST letters that the pack has as a complete word")
+        val noKey = inScope.filter { (word, _) -> word.any { it !in TurkishQ.centres } }.sumOf { it.second }
+        if (noKey > 0) line("left out below: $noKey occurrences of words in scope with a letter that has no key on the layout")
         line("words the pack lacks, for the risk: ${unknown.size} words (${unknown.sumOf { it.second }} occurrences)")
         line()
         line("\"Package 6 rule\": one wrong letter, any neighbouring key, the place of the tap does not count.")

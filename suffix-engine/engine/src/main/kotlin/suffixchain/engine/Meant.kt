@@ -18,6 +18,8 @@ class LetterGuess(val letter: Char, val support: Double)
  * @param threeWrongFrom the number of typed letters from which three of them may be wrong
  * @param startSupport for typed letters that begin a known word but are not one: the support
  *     the changed letter needs; infinite if such letters are never fixed
+ * @param ownSupport one of the user's own words, or a form of a learned stem, with more than one
+ *     changed letter needs this much support from the evidence; one changed letter needs none
  * @param tail the space leaves a word whose letters part from every known word only in its
  *     last this many letters or fewer
  */
@@ -28,6 +30,7 @@ class FixRule(
     val threeWrongFrom: Int = Int.MAX_VALUE,
     val startSupport: Double = Double.POSITIVE_INFINITY,
     val tail: Int = 0,
+    val ownSupport: Double = 0.0,
 ) {
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1
@@ -41,7 +44,7 @@ class FixRule(
          * of the pack has to clear the floor, and a typo that still begins a word is fixed when
          * its tap speaks for it. The numbers come from the measurement in docs/wp7-notes.md.
          */
-        val TAPS = FixRule(margin = 3.0, floor = 0.5, twoWrongFrom = 4, threeWrongFrom = 8, startSupport = 0.3)
+        val TAPS = FixRule(margin = 3.0, floor = 0.5, twoWrongFrom = 4, threeWrongFrom = 8, startSupport = 0.3, ownSupport = 0.001)
     }
 }
 

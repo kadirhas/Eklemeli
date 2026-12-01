@@ -819,4 +819,68 @@ class PersonalEngineTest {
         assertTrue(engine.suggest("gele", false, isEnglish, meant(starts, 0 to guess('h', 0.9))).fixes.isEmpty())
         assertTrue(engine.ask("fe", meant(starts, 0 to guess('g', 0.9))).fixes.isEmpty())
     }
+
+    // ---- found by the review of the engine half -------------------------------------------------
+
+    @Test
+    fun aLongWordAfterALearnedStemStaysFast() {
+        val engine = personal()
+        engine.type("branche")
+        val typed = "branch" + "xqwzxqwzxqwzxqwzxqwzxqwzxqwzxqwzxqwzxqwz" // 46 letters, no suffix chain
+        val everywhere = object : Meant {
+            override fun at(index: Int, typed: Char) = "aeıtdnlr".filter { it != typed }.take(6).map { LetterGuess(it, 0.9) }
+            override val rule = FixRule(twoWrongFrom = 4, threeWrongFrom = 8)
+        }
+        engine.ask(typed, everywhere)
+        val millis = (1..5).map {
+            val start = System.nanoTime()
+            engine.ask(typed, everywhere)
+            (System.nanoTime() - start) / 1e6
+        }.sorted()[2]
+        assertTrue(millis < 20.0, "took $millis ms")
+    }
+
+    @Test
+    fun aFormOfALearnedStemIsStillFoundWithThreeWrongLetters() {
+        val engine = personal()
+        engine.type("branche")
+        val rule = FixRule(twoWrongFrom = 4, threeWrongFrom = 8)
+        assertEquals("branchten", engine.ask("bramchtwm", meant(rule, 3 to guess('n', 0.5), 7 to guess('e', 0.5), 8 to guess('n', 0.5))).clearFix()?.text)
+    }
+
+    @Test
+    fun aWordTheTapsHardlySpeakForIsStillOfferedButNotWritten() {
+        val engine = packOf("tanırdım" to 37L, "geliyor" to 50_000L)
+        val rule = FixRule(floor = 0.5)
+        val rare = engine.ask("tanırdık", meant(rule, 7 to guess('m', 1e-13)))
+        assertEquals(PersonalEngine.Source.CORRECTED, rare.source)
+        assertEquals("tanırdım", rare.suggestions[0].text)
+        assertEquals(null, rare.clearFix())
+        val none = engine.ask("geoiyor", meant(rule, 2 to guess('l', 0.0)))
+        assertEquals("geliyor", none.suggestions[0].text)
+        assertEquals(null, none.clearFix())
+    }
+
+    @Test
+    fun aKnownStartAsksTheOtherLanguagesNothing() {
+        var asked = 0
+        val counting: (String) -> Boolean = { asked++; false }
+        personal().suggest("yapac", true, counting, oToP)
+        assertEquals(0, asked)
+        startPack().suggest("feldi", true, counting, meant(starts, 0 to guess('g', 0.1)))
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun anOwnWordSeveralLettersAwayNeedsTheTaps() {
+        val engine = personal()
+        engine.type("kubernetes", "kubernetes")
+        val rule = FixRule(twoWrongFrom = 4, ownSupport = 0.001)
+        val clean = engine.ask("kibernwtes", meant(rule, 1 to guess('u', 0.01), 6 to guess('e', 0.01)))
+        assertEquals("kubernetes", clean.suggestions[0].text)
+        assertEquals(null, clean.clearFix())
+        assertEquals("kubernetes", engine.ask("kibernwtes", meant(rule, 1 to guess('u', 0.5), 6 to guess('e', 0.5))).clearFix()?.text)
+        // one changed letter keeps the rule of package 6, whatever the tap says
+        assertEquals("kubernetes", engine.ask("kibernetes", meant(rule, 1 to guess('u', 0.00001))).clearFix()?.text)
+    }
 }
