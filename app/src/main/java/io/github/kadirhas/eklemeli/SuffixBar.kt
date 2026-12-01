@@ -32,7 +32,7 @@ object SuffixBar {
      * @param fix the engine's fix that the space is about to write, if any; it takes the centre
      * @param correcting true when [engine] holds corrections of a wrong letter: then any word of
      *     [stock] that continues the typed letters, in any language, comes first
-     * @return the list to show; [stock] itself when [engine] is empty
+     * @return the list to show; [stock] itself when [engine] is empty and there is no [fix]
      */
     fun merge(
         typed: String,
@@ -43,7 +43,8 @@ object SuffixBar {
         fix: SuggestedWordInfo? = null,
         correcting: Boolean = false,
     ): List<SuggestedWordInfo> {
-        if (engine.isEmpty()) return stock
+        // A fix leads the bar even when the engine has no continuation to show with it.
+        if (engine.isEmpty() && fix == null) return stock
         val packLanguage = SuffixChain.locale?.language
         // A suggestion from another language says "this could also be a word there" only if it
         // continues the typed letters; a mere spelling correction does not count, and neither

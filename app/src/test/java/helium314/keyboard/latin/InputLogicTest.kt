@@ -1196,6 +1196,13 @@ class InputLogicTest {
         assertEquals("bie ", text)
     }
 
+    @Test fun `a typo that begins a word with nothing to offer is fixed too`() {
+        typeTurkishWithTouchPoints()
+        typeTapped("gek", 2 to 'l') // "gek" begins a word that is too many steps away to be offered
+        press(' ')
+        assertEquals("gel ", text)
+    }
+
     @Test fun `a word with a capital is fixed with its capital`() {
         typeTurkishWithTouchPoints()
         typeTapped("Yaoacsk", 2 to 'p', 5 to 'a')

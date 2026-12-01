@@ -795,6 +795,19 @@ class SuggestTest {
         assert(results.suggestedWordInfoList[1].sourceDict === SuffixChain.SOURCE)
     }
 
+    @Test fun `a start fix is the word the space writes also when no continuation is offered`() {
+        typeWithTouchPoints()
+        // "gek" begins a word of the pack that is too many steps away to be offered
+        val alone = typed("gek", 2 to 'l')
+        assert(alone.willAutoCorrect)
+        assertEquals(listOf("gek", "gel", "gek"), words(alone))
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("gekkolar", 1000, turkish), suggestion("gene", 900, turkish)))
+        val withStock = typed("gek", 2 to 'l')
+        assert(withStock.willAutoCorrect)
+        assertEquals("gel", withStock.suggestedWordInfoList[1].word)
+        assert(withStock.suggestedWordInfoList[1].sourceDict === SuffixChain.SOURCE)
+    }
+
     @Test fun `the same typo tapped in the middle keeps its continuations`() {
         typeWithTouchPoints()
         val results = typed("bie")

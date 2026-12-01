@@ -72,6 +72,13 @@ class SuffixBarTest {
     }
 
     @Test
+    fun aFixLeadsTheBarEvenWithoutContinuations() {
+        // Typed letters that begin a word too far away to be offered, with a fix from the tap.
+        val merged = SuffixBar.merge("gek", listOf(info("gekkolar", turkish)), emptyList(), false, true, fix = info("gel", SuffixChain.SOURCE))
+        assertEquals(listOf("gel", "gekkolar"), words(merged))
+    }
+
+    @Test
     fun anAutoCorrectionKeepsTheCentreSlot() {
         val stock = listOf(info("yapacak", turkish), info("yapay", turkish))
         val merged = SuffixBar.merge("yapaca", stock, engine("yapacak", "yapacağım"), stockWillAutoCorrect = true, engineLanguagePreferred = true)

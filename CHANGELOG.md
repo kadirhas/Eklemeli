@@ -8,7 +8,7 @@ Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://git
 - **Up to three wrong letters are fixed.** Two from four typed letters, three from eight: `yaoacaklsr` becomes `yapacaklar` when the taps speak for it. One backspace right after the space still puts your letters back.
 - **A typo that still begins another word is fixed too**, when its tap speaks for it: `feldi` with the `f` hit near the `g` becomes `geldi`, although `feldispat` begins like that. The bar then shows your letters, the fix and one continuation. Tapped in the middle of the key, nothing changes. This needs auto-correction to be on.
 - **The letters of a suggestion you tapped are never changed.** Only what you type after it can be fixed.
-- **Still the same for everyone.** The keyboard does not learn your own tapping habits yet; that is the next step. A clean hit on a wrong key in another row is offered in the bar and no longer written by the space.
+- **Still the same for everyone.** The keyboard does not learn your own tapping habits yet; that is the next step. With the phone upright, a clean hit on a wrong key in another row is offered in the bar and no longer written by the space.
 
 ## 0.5.0
 
