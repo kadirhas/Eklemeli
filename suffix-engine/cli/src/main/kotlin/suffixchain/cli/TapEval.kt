@@ -256,6 +256,7 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
             val two = Tally()
             val three = Tally()
             var changed = 0L
+            var changedShort = 0L
             var taken = 0L
         }
         val rows = rules.map { Row(it) }
@@ -266,7 +267,9 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
         }
         val table = Tally()
         var tableChanged = 0L
+        var tableChangedShort = 0L
         var risked = 0L
+        var riskedShort = 0L
         var starts = 0L
         inScope.forEachIndexed { index, (word, wordCount) ->
             if (index % every != 0) return@forEachIndexed
@@ -297,22 +300,31 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
         unknown.forEachIndexed { index, (word, count) ->
             if (index % every != 0) return@forEachIndexed
             val typed = finger.typeCleanly(word, CLEAN_TRIES) ?: return@forEachIndexed
+            val short = word.length in LENGTHS[0]
             risked += count
-            if (askTable(word).clearFix() != null) tableChanged += count
+            if (short) riskedShort += count
+            if (askTable(word).clearFix() != null) {
+                tableChanged += count
+                if (short) tableChangedShort += count
+            }
             for ((search, group) in groups) {
                 val answer = askTaps(typed, search)
-                for (row in group) if (answer.clearFix(row.rule) != null) row.changed += count
+                for (row in group) {
+                    if (answer.clearFix(row.rule) == null) continue
+                    row.changed += count
+                    if (short) row.changedShort += count
+                }
             }
         }
         line("Rules compared, finger: ${finger.name}, every ${if (every == 1) "word" else "${every}th word"}.")
         line("Words with a wrong letter: ${table.all} occurrences. Correct words the pack lacks: $risked. Starts of correct words: $starts.")
         line("\"Right − 3 × wrong\": a wrong fix counts as three missed ones.")
         line("")
-        line("| rule | fixed right | fixed wrong | left | right − 3 × wrong | fixed wrong among two wrong letters | among three or more | correct unknown words changed | starts with a fix |")
-        line("|---|---|---|---|---|---|---|---|---|")
-        line("| package 6 rule | ${cells(table)} | ${balance(table)} | | | ${share(tableChanged, risked)} | 0.0% |")
+        line("| rule | fixed right | fixed wrong | left | right − 3 × wrong | fixed wrong among two wrong letters | among three or more | correct unknown words changed | of ${lengthName(LENGTHS[0])} | starts with a fix |")
+        line("|---|---|---|---|---|---|---|---|---|---|")
+        line("| package 6 rule | ${cells(table)} | ${balance(table)} | | | ${share(tableChanged, risked)} | ${share(tableChangedShort, riskedShort)} | 0.0% |")
         for (row in rows) {
-            line("| ${label(row.rule)} | ${cells(row.all)} | ${balance(row.all)} | ${share(row.two.wrong, row.two.all)} | ${share(row.three.wrong, row.three.all)} | ${share(row.changed, risked)} | ${share(row.taken, starts)} |")
+            line("| ${label(row.rule)} | ${cells(row.all)} | ${balance(row.all)} | ${share(row.two.wrong, row.two.all)} | ${share(row.three.wrong, row.three.all)} | ${share(row.changed, risked)} | ${share(row.changedShort, riskedShort)} | ${share(row.taken, starts)} |")
         }
     }
 
@@ -352,7 +364,7 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
 
     /** [rule] in words, as the report's rows name it. */
     fun label(rule: FixRule): String =
-        "floor ${f(rule.floor, 0)}, two wrong letters ${from(rule.twoWrongFrom)}, three ${from(rule.threeWrongFrom)}, " +
+        "floor ${if (rule.floor % 1.0 == 0.0) f(rule.floor, 0) else rule.floor.toString()}, two wrong letters ${from(rule.twoWrongFrom)}, three ${from(rule.threeWrongFrom)}, " +
             "starts ${if (rule.startSupport == Double.POSITIVE_INFINITY) "never" else "from support ${f(rule.startSupport, 2)}"}, margin ${f(rule.margin, 1)}"
 
     private companion object {

@@ -47,21 +47,22 @@ private fun run(args: Array<String>) {
         }
         args.size == 3 && args[0] == "eval" -> Eval.main(File(args[1]), File(args[2]))
         args.size in 3..4 && args[0] == "taps" -> {
-            val two = 6
-            val floors = listOf(0.0, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 30.0, 100.0).map { FixRule(floor = it, twoWrongFrom = two) }
-            // Around three floors: other lengths for two and three wrong letters, starts, other margins.
-            val others = listOf(1.0, 3.0, 10.0).flatMap { floor ->
-                listOf(
-                    FixRule(floor = floor), FixRule(floor = floor, twoWrongFrom = 5), FixRule(floor = floor, twoWrongFrom = 7),
-                    FixRule(floor = floor, twoWrongFrom = two, threeWrongFrom = 9), FixRule(floor = floor, twoWrongFrom = two, threeWrongFrom = 8),
-                    FixRule(floor = floor, twoWrongFrom = two, startSupport = 0.3), FixRule(floor = floor, twoWrongFrom = two, startSupport = 0.5),
-                    FixRule(floor = floor, twoWrongFrom = two, startSupport = 0.7),
-                    FixRule(margin = 1.5, floor = floor, twoWrongFrom = two), FixRule(margin = 10.0, floor = floor, twoWrongFrom = two),
-                )
-            }
+            // The engine's rule first, then rules that differ from it in one thing.
+            val base = FixRule.TAPS
+            fun rule(
+                margin: Double = base.margin, floor: Double = base.floor, two: Int = base.twoWrongFrom,
+                three: Int = base.threeWrongFrom, start: Double = base.startSupport,
+            ) = FixRule(margin, floor, two, three, start, base.tail)
+            val never = Int.MAX_VALUE
+            val rules = listOf(base) +
+                listOf(0.0, 0.1, 0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 30.0).map { rule(floor = it) } +
+                listOf(never, 6, 5, 4, 3).map { rule(two = it) } +
+                listOf(never, 9, 8, 7, 6).map { rule(three = it) } +
+                listOf(Double.POSITIVE_INFINITY, 0.3, 0.5, 0.7).map { rule(start = it) } +
+                listOf(1.5, 3.0, 10.0).map { rule(margin = it) }
             val fingers = listOf(Finger(0.20), Finger(0.25), Finger(0.30), Finger(0.25, mapOf('p' to (-0.4 to 0.0))))
             print(TapEval(SuffixEngine(Eval.openPack(File(args[1]))), Eval.readTestWords(File(args[2])))
-                .report(fingers, floors + others, rareWords(args.getOrNull(3))))
+                .report(fingers, rules, rareWords(args.getOrNull(3))))
         }
         args.size in 3..4 && args[0] == "typos" -> {
             val rare = rareWords(args.getOrNull(3))

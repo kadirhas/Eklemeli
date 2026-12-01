@@ -36,8 +36,12 @@ class FixRule(
         /** One wrong letter, and nothing but how common the fixes are decides. */
         val ONE_LETTER = FixRule()
 
-        /** With touch points: up to two wrong letters, and a word of the pack has to clear the floor. */
-        val TAPS = FixRule(margin = 3.0, floor = 10.0, twoWrongFrom = 6)
+        /**
+         * With touch points: two wrong letters from four typed letters, three from eight, a word
+         * of the pack has to clear the floor, and a typo that still begins a word is fixed when
+         * its tap speaks for it. The numbers come from the measurement in docs/wp7-notes.md.
+         */
+        val TAPS = FixRule(margin = 3.0, floor = 0.5, twoWrongFrom = 4, threeWrongFrom = 8, startSupport = 0.3)
     }
 }
 
