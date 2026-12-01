@@ -201,10 +201,13 @@ class PersonalEngine(
     /**
      * True if [text] is a word as it is typed: in the pack, a form of a learned stem, a word
      * the user wrote often enough, a word of another language, or such a word with a suffix chain.
+     *
+     * @param bySpellingToo false to leave out the last: a word of another language that nobody
+     *     has taught as a stem, read with a suffix chain by its spelling alone
      */
-    private fun isKnownAsTyped(text: String, isOtherWord: (String) -> Boolean): Boolean =
+    private fun isKnownAsTyped(text: String, isOtherWord: (String) -> Boolean, bySpellingToo: Boolean = true): Boolean =
         engine.knows(text) || stemReading(text) != null || (own[text]?.count ?: 0) >= USES_TO_TRUST ||
-            isOtherWord(text) || guessedReading(text, isOtherWord, onceWrittenIsStem = false) != null
+            isOtherWord(text) || (bySpellingToo && guessedReading(text, isOtherWord, onceWrittenIsStem = false) != null)
 
     /**
      * [text] with letters changed into what they may have been [meant] as, as many as the rule
@@ -291,7 +294,12 @@ class PersonalEngine(
         }
         val found = fixes ?: return plain
         // Asked last: it costs lookups in other dictionaries, and most starts have no candidate.
-        if (isKnownAsTyped(text, isOtherWord)) return plain
+        // A reading as an untaught word of another language with a suffix chain ("feldi" as
+        // Swedish "fel" with "-di") does not count here: the letters begin a word of the pack
+        // and the tap speaks for a complete one, which explains them better than a guess by
+        // spelling. With three-letter words of other languages everywhere, that guess would
+        // leave hardly any such typo to fix.
+        if (isKnownAsTyped(text, isOtherWord, bySpellingToo = false)) return plain
         found.sortWith(compareByDescending<Fix> { it.score }.thenBy { it.text })
         return Answer(plain.suggestions, plain.source, found, rule = rule, startIsKnown = true)
     }

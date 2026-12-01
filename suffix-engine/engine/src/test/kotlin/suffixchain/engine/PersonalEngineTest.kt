@@ -814,6 +814,25 @@ class PersonalEngineTest {
     }
 
     @Test
+    fun aStartThatOnlyReadsAsAForeignWordWithAnEndingIsStillFixed() {
+        // "nete" may be English "net" with a Turkish ending, which nobody has written yet. It also
+        // begins a Turkish word, and its tap speaks for "nere": the tap decides.
+        val pack = LanguagePack.of(
+            "tr",
+            StemPack.entries + listOf(PackEntry("netekim", emptyList(), "netekim", 20), PackEntry("nere", emptyList(), "nere", 5000)),
+            StemPack.rule,
+        )
+        val engine = PersonalEngine(SuffixEngine(pack, EngineOptions(slots = 6)), slots = 6, clock = { now })
+        val isNet: (String) -> Boolean = { it == "net" }
+        assertTrue(engine.keepsAsTyped("nete", true, isNet)) // it does read as "net" with an ending
+        val answer = engine.suggest("nete", true, isNet, meant(starts, 2 to guess('r', 0.8)))
+        assertTrue(answer.startIsKnown)
+        assertEquals("nere", answer.clearFix()?.text)
+        // letters that begin nothing Turkish keep the reading: "nett" + ending is left alone
+        assertTrue(engine.suggest("nette", true, { it == "nett" }, meant(starts, 3 to guess('r', 0.8))).fixes.isEmpty())
+    }
+
+    @Test
     fun aStartIsOnlyFixedInASentenceOfThePacksLanguageAndFromThreeLetters() {
         val engine = packOf("ge" to 10L, "gel" to 5000L, "fel" to 0L + 1, "felç" to 50L, "hele" to 900L, "gele" to 3L, "gelen" to 700L)
         assertTrue(engine.suggest("gele", false, isEnglish, meant(starts, 0 to guess('h', 0.9))).fixes.isEmpty())
