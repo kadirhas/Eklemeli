@@ -1,5 +1,6 @@
 package suffixchain.cli
 
+import suffixchain.engine.FixRule
 import suffixchain.engine.SuffixEngine
 import java.io.File
 import kotlin.system.exitProcess
@@ -12,6 +13,9 @@ private const val USAGE = """usage:
   typos <pack> <test.tsv> [<freq.txt>]
                                  one wrong letter in each held-back word: what the bar and the space make of it;
                                  the words of the frequency list seen fewer than 3 times measure the risk
+  taps <pack> <test.tsv> [<freq.txt>]
+                                 a simulated finger types the held-back words: what the space makes of them
+                                 with the place of each tap counted, next to the rule of package 6
   learn <pack> <a,b,c> step ...  the bar with a personal table, in a sentence of the pack's language;
                                  a,b,c are words of another language; a step "+word" is the user
                                  writing that word, any other step shows the bar for it
@@ -26,6 +30,14 @@ fun main(args: Array<String>) {
     }
 }
 
+/** The words of a frequency list seen fewer than 3 times: the pack keeps words seen at least 3 times, so it does not know these. */
+private fun rareWords(list: String?): List<Pair<String, Long>> = list?.let {
+    File(it).useLines(Charsets.UTF_8) { lines ->
+        lines.map { line -> line.split(' ') }.filter { parts -> parts.size == 2 && (parts[1].toLongOrNull() ?: 3) < 3 }
+            .map { parts -> parts[0] to parts[1].toLong() }.toList()
+    }
+} ?: emptyList()
+
 private fun run(args: Array<String>) {
     when {
         args.size >= 2 && args[0] == "demo" -> {
@@ -34,14 +46,22 @@ private fun run(args: Array<String>) {
             if (words.isEmpty()) Demo.interactive(engine) else Demo.printBars(engine, words)
         }
         args.size == 3 && args[0] == "eval" -> Eval.main(File(args[1]), File(args[2]))
+        args.size in 3..4 && args[0] == "taps" -> {
+            val two = 6
+            val floors = listOf(0.0, 3.0, 10.0, 30.0, 100.0).map { FixRule(floor = it, twoWrongFrom = two) }
+            val others = listOf(
+                FixRule(floor = 10.0, twoWrongFrom = 5), FixRule(floor = 10.0, twoWrongFrom = 7), FixRule(floor = 10.0),
+                FixRule(floor = 10.0, twoWrongFrom = two, threeWrongFrom = 9),
+                FixRule(floor = 10.0, twoWrongFrom = two, startSupport = 0.3), FixRule(floor = 10.0, twoWrongFrom = two, startSupport = 0.5),
+                FixRule(floor = 10.0, twoWrongFrom = two, startSupport = 0.7),
+                FixRule(margin = 1.5, floor = 10.0, twoWrongFrom = two), FixRule(margin = 10.0, floor = 10.0, twoWrongFrom = two),
+            )
+            val fingers = listOf(Finger(0.20), Finger(0.25), Finger(0.30), Finger(0.25, mapOf('p' to (-0.4 to 0.0))))
+            print(TapEval(SuffixEngine(Eval.openPack(File(args[1]))), Eval.readTestWords(File(args[2])))
+                .report(fingers, floors + others, rareWords(args.getOrNull(3)), every = 5))
+        }
         args.size in 3..4 && args[0] == "typos" -> {
-            // The pack keeps words seen at least 3 times; rarer ones are words it does not know.
-            val rare = args.getOrNull(3)?.let { list ->
-                File(list).useLines(Charsets.UTF_8) { lines ->
-                    lines.map { it.split(' ') }.filter { it.size == 2 && (it[1].toLongOrNull() ?: 3) < 3 }
-                        .map { it[0] to it[1].toLong() }.toList()
-                }
-            } ?: emptyList()
+            val rare = rareWords(args.getOrNull(3))
             print(TypoEval(SuffixEngine(Eval.openPack(File(args[1]))), TurkishQ.swaps, Eval.readTestWords(File(args[2])))
                 .report(
                     // The engine's setting (margin 3, tail 0), its neighbours, and two ways to protect rare

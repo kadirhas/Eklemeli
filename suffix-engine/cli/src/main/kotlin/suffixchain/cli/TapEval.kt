@@ -1,0 +1,341 @@
+package suffixchain.cli
+
+import suffixchain.engine.FixRule
+import suffixchain.engine.PersonalEngine
+import suffixchain.engine.SuffixEngine
+import suffixchain.engine.TapModel
+import java.util.Locale
+import kotlin.random.Random
+
+/**
+ * Types the held-back words with a simulated [Finger] and reports what the space makes of
+ * them, next to the rule of package 6 on the same taps. Every number is a share of
+ * occurrences: each word counts as often as it occurs. The engine runs as in a Turkish
+ * sentence, with an empty personal table and no other language, and always with the picture of
+ * the keys at its default scatter: the keyboard does not know how the user's finger scatters.
+ */
+class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair<String, Long>>) {
+    private val personal = PersonalEngine(engine, slots = SLOTS)
+    private val model = TurkishQ.tapModel()
+    private val inScope = testWords.filter { (word, _) -> word.length >= SHORTEST && engine.normalized(word) == word && engine.wordCount(word) > 0 }
+
+    private fun askTaps(typed: Finger.Typed, rule: FixRule, letters: Int = typed.letters.length) =
+        personal.suggest(typed.letters.substring(0, letters), true, { false }, model.reading(typed.taps, rule))
+
+    private fun askTable(letters: String) = personal.suggest(letters, true, { false }, TurkishQ.swaps)
+
+    /** What the typed letters are, when they are not the word aimed at. */
+    private enum class Kind(val label: String) {
+        NOTHING("begin nothing known"),
+        START("begin a known word but are not one"),
+        WORD("are another word"),
+    }
+
+    private fun kindOf(letters: String): Kind = when {
+        engine.wordCount(letters) > 0 || engine.knows(letters) -> Kind.WORD
+        engine.begins(letters) || personal.suggest(letters, true, { false }).source != PersonalEngine.Source.NONE -> Kind.START
+        else -> Kind.NOTHING
+    }
+
+    private class Tally {
+        var right = 0L
+        var wrong = 0L
+        var left = 0L
+        val all: Long get() = right + wrong + left
+
+        fun add(fix: String?, word: String, count: Long) {
+            when (fix) {
+                null -> left += count
+                word -> right += count
+                else -> wrong += count
+            }
+        }
+
+        fun add(other: Tally) {
+            right += other.right
+            wrong += other.wrong
+            left += other.left
+        }
+    }
+
+    /** Occurrences of the words in scope typed by [finger] with no, one, two, and three or more wrong letters. */
+    fun wrongLetters(finger: Finger): LongArray {
+        val counts = LongArray(4)
+        for ((word, count) in inScope) finger.type(word)?.let { counts[minOf(it.wrong, 3)] += count }
+        return counts
+    }
+
+    /**
+     * @param fingers one section each; a finger with a shifted key gets the section for that case only
+     * @param rules the rows of the table that compares rules, at the finger with the default scatter
+     * @param unknownWords correctly written words the pack does not have, with their counts, for
+     *     the risk that the space changes such a word
+     * @param every the table of rules looks at every this-many-th word
+     */
+    fun report(fingers: List<Finger>, rules: List<FixRule>, unknownWords: List<Pair<String, Long>>, every: Int = 1): String {
+        val unknown = unknownWords.filter { (word, _) -> word.length >= SHORTEST && engine.normalized(word) == word && !engine.knows(word) }
+        val out = StringBuilder()
+        fun line(text: String = "") = out.append(text).append('\n')
+        line("Unit: occurrences of the held-back test words; each word counts as often as it occurs.")
+        line("A simulated finger types every word: each tap is drawn around the middle of its key (Turkish Q")
+        line("layout), round on the glass, and the key under the tap is the letter typed. The same every run.")
+        line("Turkish sentence, empty personal table, no other language. The engine's picture of the keys")
+        line("always has the default scatter (${f(TapModel.SPREAD, 2)} of a key width), whatever the finger's is.")
+        line()
+        line("all test words: ${testWords.sumOf { it.second }} occurrences")
+        val scope = inScope.sumOf { it.second }
+        line("in scope: $scope occurrences (${share(scope, testWords.sumOf { it.second })} of all): words of at least $SHORTEST letters that the pack has as a complete word")
+        line("words the pack lacks, for the risk: ${unknown.size} words (${unknown.sumOf { it.second }} occurrences)")
+        line()
+        line("\"Package 6 rule\": one wrong letter, any neighbouring key, the place of the tap does not count.")
+        line("\"Taps\": the engine's rule, ${label(FixRule.TAPS)}.")
+
+        val plain = fingers.filter { it.shiftedLetters.isEmpty() }
+        val middle = plain.firstOrNull { it.spreadAcross == TapModel.SPREAD } ?: plain.firstOrNull()
+        for (finger in fingers) {
+            line()
+            line("Finger: ${finger.name}")
+            line()
+            if (finger.shiftedLetters.isEmpty()) section(finger, unknown, finger === middle, ::line) else shiftedSection(finger, ::line)
+        }
+        if (middle != null) {
+            line()
+            ruleTable(middle, rules, unknown, every, ::line)
+        }
+        return out.toString()
+    }
+
+    private fun section(finger: Finger, unknown: List<Pair<String, Long>>, withExamples: Boolean, line: (String) -> Unit) {
+        val counts = LongArray(4)
+        // rows[wrong letters - 1][kind]
+        val table = Array(3) { Array(Kind.entries.size) { Tally() } }
+        val taps = Array(3) { Array(Kind.entries.size) { Tally() } }
+        val wrongExamples = HashMap<String, Long>()
+        val timed = ArrayList<Finger.Typed>()
+        var seen = 0
+        for ((word, count) in inScope) {
+            val typed = finger.type(word) ?: continue
+            counts[minOf(typed.wrong, 3)] += count
+            if (typed.wrong == 0) continue
+            val row = minOf(typed.wrong, 3) - 1
+            val kind = kindOf(typed.letters).ordinal
+            table[row][kind].add(askTable(typed.letters).clearFix()?.text, word, count)
+            val fix = askTaps(typed, FixRule.TAPS).clearFix()?.text
+            taps[row][kind].add(fix, word, count)
+            if (withExamples && fix != null && fix != word) wrongExamples["${typed.letters} → $fix, meant $word"] = count
+            if (seen++ % TIMED_EVERY == 0) timed.add(typed)
+        }
+        val total = counts.sum()
+        line("1. Of $total occurrences: no wrong letter: ${share(counts[0], total)}, one: ${share(counts[1], total)}, two: ${share(counts[2], total)}, three or more: ${share(counts[3], total)}")
+        line("")
+        line("2. At the space, the words with a wrong letter. Each row's numbers are shares of that row's occurrences.")
+        line("")
+        line("| wrong letters | the typed letters | occurrences | package 6 rule: fixed right | fixed wrong | left | taps: fixed right | fixed wrong | left |")
+        line("|---|---|---|---|---|---|---|---|---|")
+        val allTable = Tally()
+        val allTaps = Tally()
+        for (row in 0 until 3) {
+            for (kind in Kind.entries) {
+                val a = table[row][kind.ordinal]
+                val b = taps[row][kind.ordinal]
+                allTable.add(a)
+                allTaps.add(b)
+                line("| ${listOf("one", "two", "three or more")[row]} | ${kind.label} | ${a.all} | ${cells(a)} | ${cells(b)} |")
+            }
+        }
+        line("| any | any | ${allTable.all} | ${cells(allTable)} | ${cells(allTaps)} |")
+        line("")
+
+        var risked = 0L
+        var skipped = 0L
+        var changedByTable = 0L
+        var changedByTaps = 0L
+        val byLength = LongArray(LENGTHS.size)
+        val changedByLength = LongArray(LENGTHS.size)
+        val changedExamples = ArrayList<String>()
+        for ((word, count) in unknown) {
+            val typed = finger.typeCleanly(word)
+            if (typed == null) {
+                skipped += count
+                continue
+            }
+            risked += count
+            if (askTable(word).clearFix() != null) changedByTable += count
+            val bucket = LENGTHS.indexOfFirst { word.length in it }
+            byLength[bucket] += count
+            askTaps(typed, FixRule.TAPS).clearFix()?.let {
+                changedByTaps += count
+                changedByLength[bucket] += count
+                if (withExamples) changedExamples.add("$word → ${it.text}")
+            }
+        }
+        line("3. The risk: correct words the pack lacks, typed with every tap on its key ($risked occurrences).")
+        line("   The space changes: package 6 rule ${share(changedByTable, risked)}, taps ${share(changedByTaps, risked)}.")
+        if (skipped > 0) line("   Left out: $skipped occurrences of words this finger did not type cleanly in 20 tries or that have a letter without a key.")
+        line("   Taps, by length: " + LENGTHS.indices.joinToString(", ") { "${lengthName(LENGTHS[it])} ${share(changedByLength[it], byLength[it])}" })
+        line("")
+
+        var starts = 0L
+        var taken = 0L
+        for ((word, count) in inScope) {
+            val typed = finger.typeCleanly(word) ?: continue
+            for (letters in SHORTEST until word.length) {
+                if (engine.wordCount(word.substring(0, letters)) > 0) continue
+                starts += count
+                if (askTaps(typed, FixRule.TAPS, letters).clearFix() != null) taken += count
+            }
+        }
+        line("4. Correct words in the middle of typing, every tap on its key: of their starts of at least $SHORTEST letters")
+        line("   that are not words themselves ($starts), the space would write a fix for ${share(taken, starts)}.")
+        line("")
+
+        val (mean, slowest, where) = timings(timed)
+        line("5. Time per answer for a word with a wrong letter (${timed.size} words, fastest of 3 runs each):")
+        line("   mean ${f(mean * 1000, 1)} µs, slowest ${f(slowest, 2)} ms at '$where'")
+        if (withExamples) {
+            line("")
+            line("   Most frequent wrong fixes with taps:")
+            for (example in wrongExamples.entries.sortedByDescending { it.value }.take(EXAMPLES)) line("   - ${example.key} (${example.value} occurrences)")
+            line("")
+            line("   Correct words the pack lacks that the space changes with taps, picked at random:")
+            for (example in changedExamples.shuffled(Random(SEED)).take(EXAMPLES * 2)) line("   - $example")
+        }
+    }
+
+    /** The case of a finger that is off to one side on some keys: the words in which only those keys came out wrong. */
+    private fun shiftedSection(finger: Finger, line: (String) -> Unit) {
+        var withLetter = 0L
+        val table = Tally()
+        val taps = Tally()
+        for ((word, count) in inScope) {
+            if (word.none { it in finger.shiftedLetters }) continue
+            val typed = finger.type(word) ?: continue
+            withLetter += count
+            if (typed.wrong == 0) continue
+            if (word.indices.any { word[it] != typed.letters[it] && word[it] !in finger.shiftedLetters }) continue
+            table.add(askTable(typed.letters).clearFix()?.text, word, count)
+            taps.add(askTaps(typed, FixRule.TAPS).clearFix()?.text, word, count)
+        }
+        val letters = finger.shiftedLetters.joinToString(", ")
+        line("Words with the letter $letters: $withLetter occurrences. In ${share(taps.all, withLetter)} of them only that letter came out wrong (${taps.all} occurrences).")
+        line("Of those, at the space:")
+        line("")
+        line("| rule | fixed right | fixed wrong | left |")
+        line("|---|---|---|---|")
+        line("| package 6 rule | ${cells(table)} |")
+        line("| taps | ${cells(taps)} |")
+    }
+
+    private fun ruleTable(finger: Finger, rules: List<FixRule>, unknown: List<Pair<String, Long>>, every: Int, line: (String) -> Unit) {
+        class Row(val rule: FixRule) {
+            val all = Tally()
+            val two = Tally()
+            val three = Tally()
+            var changed = 0L
+            var taken = 0L
+        }
+        val rows = rules.map { Row(it) }
+        // The search depends only on how many letters may be wrong; margin, floor and the
+        // support a start needs are applied to its answer afterwards.
+        val groups = rows.groupBy { it.rule.twoWrongFrom to it.rule.threeWrongFrom }.map { (key, group) ->
+            FixRule(twoWrongFrom = key.first, threeWrongFrom = key.second, startSupport = 0.0) to group
+        }
+        val table = Tally()
+        var tableChanged = 0L
+        var risked = 0L
+        var starts = 0L
+        inScope.forEachIndexed { index, (word, count) ->
+            if (index % every != 0) return@forEachIndexed
+            val typed = finger.type(word) ?: return@forEachIndexed
+            if (typed.wrong > 0) {
+                table.add(askTable(typed.letters).clearFix()?.text, word, count)
+                for ((search, group) in groups) {
+                    val answer = askTaps(typed, search)
+                    for (row in group) {
+                        val fix = answer.clearFix(row.rule)?.text
+                        row.all.add(fix, word, count)
+                        if (typed.wrong == 2) row.two.add(fix, word, count)
+                        if (typed.wrong >= 3) row.three.add(fix, word, count)
+                    }
+                }
+            }
+            val clean = (if (typed.wrong == 0) typed else finger.typeCleanly(word)) ?: return@forEachIndexed
+            for (letters in SHORTEST until word.length) {
+                if (engine.wordCount(word.substring(0, letters)) > 0) continue
+                starts += count
+                for ((search, group) in groups) {
+                    val answer = askTaps(clean, search, letters)
+                    for (row in group) if (answer.clearFix(row.rule) != null) row.taken += count
+                }
+            }
+        }
+        unknown.forEachIndexed { index, (word, count) ->
+            if (index % every != 0) return@forEachIndexed
+            val typed = finger.typeCleanly(word) ?: return@forEachIndexed
+            risked += count
+            if (askTable(word).clearFix() != null) tableChanged += count
+            for ((search, group) in groups) {
+                val answer = askTaps(typed, search)
+                for (row in group) if (answer.clearFix(row.rule) != null) row.changed += count
+            }
+        }
+        line("Rules compared, finger: ${finger.name}, every ${if (every == 1) "word" else "${every}th word"}.")
+        line("Words with a wrong letter: ${table.all} occurrences. Correct words the pack lacks: $risked. Starts of correct words: $starts.")
+        line("\"Right − 3 × wrong\": a wrong fix counts as three missed ones.")
+        line("")
+        line("| rule | fixed right | fixed wrong | left | right − 3 × wrong | fixed wrong among two wrong letters | among three or more | correct unknown words changed | starts with a fix |")
+        line("|---|---|---|---|---|---|---|---|---|")
+        line("| package 6 rule | ${cells(table)} | ${balance(table)} | | | ${share(tableChanged, risked)} | 0.0% |")
+        for (row in rows) {
+            line("| ${label(row.rule)} | ${cells(row.all)} | ${balance(row.all)} | ${share(row.two.wrong, row.two.all)} | ${share(row.three.wrong, row.three.all)} | ${share(row.changed, risked)} | ${share(row.taken, starts)} |")
+        }
+    }
+
+    /** Mean and slowest time of one answer, in milliseconds, the fastest of three runs, after one warm-up pass. */
+    private fun timings(words: List<Finger.Typed>): Triple<Double, Double, String> {
+        if (words.isEmpty()) return Triple(0.0, 0.0, "")
+        for (word in words) askTaps(word, FixRule.TAPS)
+        var total = 0.0
+        var slowest = 0.0
+        var where = ""
+        for (word in words) {
+            val millis = (1..3).minOf {
+                val start = System.nanoTime()
+                askTaps(word, FixRule.TAPS)
+                (System.nanoTime() - start) / 1e6
+            }
+            total += millis
+            if (millis > slowest) {
+                slowest = millis
+                where = word.letters
+            }
+        }
+        return Triple(total / words.size, slowest, where)
+    }
+
+    private fun cells(tally: Tally) = "${share(tally.right, tally.all)} | ${share(tally.wrong, tally.all)} | ${share(tally.left, tally.all)}"
+
+    private fun balance(tally: Tally) = if (tally.all == 0L) "n/a" else f(100.0 * (tally.right - 3 * tally.wrong) / tally.all, 1)
+
+    private fun lengthName(range: IntRange) = if (range.last > 100) "${range.first}+ letters" else "${range.first}-${range.last} letters"
+
+    private fun share(part: Long, whole: Long) = if (whole == 0L) "n/a" else "${f(100.0 * part / whole, 1)}%"
+
+    private fun f(value: Double, digits: Int) = "%.${digits}f".format(Locale.ROOT, value)
+
+    private fun from(length: Int) = if (length == Int.MAX_VALUE) "never" else "from $length"
+
+    /** [rule] in words, as the report's rows name it. */
+    fun label(rule: FixRule): String =
+        "floor ${f(rule.floor, 0)}, two wrong letters ${from(rule.twoWrongFrom)}, three ${from(rule.threeWrongFrom)}, " +
+            "starts ${if (rule.startSupport == Double.POSITIVE_INFINITY) "never" else "from support ${f(rule.startSupport, 2)}"}, margin ${f(rule.margin, 1)}"
+
+    private companion object {
+        const val SLOTS = 3
+        const val SHORTEST = 3
+        const val SEED = 20261201L
+        const val EXAMPLES = 10
+        const val TIMED_EVERY = 10
+        val LENGTHS = listOf(3..4, 5..6, 7..9, 10..1000)
+    }
+}
