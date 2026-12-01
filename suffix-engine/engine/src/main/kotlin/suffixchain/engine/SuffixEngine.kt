@@ -81,6 +81,12 @@ class SuffixEngine(
         return count
     }
 
+    /** True if a word of the pack begins with [start], or is it; [start] as [normalized] gives it. */
+    fun begins(start: String): Boolean {
+        val at = pack.lowerBound(start)
+        return at < pack.surfaceCount && pack.surfaceStartsWith(at, start)
+    }
+
     /** The length of the longest start of [typed] with which a word of the pack begins; 0 if none. */
     fun knownStart(typed: String): Int {
         val text = normalize(typed) ?: return 0

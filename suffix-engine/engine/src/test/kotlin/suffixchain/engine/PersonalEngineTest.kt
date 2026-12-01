@@ -590,4 +590,161 @@ class PersonalEngineTest {
         engine.forget("figma")
         assertTrue(engine.changes > before + 1)
     }
+
+    // ---- several wrong letters, and where the taps landed ---------------------------------------
+
+    private fun meant(rule: FixRule, vararg at: Pair<Int, List<LetterGuess>>) = object : Meant {
+        private val byIndex = mapOf(*at)
+        override fun at(index: Int, typed: Char) = byIndex[index] ?: emptyList()
+        override val rule = rule
+    }
+
+    private fun guess(letter: Char, support: Double) = listOf(LetterGuess(letter, support))
+    private val twoLetters = FixRule(twoWrongFrom = 6)
+
+    private fun packOf(vararg words: Pair<String, Long>) = PersonalEngine(
+        SuffixEngine(LanguagePack.of("tr", words.map { PackEntry(it.first, emptyList(), it.first, it.second) }), EngineOptions(slots = 6)),
+        slots = 6, clock = { now },
+    )
+
+    private fun PersonalEngine.ask(typed: String, meant: Meant) = suggest(typed, true, isEnglish, meant)
+
+    @Test
+    fun twoWrongLettersAreFixed() {
+        val answer = personal().ask("yaoacaklsr", meant(twoLetters, 2 to guess('p', 0.5), 8 to guess('a', 0.5)))
+        assertEquals(PersonalEngine.Source.CORRECTED, answer.source)
+        assertEquals("yapacaklar", answer.clearFix()?.text)
+        assertEquals(0.25, answer.fixes[0].support, 1e-9)
+        assertTrue(answer.fixes[0].held)
+    }
+
+    @Test
+    fun twoWrongLettersAnywhere() {
+        val engine = personal()
+        assertEquals("yapacaklar", engine.ask("yaoscaklar", meant(twoLetters, 2 to guess('p', 0.5), 3 to guess('a', 0.5))).clearFix()?.text)
+        assertEquals("yapacaklar", engine.ask("tapacaklat", meant(twoLetters, 0 to guess('y', 0.5), 9 to guess('r', 0.5))).clearFix()?.text)
+    }
+
+    @Test
+    fun shortWordsGetOnlyOneWrongLetter() {
+        val engine = personal()
+        val at = arrayOf(2 to guess('p', 0.5), 3 to guess('t', 0.5))
+        assertEquals(PersonalEngine.Source.NONE, engine.ask("yaoyı", meant(twoLetters, *at)).source)
+        assertEquals("yaptı", engine.ask("yaoyı", meant(FixRule(twoWrongFrom = 5), *at)).clearFix()?.text)
+    }
+
+    @Test
+    fun aThirdWrongLetterNeedsItsOwnLength() {
+        val engine = personal()
+        val at = arrayOf(0 to guess('y', 0.5), 2 to guess('p', 0.5), 9 to guess('r', 0.5))
+        assertEquals(PersonalEngine.Source.NONE, engine.ask("taoacaklat", meant(twoLetters, *at)).source)
+        val answer = engine.ask("taoacaklat", meant(FixRule(twoWrongFrom = 6, threeWrongFrom = 9), *at))
+        assertEquals("yapacaklar", answer.clearFix()?.text)
+        assertEquals(0.125, answer.fixes[0].support, 1e-9)
+    }
+
+    @Test
+    fun theTapPicksBetweenTwoFixes() {
+        val engine = packOf("yapan" to 300L, "yalan" to 3000L)
+        val nearP = engine.ask("yaoan", meant(FixRule(), 2 to listOf(LetterGuess('p', 0.9), LetterGuess('l', 0.01))))
+        assertEquals(listOf("yapan", "yalan"), nearP.fixes.map { it.text })
+        assertEquals("yapan", nearP.suggestions[0].text)
+        assertEquals("yapan", nearP.clearFix()?.text)
+        val nearL = engine.ask("yaoan", meant(FixRule(), 2 to listOf(LetterGuess('l', 0.9), LetterGuess('p', 0.01))))
+        assertEquals("yalan", nearL.clearFix()?.text)
+        // where the tap says nothing, the more common word leads but not clearly enough for the space
+        val between = engine.ask("yaoan", meant(FixRule(), 2 to listOf(LetterGuess('l', 0.2), LetterGuess('p', 0.9))))
+        assertEquals("yalan", between.fixes[0].text)
+        assertEquals(null, between.clearFix())
+    }
+
+    @Test
+    fun aRareWordNeedsTheTapACommonOneDoesNot() {
+        val engine = packOf("yapacak" to 36000L, "tanırdım" to 37L)
+        val floor = FixRule(floor = 10.0)
+        // a tap in the middle of the key: the common word is still written, the rare one is only offered
+        assertEquals("yapacak", engine.ask("yaoacak", meant(floor, 2 to guess('p', 0.001))).clearFix()?.text)
+        val rare = engine.ask("tanırdık", meant(floor, 7 to guess('m', 0.001)))
+        assertEquals("tanırdım", rare.suggestions[0].text)
+        assertEquals(null, rare.clearFix())
+        // a tap at the border
+        assertEquals("tanırdım", engine.ask("tanırdık", meant(floor, 7 to guess('m', 0.9))).clearFix()?.text)
+    }
+
+    @Test
+    fun theUsersOwnWordIsNotHeldToTheFloor() {
+        val engine = personal()
+        engine.type("Figma", "Figma")
+        val answer = engine.ask("fihma", meant(FixRule(floor = 10.0), 2 to guess('g', 0.001)))
+        assertEquals("Figma", answer.clearFix()?.text)
+        assertFalse(answer.fixes[0].held)
+    }
+
+    @Test
+    fun aFormOfALearnedStemIsNotHeldToTheFloor() {
+        val engine = personal()
+        engine.type("branche")
+        assertEquals("branchten", engine.ask("branchtwn", meant(FixRule(floor = 10.0), 7 to guess('e', 0.001))).clearFix()?.text)
+    }
+
+    @Test
+    fun twoWrongLettersMayLandOnTheUsersOwnWord() {
+        val engine = personal()
+        engine.type("kubernetes", "kubernetes")
+        assertEquals("kubernetes", engine.ask("kibernwtes", meant(twoLetters, 1 to guess('u', 0.5), 6 to guess('e', 0.5))).clearFix()?.text)
+    }
+
+    @Test
+    fun twoWrongLettersMayLandOnAFormOfALearnedStem() {
+        val engine = personal()
+        engine.type("branche")
+        assertEquals("branchten", engine.ask("bramchtwn", meant(twoLetters, 3 to guess('n', 0.5), 7 to guess('e', 0.5))).clearFix()?.text)
+    }
+
+    @Test
+    fun aCompleteWordIsNotChangedByItsTaps() {
+        val everyLetter = object : Meant {
+            override fun at(index: Int, typed: Char) = "aeıioöuüklmnprt".filter { it != typed }.map { LetterGuess(it, 1.0) }
+            override val rule = FixRule(twoWrongFrom = 3)
+        }
+        val engine = personal()
+        for (word in listOf("yapacak", "yapacaklar", "ben", "gönderdim")) {
+            val answer = engine.ask(word, everyLetter)
+            assertTrue(answer.source != PersonalEngine.Source.CORRECTED, word)
+            assertTrue(answer.fixes.isEmpty(), word)
+            assertEquals(null, answer.clearFix(), word)
+        }
+    }
+
+    @Test
+    fun aLongWordWithEveryTapNearABorderStaysFast() {
+        val word = "abcdefghijklmnoprstuvyzabcdefghijklmnoprstuvyzab" // 48 letters
+        assertEquals(48, word.length)
+        val variants = word.indices.filter { word[it] != 'z' }.map { word.replaceRange(it, it + 1, "z") to 50L }
+        val engine = packOf(word to 100L, *variants.toTypedArray())
+        val typed = word.replaceRange(5, 6, "ö").replaceRange(40, 41, "ö")
+        val everywhere = object : Meant {
+            override fun at(index: Int, typed: Char) = (word[index] + "zabcd").toSet().filter { it != typed }.map { LetterGuess(it, 0.9) }
+            override val rule = FixRule(twoWrongFrom = 6, threeWrongFrom = 9)
+        }
+        assertEquals(word, engine.ask(typed, everywhere).fixes[0].text)
+        val millis = (1..5).map {
+            val start = System.nanoTime()
+            engine.ask(typed, everywhere)
+            (System.nanoTime() - start) / 1e6
+        }.sorted()[2]
+        assertTrue(millis < 20.0, "took $millis ms")
+    }
+
+    @Test
+    fun withALetterTableNothingChanged() =
+        assertEquals(PersonalEngine.Source.NONE, personal().fix("yaoacaklsr", swaps('o' to "p", 's' to "a")).source)
+
+    @Test
+    fun theFloorOnlyHoldsWordsOfThePack() {
+        fun answer(held: Boolean) = PersonalEngine.Answer(emptyList(), PersonalEngine.Source.CORRECTED, listOf(PersonalEngine.Fix("a", 100, 0.05, held)), unknownTail = 3)
+        assertEquals(null, answer(held = true).clearFix(FixRule(floor = 10.0)))
+        assertEquals("a", answer(held = true).clearFix(FixRule(floor = 5.0))?.text)
+        assertEquals("a", answer(held = false).clearFix(FixRule(floor = 10.0))?.text)
+    }
 }

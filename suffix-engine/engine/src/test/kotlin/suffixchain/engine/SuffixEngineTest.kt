@@ -116,4 +116,12 @@ class SuffixEngineTest {
         assertEquals(listOf("gidiyor"), oneStep.suggest("gid").map { it.text })
         assertEquals(listOf(1), oneStep.suggest("gidiyo").map { it.steps })
     }
+
+    @Test
+    fun saysWhetherAWordOfThePackBeginsWithTheLetters() {
+        assertTrue(engine.begins("yapac"))
+        assertTrue(engine.begins("yapacak"))
+        assertFalse(engine.begins("yao"))
+        assertFalse(engine.begins("yapacakx"))
+    }
 }
