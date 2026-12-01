@@ -209,6 +209,82 @@ The owner chose 1 now and 2 on top of it as the next package; 3 is too generic. 
   - The risk is real: a rare correct form one key away from a common one is changed, mostly a personal ending (`tanıştırırdık` → `tanıştırırdım`). Two protections were measured and not taken, because they cost more good fixes than they save: leaving a word whose letters part from known words only in the last letter, and leaving a complete word plus one letter. The first stays in the engine as a switch (`FIX_TAIL`, off). Undoing a fix counts as a use, so such a word is safe after it is kept twice.
 - **Measured in the terminal before the keyboard part**, on the held-back test text with one letter of each word replaced by a random neighbouring key: how often the intended word is in the bar, and at the space how often it is fixed right, fixed wrong, or left. Also the risk: how many correctly typed words the pack does not know would be changed at the space.
 
+### 7.11 Where the finger landed, and several wrong letters (owner's decision, 2026-12-01)
+
+**Intent.** After a short time with package 6 on the phone the owner reports: typing with one hand, the suffix bar makes this keyboard better than SwiftKey; typing with both hands it is behind. With both hands the owner types fast and leans on the keyboard to clean up. The owner's mistakes are wrong letters, a neighbouring key instead of the right one, often more than one in a word. Package 6 fixes a word with exactly one wrong letter; everything else ends in backspace and retyping. SwiftKey fixes such words, but learns them word by word, so every suffix form has to be taught and a newly learned form makes its sister forms look like typos. This keyboard knows the forms already; what it lacks is trust in a fix. The owner also wants it to grow more sure of the owner's own habits over time: that is the package after this one.
+
+**Goals.**
+
+1. A word with two wrong letters is fixed at the space when the fix is clear (`yaoacaklsr` → `yapacaklar`), and the bar offers the meant word and its continuations while it is typed.
+2. Where each tap landed counts. A tap near the edge towards another key speaks for that key; a tap in the middle of a key speaks for the key itself. This picks between fixes (`yaoan`: `yapan` or `yalan`) and holds a fix back when the taps say the letters were meant.
+3. Correct words the pack lacks are changed less often than in package 6 (8.9% in its measurement), not more, although more kinds of typo are now fixed.
+4. A typo that still begins a known word but is not one (`feldi`, `bie`) is fixed at the space too, when the taps support it. Package 6 skips these (6.6% of one-letter typos in its measurement).
+5. What a tap on a spot probably meant is kept as plain numbers per key, so that the next package can replace the same-for-everyone numbers with the owner's own.
+
+**Non-goals for this package.**
+
+- Learning anything from the owner's taps or fixes. Nothing about taps is stored.
+- Missing, extra or swapped letters, and a missed space bar. The owner's mistakes are wrong letters.
+- Changing a word that is a complete known word as typed (`geldin` meant as `geldim`), wherever the taps landed.
+- Changing how HeliBoard's own correction works, or which of the two wins: where HeliBoard has a correction of its own, it stays, as in package 6.
+- Words written by sliding a finger over the keys.
+
+**Anti-goals.**
+
+- The bar's continuations get worse for correctly typed words. A fix may take a slot from a continuation only on evidence from the taps.
+- The engine learns a keyboard layout or anything about Android. It still gets numbers from whoever knows the keys.
+- Typing gets noticeably slower on long words.
+
+**Constraints, found in the code.**
+
+- The keyboard already stores where each letter of the word being typed was touched (`WordComposer.getInputPointers()`, one x and y per letter, in the same pixels as the keys' positions, after HeliBoard's touch correction). `Suggest.kt` has the word composer in hand where it asks the engine. Only HeliBoard's own correction reads these points today.
+- Some letters have no touch point: a letter from a long-press popup, a hardware keyboard, and a letter with no key of its own on the keyboard showing (the capital first letter of a tapped form while the small letters show).
+- The letters of a tapped form, and of a word reopened by moving the cursor into it, get the centres of their keys (`InputLogic.java`, both calls of `setComposingWord` with `getCoordinatesForCurrentKeyboard`). By the points alone they look like taps in the middle of every key; `WordComposer.isResumed` and `isKeptOpenAfterTap` tell them apart from typed letters.
+- The terminal has no real taps. The measurement has to simulate a finger.
+
+**Approaches considered (2026-12-01).**
+
+| | A. As planned for package 7 | B. Taps as evidence, several wrong letters (chosen) | C. Learning first, without taps | D. B and learning together |
+|---|---|---|---|---|
+| How | One wrong letter; the place of the tap picks between fixes | Every letter is scored by where its tap landed; the fix is the known word that explains all taps best, with up to two wrong letters | Count which letter the owner types for which, from fixes kept or undone | Both at once |
+| Gain | Smallest | Covers the owner's real mistakes; taps make two-letter fixes safe | "More sure over time" soonest | Everything |
+| Cost | Two wrong letters and learning stay open | The same picture of a key for everyone, until the next package | Cannot tell a meant `o` from a slipped one in the same word; two-letter fixes stay risky | Largest; nothing reaches the phone until all of it is done |
+
+The owner chose B, and learning as the next package (8). Restoring Turkish letters moves to package 9. Learning in package 8 builds on B's numbers per key (builder's reading of "C becomes the next package": by then the taps are there, so learning uses both the taps and the count of which letter stands for which).
+
+**How it works (builder's calls, to be set by the measurement and checked on the phone).**
+
+- **A picture of each key.** A finger aiming at a key scatters around the middle of the key. The picture is: the middle of each letter key and how wide the scatter is, across and down, in the keyboard's own units (the gap between keys of a row, the gap between rows; as `KeyboardLetters` measures today). From it comes, for a tap at a spot, how likely each nearby key was the one meant, relative to the key that was hit: about equal at the border between two keys, a few percent for a tap in the middle of the hit key. The picture lives in the engine module as plain arithmetic with no Android in it, so the terminal and the keyboard share it. Package 8 will replace the middle and the scatter per key with learned ones.
+- **What the engine gets.** For each typed letter, the letters it may have been meant as, each with that number. `PersonalEngine` keeps knowing no layout. A letter with no touch point gets its neighbours with one fixed number (builder sets it; the terminal demo, which has no taps, uses the same). The letter table of package 6 (`LetterSwaps`) may be kept beside this or folded into it; package 9 needs a table with no taps at all.
+- **Scoring a fix.** A candidate is the typed word with one or two letters replaced. Its score is how often the word is written, times the numbers of the replaced letters. So a common word needs less support from the taps than a rare one, and two replaced letters need both taps to speak for it.
+- **When the space writes it.** The best complete word, if its score is clearly ahead of the next candidate's (a margin, as in package 6) and above a floor. The floor stands for "a word the pack lacks, typed right": it is what makes a tap in the middle of a key count as meant. `tanıştırırdık` typed with clean taps stays; `yaoacak` is still fixed to the very common `yapacak` even with a tap in the middle of `o`. Margin and floor are set by the measurement.
+- **The user's own words and forms of learned stems are not held to the floor.** Their weight is the number of uses (2 or more) or 1, against tens of thousands for a common pack word, so no floor on pack counts could let them through, and `fihma` → `Figma` works today. They keep the rule of package 6: the fix must be clearly ahead of the next candidate, with the tap numbers counted in on both sides. The terminal measurement runs with an empty personal table and cannot show this; unit tests with a personal table cover it, and the phone is the check.
+- **Letters of a tapped form are never replaced.** The form is one the engine knows, so only the letters typed after it can be wrong (`gidiyor` tapped, `ız` typed). The word composer remembers how many letters came from the tap; this is a small marked addition to a HeliBoard file. A reopened word is not fixed at the space at all, as in package 6.
+- **Typed letters that begin a known word but are not one.** Here the user may simply not be done (`ded` on the way to `dedim`, one key from the common `der`). The bar keeps its continuations; a fix takes the centre slot, and the space writes it, only when the taps support it much more strongly than the floor asks for other words. The measurement sets how strongly, and counts both sides: such typos fixed, and correct words in the middle of typing whose centre slot is taken by a fix. If the cost side is not small, this part stays switched off and the notes say so.
+  - On the phone one condition of package 6 stands in the way: the space refuses the engine's fix whenever a HeliBoard suggestion continues the typed letters, and for letters that begin a Turkish word HeliBoard's Turkish dictionary usually has one. The keyboard half therefore first checks on the emulator what version 0.5.0 does with such typos (`feldi`, `bie`), since HeliBoard's own correction may fix the common ones already. Only if a share worth having is left: a continuation from HeliBoard's dictionaries of the pack's language no longer blocks a fix that passed this stricter test, because the engine already knew the letters begin a Turkish word and decided on the taps. A continuation in another language keeps blocking (`grea` on the way to `great`), and HeliBoard's own correction keeps winning.
+- **How many wrong letters, and from what length.** One wrong letter from three typed letters, as now. Two wrong letters from a longer word; the measurement sets the length. Three wrong letters are measured for long words and taken only if wrong fixes stay as low as with two.
+- **The search** tries replacements letter by letter and drops a start as soon as nothing known begins with it, so that two wrong letters do not cost the square of one. It must also find the user's own words and forms of learned stems, as package 6 does.
+- **Everything else stays as package 6 settled it:** when the engine looks for a fix at all (Turkish sentence, not a word of another enabled language, not a word of HeliBoard's Turkish dictionaries), what the bar shows for a corrected word, the conditions in `Suggest.kt` under which the space may write the fix, undo with one backspace, the two-use rule, removal from the bar.
+
+**Known trade-off.** If a user's taps for one key regularly land well inside the neighbouring key (the owner's `p` on `o`), the same-for-everyone picture reads them as meant. Such a typo is then fixed only if the word is common enough to clear the floor, which is less often than in package 6, where the place of the tap did not count. The measurement reports this case separately (a finger that is off to one side). Package 8 is the remedy.
+
+**Measurement (terminal, before the keyboard half).** A new `suffix-engine/taps.sh` measures with a simulated finger (`typos.sh` keeps the package 6 report): for every letter of a test word a tap is drawn around the middle of its key, and the key under the tap is the letter typed. Typos then come out as they would from a finger: mostly near borders, sometimes two in a word. The same for every run. Reported, each as a share of occurrences and next to the package 6 rule on the same taps:
+
+- how many words come out with no, one, two, and more wrong letters;
+- at the space: fixed right, fixed wrong, left as typed, for one and for two wrong letters;
+- the risk: correct words the pack lacks (the same list as in package 6), typed with taps that all hit their keys, changed at the space;
+- typed letters that begin a known word: typos fixed, and correct words in the middle of typing with a slot taken;
+- the owner's case: a finger that is off to one side for one key;
+- time per answer.
+
+The scatter of a real finger is an assumption. The measurement runs at three widths (narrow, middle, wide; the builder picks them by the share of letters they send to a wrong key, about 1, 5 and 10 in 100) and the notes give all three. The numbers show direction, not the owner's real gain. A real figure needs the owner's own taps, which package 8 brings.
+
+**Keyboard half.** `Suggest.kt` hands the touch points of the word being typed to the engine along with the letters; `KeyboardLetters` gives the picture of the keys on screen. Tests cover a letter without a touch point, a tapped form followed by typed letters, a letter deleted and typed again, and a capital. The emulator taps at exact pixels, so the check there is real: the same wrong letter typed near the border and in the middle of the key must give different results at the space.
+
+**Built in two halves with a stop between**, as package 6 was: the engine with the terminal measurement, then the keyboard. Version 0.6.0.
+
+**Left to the builder.** The shape of the picture (one scatter for all keys or per row; the exact curve). The numbers: scatter widths for the measurement, the default width in the keyboard, margin, floor, the number for a letter without a touch point, the length from which two wrong letters are tried. Whether the middle of a key is its drawn centre or shifted as HeliBoard's own touch correction assumes. How the touch points travel from `Suggest.kt` to the engine. The search's time limit. Whether `LetterSwaps` stays.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -282,8 +358,9 @@ Each is a stopping point. The detailed plan is written separately.
 | 4 | Per-word capital i | `İyi günler` and `I think` both come out right |
 | 5 | The personal stem table (7.8): learning from the owner's typing and picks, and foreign stems with Turkish suffixes, built as one package. Also the bar that is never empty (7.9) | `branche` typed once makes `branchi`, `branchten` available; `pushladım`; picks and deleted spaces are remembered; likely words in an empty field and after a space |
 | 6 | Forgiving a wrong letter (7.10), approach 1: neighbouring keys. Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | A mistyped word still gets its suffix suggestions, and the space fixes it when the fix is clear |
-| 7 | Forgiving a wrong letter, approach 2: where the finger landed (7.10) | Better fixes when a key was hit near its edge |
-| 8 | Restoring Turkish letters from plain typing (section 12), on the lookup of package 6 (owner's order, 2026-11-30: after 7, because the owner does not use it and HeliBoard already fixes whole words) | `ogrendim` on a UK or US layout offers `öğrendim` and its continuations |
+| 7 | Where the finger landed, and several wrong letters (7.11; owner's decision, 2026-12-01). Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | A word with two wrong letters is fixed at the space; a wrong letter typed near the border of its key is fixed, the same letter typed in the middle of the key is left |
+| 8 | Learning the owner's own tapping habits, on the numbers per key of package 7 (owner's order, 2026-12-01). To be designed | The keyboard grows more sure of the mistakes the owner makes most |
+| 9 | Restoring Turkish letters from plain typing (section 12), on the lookup of package 6 (owner's order: after wrong letters and learning, because the owner does not use it and HeliBoard already fixes whole words) | `ogrendim` on a UK or US layout offers `öğrendim` and its continuations |
 
 **Order: engine first (builder's call).** The engine is the only part that might not work well, it needs no Android tooling, and the owner can judge the suggestions in a terminal before any effort goes into the phone side.
 
@@ -302,4 +379,5 @@ Each is a stopping point. The detailed plan is written separately.
 - Language packs for Finnish, Hungarian, Estonian.
 - F-Droid listing.
 - Proper nouns with an apostrophe before the suffix (`Ankara'ya`).
-- Learning the user's own tapping habits for fixing wrong letters, possibly with a heat map of where keys are really hit (7.10).
+- Learning the user's own tapping habits for fixing wrong letters, possibly with a heat map of where keys are really hit (7.10): now package 8, on the numbers per key of 7.11.
+- Missing, extra or swapped letters, and a missed space bar (left out of 7.11).
