@@ -1,5 +1,6 @@
 package suffixchain.cli
 
+import suffixchain.engine.FixRule
 import suffixchain.engine.LetterSwaps
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.SuffixEngine
@@ -38,7 +39,7 @@ class TypoEval(
 
     /** The fix the space writes for [typed] under [setting]. */
     private fun fixAt(setting: Setting, typed: String, answer: PersonalEngine.Answer) =
-        if (setting.leaveWordPlusLetter && engine.wordCount(typed.dropLast(1)) > 0) null else answer.clearFix(setting.margin, setting.tail)
+        if (setting.leaveWordPlusLetter && engine.wordCount(typed.dropLast(1)) > 0) null else answer.clearFix(FixRule(margin = setting.margin, tail = setting.tail))
 
     /**
      * @param unknownWords correctly written words the pack does not have, with their counts, for
@@ -122,7 +123,7 @@ class TypoEval(
         line("3. After the whole word, the intended word is in a slot: ${share(wholeInBar, detectable)}")
         line()
         val sample = if (unknownWords.isEmpty()) "test words" else "words given"
-        val chosenSetting = "margin ${f(PersonalEngine.Answer.FIX_MARGIN, 1)}, tail ${PersonalEngine.Answer.FIX_TAIL}"
+        val chosenSetting = "margin ${f(FixRule.ONE_LETTER.margin, 1)}, tail ${FixRule.ONE_LETTER.tail}"
         line("4. At the space. Margin: how far ahead of the next fix a fix must be. Tail: the space leaves a word")
         line("   whose letters part from every known word only in its last this many letters. The last column is")
         line("   the risk: $sample of at least $SHORTEST letters that the pack does not have, written correctly")

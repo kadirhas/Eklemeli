@@ -8,11 +8,17 @@ import kotlin.math.sqrt
  *
  * @param alternatives for each letter, its alternatives, nearest first
  */
-class LetterSwaps(alternatives: Map<Char, String>) {
+class LetterSwaps(alternatives: Map<Char, String>) : Meant {
     private val alternatives: Map<Char, String> = alternatives.mapValues { (letter, others) -> others.filter { it != letter } }
+    private val guesses: Map<Char, List<LetterGuess>> = this.alternatives.mapValues { (_, others) -> others.map { LetterGuess(it, 1.0) } }
 
     /** The letters [letter] may have been meant as, never itself, nearest first; empty if none. */
     fun of(letter: Char): String = alternatives[letter] ?: ""
+
+    /** Every alternative counts as much as the typed letter: where the key was touched is not known. */
+    override fun at(index: Int, typed: Char): List<LetterGuess> = guesses[typed] ?: emptyList()
+
+    override val rule: FixRule get() = FixRule.ONE_LETTER
 
     companion object {
         /** How far apart two key centres may be to count as neighbours, in key widths across and rows down. */

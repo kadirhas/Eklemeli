@@ -478,17 +478,17 @@ class PersonalEngineTest {
         assertEquals(listOf("kal", "kel"), answer.suggestions.map { it.text })
         assertEquals(listOf("kal", "kel"), answer.fixes.map { it.text })
         assertEquals(null, answer.clearFix())
-        assertEquals("kal", answer.clearFix(1.05)?.text)
+        assertEquals("kal", answer.clearFix(FixRule(margin = 1.05))?.text)
     }
 
     @Test
     fun clearFixNeedsTheMargin() {
         fun answer(vararg scores: Long) =
-            PersonalEngine.Answer(emptyList(), PersonalEngine.Source.CORRECTED, scores.mapIndexed { i, s -> Suggestion("w$i", s, 0) }, unknownTail = 5)
-        assertEquals("w0", answer(300, 100).clearFix(3.0)?.text)
-        assertEquals(null, answer(300, 101).clearFix(3.0))
-        assertEquals("w0", answer(5).clearFix(3.0)?.text)
-        assertEquals(null, answer().clearFix(3.0))
+            PersonalEngine.Answer(emptyList(), PersonalEngine.Source.CORRECTED, scores.mapIndexed { i, s -> PersonalEngine.Fix("w$i", s, 1.0, true) }, unknownTail = 5)
+        assertEquals("w0", answer(300, 100).clearFix(FixRule(margin = 3.0))?.text)
+        assertEquals(null, answer(300, 101).clearFix(FixRule(margin = 3.0)))
+        assertEquals("w0", answer(5).clearFix(FixRule(margin = 3.0))?.text)
+        assertEquals(null, answer().clearFix(FixRule(margin = 3.0)))
     }
 
     @Test
@@ -499,9 +499,9 @@ class PersonalEngineTest {
 
     @Test
     fun theSpaceLeavesAWordWhoseUnknownPartIsShort() {
-        val answer = PersonalEngine.Answer(emptyList(), PersonalEngine.Source.CORRECTED, listOf(Suggestion("a", 5, 0)), unknownTail = 1)
-        assertEquals(null, answer.clearFix(3.0, tail = 1))
-        assertEquals("a", answer.clearFix(3.0, tail = 0)?.text)
+        val answer = PersonalEngine.Answer(emptyList(), PersonalEngine.Source.CORRECTED, listOf(PersonalEngine.Fix("a", 5, 1.0, true)), unknownTail = 1)
+        assertEquals(null, answer.clearFix(FixRule(tail = 1)))
+        assertEquals("a", answer.clearFix(FixRule(tail = 0))?.text)
     }
 
     @Test

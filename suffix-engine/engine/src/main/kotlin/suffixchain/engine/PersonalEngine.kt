@@ -46,36 +46,43 @@ class PersonalEngine(
     }
 
     /**
+     * A complete word the typed letters may have been meant as.
+     *
+     * @param count how often the word is written
+     * @param support how well the evidence speaks for the changed letters, all of them together
+     * @param held true for a word of the pack, which is held to [FixRule.floor]; the user's own
+     *     words and the forms of learned stems are not
+     */
+    class Fix(val text: String, val count: Long, val support: Double, val held: Boolean) {
+        val score: Double get() = count * support
+    }
+
+    /**
      * @param fixes with [Source.CORRECTED]: the complete words the typed letters may have been
-     *     meant as, with how often each is written, most frequent first
+     *     meant as, best score first
      * @param unknownTail with [Source.CORRECTED]: how many typed letters follow the longest start
      *     that begins a word of the pack
+     * @param rule the rule that came with the evidence the fixes were found by
      */
     class Answer(
         val suggestions: List<Suggestion>,
         val source: Source,
-        val fixes: List<Suggestion> = emptyList(),
+        val fixes: List<Fix> = emptyList(),
         val unknownTail: Int = 0,
+        val rule: FixRule = FixRule.ONE_LETTER,
     ) {
         /**
-         * The word the space may write instead of the typed letters: the first of [fixes] if it
-         * is the only one or written at least [margin] times as often as the second; else null.
-         * Also null if only the last [tail] letters or fewer set the typed word apart from known
-         * words: a rare form that is written right looks like that ("bildiriyorduk").
+         * The word the space may write instead of the typed letters: the first of [fixes] if its
+         * score is at least [FixRule.margin] times the second's; else null. Also null if only
+         * the last [FixRule.tail] letters or fewer set the typed word apart from known words: a
+         * rare form that is written right looks like that ("bildiriyorduk").
          */
-        fun clearFix(margin: Double = FIX_MARGIN, tail: Int = FIX_TAIL): Suggestion? {
-            if (unknownTail <= tail) return null
+        fun clearFix(rule: FixRule = this.rule): Suggestion? {
+            if (unknownTail <= rule.tail) return null
             val first = fixes.firstOrNull() ?: return null
-            val second = fixes.getOrNull(1) ?: return first
-            return if (first.score >= margin * second.score) first else null
-        }
-
-        companion object {
-            /** How far ahead of the next fix a fix must be for the space to write it. */
-            const val FIX_MARGIN = 3.0
-
-            /** The space leaves a word whose unknown part is this many letters or fewer. */
-            const val FIX_TAIL = 0
+            val second = fixes.getOrNull(1)
+            if (second != null && first.score < rule.margin * second.score) return null
+            return Suggestion(first.text, first.count, 0)
         }
     }
 
@@ -131,14 +138,14 @@ class PersonalEngine(
      *     elsewhere may be offered suffixes by its spelling alone
      * @param isOtherWord says whether a normalised word is known from somewhere else, such as
      *     another language's dictionary
-     * @param swaps which letter a typed letter may have been meant as; with it, typed letters
-     *     that begin nothing known are looked up with one letter changed ([Source.CORRECTED])
+     * @param meant which letter a typed letter may have been meant as; with it, typed letters
+     *     that begin nothing known are looked up with letters changed ([Source.CORRECTED])
      */
-    fun suggest(typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, swaps: LetterSwaps? = null): Answer {
+    fun suggest(typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant? = null): Answer {
         val text = engine.normalized(typed) ?: return Answer(emptyList(), Source.NONE)
         synchronized(lock) {
             val plain = plain(text, guessStems, isOtherWord)
-            if (swaps == null || !guessStems || text.length < SHORTEST_TO_CORRECT) return plain
+            if (meant == null || !guessStems || text.length < SHORTEST_TO_CORRECT) return plain
             // A word written once is not trusted yet: a reading as a stem that rests only on it
             // does not stop the correction ("yaoacak" written once is still a typo).
             val guessed = plain.source == Source.GUESSED_WHOLE || plain.source == Source.GUESSED_PART
@@ -146,7 +153,7 @@ class PersonalEngine(
             // Letters that begin a word of the pack are not a typo, even when that word is too
             // many steps away to be offered.
             if (strict.source != Source.NONE || engine.knownStart(text) == text.length || isKnownAsTyped(text, isOtherWord)) return plain
-            return corrected(text, swaps, isOtherWord) ?: plain
+            return corrected(text, meant, isOtherWord) ?: plain
         }
     }
 
@@ -183,17 +190,18 @@ class PersonalEngine(
             isOtherWord(text) || guessedReading(text, isOtherWord, onceWrittenIsStem = false) != null
 
     /**
-     * [text] with exactly one letter changed into one of its [swaps], ranked by how common each
+     * [text] with exactly one letter changed into what it may have been [meant] as, ranked by how common each
      * version is; null if no version begins anything known. A version is not read as a stem of
      * another language: correcting words of other languages is their dictionaries' job.
      */
-    private fun corrected(text: String, swaps: LetterSwaps, isOtherWord: (String) -> Boolean): Answer? {
+    private fun corrected(text: String, meant: Meant, isOtherWord: (String) -> Boolean): Answer? {
+        val rule = meant.rule
         val versions = ArrayList<Version>()
         val letters = text.toCharArray()
         for (i in letters.indices) {
             val typedLetter = letters[i]
-            for (letter in swaps.of(typedLetter)) {
-                letters[i] = letter
+            for (guess in meant.at(i, typedLetter)) {
+                letters[i] = guess.letter
                 val version = String(letters)
                 letters[i] = typedLetter
                 val answer = plain(version, false, isOtherWord)
@@ -209,17 +217,17 @@ class PersonalEngine(
         all.addAll(best.answer.suggestions)
         var others = versions.drop(1)
         val second = others.firstOrNull()
-        if (second != null && second.weight * Answer.FIX_MARGIN > best.weight) {
+        if (second != null && second.weight * rule.margin > best.weight) {
             // Not clearly behind: it shows in the bar, not only in the list behind it.
             second.top()?.let { all.add(minOf(2, all.size), it) }
             others = others.drop(1)
         }
         for (version in others) version.top()?.let(all::add)
-        val fixes = versions.filter { it.isWord }.map { Suggestion(it.shown, it.wordWeight, 0) }
-            .sortedWith(compareByDescending<Suggestion> { it.score }.thenBy { it.text })
+        val fixes = versions.filter { it.isWord }.map { Fix(it.shown, it.wordWeight, 1.0, engine.wordCount(it.text) > 0) }
+            .sortedWith(compareByDescending<Fix> { it.score }.thenBy { it.text })
         return Answer(
             all.filter { engine.normalized(it.text) != text }.distinctBy { it.text }.take(slots), Source.CORRECTED, fixes,
-            unknownTail = text.length - engine.knownStart(text),
+            unknownTail = text.length - engine.knownStart(text), rule = rule,
         )
     }
 

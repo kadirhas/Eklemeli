@@ -21,4 +21,11 @@ class LetterSwapsTest {
 
     @Test
     fun anUnknownLetterHasNone() = assertEquals("", LetterSwaps(mapOf('a' to "b")).of('z'))
+
+    @Test
+    fun aLetterTableSupportsEveryNeighbourFully() {
+        val swaps = LetterSwaps(mapOf('o' to "pl"))
+        assertEquals(listOf('p' to 1.0, 'l' to 1.0), swaps.at(3, 'o').map { it.letter to it.support })
+        assertEquals(Int.MAX_VALUE, swaps.rule.twoWrongFrom)
+    }
 }

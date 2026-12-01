@@ -1,0 +1,51 @@
+package suffixchain.engine
+
+/**
+ * A letter that a typed letter may have been meant as.
+ *
+ * @param support how well the evidence speaks for it, against the typed letter: 1 means as
+ *     well as for the typed letter itself; never above 1
+ */
+class LetterGuess(val letter: Char, val support: Double)
+
+/**
+ * When the space may write a fix, and how many letters of a word may be wrong.
+ *
+ * @param margin the fix's score must be at least this many times the next fix's
+ * @param floor a word of the pack must reach this score (how often it is written, times the
+ *     support of its changed letters); it stands for "a word the pack lacks, typed right"
+ * @param twoWrongFrom the number of typed letters from which two of them may be wrong
+ * @param threeWrongFrom the number of typed letters from which three of them may be wrong
+ * @param startSupport for typed letters that begin a known word but are not one: the support
+ *     the changed letter needs; infinite if such letters are never fixed
+ * @param tail the space leaves a word whose letters part from every known word only in its
+ *     last this many letters or fewer
+ */
+class FixRule(
+    val margin: Double = 3.0,
+    val floor: Double = 0.0,
+    val twoWrongFrom: Int = Int.MAX_VALUE,
+    val threeWrongFrom: Int = Int.MAX_VALUE,
+    val startSupport: Double = Double.POSITIVE_INFINITY,
+    val tail: Int = 0,
+) {
+    /** How many letters of a word of [length] typed letters may be wrong. */
+    fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1
+
+    companion object {
+        /** One wrong letter, and nothing but how common the fixes are decides. */
+        val ONE_LETTER = FixRule()
+    }
+}
+
+/**
+ * What the typed letters may have been meant as. The engine knows no keyboard; whoever knows
+ * the keys, and where they were touched, answers this.
+ */
+interface Meant {
+    /** For the letter [typed] at [index] of the word: its alternatives, never itself, best supported first. */
+    fun at(index: Int, typed: Char): List<LetterGuess>
+
+    /** The rule that goes with this kind of evidence. */
+    val rule: FixRule
+}
