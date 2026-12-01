@@ -128,6 +128,25 @@ The rule table at the end of `taps-report.txt` compares the chosen rule with rul
 - **Not measured:** the number for a letter without a touch point (0.05, `TapModel.NO_TAP`; in the terminal demo, which mixes letters with and without touch points, such a letter is far more suspect than one tapped in its middle), the support the user's own words need with several changed letters (0.001), and how the user's own words fare against pack words when taps count; the test words are typed with an empty personal table.
 - **The pack in the measurement holds back a tenth of the text** for testing. The shipped pack counts every word about 11% higher, so the floor of 0.5 acts like 0.45 there.
 
+## Keyboard half: what 0.5.0 does with typos that still begin a word
+
+Plan for the keyboard half: `docs/superpowers/plans/2026-12-01-wp7-taps-keyboard.md`. Checked on the emulator on 2026-12-01 before any change, with a debug build that behaves as version 0.5.0: Turkish layout with English and Swedish, an empty personal table, after `Bugün ` so that the sentence is Turkish. Ten typos that begin a known word but are not one, each with its wrong letter tapped near the border towards the meant key (where the tap speaks half as well for the meant key as for the hit one). In the terminal the engine's new rule writes the meant word for all ten.
+
+| Typed (meant) | Bar: left · centre · right | After the space |
+|---|---|---|
+| `feldi` (geldi) | `geldi` · `feldispat` · `geldiği` | `feldi`, left |
+| `bie` (bir) | `bie` · **`bir`** · `bienal` | `bir`, HeliBoard's own correction |
+| `bem` (ben) | `bem` · **`ben`** · `bembeyaz` | `ben`, HeliBoard's own correction |
+| `olsu` (oldu) | `olsunlar` · `olsun` · `olsunlardı` | `olsu`, left |
+| `vet` (ver) | `veterinere` · `veteriner` · `veta` | `vet`, left |
+| `olam` (olan) | `olam` · **`olan`** · `olamaz` | `olan`, HeliBoard's own correction |
+| `büyül` (büyük) | `büyül` · **`büyük`** · `büyüle` | `büyük`, HeliBoard's own correction |
+| `versi` (verdi) | `versiyon` · `versin` · `version` | `versi`, left |
+| `nak` (bak) | `nakli` · `nakit` · `nakna` | `nak`, left |
+| `çol` (çok) | `çol` · **`çöl`** · `çoluk` | `çöl`, HeliBoard's own correction, to another word than the meant one |
+
+HeliBoard's own correction puts 4 of the 10 right, changes 1 into another word, and leaves 5 as typed. **Decision** (the plan's rule: 3 or more left): a continuation from HeliBoard's Turkish dictionaries no longer holds back a fix of this kind. A continuation in another language still does, and HeliBoard's own correction still wins, so `çol` stays HeliBoard's `çöl`.
+
 ## Hand-offs for the keyboard half
 
 - **Touch points.** `Suggest.kt` has the word composer; its input pointers hold x and y per letter in the pixels of the keys. They have to be turned into the units of the picture (key widths across, rows down), as `KeyboardLetters` measures the keys today, and handed over with `TapModel.reading(taps, keptLetters = …)`. The picture is built from the keys on screen with `TapModel.fromKeyCentres`; its scatter down is the scatter across times key gap over row gap, so that it is round on the glass.
