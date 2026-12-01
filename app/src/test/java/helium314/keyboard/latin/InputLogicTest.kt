@@ -1120,6 +1120,37 @@ class InputLogicTest {
         assertEquals("geliyorum ", text)
     }
 
+    // ------- Eklemeli: the letters of a tapped form are remembered as kept ---------
+
+    @Test fun `a tapped form that stays open counts its letters as kept`() {
+        typeTurkish()
+        chainInput("ge")
+        tapContinuation("geliyor")
+        assertEquals(7, composer.keptLetters)
+        chainInput("um")
+        assertEquals(7, composer.keptLetters)
+    }
+
+    @Test fun `backspace into a tapped form shortens what is kept`() {
+        typeTurkish()
+        chainInput("ge")
+        tapContinuation("geliyor")
+        functionalKeyPress(KeyCode.DELETE)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals(5, composer.keptLetters)
+        chainInput("or")
+        assertEquals(5, composer.keptLetters)
+    }
+
+    @Test fun `a typed word keeps nothing`() {
+        typeTurkish()
+        chainInput("gel")
+        assertEquals(0, composer.keptLetters)
+        tapContinuation("geliyor")
+        chainInput("um ")
+        assertEquals(0, composer.keptLetters)
+    }
+
     @Test fun `removing a word from the bar forgets it`() {
         typeTurkish()
         chainInput("figma figma ")

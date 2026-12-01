@@ -41,6 +41,9 @@ public final class WordComposer {
     // Eklemeli: the word was opened by a tapped suffix-chain form that stays open. It counts as
     // resumed for HeliBoard, but the letters typed after the tap are new typing.
     private boolean mIsKeptOpenAfterTap;
+    // Eklemeli: how many letters at the start of the word came from that tapped form. They are
+    // letters of a known form, so a wrong-letter fix never replaces them.
+    private int mKeptLetters;
     private boolean mIsBatchMode;
     // A memory of the last rejected batch mode suggestion, if any. This goes like this: the user
     // gestures a word, is displeased with the results and hits backspace, then gestures again.
@@ -74,6 +77,7 @@ public final class WordComposer {
         mAutoCorrection = null;
         mIsResumed = false;
         mIsKeptOpenAfterTap = false;
+        mKeptLetters = 0;
         mIsBatchMode = false;
         mCursorPositionWithinWord = 0;
         mRejectedBatchModeSuggestion = null;
@@ -92,6 +96,7 @@ public final class WordComposer {
         mAutoCorrection = other.mAutoCorrection;
         mIsResumed = other.mIsResumed;
         mIsKeptOpenAfterTap = other.mIsKeptOpenAfterTap;
+        mKeptLetters = other.mKeptLetters;
         mIsBatchMode = other.mIsBatchMode;
         mRejectedBatchModeSuggestion = other.mRejectedBatchModeSuggestion;
         mTypedWordCache = other.mTypedWordCache;
@@ -131,6 +136,7 @@ public final class WordComposer {
         mIsOnlyFirstCharCapitalized = false;
         mIsResumed = false;
         mIsKeptOpenAfterTap = false;
+        mKeptLetters = 0;
         mIsBatchMode = false;
         mRejectedBatchModeSuggestion = null;
         refreshTypedWordCache();
@@ -227,6 +233,8 @@ public final class WordComposer {
             }
             if (Character.isUpperCase(primaryCode)) mCapsCount++;
             if (Character.isDigit(primaryCode)) mDigitsCount++;
+        } else {
+            mKeptLetters = Math.min(mKeptLetters, mCodePointSize); // Eklemeli: a deleted letter of a tapped form is no longer kept
         }
         mAutoCorrection = null;
     }
@@ -338,6 +346,8 @@ public final class WordComposer {
         final int[] xs = Arrays.copyOf(mInputPointers.getXCoordinates(), known);
         final int[] ys = Arrays.copyOf(mInputPointers.getYCoordinates(), known);
         final boolean wasResumed = mIsResumed;
+        final boolean wasKeptOpenAfterTap = mIsKeptOpenAfterTap;
+        final int keptLetters = mKeptLetters;
         codePoints[0] = codePoint;
         reset();
         for (int i = 0; i < codePoints.length; ++i) {
@@ -345,6 +355,8 @@ public final class WordComposer {
                     i < known ? xs[i] : Constants.NOT_A_COORDINATE, i < known ? ys[i] : Constants.NOT_A_COORDINATE)));
         }
         mIsResumed = wasResumed;
+        mIsKeptOpenAfterTap = wasKeptOpenAfterTap;
+        mKeptLetters = keptLetters;
     }
 
     /**
@@ -464,11 +476,17 @@ public final class WordComposer {
     /** Eklemeli: marks the word, just set with {@link #setComposingWord}, as kept open by a tapped suffix-chain form. */
     public void setKeptOpenAfterTap() {
         mIsKeptOpenAfterTap = true;
+        mKeptLetters = mCodePointSize;
     }
 
     /** Eklemeli: true while the word was opened by a tapped suffix-chain form and not resumed since. */
     public boolean isKeptOpenAfterTap() {
         return mIsKeptOpenAfterTap;
+    }
+
+    /** Eklemeli: how many letters at the start of the word came from a tapped form that stayed open; 0 for any other word. */
+    public int getKeptLetters() {
+        return mKeptLetters;
     }
 
     // `type' should be one of the LastComposedWord.COMMIT_TYPE_* constants above.
@@ -499,6 +517,7 @@ public final class WordComposer {
         mCursorPositionWithinWord = 0;
         mIsResumed = false;
         mIsKeptOpenAfterTap = false;
+        mKeptLetters = 0;
         mRejectedBatchModeSuggestion = null;
         return lastComposedWord;
     }
@@ -515,6 +534,7 @@ public final class WordComposer {
         mRejectedBatchModeSuggestion = null;
         mIsResumed = true;
         mIsKeptOpenAfterTap = false;
+        mKeptLetters = 0;
     }
 
     public boolean isBatchMode() {
