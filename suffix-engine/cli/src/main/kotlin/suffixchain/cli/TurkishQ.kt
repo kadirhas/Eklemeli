@@ -1,6 +1,7 @@
 package suffixchain.cli
 
 import suffixchain.engine.LetterSwaps
+import suffixchain.engine.TapModel
 
 /**
  * The letter keys of HeliBoard's Turkish Q layout, as drawn on a screen 1080 pixels wide
@@ -16,4 +17,11 @@ object TurkishQ {
     }
 
     val swaps: LetterSwaps = LetterSwaps.fromKeyCentres(centres)
+
+    /** How far apart rows are, in key widths: 165 pixels where a key is 90 wide. */
+    const val ROW_IN_KEY_WIDTHS = 165.0 / 90
+
+    /** The picture of the keys: every key scatters [spreadAcross] key widths, round on the glass. */
+    fun tapModel(spreadAcross: Double = TapModel.SPREAD): TapModel =
+        TapModel.fromKeyCentres(centres, spreadAcross, spreadAcross / ROW_IN_KEY_WIDTHS)
 }

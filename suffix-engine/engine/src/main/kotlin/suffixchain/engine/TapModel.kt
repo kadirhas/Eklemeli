@@ -1,0 +1,79 @@
+package suffixchain.engine
+
+import kotlin.math.exp
+
+/** Where a letter was touched: x in key widths, y in rows, as the key middles are given. */
+class Tap(val x: Double, val y: Double)
+
+/**
+ * A key as fingers hit it: the middle of their scatter, and how wide the scatter is across and
+ * down. The same units as [Tap].
+ */
+class KeyPicture(val x: Double, val y: Double, val spreadAcross: Double, val spreadDown: Double)
+
+/**
+ * Says what a tap on a spot was probably meant as, from a picture of every letter key. A finger
+ * aiming at a key scatters around the middle of its picture; the nearer a tap lies to another
+ * key's middle, measured in that key's scatter, the better it speaks for that key.
+ *
+ * @param reach how far apart two key middles may be for one to be guessed for the other
+ */
+class TapModel(keys: Map<Char, KeyPicture>, reach: Double = LetterSwaps.NEIGHBOUR_REACH) {
+    private val keys: Map<Char, KeyPicture> = HashMap(keys)
+    private val around: Map<Char, String> = LetterSwaps.fromKeyCentres(keys.mapValues { it.value.x to it.value.y }, reach).let { table ->
+        keys.keys.associateWith(table::of)
+    }
+
+    /**
+     * The keys around [typed]'s key, each with how well [tap] speaks for it against [typed]:
+     * best first, equally good ones by letter. Without a tap each gets [NO_TAP]. Empty if
+     * [typed] has no key.
+     */
+    fun guesses(typed: Char, tap: Tap?): List<LetterGuess> {
+        val own = keys[typed] ?: return emptyList()
+        val others = around[typed] ?: return emptyList()
+        if (tap == null) return others.map { LetterGuess(it, NO_TAP) }
+        val ownDensity = density(own, tap)
+        return others
+            .map { LetterGuess(it, if (ownDensity > 0.0) minOf(1.0, density(keys.getValue(it), tap) / ownDensity) else 1.0) }
+            .sortedWith(compareByDescending<LetterGuess> { it.support }.thenBy { it.letter })
+    }
+
+    /**
+     * What the letters of a word may have been meant as, from where each was touched.
+     *
+     * @param taps by position in the word; null, or no entry, for a letter without a touch point
+     * @param keptLetters the first this many letters are never replaced: they came from a
+     *     tapped suggestion, not from keys
+     */
+    fun reading(taps: List<Tap?>, rule: FixRule = FixRule.TAPS, keptLetters: Int = 0): Meant = object : Meant {
+        override fun at(index: Int, typed: Char): List<LetterGuess> =
+            if (index < keptLetters || index < 0) emptyList() else guesses(typed, taps.getOrNull(index))
+
+        override val rule: FixRule = rule
+    }
+
+    /** The letter whose key middle is nearest to [tap], x counted in key widths and y in rows; null without keys. */
+    fun keyAt(tap: Tap): Char? = keys.entries.minWithOrNull(
+        compareBy<Map.Entry<Char, KeyPicture>> { (_, key) -> (tap.x - key.x) * (tap.x - key.x) + (tap.y - key.y) * (tap.y - key.y) }.thenBy { it.key },
+    )?.key
+
+    /** How densely taps aimed at [key] fall on the spot of [tap]. */
+    private fun density(key: KeyPicture, tap: Tap): Double {
+        val dx = (tap.x - key.x) / key.spreadAcross
+        val dy = (tap.y - key.y) / key.spreadDown
+        return exp(-(dx * dx + dy * dy) / 2) / (key.spreadAcross * key.spreadDown)
+    }
+
+    companion object {
+        /** The scatter of a finger around the middle of a key, in key widths: the same for every key until a user's own taps say otherwise. */
+        const val SPREAD = 0.25
+
+        /** The support for each key around a letter that has no touch point. */
+        const val NO_TAP = 0.05
+
+        /** Every key drawn at its [centres] (x in key widths, y in rows) with the same scatter. */
+        fun fromKeyCentres(centres: Map<Char, Pair<Double, Double>>, spreadAcross: Double = SPREAD, spreadDown: Double = SPREAD): TapModel =
+            TapModel(centres.mapValues { (_, at) -> KeyPicture(at.first, at.second, spreadAcross, spreadDown) })
+    }
+}

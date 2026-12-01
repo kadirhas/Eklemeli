@@ -35,6 +35,9 @@ class FixRule(
     companion object {
         /** One wrong letter, and nothing but how common the fixes are decides. */
         val ONE_LETTER = FixRule()
+
+        /** With touch points: up to two wrong letters, and a word of the pack has to clear the floor. */
+        val TAPS = FixRule(margin = 3.0, floor = 10.0, twoWrongFrom = 6)
     }
 }
 
