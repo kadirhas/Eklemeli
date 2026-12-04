@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package io.github.kadirhas.eklemeli.recording
+
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/** A key of the keyboard on screen: what it writes and its rectangle in pixels. */
+class KeyRect(val code: Int, val label: String, val x: Int, val y: Int, val w: Int, val h: Int)
+
+/** A word of the bar. [kind]: typed, continuation, fix, fill or heliboard. [own]: from the owner's own words or a learned stem. */
+class BarWord(val word: String, val kind: String, val own: Boolean)
+
+/** A candidate of the engine for a fix, with its score. */
+class FixScore(val word: String, val score: Double)
+
+/**
+ * The text of each line of a recording (design 7.12): one JSON object per line, with `e` (the
+ * kind) and `t` (milliseconds since the session's first line) first. The names are fixed in
+ * the plan of work package R, because the reader on the PC (`suffix-engine/cli`,
+ * `RecordingReader`) must agree; both sides are tested against the same made-up recording.
+ *
+ * Nothing of Android here. Every function returns the line without its line break.
+ */
+object RecordingLines {
+    private inline fun line(kind: String, t: Long, fields: JsonObjectBuilder.() -> Unit): String =
+        buildJsonObject {
+            put("e", kind)
+            put("t", t)
+            fields()
+        }.toString()
+
+    fun session(
+        t: Long, at: String, version: String, versionCode: Int, app: String, languages: List<String>,
+        autoCorrection: Boolean, autoSpaceShare: Int, autospaceAfterPunctuation: Boolean,
+        personalised: Boolean, oneHanded: Boolean, landscape: Boolean,
+    ) = line("session", t) {
+        put("at", at)
+        put("version", version)
+        put("versionCode", versionCode)
+        put("app", app)
+        putJsonArray("languages") { languages.forEach { add(it) } }
+        putJsonObject("settings") {
+            put("autoCorrection", autoCorrection)
+            put("autoSpaceShare", autoSpaceShare)
+            put("autospaceAfterPunctuation", autospaceAfterPunctuation)
+            put("personalised", personalised)
+            put("oneHanded", oneHanded)
+            put("landscape", landscape)
+        }
+    }
+
+    fun keyboard(t: Long, id: String, width: Int, height: Int, keys: List<KeyRect>) = line("keyboard", t) {
+        put("id", id)
+        put("width", width)
+        put("height", height)
+        putJsonArray("keys") {
+            keys.forEach { key ->
+                add(buildJsonObject {
+                    put("c", key.code)
+                    put("l", key.label)
+                    put("x", key.x)
+                    put("y", key.y)
+                    put("w", key.w)
+                    put("h", key.h)
+                })
+            }
+        }
+    }
+
+    fun field(t: Long, kind: String, inputType: Int, before: String, after: String) = line("field", t) {
+        put("kind", kind)
+        put("inputType", inputType)
+        put("before", before)
+        put("after", after)
+    }
+
+    /** [x], [y]: where the finger landed; null for an event without a touch point (a popup letter). */
+    fun key(t: Long, code: Int, out: String, x: Int?, y: Int?, repeat: Boolean) = line("key", t) {
+        val touched = x != null && y != null
+        put("c", code)
+        put("out", out)
+        if (touched) {
+            put("x", x)
+            put("y", y)
+        }
+        put("repeat", repeat)
+        put("popup", !touched)
+    }
+
+    /** [what]: letter, selection or word. */
+    fun backspace(t: Long, deleted: String, what: String, repeat: Boolean) = line("backspace", t) {
+        put("deleted", deleted)
+        put("what", what)
+        put("repeat", repeat)
+    }
+
+    fun engine(
+        t: Long, typed: String, fix: String?, forStart: Boolean, fixes: List<FixScore>, source: String,
+        inPackDicts: Boolean, inOtherLanguage: Boolean, packSentence: Boolean, barSentence: Boolean,
+        mayWrite: Boolean, stockCorrection: Boolean, continued: Boolean,
+    ) = line("engine", t) {
+        put("typed", typed)
+        put("fix", fix?.let { JsonPrimitive(it) } ?: JsonNull)
+        put("forStart", forStart)
+        putJsonArray("fixes") {
+            fixes.forEach { candidate ->
+                add(buildJsonObject {
+                    put("w", candidate.word)
+                    put("score", candidate.score)
+                })
+            }
+        }
+        put("source", source)
+        put("inPackDicts", inPackDicts)
+        put("inOtherLanguage", inOtherLanguage)
+        put("packSentence", packSentence)
+        put("barSentence", barSentence)
+        put("mayWrite", mayWrite)
+        put("stockCorrection", stockCorrection)
+        put("continued", continued)
+    }
+
+    /** [willWrite]: the index of the word the space would write, or -1. [stock]: that word is HeliBoard's own correction. */
+    fun bar(t: Long, words: List<BarWord>, willWrite: Int, stock: Boolean, ms: Long) = line("bar", t) {
+        putJsonArray("words") {
+            words.forEach { word ->
+                add(buildJsonObject {
+                    put("w", word.word)
+                    put("kind", word.kind)
+                    put("own", word.own)
+                })
+            }
+        }
+        put("willWrite", willWrite)
+        put("stock", stock)
+        put("ms", ms)
+    }
+
+    fun pick(t: Long, slot: Int, word: String, kind: String, open: Boolean, autoSpace: Boolean) = line("pick", t) {
+        put("slot", slot)
+        put("w", word)
+        put("kind", kind)
+        put("open", open)
+        put("autoSpace", autoSpace)
+    }
+
+    /** [by]: see [decidedBy]. */
+    fun word(t: Long, typed: String, written: String, by: String, sep: String) = line("word", t) {
+        put("typed", typed)
+        put("written", written)
+        put("by", by)
+        put("sep", sep)
+    }
+
+    /** [what]: fix or autospace. */
+    fun undo(t: Long, what: String, back: String) = line("undo", t) {
+        put("what", what)
+        put("back", back)
+    }
+
+    fun cursor(t: Long, from: Int, to: Int, selEnd: Int, before: String, after: String) = line("cursor", t) {
+        put("from", from)
+        put("to", to)
+        put("selEnd", selEnd)
+        put("before", before)
+        put("after", after)
+    }
+
+    /** [kind]: paste, clipboard, slide, voice or text. [len]: null if not known. [word]: for slide and text only. */
+    fun other(t: Long, kind: String, len: Int?, word: String?) = line("other", t) {
+        put("kind", kind)
+        if (len != null) put("len", len)
+        if (word != null) put("w", word)
+    }
+
+    /** [which]: emoji or clipboard. */
+    fun view(t: Long, which: String, open: Boolean) = line("view", t) {
+        put("which", which)
+        put("open", open)
+    }
+
+    /** [what]: learn, unlearn, forget or spaceWrong. */
+    fun table(t: Long, what: String, word: String) = line("table", t) {
+        put("what", what)
+        put("w", word)
+    }
+
+    fun end(t: Long, why: String) = line("end", t) {
+        put("why", why)
+    }
+
+    /**
+     * Who decided what was written for the typed letters: a tapped slot (`pick`), nobody
+     * (`typed`), the engine's fix (`engine`; [engineFix] is the fix of the last answer that the
+     * space was allowed to write), the capital-letter rule of package 4 (`capital`), or else
+     * HeliBoard's own correction (`heliboard`).
+     */
+    fun decidedBy(typed: String, written: String, picked: Boolean, engineFix: String?): String = when {
+        picked -> "pick"
+        written == typed -> "typed"
+        written == engineFix -> "engine"
+        onlyTheFirstCapitalDiffers(typed, written) -> "capital"
+        else -> "heliboard"
+    }
+
+    private fun onlyTheFirstCapitalDiffers(typed: String, written: String): Boolean {
+        if (typed.isEmpty() || written.isEmpty()) return false
+        val typedFirst = typed.codePointAt(0)
+        val writtenFirst = written.codePointAt(0)
+        return typed.substring(Character.charCount(typedFirst)) == written.substring(Character.charCount(writtenFirst))
+            && sameLetter(typedFirst) == sameLetter(writtenFirst)
+    }
+
+    /** i, ı, I and İ count as one letter here: which capital belongs to an `i` is what package 4 decides. */
+    private fun sameLetter(codePoint: Int): Int = when (codePoint) {
+        'ı'.code, 'I'.code, 'İ'.code -> 'i'.code
+        else -> Character.toLowerCase(codePoint)
+    }
+}

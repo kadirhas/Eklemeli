@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package io.github.kadirhas.eklemeli.recording
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * The text of each line of a recording. The phone writes the lines and the PC reads them, so
+ * both sides are tested against the same made-up recording.
+ */
+class RecordingLinesTest {
+    private val madeUp = File("../suffix-engine/cli/src/test/resources/made-up-recording.txt").readLines()
+
+    /** The first line of [kind] in the made-up recording. */
+    private fun madeUpLine(kind: String, containing: String = "") =
+        madeUp.first { it.startsWith("{\"e\":\"$kind\"") && containing in it }
+
+    private fun parse(line: String) = Json.parseToJsonElement(line).jsonObject
+
+    /** Every field name of a line, also inside its objects and lists. */
+    private fun names(element: JsonElement, path: String = ""): Set<String> = when (element) {
+        is JsonObject -> element.entries.flatMap { (name, value) -> names(value, "$path/$name") + "$path/$name" }.toSet()
+        is JsonArray -> element.flatMap { names(it, "$path[]") }.toSet()
+        else -> emptySet()
+    }
+
+    /** The lines of the made-up recording, written again with the functions. */
+    private val written = mapOf(
+        "session" to RecordingLines.session(
+            0, "2026-01-05T20:15:00", "0.7.0", 11, "com.example.chat", listOf("tr", "en", "sv"),
+            autoCorrection = true, autoSpaceShare = 50, autospaceAfterPunctuation = false,
+            personalised = true, oneHanded = false, landscape = false,
+        ),
+        "keyboard" to RecordingLines.keyboard(
+            0, "letters", 1080, 760,
+            listOf(KeyRect(121, "y", 540, 0, 98, 150), KeyRect(97, "a", 0, 150, 98, 150)),
+        ),
+        "field" to RecordingLines.field(1, "text", 1, "", ""),
+        "key" to RecordingLines.key(900, 121, "y", 588, 70, repeat = false),
+        "backspace" to RecordingLines.backspace(2600, " ", "letter", repeat = false),
+        "engine" to RecordingLines.engine(
+            1105, "ya", null, forStart = false, fixes = emptyList(), source = "PACK",
+            inPackDicts = false, inOtherLanguage = false, packSentence = false, barSentence = true,
+            mayWrite = false, stockCorrection = false, continued = true,
+        ),
+        "bar" to RecordingLines.bar(
+            1121,
+            listOf(
+                BarWord("ya", "typed", false),
+                BarWord("yap", "continuation", false),
+                BarWord("yapıyorum", "continuation", true),
+            ),
+            willWrite = -1, stock = false, ms = 21,
+        ),
+        "pick" to RecordingLines.pick(2000, 2, "yapıyorum", "continuation", open = true, autoSpace = true),
+        "word" to RecordingLines.word(4000, "yaoacak", "yapacak", "engine", " "),
+        "undo" to RecordingLines.undo(2600, "autospace", "yapıyorum"),
+        "cursor" to RecordingLines.cursor(6000, 18, 3, 3, "yap", "ıyorumd yaoacak "),
+        "other" to RecordingLines.other(7000, "paste", 12, null),
+        "view" to RecordingLines.view(8000, "emoji", open = true),
+        "table" to RecordingLines.table(2900, "spaceWrong", "yapıyorum"),
+        "end" to RecordingLines.end(12000, "time"),
+    )
+
+    @Test fun `the made-up recording has a line of every kind`() {
+        assertEquals(written.keys, madeUp.map { parse(it)["e"]!!.jsonPrimitive.content }.toSet())
+    }
+
+    @Test fun `every kind writes the fields of the made-up recording`() {
+        for ((kind, line) in written) {
+            val expected = madeUpLine(kind, containing = if (kind == "key") "\"x\"" else "")
+            assertEquals(names(parse(expected)), names(parse(line)), kind)
+            assertEquals(expected, line, kind)
+        }
+    }
+
+    @Test fun `a key without a touch point has no place and is marked as a popup letter`() {
+        val line = RecordingLines.key(2900, 100, "d", null, null, repeat = false)
+        assertEquals(madeUpLine("key", containing = "\"popup\":true"), line)
+        val key = parse(line)
+        assertFalse("x" in key)
+        assertFalse("y" in key)
+        assertTrue(key["popup"]!!.jsonPrimitive.boolean)
+    }
+
+    @Test fun `the engine's other candidates are written with their scores`() {
+        val line = RecordingLines.engine(
+            5, "yaoacak", "yapacak", forStart = false,
+            fixes = listOf(FixScore("yapacak", 0.25), FixScore("yatacak", 0.001)), source = "PACK",
+            inPackDicts = false, inOtherLanguage = false, packSentence = true, barSentence = true,
+            mayWrite = true, stockCorrection = false, continued = false,
+        )
+        val engine = parse(line)
+        assertEquals("yapacak", engine["fix"]!!.jsonPrimitive.content)
+        val fixes = engine["fixes"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf("yapacak", "yatacak"), fixes.map { it["w"]!!.jsonPrimitive.content })
+        assertEquals(listOf("0.25", "0.001"), fixes.map { it["score"]!!.jsonPrimitive.content })
+        assertEquals(setOf("w", "score"), fixes[0].keys)
+    }
+
+    @Test fun `a slide is written with its word and a paste without`() {
+        val slide = parse(RecordingLines.other(5, "slide", 5, "geldi"))
+        assertEquals("geldi", slide["w"]!!.jsonPrimitive.content)
+        assertFalse("w" in parse(RecordingLines.other(5, "paste", 12, null)))
+        assertFalse("len" in parse(RecordingLines.other(5, "voice", null, null)))
+    }
+
+    @Test fun `text with a line break and a quote stays one line`() {
+        val line = RecordingLines.word(5, "a\n\"b", "ğ😀", "typed", " ")
+        assertFalse('\n' in line)
+        assertFalse('\r' in line)
+        val word = parse(line)
+        assertEquals("a\n\"b", word["typed"]!!.jsonPrimitive.content)
+        assertEquals("ğ😀", word["written"]!!.jsonPrimitive.content)
+        assertEquals("typed", word["by"]!!.jsonPrimitive.content)
+        assertEquals(" ", word["sep"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `who decided`() {
+        assertEquals("pick", RecordingLines.decidedBy("yap", "yapacak", true, null))
+        assertEquals("typed", RecordingLines.decidedBy("yap", "yap", false, "yapı"))
+        assertEquals("engine", RecordingLines.decidedBy("yaoacak", "yapacak", false, "yapacak"))
+        assertEquals("capital", RecordingLines.decidedBy("in", "İn", false, null))
+        assertEquals("capital", RecordingLines.decidedBy("İn", "In", false, null))
+        assertEquals("heliboard", RecordingLines.decidedBy("teh", "the", false, null))
+        assertEquals("heliboard", RecordingLines.decidedBy("an", "in", false, null))
+        assertEquals("heliboard", RecordingLines.decidedBy("", "the", false, null))
+    }
+}

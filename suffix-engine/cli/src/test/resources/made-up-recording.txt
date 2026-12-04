@@ -1,0 +1,21 @@
+{"e":"session","t":0,"at":"2026-01-05T20:15:00","version":"0.7.0","versionCode":11,"app":"com.example.chat","languages":["tr","en","sv"],"settings":{"autoCorrection":true,"autoSpaceShare":50,"autospaceAfterPunctuation":false,"personalised":true,"oneHanded":false,"landscape":false}}
+{"e":"keyboard","t":0,"id":"letters","width":1080,"height":760,"keys":[{"c":121,"l":"y","x":540,"y":0,"w":98,"h":150},{"c":97,"l":"a","x":0,"y":150,"w":98,"h":150}]}
+{"e":"field","t":1,"kind":"text","inputType":1,"before":"","after":""}
+{"e":"key","t":900,"c":121,"out":"y","x":588,"y":70,"repeat":false,"popup":false}
+{"e":"key","t":1100,"c":97,"out":"a","x":50,"y":220,"repeat":false,"popup":false}
+{"e":"engine","t":1105,"typed":"ya","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":true}
+{"e":"bar","t":1121,"words":[{"w":"ya","kind":"typed","own":false},{"w":"yap","kind":"continuation","own":false},{"w":"yapıyorum","kind":"continuation","own":true}],"willWrite":-1,"stock":false,"ms":21}
+{"e":"pick","t":2000,"slot":2,"w":"yapıyorum","kind":"continuation","open":true,"autoSpace":true}
+{"e":"backspace","t":2600,"deleted":" ","what":"letter","repeat":false}
+{"e":"undo","t":2600,"what":"autospace","back":"yapıyorum"}
+{"e":"table","t":2900,"what":"spaceWrong","w":"yapıyorum"}
+{"e":"key","t":2900,"c":100,"out":"d","repeat":false,"popup":true}
+{"e":"bar","t":2934,"words":[{"w":"yapıyorumd","kind":"typed","own":false}],"willWrite":-1,"stock":false,"ms":34}
+{"e":"word","t":4000,"typed":"yaoacak","written":"yapacak","by":"engine","sep":" "}
+{"e":"undo","t":4500,"what":"fix","back":"yaoacak"}
+{"e":"word","t":5000,"typed":"yaoacak","written":"yaoacak","by":"typed","sep":" "}
+{"e":"cursor","t":6000,"from":18,"to":3,"selEnd":3,"before":"yap","after":"ıyorumd yaoacak "}
+{"e":"other","t":7000,"kind":"paste","len":12}
+{"e":"view","t":8000,"which":"emoji","open":true}
+{"e":"view","t":9000,"which":"emoji","open":false}
+{"e":"end","t":12000,"why":"time"}
