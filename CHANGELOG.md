@@ -2,6 +2,13 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.7.0
+
+- **Nothing changes in how the keyboard types.** This version is about measuring: the next steps are to be designed on real typing, not on a simulated finger.
+- **A second file on the releases page: `-recording`.** It is the same keyboard with a recording mode, made for the developer's own analysis. While its Record key is on, and only then, it writes what is typed in that app to a file on the phone: keys with where the finger landed, what the bar showed, what the space wrote and what was taken back. A red dot at the left of the bar shows that it is on. It stops when the app is left and after 15 minutes, and records nothing in password fields. The file leaves the phone only when its owner presses Share; the app has no permission to use the network.
+- **Everyone else takes the `-release` file**, which does not contain the recorder. Both files are the same app, so either installs over the other and keeps settings and learned words.
+- **HeliBoard's swipe-typing study is switched off.** Eklemeli never shipped the swipe library the study needs, so it never ran here; now its page, its reminders and its toolbar key are gone as well.
+
 ## 0.6.0
 
 - **Where your finger landed counts.** A letter tapped near the edge of its key, towards another key, may have been meant as that key; a letter tapped in the middle of its key is taken as meant. So `yaoan` becomes `yapan` or `yalan` by where the `o` was hit, and a rare word that is typed cleanly is left alone far more often than in 0.5.0.

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +15,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -73,10 +77,14 @@ fun switchMode(context: Context, enabled: Boolean): Boolean {
 private fun hasBar(context: Context) =
     context.prefs().getString(Settings.PREF_TOOLBAR_MODE, Defaults.PREF_TOOLBAR_MODE) != ToolbarMode.HIDDEN.name
 
-/** Removes the recording file. A running recording ends first: its lines would have no beginning. */
+/**
+ * Removes the recording from the phone: the file, and the copy that Share left in the cache.
+ * A running recording ends first: its lines would have no beginning.
+ */
 fun deleteRecording(context: Context) {
     Recording.stop(StopReason.KEY)
     Recording.file(context).delete()
+    shareFolder(context).listFiles()?.forEach { it.delete() }
 }
 
 /** The size as shown on the debug page: whole KB, rounded up, below 1 MB. */
@@ -95,6 +103,13 @@ fun RecordingRows() {
     var enabled by remember { mutableStateOf(prefs.getBoolean(Recording.PREF_MODE, Defaults.PREF_RECORDING_MODE)) }
     var changes by remember { mutableIntStateOf(0) } // counts deletes, so the size is read again
     var askDelete by remember { mutableStateOf(false) }
+    // coming back to this page (from the share sheet, or after recording some more): read the size again
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val onResume = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) changes++ }
+        lifecycle.addObserver(onResume)
+        onDispose { lifecycle.removeObserver(onResume) }
+    }
 
     SwitchPreference(
         name = stringResource(R.string.recording_mode),

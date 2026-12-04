@@ -135,6 +135,15 @@ class RecordingShareTest {
         assertEquals(0, Recording.file(latinIME).size)
     }
 
+    @Test fun `delete also removes the copy that was made for sharing`() {
+        write("{\"e\":\"session\",\"t\":0}")
+        val copy = shareCopy(latinIME, LocalDate.of(2026, 1, 5))
+        assertTrue(copy.exists())
+        deleteRecording(latinIME)
+        assertFalse(copy.exists())
+        assertTrue(File(latinIME.cacheDir, "recording").listFiles().isNullOrEmpty())
+    }
+
     @Test fun `the size is shown in KB and MB`() {
         assertEquals("0 KB", sizeText(0))
         assertEquals("1 KB", sizeText(1))

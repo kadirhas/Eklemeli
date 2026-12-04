@@ -430,6 +430,20 @@ A typo that the owner leaves as it is cannot be seen from the events. Those are 
 
 **Left to the builder.** The names of events and fields. The icon of the key and the exact look of the dot. The wording of the on-screen messages. The size limit and the numbers of characters around the cursor. Whether the finger's first touch (place and time) can be recorded next to the stored touch point without cost, and whether the engine's best other candidates and their scores can be added to its answer without slowing it; both are wanted if cheap. How the timer is kept. Whether the file provider is new or shares an existing one. Test strategy beyond the list above.
 
+**Set in the build** (work package R, 2026-12-04; see `docs/wpR-notes.md`):
+
+- The recorder is compiled into the build types `recording`, `debug`, `debugNoMinify` and `runTests` from `app/src/recorder/`; `release` and `nouserlib` get the stand-in from `app/src/noRecorder/`. The text the workflow looks for is the start of the shared file's name, `eklemeli-recording-`.
+- The Record key is put first into the toolbar. A key a build does not offer is left out where the toolbar keys are read and in the settings lists, since the stored settings name every key.
+- The size limit is 10 MB, the text around the cursor 100 characters before and 40 after, the text read for a backspace 48 characters. The engine's first three candidates for a fix are recorded with their scores.
+- The finger's first touch is not recorded: it needs a store per finger in HeliBoard's touch code, which is not cheap.
+- "From the owner's own words or a learned stem" is recorded as: the engine knows the word and the pack alone does not. A pack word that is ranked higher by the owner's use is not marked.
+- The time from the key to the bar is given for the first bar after a letter or a backspace only.
+- The line for a field is written once the dot is on screen. A fix taken back is written right after its backspace line.
+- Delete ends a running recording, and removes the copy made for sharing as well as the file.
+- The file provider is the keyboard's own, named only in the manifest of the builds with the recorder, and can hand out the folder `cache/recording` only.
+- The release page says what the `-recording` file is from 0.7.0 on; older pages are not changed.
+- Not solved, for the owner to decide: the lines that hold the text around the cursor show whatever is in the field, so text that was pasted, also through the app's own menu, can end up in the file although a paste itself leaves only its length.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
