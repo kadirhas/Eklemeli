@@ -16,9 +16,11 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.Constants.Separators
+import helium314.keyboard.latin.settings.DebugSettings
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ToolbarKey.*
+import io.github.kadirhas.eklemeli.recording.Recording // Eklemeli
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -57,6 +59,7 @@ private fun setToolbarButtonActivatedState(button: ImageButton) {
         SPLIT -> Settings.getValues().mIsSplitKeyboardEnabled
         AUTOCORRECT -> Settings.getValues().mAutoCorrectionEnabledPerUserSettings
         BACKGROUND_GATHERING -> useBackgroundGathering
+        RECORD -> Recording.isOn // Eklemeli
         else -> true
     }
 }
@@ -95,6 +98,7 @@ fun getCodeForToolbarKey(key: ToolbarKey) = Settings.getInstance().getCustomTool
     SPLIT -> KeyCode.SPLIT_LAYOUT
     FLOATING -> KeyCode.TOGGLE_FLOATING_WINDOW
     BACKGROUND_GATHERING -> KeyCode.BACKGROUND_GATHERING
+    RECORD -> KeyCode.TOGGLE_RECORDING // Eklemeli
 }
 
 fun getCodeForToolbarKeyLongClick(key: ToolbarKey) = Settings.getInstance().getCustomToolbarLongpressCode(key) ?: when (key) {
@@ -121,7 +125,30 @@ fun getCodeForToolbarKeyLongClick(key: ToolbarKey) = Settings.getInstance().getC
 enum class ToolbarKey {
     VOICE, CLIPBOARD, NUMPAD, DPAD, UNDO, REDO, SETTINGS, SELECT_ALL, SELECT_WORD, COPY, CUT, PASTE, ONE_HANDED, FLOATING, SPLIT,
     INCOGNITO, AUTOCORRECT, CLEAR_CLIPBOARD, CLOSE_HISTORY, EMOJI, LEFT, RIGHT, UP, DOWN, WORD_LEFT, WORD_RIGHT,
-    PAGE_UP, PAGE_DOWN, FULL_LEFT, FULL_RIGHT, PAGE_START, PAGE_END, BACKGROUND_GATHERING
+    PAGE_UP, PAGE_DOWN, FULL_LEFT, FULL_RIGHT, PAGE_START, PAGE_END, BACKGROUND_GATHERING,
+    RECORD, // Eklemeli: switches the recording mode on and off; offered only in the recording APK, see isToolbarKeyOffered
+}
+
+/**
+ * Eklemeli: whether a toolbar key may be shown at all, on the keyboard and in the settings.
+ * The key of HeliBoard's swipe-typing study never is. The Record key is only in an APK that
+ * carries the recorder, and only while the recording mode is enabled on the debug page.
+ */
+fun isToolbarKeyOffered(key: ToolbarKey, prefs: SharedPreferences): Boolean = when (key) {
+    BACKGROUND_GATHERING -> !STUDY_IS_OFF
+    RECORD -> Recording.AVAILABLE && prefs.getBoolean(DebugSettings.PREF_RECORDING_MODE, Defaults.PREF_RECORDING_MODE)
+    else -> true
+}
+
+/** Eklemeli: a stored or default list of toolbar keys ("NAME,true;NAME,false") without the keys that are not offered. */
+fun String.filterToolbarKeysNotOffered(prefs: SharedPreferences): String = split(Separators.ENTRY).filter { entry ->
+    val key = runCatching { ToolbarKey.valueOf(entry.substringBefore(Separators.KV)) }.getOrNull()
+    key == null || isToolbarKeyOffered(key, prefs)
+}.joinToString(Separators.ENTRY)
+
+/** Eklemeli: shows on the Record key of [buttonsGroup] whether recording is on. */
+fun updateRecordKey(buttonsGroup: ViewGroup) {
+    buttonsGroup.findViewWithTag<ImageButton>(RECORD)?.isActivated = Recording.isOn
 }
 
 enum class ToolbarMode {
@@ -209,7 +236,7 @@ private fun getEnabledToolbarKeys(prefs: SharedPreferences, pref: String, defaul
         val split = it.split(Separators.KV)
         if (split.last() == "true") {
             try {
-                ToolbarKey.valueOf(split.first())
+                ToolbarKey.valueOf(split.first()).takeIf { key -> isToolbarKeyOffered(key, prefs) } // Eklemeli
             } catch (_: IllegalArgumentException) {
                 null
             }

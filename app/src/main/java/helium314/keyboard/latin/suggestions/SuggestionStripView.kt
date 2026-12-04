@@ -51,6 +51,8 @@ import helium314.keyboard.latin.utils.dpToPx
 import helium314.keyboard.latin.utils.getEnabledToolbarKeys
 import helium314.keyboard.latin.utils.getPinnedToolbarKeys
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.latin.utils.updateRecordKey // Eklemeli
+import io.github.kadirhas.eklemeli.recording.Recording // Eklemeli
 import helium314.keyboard.latin.utils.removeFirst
 import helium314.keyboard.latin.utils.removePinnedKey
 import helium314.keyboard.latin.utils.setToolbarButtonsActivatedStateOnPrefChange
@@ -119,6 +121,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val toolbarExpandKey = findViewById<ImageButton>(R.id.suggestions_strip_toolbar_key)
     private val incognitoIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.INCOGNITO.name, context)
     private val toolbarArrowIcon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
+    private val recordingDot = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_record_dot) // Eklemeli
+    private var recordingDotIsDrawn = false // Eklemeli
     private val defaultToolbarBackground: Drawable = toolbarExpandKey.background
     private val enabledToolKeyBackground = GradientDrawable()
     private var direction = 1 // 1 if LTR, -1 if RTL
@@ -274,6 +278,16 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
 
         if (Settings.getValues().mAutoHideToolbar) setToolbarVisibility(false)
+    }
+
+    /** Eklemeli: the red dot of the recording mode is drawn and can be seen now. */
+    fun isRecordingMarkShown(): Boolean = toolbarExpandKey.drawable === recordingDot && toolbarExpandKey.isShown
+
+    /** Eklemeli: recording was switched on or off, or pauses: redraw the dot or the arrow, and the Record key. */
+    fun refreshRecordingMark() {
+        updateKeys()
+        updateRecordKey(toolbar)
+        updateRecordKey(pinnedKeys)
     }
 
     fun setMoreSuggestionsHeight(remainingHeight: Int) {
@@ -512,9 +526,19 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (settingsValues.mIncognitoModeEnabled) {
             toolbarExpandKey.setImageDrawable(incognitoIcon)
             toolbarExpandKey.isVisible = true
+        } else if (Recording.wantsMark) { // Eklemeli: while recording, a red dot takes the arrow's place in every toolbar mode
+            toolbarExpandKey.setImageDrawable(recordingDot)
+            toolbarExpandKey.isVisible = true
         } else {
             toolbarExpandKey.setImageDrawable(toolbarArrowIcon)
             toolbarExpandKey.isVisible = toolbarIsExpandable
+        }
+        // Eklemeli: the dot keeps its own red; the arrow and the incognito icon take the theme's colour
+        val dot = toolbarExpandKey.drawable === recordingDot
+        if (dot != recordingDotIsDrawn) {
+            recordingDotIsDrawn = dot
+            if (dot) toolbarExpandKey.colorFilter = null
+            else settingsValues.mColors.setColor(toolbarExpandKey, ColorType.TOOL_BAR_EXPAND_KEY)
         }
 
         toolbarExpandKey.setOnClickListener(if (!toolbarIsExpandable) null else this)

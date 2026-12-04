@@ -32,6 +32,7 @@ import helium314.keyboard.latin.utils.GestureDataGatheringSettings
 import helium314.keyboard.latin.utils.RecapitalizeMode
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.prefs
+import io.github.kadirhas.eklemeli.recording.Recording // Eklemeli
 import kotlin.math.abs
 
 class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inputLogic: InputLogic) : KeyboardActionListener {
@@ -110,6 +111,11 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
                 settings.toggleAlwaysIncognitoMode()
                 BackgroundGatheringCache.clear()
                 latinIME.setGestureDataGatheringMode(latinIME.currentInputEditorInfo, false)
+                Recording.fieldOpened(latinIME.currentInputEditorInfo) // Eklemeli: incognito pauses a recording at once
+                return
+            }
+            KeyCode.TOGGLE_RECORDING -> { // Eklemeli
+                Recording.toggle(latinIME.currentInputEditorInfo)
                 return
             }
             KeyCode.BACKGROUND_GATHERING -> {

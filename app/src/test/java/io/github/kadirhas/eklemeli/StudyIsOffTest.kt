@@ -63,6 +63,6 @@ class StudyIsOffTest {
     }
 
     @Test fun `the study's toolbar key is never offered`() {
-        assertEquals("", "BACKGROUND_GATHERING,true".filterBackgroundGatheringToolbarKeys(latinIME.prefs()))
+        assertEquals("", "BACKGROUND_GATHERING:true".filterBackgroundGatheringToolbarKeys(latinIME.prefs()))
     }
 }

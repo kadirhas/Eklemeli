@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Eklemeli: texts of the recording mode. This folder is only part of the APK that carries the recorder. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Messages shown on the keyboard -->
+    <string name="recording_on">Recording is on. It stops when you leave this app, or after 15 minutes.</string>
+    <string name="recording_not_here">Nothing is recorded in this kind of field.</string>
+    <string name="recording_stopped_app">Recording stopped: another app.</string>
+    <string name="recording_stopped_time">Recording stopped: 15 minutes are over.</string>
+    <string name="recording_stopped_size">Recording stopped: the recording file is full. Share it, then delete it.</string>
+    <string name="recording_stopped_file">Recording stopped: the file could not be written.</string>
+    <string name="recording_stopped_off">Recording stopped: the recording mode was switched off.</string>
+</resources>

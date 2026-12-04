@@ -4,4 +4,6 @@
     <!-- Setting that switches Eklemeli's suffix-chain suggestions on or off -->
     <string name="suffix_suggestions">Suffix suggestions</string>
     <string name="suffix_suggestions_summary">For Turkish: a tapped suggestion keeps the word open and the next suffixes are offered</string>
+    <!-- Name of the toolbar key that switches the recording mode on and off (the key exists only in the -recording APK) -->
+    <string name="record" tools:keep="@string/record">Record typing</string>
 </resources>

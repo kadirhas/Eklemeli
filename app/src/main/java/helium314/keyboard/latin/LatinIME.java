@@ -498,6 +498,12 @@ public class LatinIME extends InputMethodService implements
 
         loadSettings();
         io.github.kadirhas.eklemeli.SuffixChain.start(this); // Eklemeli: loads the language pack in the background
+        // Eklemeli: the recording mode (only in the APK that carries it): whether its red dot can be seen,
+        // how to redraw the dot, and how to show a message
+        io.github.kadirhas.eklemeli.recording.Recording.INSTANCE.attach(this,
+                () -> hasSuggestionStripView() && mSuggestionStripView.isRecordingMarkShown(),
+                () -> { if (hasSuggestionStripView()) mSuggestionStripView.refreshRecordingMark(); return kotlin.Unit.INSTANCE; },
+                message -> { KeyboardSwitcher.getInstance().showToast(getString(message), false); return kotlin.Unit.INSTANCE; });
         mClipboardHistoryManager.onCreate();
         mHandler.onCreate();
         mReceiver.register(this);
@@ -775,6 +781,7 @@ public class LatinIME extends InputMethodService implements
         super.onStartInputView(editorInfo, restarting);
 
         setGestureDataGatheringMode(editorInfo, restarting);
+        io.github.kadirhas.eklemeli.recording.Recording.fieldOpened(editorInfo); // Eklemeli: stops in another app, pauses in a password field
 
         mDictionaryFacilitator.onStartInput();
         // Switch to the null consumer to handle cases leading to early exit below, for which we

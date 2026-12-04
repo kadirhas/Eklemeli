@@ -17,6 +17,8 @@ public final class DebugSettings {
     public static final String PREF_EXPORT_DICTIONARY = "export_dictionary";
 
     public static final String PREF_SHOW_SUGGESTION_INFOS = "show_suggestion_infos";
+    /** Eklemeli: the recording mode is enabled (only in the APK that carries the recorder). */
+    public static final String PREF_RECORDING_MODE = "eklemeli_recording_mode";
     private DebugSettings() {
         // This class is not publicly instantiable.
     }
