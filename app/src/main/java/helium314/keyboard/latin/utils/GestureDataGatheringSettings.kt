@@ -49,6 +49,7 @@ object GestureDataGatheringSettings {
 
 
     fun isInActiveGatheringMode(editorInfo: EditorInfo) =
+        !STUDY_IS_OFF && // Eklemeli
         dictTestImeOption == editorInfo.privateImeOptions && gestureDataActiveFacilitator != null
 
     fun isBackgroundGatheringEnabled(prefs: SharedPreferences): Boolean {
@@ -73,7 +74,8 @@ object GestureDataGatheringSettings {
     }
 
     fun String.filterBackgroundGatheringToolbarKeys(prefs: SharedPreferences) = split(Separators.ENTRY).filter {
-        if (hasBackgroundGatheringPref(prefs)) true
+        if (STUDY_IS_OFF) ToolbarKey.BACKGROUND_GATHERING.name !in it // Eklemeli
+        else if (hasBackgroundGatheringPref(prefs)) true
         // only show keys if background gathering was enabled at some point
         else ToolbarKey.BACKGROUND_GATHERING.name !in it
     }.joinToString(Separators.ENTRY)

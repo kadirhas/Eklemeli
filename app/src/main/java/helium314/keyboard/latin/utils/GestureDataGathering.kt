@@ -33,6 +33,10 @@ import kotlinx.serialization.json.Json
 // functionality for gesture data gathering as part of the NLNet Project https://nlnet.nl/project/GestureTyping/
 // will be removed once the project is finished
 
+/** Eklemeli: HeliBoard's swipe-typing study is switched off. It never records, and its page,
+ *  its reminders and its toolbar key are never shown. The study's code stays as it is. */
+const val STUDY_IS_OFF = true // Eklemeli
+
 object BackgroundGatheringCache {
     private val cachedWords = mutableListOf<WordData>()
     private const val TAG = "BackgroundGathering"
@@ -171,6 +175,7 @@ fun setUseBackgroundGathering(context: Context, editorInfo: EditorInfo): Boolean
 }
 
 private fun isBackgroundGatheringUsed(context: Context, editorInfo: EditorInfo): Boolean {
+    if (STUDY_IS_OFF) return false // Eklemeli
     if (!JniUtils.sHaveGestureLib) return false
     if (!GestureDataGatheringSettings.isBackgroundGatheringEnabled(context.prefs())) return false
     if (Settings.getValues().mIncognitoModeEnabled) return false
