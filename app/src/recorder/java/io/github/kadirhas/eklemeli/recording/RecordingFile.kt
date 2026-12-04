@@ -4,6 +4,7 @@ package io.github.kadirhas.eklemeli.recording
 import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.LinkedBlockingQueue
@@ -73,17 +74,26 @@ class RecordingFile(
         }.get()
     }
 
-    /** A copy named <Recording.SHARED_NAME><yyyy-MM-dd>.txt in [folder], ending with a whole line. */
-    fun copyTo(folder: File, date: LocalDate): File {
+    /**
+     * A copy named <Recording.SHARED_NAME><yyyy-MM-dd>.txt in [folder], ending with a whole line.
+     * Null if the copy could not be made (no room, no folder); the recording is not touched then.
+     */
+    fun copyTo(folder: File, date: LocalDate): File? {
         val copy = File(folder, "${Recording.SHARED_NAME}$date.txt")
         // on the writer thread, so that no line is half written while the copy is made
-        writer.submit {
+        val made = writer.submit<Boolean> {
             write()
-            folder.mkdirs()
-            folder.listFiles { old -> old.name.startsWith(Recording.SHARED_NAME) }?.forEach { it.delete() }
-            if (file.exists()) file.copyTo(copy, overwrite = true) else copy.writeText("")
+            try {
+                folder.mkdirs()
+                folder.listFiles { old -> old.name.startsWith(Recording.SHARED_NAME) }?.forEach { it.delete() }
+                if (file.exists()) file.copyTo(copy, overwrite = true) else copy.writeText("")
+                true
+            } catch (e: IOException) {
+                copy.delete() // no half copy is left behind
+                false
+            }
         }.get()
-        return copy
+        return copy.takeIf { made }
     }
 
     /** Runs on the writer thread only. */

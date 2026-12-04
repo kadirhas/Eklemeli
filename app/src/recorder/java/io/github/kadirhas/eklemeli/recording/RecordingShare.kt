@@ -4,6 +4,7 @@ package io.github.kadirhas.eklemeli.recording
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -44,8 +45,11 @@ private const val AUTHORITY_END = ".recording"
 /** Where the copy for sharing is put: in the cache, so Android may remove it whenever it needs room. */
 private fun shareFolder(context: Context) = File(context.cacheDir, "recording")
 
-/** A copy of the recording named `eklemeli-recording-<date>.txt`; an older copy is removed. */
-fun shareCopy(context: Context, date: LocalDate = LocalDate.now()): File =
+/**
+ * A copy of the recording named `eklemeli-recording-<date>.txt`; an older copy is removed.
+ * Null if the copy could not be made, for example with no room left on the phone.
+ */
+fun shareCopy(context: Context, date: LocalDate = LocalDate.now()): File? =
     Recording.file(context).copyTo(shareFolder(context), date)
 
 /**
@@ -129,8 +133,12 @@ fun RecordingRows() {
             name = stringResource(R.string.recording_share),
             onClick = {
                 if (Recording.file(context).run { awaitWritten(); size } > 0) {
-                    val share = shareIntent(context, shareCopy(context))
-                    context.getActivity()?.startActivity(share) ?: context.startActivity(share.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    val copy = shareCopy(context)
+                    if (copy == null) Toast.makeText(context, R.string.recording_share_failed, Toast.LENGTH_LONG).show()
+                    else {
+                        val share = shareIntent(context, copy)
+                        context.getActivity()?.startActivity(share) ?: context.startActivity(share.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
                 } else changes++
             },
             description = stringResource(if (size == 0L) R.string.recording_empty else R.string.recording_share_summary),

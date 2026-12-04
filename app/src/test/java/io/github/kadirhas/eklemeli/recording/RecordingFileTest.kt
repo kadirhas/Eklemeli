@@ -111,7 +111,7 @@ class RecordingFileTest {
     @Test fun `a copy made while lines are queued holds whole lines only`() {
         val recording = recordingFile()
         repeat(1000) { recording.append("line $it with some text in it") }
-        val copy = recording.copyTo(folder.newFolder("share"), LocalDate.of(2026, 1, 5))
+        val copy = recording.copyTo(folder.newFolder("share"), LocalDate.of(2026, 1, 5))!!
         assertEquals("eklemeli-recording-2026-01-05.txt", copy.name)
         val text = copy.readText()
         assertTrue(text.endsWith("\n"))
@@ -127,6 +127,17 @@ class RecordingFileTest {
         recording.copyTo(share, LocalDate.of(2026, 1, 5))
         recording.copyTo(share, LocalDate.of(2026, 1, 6))
         assertEquals(listOf("eklemeli-recording-2026-01-06.txt"), share.list()!!.toList())
+    }
+
+    @Test fun `a copy that cannot be made gives no file and does not throw`() {
+        val recording = recordingFile()
+        recording.append("a")
+        val inTheWay = folder.newFile("share") // a file where the folder should be: nothing can be written below it
+        val copy: File? = recording.copyTo(inTheWay, LocalDate.of(2026, 1, 5))
+        assertEquals<File?>(null, copy)
+        recording.awaitWritten()
+        assertEquals("a\n", file.readText()) // the recording itself is unharmed
+        assertTrue(stops.isEmpty()) // and recording goes on
     }
 
     @Test fun `append returns while the disk is slow`() {

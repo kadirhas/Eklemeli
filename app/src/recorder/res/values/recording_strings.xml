@@ -18,6 +18,7 @@
     <string name="recording_empty">Nothing is recorded yet.</string>
     <string name="recording_share">Share recording</string>
     <string name="recording_share_summary">Opens the share sheet with the recording as a text file. The file stays on the phone.</string>
+    <string name="recording_share_failed">The recording could not be copied for sharing. Is there room left on the phone?</string>
     <string name="recording_delete">Delete recording</string>
     <string name="recording_delete_confirm">Delete the recording? It cannot be brought back.</string>
 </resources>

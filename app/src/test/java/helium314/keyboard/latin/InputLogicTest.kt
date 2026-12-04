@@ -1636,6 +1636,28 @@ class InputLogicTest {
         assertFalse(recordedLines.any { "gizli" in it })
     }
 
+    @Test fun `a clipboard suggestion tapped while a word is open leaves only its length`() {
+        startRecording()
+        chainInput("yap")
+        assertTrue(composer.isComposingWord)
+        // what the bar's clipboard suggestion does when it is tapped (ClipboardHistoryManager)
+        Recording.other("clipboard", 9, null)
+        input("gizli şey")
+        assertEquals("yapgizli şey", text)
+        assertFalse(recordedLines.any { "gizli" in it }, recordedLines.joinToString("\n"))
+        val clip = recorded("other").single()
+        assertEquals(listOf("clipboard", "9"), listOf("kind", "len").map { clip.string(it) })
+        val word = recorded("word").single()
+        assertEquals(listOf("yap", "yap", ""), listOf("typed", "written", "sep").map { word.string(it) })
+    }
+
+    @Test fun `text written by one key keeps its text as the separator of an open word`() {
+        startRecording()
+        chainInput("yap")
+        input(".com")
+        assertEquals(".com", recorded("word").single().string("sep"))
+    }
+
     @Test fun `text written by one key is recorded as text`() {
         startRecording()
         input(".com")

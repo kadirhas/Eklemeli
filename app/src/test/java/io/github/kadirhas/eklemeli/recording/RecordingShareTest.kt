@@ -53,7 +53,7 @@ class RecordingShareTest {
 
     @Test fun `the share intent carries the file and nothing else`() {
         write("{\"e\":\"session\",\"t\":0}", "{\"e\":\"end\",\"t\":5,\"why\":\"key\"}")
-        val copy = shareCopy(latinIME, LocalDate.of(2026, 1, 5))
+        val copy = shareCopy(latinIME, LocalDate.of(2026, 1, 5))!!
         val chooser = shareIntent(latinIME, copy)
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
 
@@ -78,7 +78,7 @@ class RecordingShareTest {
 
     @Test fun `the shared copy holds the recording and sits in the cache folder`() {
         write("{\"e\":\"session\",\"t\":0}", "{\"e\":\"end\",\"t\":5,\"why\":\"key\"}")
-        val copy = shareCopy(latinIME, LocalDate.of(2026, 1, 5))
+        val copy = shareCopy(latinIME, LocalDate.of(2026, 1, 5))!!
         assertEquals(File(File(latinIME.cacheDir, "recording"), "eklemeli-recording-2026-01-05.txt"), copy)
         assertEquals(RecordingFile.of(latinIME).readText(), copy.readText())
         assertTrue(RecordingFile.of(latinIME).exists()) // sharing does not delete
@@ -137,11 +137,24 @@ class RecordingShareTest {
 
     @Test fun `delete also removes the copy that was made for sharing`() {
         write("{\"e\":\"session\",\"t\":0}")
-        val copy = shareCopy(latinIME, LocalDate.of(2026, 1, 5))
+        val copy = shareCopy(latinIME, LocalDate.of(2026, 1, 5))!!
         assertTrue(copy.exists())
         deleteRecording(latinIME)
         assertFalse(copy.exists())
         assertTrue(File(latinIME.cacheDir, "recording").listFiles().isNullOrEmpty())
+    }
+
+    @Test fun `with no way to make the copy there is nothing to share and nothing is thrown`() {
+        write("{\"e\":\"session\",\"t\":0}")
+        val inTheWay = File(latinIME.cacheDir, "recording")
+        inTheWay.deleteRecursively()
+        inTheWay.writeText("a file where the folder should be")
+        try {
+            assertNull(shareCopy(latinIME, LocalDate.of(2026, 1, 5)))
+            assertTrue(RecordingFile.of(latinIME).exists())
+        } finally {
+            inTheWay.delete()
+        }
     }
 
     @Test fun `the size is shown in KB and MB`() {

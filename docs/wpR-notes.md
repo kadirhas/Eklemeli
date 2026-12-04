@@ -51,6 +51,24 @@ Not done as the plan says: the emoji view could not be opened on the emulator's 
 - **The release-page sentence** is added from 0.7.0 on only, because the workflow that rewrites old release pages would otherwise add it to versions that have no `-recording` file.
 - **The finger's first touch** (where and when it landed, next to the point the keyboard works with) is not recorded. Two fingers can be down at once, so it needs a store per finger in HeliBoard's touch code and more values through every key event; that is not "cheap". The engine's other candidates and their scores are recorded (the first three).
 
+## Found by the independent review
+
+One review of the whole branch, by a reader who had not seen the work. No wrong recording in a password or incognito field was found, and no way for the recorder to reach the normal APK. Two defects were fixed, each with a test that failed first:
+
+- **A tapped clipboard suggestion could be written in full.** With letters typed and the word still open, a tap on the clipboard suggestion in the bar closes the word with the clipboard text as its separator, and the `word` line held that text. The line now has an empty separator. Not checked on the emulator again.
+- **Share with no room on the phone took the keyboard down.** The copy for sharing could not be written and nothing caught it. Share now shows "The recording could not be copied for sharing. Is there room left on the phone?" and the recording stays as it is.
+
+Left as they are, for a later package or the owner's word:
+
+- **Record tapped with the file already at 10 MB:** the dot is red for a moment, nothing is kept, and a lone `end` line is added, which makes the reader report the session before it wrongly. Delete the recording first.
+- **A phone that runs full in the middle of a line** can leave half a line; the reader then refuses the file at that line until the half line is removed by hand.
+- **The rule "no dot, no recording" is tested with a stand-in for the bar.** The real bar was checked on the emulator only (password box, clipboard view, another app).
+- `RecordingState`'s field kind is read from HeliBoard's suggestion thread without being marked for that; no way to lose a pause through it was found.
+- The normal APK keeps the engine's last answer in memory for a recorder it does not have (never written anywhere).
+- In `InputLogic.java` the backspace wrapper sits between upstream's comment and upstream's method, and five import lines carry no `// Eklemeli` mark.
+- `check-apks.sh` looks at the code of the two APKs, not at their manifests or resources.
+- Seen and left: a field that asks for no suggestions or holds a web address is recorded like any text field; a stop by the timer while the keyboard is hidden shows no message (the `end` line says why); with the toolbar mode "suggestion strip only" the mode can be enabled although there may be no place for the Record key; a tapped form that ends its word has a `pick` line and no `word` line, so the reader's "words" leaves it out.
+
 ## Known limits
 
 - **Pasted text can still end up in the file.** A paste with the keyboard's own key, and a tapped clipboard suggestion, leave only their length. But the lines that hold the text around the cursor (field opened, cursor moved, backspace) show whatever is in the field, and that includes text pasted earlier, text pasted through the app's own menu, and text an app writes into the field by itself. Until this is changed, do not paste anything that matters while the dot is red.

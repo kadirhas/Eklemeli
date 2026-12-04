@@ -257,6 +257,8 @@ object Recording {
     private var lastSeparator = ""
     private var openView: String? = null
     private var clipboardTextFollows = false
+    /** The text being written is what the clipboard held: it must not be written as a word's separator either. */
+    private var clipboardTextIsWritten = false
     /** The line of a fix that is being taken back, held until its backspace line is written. */
     private var heldUndo: String? = null
 
@@ -274,6 +276,7 @@ object Recording {
         lastSeparator = ""
         openView = null
         clipboardTextFollows = false
+        clipboardTextIsWritten = false
         takeHeldUndo()
     }
 
@@ -308,6 +311,7 @@ object Recording {
         if (!live()) return
         writeHeldUndo()
         clipboardTextFollows = false
+        clipboardTextIsWritten = false
         writeKeyboardIfChanged()
         val writes = codePoint > 0
         if (writes) lastKeyAt = now()
@@ -344,6 +348,7 @@ object Recording {
         val t = sinceStart()
         lastKeyAt = now()
         clipboardTextFollows = false
+        clipboardTextIsWritten = false
         val was = before.text()
         val writtenWithSeparator = lastWritten?.let { it + lastSeparator }
         val deleted: String
@@ -401,6 +406,7 @@ object Recording {
     @JvmStatic
     fun bar(words: SuggestedWords) {
         if (!live()) return
+        clipboardTextIsWritten = false // the bar is updated after the text was written, never while it is
         val list = words.suggestedWordInfoList
         val willWrite = if (words.willAutoCorrect && list.size > SuggestedWords.INDEX_OF_AUTO_CORRECTION) SuggestedWords.INDEX_OF_AUTO_CORRECTION else -1
         val ms = if (lastKeyAt < 0) -1 else now() - lastKeyAt
@@ -428,6 +434,7 @@ object Recording {
     fun pick(words: SuggestedWords, picked: SuggestedWordInfo, open: Boolean, autoSpace: Boolean) {
         if (!live()) return
         writeHeldUndo()
+        clipboardTextIsWritten = false
         lastKeyAt = -1
         val list = words.suggestedWordInfoList
         val slot = list.indexOfFirst { it === picked }.takeIf { it >= 0 } ?: list.indexOfFirst { it.word == picked.word }
@@ -439,10 +446,13 @@ object Recording {
     fun word(typed: String, written: String, picked: Boolean, separator: String) {
         if (!live()) return
         writeHeldUndo()
-        write(RecordingLines.word(sinceStart(), typed, written, RecordingLines.decidedBy(typed, written, picked, engineFix), separator))
+        // a tapped clipboard suggestion closes the open word with its text as the separator: never written
+        val sep = if (clipboardTextIsWritten) "" else separator
+        clipboardTextIsWritten = false
+        write(RecordingLines.word(sinceStart(), typed, written, RecordingLines.decidedBy(typed, written, picked, engineFix), sep))
         engineFix = null
         lastWritten = written
-        lastSeparator = separator
+        lastSeparator = sep
         flush()
     }
 
@@ -480,9 +490,11 @@ object Recording {
         if (!live()) return
         if (kind == "text" && clipboardTextFollows) { // the clipboard suggestion is written as text: its line is there already
             clipboardTextFollows = false
+            clipboardTextIsWritten = true
             return
         }
         clipboardTextFollows = kind == "clipboard"
+        clipboardTextIsWritten = false
         writeHeldUndo()
         lastKeyAt = -1
         write(RecordingLines.other(sinceStart(), kind, length.takeIf { it >= 0 }, word))

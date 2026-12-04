@@ -584,6 +584,25 @@ class RecordingTest {
         assertEquals(".com", recorded()[1].text("w"))
     }
 
+    @Test fun `a clipboard suggestion that closes an open word does not become its separator`() {
+        start()
+        Recording.other("clipboard", 9, null)
+        Recording.other("text", 9, "gizli şey")
+        Recording.word("yap", "yap", false, "gizli şey") // the open word is closed with the text as its separator
+        assertFalse(lines.any { "gizli" in it })
+        assertEquals("", last("word").text("sep"))
+    }
+
+    @Test fun `after a clipboard suggestion the next word keeps its own separator`() {
+        start()
+        Recording.other("clipboard", 9, null)
+        Recording.other("text", 9, "gizli şey") // no word was open
+        Recording.bar(suggestions(info("gel", SuggestedWordInfo.KIND_PREDICTION, SuffixChain.FILL_SOURCE)))
+        Recording.pick(suggestions(info("gel", 0, SuffixChain.FILL_SOURCE)), info("gel", 0, SuffixChain.FILL_SOURCE), false, false)
+        Recording.word("", "gel", true, " ")
+        assertEquals(" ", last("word").text("sep"))
+    }
+
     @Test fun `paste and voice`() {
         start()
         Recording.other("paste", 12, null)
