@@ -40,6 +40,8 @@ import helium314.keyboard.latin.dictionary.history.UserHistoryDictionary
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.settings.dialogs.ListPickerDialog
 import helium314.keyboard.settings.filePicker
+import io.github.kadirhas.eklemeli.recording.Recording
+import io.github.kadirhas.eklemeli.recording.RecordingRows
 import java.io.File
 import java.util.Locale
 
@@ -75,6 +77,8 @@ fun DebugScreen(
             items(items, key = { it }) { item ->
                 settings.first { it.key == item }.Preference()
             }
+            // Eklemeli: the recording mode, only in the APK that carries it
+            if (Recording.AVAILABLE) item { RecordingRows() }
         }
     }
 }

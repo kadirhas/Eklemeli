@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Eklemeli: the one folder the recording's file provider can hand out: the copy made for sharing. -->
+<paths>
+    <cache-path
+        name="recording"
+        path="recording/"/>
+</paths>

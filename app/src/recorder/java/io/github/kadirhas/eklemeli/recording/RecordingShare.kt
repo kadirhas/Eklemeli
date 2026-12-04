@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package io.github.kadirhas.eklemeli.recording
+
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.core.content.FileProvider
+import helium314.keyboard.latin.R
+import helium314.keyboard.latin.settings.Defaults
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.ToolbarMode
+import helium314.keyboard.latin.utils.getActivity
+import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.settings.dialogs.ConfirmationDialog
+import helium314.keyboard.settings.preferences.Preference
+import helium314.keyboard.settings.preferences.SwitchPreference
+import java.io.File
+import java.time.LocalDate
+import java.util.Locale
+
+/**
+ * Hands the shared copy of the recording to the app the owner picks in the share sheet
+ * (design 7.12). Named in the manifest of the builds that carry the recorder
+ * (`app/src/recorder/AndroidManifest.xml`); it can read the folder `cache/recording` and nothing else.
+ */
+class RecordingFileProvider : FileProvider()
+
+/** The provider's authority is the app's id followed by this. */
+private const val AUTHORITY_END = ".recording"
+
+/** Where the copy for sharing is put: in the cache, so Android may remove it whenever it needs room. */
+private fun shareFolder(context: Context) = File(context.cacheDir, "recording")
+
+/** A copy of the recording named `eklemeli-recording-<date>.txt`; an older copy is removed. */
+fun shareCopy(context: Context, date: LocalDate = LocalDate.now()): File =
+    Recording.file(context).copyTo(shareFolder(context), date)
+
+/**
+ * The share sheet for [copy], a file made by [shareCopy]: a plain text file and nothing else.
+ * No address, subject or text is filled in, and no app is chosen.
+ */
+fun shareIntent(context: Context, copy: File): Intent {
+    val uri = FileProvider.getUriForFile(context, context.packageName + AUTHORITY_END, copy)
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = ClipData.newRawUri(null, uri) // the permission to read reaches the chosen app through this
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    return Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+}
+
+/**
+ * The switch "Recording mode". Returns false, and changes nothing, when the mode is to be
+ * enabled while there is no bar (toolbar mode "hidden"): without the bar there is no red dot,
+ * and nothing is recorded without the dot.
+ */
+fun switchMode(context: Context, enabled: Boolean): Boolean {
+    if (enabled && !hasBar(context)) return false
+    Recording.setMode(context, enabled)
+    return true
+}
+
+private fun hasBar(context: Context) =
+    context.prefs().getString(Settings.PREF_TOOLBAR_MODE, Defaults.PREF_TOOLBAR_MODE) != ToolbarMode.HIDDEN.name
+
+/** Removes the recording file. A running recording ends first: its lines would have no beginning. */
+fun deleteRecording(context: Context) {
+    Recording.stop(StopReason.KEY)
+    Recording.file(context).delete()
+}
+
+/** The size as shown on the debug page: whole KB, rounded up, below 1 MB. */
+fun sizeText(bytes: Long): String =
+    if (bytes < 1024 * 1024) "${(bytes + 1023) / 1024} KB"
+    else String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0))
+
+/**
+ * The lines of the recording mode on the debug page: the switch, and while the mode is
+ * enabled the size of the recording, Share and Delete.
+ */
+@Composable
+fun RecordingRows() {
+    val context = LocalContext.current
+    val prefs = context.prefs()
+    var enabled by remember { mutableStateOf(prefs.getBoolean(Recording.PREF_MODE, Defaults.PREF_RECORDING_MODE)) }
+    var changes by remember { mutableIntStateOf(0) } // counts deletes, so the size is read again
+    var askDelete by remember { mutableStateOf(false) }
+
+    SwitchPreference(
+        name = stringResource(R.string.recording_mode),
+        key = Recording.PREF_MODE,
+        default = Defaults.PREF_RECORDING_MODE,
+        description = stringResource(if (hasBar(context)) R.string.recording_mode_summary else R.string.recording_needs_bar),
+        allowCheckedChange = { wanted -> switchMode(context, wanted).also { changed -> if (changed) enabled = wanted } },
+    )
+    if (enabled) {
+        val size = remember(changes) { Recording.file(context).run { awaitWritten(); size } }
+        Preference(
+            name = stringResource(R.string.recording_size),
+            onClick = { changes++ },
+            description = if (size == 0L) stringResource(R.string.recording_empty) else sizeText(size),
+        )
+        Preference(
+            name = stringResource(R.string.recording_share),
+            onClick = {
+                if (Recording.file(context).run { awaitWritten(); size } > 0) {
+                    val share = shareIntent(context, shareCopy(context))
+                    context.getActivity()?.startActivity(share) ?: context.startActivity(share.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } else changes++
+            },
+            description = stringResource(if (size == 0L) R.string.recording_empty else R.string.recording_share_summary),
+        )
+        Preference(
+            name = stringResource(R.string.recording_delete),
+            onClick = { if (Recording.file(context).size > 0) askDelete = true else changes++ },
+            description = if (size == 0L) stringResource(R.string.recording_empty) else null,
+        )
+        if (askDelete) {
+            ConfirmationDialog(
+                onDismissRequest = { askDelete = false },
+                onConfirmed = {
+                    deleteRecording(context)
+                    changes++
+                },
+                content = { Text(stringResource(R.string.recording_delete_confirm)) },
+                confirmButtonText = stringResource(R.string.recording_delete),
+            )
+        }
+    }
+}

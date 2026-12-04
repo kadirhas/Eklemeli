@@ -112,6 +112,7 @@ android {
         listOf("recording", "debug", "debugNoMinify", "runTests").forEach {
             getByName(it).kotlin.srcDir("src/recorder/java")
             getByName(it).res.srcDir("src/recorder/res")
+            getByName(it).manifest.srcFile("src/recorder/AndroidManifest.xml")
         }
         listOf("release", "nouserlib").forEach {
             getByName(it).kotlin.srcDir("src/noRecorder/java")
