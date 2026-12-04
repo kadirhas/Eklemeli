@@ -116,6 +116,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             }
             KeyCode.TOGGLE_RECORDING -> { // Eklemeli
                 Recording.toggle(latinIME.currentInputEditorInfo)
+                latinIME.recordFieldIfOwed()
                 return
             }
             KeyCode.BACKGROUND_GATHERING -> {

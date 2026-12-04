@@ -6,7 +6,24 @@ import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowLocaleManagerCompat
+import helium314.keyboard.event.Event
+import helium314.keyboard.keyboard.Keyboard
+import helium314.keyboard.keyboard.KeyboardElement
+import helium314.keyboard.keyboard.KeyboardLayoutSet
+import helium314.keyboard.keyboard.internal.KeyboardParams
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.CapsMode
+import helium314.keyboard.latin.InputStyle
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.suggestions.SuggestedWords
+import helium314.keyboard.latin.common.Constants
+import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.suggestions.SuggestedWordInfo
+import io.github.kadirhas.eklemeli.SuffixBar
+import io.github.kadirhas.eklemeli.SuffixChain
+import io.github.kadirhas.eklemeli.TestPack
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.jsonArray
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.DebugSettings
 import helium314.keyboard.latin.settings.Settings
@@ -303,5 +320,325 @@ class RecordingTest {
         assertEquals(FieldKind.NOT_TEXT, kind(InputType.TYPE_CLASS_PHONE))
         assertEquals(FieldKind.NOT_TEXT, kind(InputType.TYPE_NULL))
         assertEquals(FieldKind.NOT_TEXT, Recording.fieldKindOf(null, false))
+    }
+
+    // ------- what is recorded while typing -------
+
+    private fun kinds() = recorded().map { it.text("e") }
+    private fun last(kind: String) = recorded().last { it.text("e") == kind }
+    private fun start() {
+        Recording.toggle(info("a", text))
+        lines.clear()
+    }
+
+    private fun info(word: String, kind: Int, source: Dictionary) = SuggestedWordInfo(
+        word, "", 100, kind, source, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE,
+    )
+    private fun suggestions(vararg words: SuggestedWordInfo, willAutoCorrect: Boolean = false) =
+        SuggestedWords(arrayListOf(*words), null, words.first(), false, willAutoCorrect, false, InputStyle.TYPING, 0)
+
+    private fun emptyKeyboard() = Keyboard(KeyboardParams().apply {
+        GRID_HEIGHT = 1
+        GRID_WIDTH = 1
+        mId = KeyboardLayoutSet.getFakeKeyboardId(KeyboardElement.ALPHABET)
+    })
+
+    @Test fun `the bar line names kinds and the word the space will write`() {
+        start()
+        val heliboard = Dictionary.PhonyDictionary("main")
+        Recording.bar(suggestions(
+            info("yaoacak", SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED),
+            info("yapacak", SuggestedWordInfo.KIND_CORRECTION, SuffixChain.SOURCE),
+            info("yaoacaklar", SuggestedWordInfo.KIND_COMPLETION, SuffixChain.SOURCE),
+            info("bir", SuggestedWordInfo.KIND_PREDICTION, SuffixChain.FILL_SOURCE),
+            info("yaourt", SuggestedWordInfo.KIND_CORRECTION, heliboard),
+            willAutoCorrect = true,
+        ))
+        val bar = last("bar")
+        val words = bar["words"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf("yaoacak", "yapacak", "yaoacaklar", "bir", "yaourt"), words.map { it.text("w") })
+        assertEquals(listOf("typed", "fix", "continuation", "fill", "heliboard"), words.map { it.text("kind") })
+        assertEquals("1", bar.text("willWrite"))
+        assertEquals("false", bar.text("stock"))
+    }
+
+    @Test fun `the bar line says when the space will write HeliBoard's own correction`() {
+        start()
+        val heliboard = Dictionary.PhonyDictionary("main")
+        Recording.bar(suggestions(
+            info("teh", SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED),
+            info("the", SuggestedWordInfo.KIND_CORRECTION, heliboard),
+            willAutoCorrect = true,
+        ))
+        assertEquals("1", last("bar").text("willWrite"))
+        assertEquals("true", last("bar").text("stock"))
+
+        Recording.bar(suggestions(info("teh", SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED)))
+        assertEquals("-1", last("bar").text("willWrite"))
+        assertEquals("false", last("bar").text("stock"))
+    }
+
+    @Test fun `the bar line holds the time since the key, once`() {
+        start()
+        val bar = suggestions(info("y", SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED))
+        clock = 1000
+        Recording.key('y'.code, Event.NOT_A_KEY_CODE, 588, 70, false)
+        clock = 1021
+        Recording.bar(bar)
+        assertEquals("21", last("bar").text("ms"))
+        clock = 5000
+        Recording.bar(bar) // a later update of the bar, not the answer to a key
+        assertEquals("-1", last("bar").text("ms"))
+    }
+
+    @Test fun `the keyboard line comes before the first key after a change`() {
+        Recording.keyboard(emptyKeyboard()) // remembered also while off
+        start()
+        Recording.key('y'.code, Event.NOT_A_KEY_CODE, 588, 70, false)
+        Recording.key('a'.code, Event.NOT_A_KEY_CODE, 50, 220, false)
+        assertEquals(listOf("keyboard", "key", "key"), kinds())
+        assertEquals("alphabet", last("keyboard").text("id"))
+
+        Recording.keyboard(emptyKeyboard())
+        assertEquals(3, lines.size) // nothing until a key is pressed on it
+        Recording.key('p'.code, Event.NOT_A_KEY_CODE, 900, 70, false)
+        assertEquals(listOf("keyboard", "key", "key", "keyboard", "key"), kinds())
+    }
+
+    @Test fun `a key with and without a touch point, and a functional key`() {
+        start()
+        Recording.key('y'.code, Event.NOT_A_KEY_CODE, 588, 70, false)
+        val touched = last("key")
+        assertEquals(listOf("y", "121", "588", "70", "false", "false"), listOf("out", "c", "x", "y", "repeat", "popup").map { touched.text(it) })
+
+        Recording.key('ğ'.code, Event.NOT_A_KEY_CODE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+        val popup = last("key")
+        assertEquals("ğ", popup.text("out"))
+        assertEquals("true", popup.text("popup"))
+        assertFalse("x" in popup)
+
+        Recording.key(Event.NOT_A_CODE_POINT, KeyCode.SHIFT, 60, 2015, false)
+        val shift = last("key")
+        assertEquals(KeyCode.SHIFT.toString(), shift.text("c"))
+        assertEquals("", shift.text("out"))
+    }
+
+    @Test fun `a delete key is not a key line`() {
+        start()
+        Recording.key(Event.NOT_A_CODE_POINT, KeyCode.DELETE, 1012, 2015, false)
+        Recording.key(Event.NOT_A_CODE_POINT, KeyCode.DELETE_WORD, 1012, 2015, false)
+        assertTrue(lines.isEmpty())
+    }
+
+    @Test fun `what a backspace deleted`() {
+        start()
+        fun deleted(before: String, after: String, selection: String? = null, word: Boolean = false): Pair<String, String> {
+            Recording.backspace(before, after, selection, word, false)
+            return last("backspace").text("deleted") to last("backspace").text("what")
+        }
+        assertEquals("p" to "letter", deleted("ben yap", "ben ya"))
+        assertEquals(" " to "letter", deleted("yapacak ", "yapacak"))
+        assertEquals("a" to "letter", deleted("aaa", "aa"))
+        assertEquals("yap" to "word", deleted("ben yap", "ben ", word = true))
+        assertEquals("gel" to "selection", deleted("ben ", "ben ", selection = "gel"))
+        assertEquals("" to "letter", deleted("", ""))
+        // the text before the cursor is longer than what is read: the window moves
+        assertEquals("f" to "letter", deleted("bcdef", "abcde"))
+        assertEquals("😀" to "letter", deleted("a😀", "a"))
+    }
+
+    @Test fun `a fix taken back follows its backspace line`() {
+        start()
+        Recording.engine("yaoacak", "yapacak", false, true, true, false, false)
+        Recording.word("yaoacak", "yapacak", false, " ")
+        assertEquals("engine", last("word").text("by"))
+        lines.clear()
+        // as InputLogic calls: the undo is known while the backspace is still being handled
+        Recording.undo("fix", "yaoacak")
+        Recording.backspace("ben yapacak ", "ben yaoacak", null, false, false)
+        assertEquals(listOf("backspace", "undo"), kinds())
+        assertEquals("yapacak ", last("backspace").text("deleted"))
+        assertEquals("word", last("backspace").text("what"))
+        assertEquals("fix", last("undo").text("what"))
+        assertEquals("yaoacak", last("undo").text("back"))
+    }
+
+    @Test fun `who decided a word`() {
+        start()
+        Recording.engine("yaoacak", "yapacak", false, true, false, false, false) // named, but the space may not write it
+        Recording.word("yaoacak", "yapacak", false, " ")
+        assertEquals("heliboard", last("word").text("by"))
+
+        Recording.engine("yaoacak", "yapacak", false, true, true, false, false)
+        Recording.word("yaoacak", "yapacak", false, " ")
+        assertEquals("engine", last("word").text("by"))
+
+        Recording.word("yaoacak", "yapacak", false, " ") // the fix belonged to the word before
+        assertEquals("heliboard", last("word").text("by"))
+
+        Recording.word("yap", "yapacak", true, "")
+        assertEquals("pick", last("word").text("by"))
+        Recording.word("yap", "yap", false, ".")
+        assertEquals("typed", last("word").text("by"))
+        assertEquals(".", last("word").text("sep"))
+    }
+
+    @Test fun `the engine line holds what the keyboard told the engine`() {
+        start()
+        SuffixChain.setDictionaries(null)
+        SuffixChain.setEngineForTest(TestPack.engine())
+        try {
+            SuffixBar.answer("yap", CapsMode.OFF)
+            Recording.engine("yap", null, false, false, false, true, true)
+            val engine = last("engine")
+            assertEquals("yap", engine.text("typed"))
+            assertEquals(JsonNull, engine["fix"])
+            assertEquals("PACK", engine.text("source"))
+            assertEquals("true", engine.text("stockCorrection"))
+            assertEquals("true", engine.text("continued"))
+            assertEquals("false", engine.text("mayWrite"))
+            assertEquals("true", engine.text("barSentence")) // without dictionaries the sentence counts as Turkish
+            assertEquals("false", engine.text("inPackDicts"))
+            assertEquals("false", engine.text("inOtherLanguage"))
+        } finally {
+            SuffixChain.setEngineForTest(null)
+        }
+    }
+
+    @Test fun `a tapped slot`() {
+        start()
+        val typed = info("ya", SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED)
+        val form = info("yapıyorum", SuggestedWordInfo.KIND_COMPLETION, SuffixChain.SOURCE)
+        Recording.pick(suggestions(typed, info("yap", SuggestedWordInfo.KIND_COMPLETION, SuffixChain.SOURCE), form), form, true, true)
+        val pick = last("pick")
+        assertEquals(listOf("2", "yapıyorum", "continuation", "true", "true"), listOf("slot", "w", "kind", "open", "autoSpace").map { pick.text(it) })
+
+        Recording.pick(suggestions(typed), info("the", SuggestedWordInfo.KIND_CORRECTION, Dictionary.PhonyDictionary("main")), false, false)
+        assertEquals("-1", last("pick").text("slot"))
+        assertEquals("heliboard", last("pick").text("kind"))
+    }
+
+    @Test fun `the field line is written once the dot is on screen`() {
+        markOnScreen = false
+        Recording.toggle(info("a", text))
+        lines.clear()
+        assertFalse(Recording.owesFieldLine())
+        Recording.fieldShown(text, "before", "after") // too early: the dot is not on screen
+        assertTrue(lines.isEmpty())
+
+        markOnScreen = true
+        assertTrue(Recording.owesFieldLine())
+        Recording.fieldShown(text, "before", "after")
+        val field = last("field")
+        assertEquals(listOf("text", "1", "before", "after"), listOf("kind", "inputType", "before", "after").map { field.text(it) })
+
+        assertFalse(Recording.owesFieldLine()) // once per field
+        Recording.fieldShown(text, "before", "after")
+        assertEquals(1, lines.size)
+
+        Recording.fieldOpened(info("a", text)) // the next field of the same app
+        assertTrue(Recording.owesFieldLine())
+    }
+
+    @Test fun `the emoji view is noted though nothing in it is recorded`() {
+        start()
+        markOnScreen = false // the view covers the bar
+        Recording.view("emoji", true)
+        Recording.key(0x1F600, Event.NOT_A_KEY_CODE, 100, 100, false)
+        Recording.other("text", 2, "😀")
+        Recording.keyboard(emptyKeyboard()) // back to the letters: the view is closed
+        assertEquals(listOf("view", "view"), kinds())
+        assertEquals(listOf("true", "false"), recorded().map { it.text("open") })
+        assertEquals(listOf("emoji", "emoji"), recorded().map { it.text("which") })
+        assertFalse(lines.any { "😀" in it })
+    }
+
+    @Test fun `from the emoji view straight into the clipboard view`() {
+        start()
+        Recording.view("emoji", true)
+        Recording.view("emoji", true) // shown again: no second line
+        Recording.view("clipboard", true)
+        Recording.keyboard(emptyKeyboard())
+        Recording.keyboard(emptyKeyboard())
+        assertEquals(
+            listOf("emoji" to "true", "emoji" to "false", "clipboard" to "true", "clipboard" to "false"),
+            recorded().map { it.text("which") to it.text("open") },
+        )
+    }
+
+    @Test fun `no view line in a field that pauses`() {
+        start()
+        Recording.fieldOpened(info("a", password))
+        Recording.view("emoji", true)
+        assertTrue(lines.isEmpty())
+    }
+
+    @Test fun `a clipboard suggestion leaves only its length`() {
+        start()
+        Recording.other("clipboard", 9, null)
+        Recording.other("text", 9, "gizli şey") // how the keyboard writes the tapped clipboard suggestion
+        Recording.other("text", 4, ".com")
+        assertEquals(listOf("other", "other"), kinds())
+        assertFalse(lines.any { "gizli" in it })
+        assertEquals("9", recorded()[0].text("len"))
+        assertEquals(".com", recorded()[1].text("w"))
+    }
+
+    @Test fun `paste and voice`() {
+        start()
+        Recording.other("paste", 12, null)
+        Recording.other("paste", -1, null)
+        Recording.other("slide", 5, "geldi")
+        assertEquals("12", recorded()[0].text("len"))
+        assertFalse("len" in recorded()[1])
+        assertEquals("geldi", recorded()[2].text("w"))
+    }
+
+    @Test fun `a cursor move and a change of the table`() {
+        start()
+        clock = 6000
+        Recording.cursor(18, 3, 3, "yap", "ıyorumd")
+        Recording.table("spaceWrong", "yapıyorum")
+        val cursor = last("cursor")
+        assertEquals(listOf("6000", "18", "3", "3", "yap", "ıyorumd"), listOf("t", "from", "to", "selEnd", "before", "after").map { cursor.text(it) })
+        assertEquals("spaceWrong", last("table").text("what"))
+        assertEquals("yapıyorum", last("table").text("w"))
+    }
+
+    @Test fun `nothing of typing is recorded while off or paused`() {
+        fun everything() {
+            Recording.key('y'.code, Event.NOT_A_KEY_CODE, 588, 70, false)
+            Recording.backspace("ya", "y", null, false, false)
+            Recording.engine("ya", null, false, false, false, false, false)
+            Recording.bar(suggestions(info("ya", SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED)))
+            Recording.pick(suggestions(info("ya", 0, SuffixChain.SOURCE)), info("ya", 0, SuffixChain.SOURCE), true, false)
+            Recording.word("ya", "ya", false, " ")
+            Recording.undo("autospace", "ya")
+            Recording.undo("fix", "ya")
+            Recording.cursor(1, 0, 0, "", "ya")
+            Recording.other("paste", 3, null)
+            Recording.table("learn", "ya")
+            Recording.fieldShown(text, "ya", "")
+        }
+        everything() // off
+        assertTrue(lines.isEmpty())
+
+        start()
+        markOnScreen = false // no bar
+        everything()
+        assertTrue(lines.isEmpty())
+
+        markOnScreen = true
+        Recording.fieldOpened(info("a", password))
+        lines.clear()
+        everything()
+        assertTrue(lines.isEmpty())
+    }
+
+    @Test fun `a fix taken back just before the end is still written`() {
+        start()
+        Recording.undo("fix", "yaoacak")
+        Recording.toggle(info("a", text))
+        assertEquals(listOf("undo", "end"), kinds())
     }
 }

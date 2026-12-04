@@ -3,6 +3,9 @@ package io.github.kadirhas.eklemeli.recording
 
 import android.content.Context
 import android.view.inputmethod.EditorInfo
+import helium314.keyboard.keyboard.Keyboard
+import helium314.keyboard.latin.suggestions.SuggestedWordInfo
+import helium314.keyboard.latin.suggestions.SuggestedWords
 
 /**
  * The stand-in for the recording mode (design 7.12) in the normal APK: the same object as in
@@ -20,4 +23,24 @@ object Recording {
     @JvmStatic fun live(): Boolean = false
     fun toggle(editorInfo: EditorInfo?) = Unit
     @JvmStatic fun fieldOpened(editorInfo: EditorInfo?) = Unit
+
+    // what is recorded while typing
+    @JvmStatic fun keyboard(keyboard: Keyboard) = Unit
+    @JvmStatic fun owesFieldLine(): Boolean = false
+    @JvmStatic fun fieldShown(inputType: Int, before: CharSequence?, after: CharSequence?) = Unit
+    @JvmStatic fun key(codePoint: Int, keyCode: Int, x: Int, y: Int, repeat: Boolean) = Unit
+    @JvmStatic fun backspace(before: CharSequence?, after: CharSequence?, selection: CharSequence?, word: Boolean, repeat: Boolean) = Unit
+    @JvmStatic fun engine(
+        typed: String, fix: String?, forStart: Boolean, packSentence: Boolean, mayWrite: Boolean,
+        stockCorrection: Boolean, continued: Boolean,
+    ) = Unit
+    @JvmStatic fun bar(words: SuggestedWords) = Unit
+    @JvmStatic fun pick(words: SuggestedWords, picked: SuggestedWordInfo, open: Boolean, autoSpace: Boolean) = Unit
+    @JvmStatic fun word(typed: String, written: String, picked: Boolean, separator: String) = Unit
+    @JvmStatic fun undo(what: String, back: CharSequence) = Unit
+    @JvmStatic fun cursor(from: Int, to: Int, selEnd: Int, before: CharSequence?, after: CharSequence?) = Unit
+    @JvmStatic fun other(kind: String, length: Int, word: String?) = Unit
+    @JvmStatic fun view(which: String, open: Boolean) = Unit
+    @JvmStatic fun table(what: String, word: String) = Unit
+    @JvmStatic fun flush() = Unit
 }

@@ -9,22 +9,30 @@ import android.os.SystemClock
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
+import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.InputAttributes
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
+import helium314.keyboard.latin.suggestions.SuggestedWords
 import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.settings.DebugSettings
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.defaultToolbarPref
 import helium314.keyboard.latin.utils.prefs
+import io.github.kadirhas.eklemeli.SuffixBar
 import io.github.kadirhas.eklemeli.SuffixChain
+import suffixchain.engine.PersonalEngine
+import java.lang.ref.WeakReference
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 /**
  * The recording mode (design 7.12): the one object the keyboard calls. This file is compiled
@@ -57,6 +65,7 @@ object Recording {
 
     private var recordingFile: RecordingFile? = null
     private var linesForTest: MutableList<String>? = null
+    private var timerForTest = true
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
@@ -116,9 +125,10 @@ object Recording {
             return
         }
         if (linesForTest == null) file(context).begin()
+        sessionBegins()
         write(sessionLine(context, app))
         mainHandler.removeCallbacks(timeUp)
-        mainHandler.postDelayed(timeUp, RecordingState.LIMIT_MS)
+        if (timerForTest) mainHandler.postDelayed(timeUp, RecordingState.LIMIT_MS)
         refreshMark()
         show(R.string.recording_on)
     }
@@ -133,7 +143,12 @@ object Recording {
         }
         val context = context ?: return
         val reason = state.fieldOpened(editorInfo?.packageName, fieldKindOf(editorInfo, incognito(context)))
-        if (reason != null) stopped(reason) else refreshMark()
+        if (reason != null) {
+            stopped(reason)
+            return
+        }
+        fieldLineOwed = true
+        refreshMark()
     }
 
     /** As HeliBoard's study decided where it may run (`isBackgroundGatheringUsed`). */
@@ -165,6 +180,7 @@ object Recording {
 
     /** Recording has just been switched off in [state]: the end line, the dot, the message. */
     private fun stopped(reason: StopReason) {
+        writeHeldUndo()
         write(RecordingLines.end(sinceStart(), reason.word), last = true)
         onMainThread {
             mainHandler.removeCallbacks(timeUp)
@@ -202,10 +218,13 @@ object Recording {
         recordingFile ?: RecordingFile(RecordingFile.of(context)) { stop(it) }.also { recordingFile = it }
 
     /** The lines go to [lines] instead of the file, and the time comes from [now]. Recording stays off. */
-    fun startForTest(lines: MutableList<String>, now: () -> Long = { 0 }, markOnScreen: () -> Boolean = { true }) {
+    fun startForTest(
+        lines: MutableList<String>, now: () -> Long = { 0 }, markOnScreen: () -> Boolean = { true }, timer: Boolean = true,
+    ) {
         linesForTest = lines
         this.now = now
         this.markOnScreen = markOnScreen
+        timerForTest = timer
         state.stop()
     }
 
@@ -219,9 +238,290 @@ object Recording {
         show = {}
         now = { SystemClock.elapsedRealtime() }
         linesForTest = null
+        timerForTest = true
         recordingFile = null
         markWasOnScreen = false
     }
+
+    // ------- what is recorded while typing -------
+
+    /** The keyboard on screen. Kept without holding it in memory longer than the keyboard itself does. */
+    private var currentKeyboard = WeakReference<Keyboard>(null)
+    private var writtenKeyboard = WeakReference<Keyboard>(null)
+    private var fieldLineOwed = false
+    /** When the last letter or backspace came, or -1: the next bar line says how long the bar took. */
+    private var lastKeyAt = -1L
+    /** The fix of the engine's last answer, if the space may write it. Set from the thread that asks the engine. */
+    @Volatile private var engineFix: String? = null
+    private var lastWritten: String? = null
+    private var lastSeparator = ""
+    private var openView: String? = null
+    private var clipboardTextFollows = false
+    /** The line of a fix that is being taken back, held until its backspace line is written. */
+    private var heldUndo: String? = null
+
+    @Synchronized private fun takeHeldUndo(): String? = heldUndo.also { heldUndo = null }
+    @Synchronized private fun holdUndo(line: String) { heldUndo = line }
+    private fun writeHeldUndo() { takeHeldUndo()?.let { write(it) } }
+
+    /** A new session: nothing is left over from the one before. */
+    private fun sessionBegins() {
+        writtenKeyboard = WeakReference(null)
+        fieldLineOwed = true
+        lastKeyAt = -1
+        engineFix = null
+        lastWritten = null
+        lastSeparator = ""
+        openView = null
+        clipboardTextFollows = false
+        takeHeldUndo()
+    }
+
+    /**
+     * A keyboard was put on screen. It is remembered also while recording is off; its line is
+     * written before the next key line. Coming back to a keyboard closes the emoji or clipboard view.
+     */
+    @JvmStatic
+    fun keyboard(keyboard: Keyboard) {
+        currentKeyboard = WeakReference(keyboard)
+        if (openView != null) view(openView!!, false)
+    }
+
+    /** The field's line is still to be written, and may be written now. */
+    @JvmStatic fun owesFieldLine(): Boolean = fieldLineOwed && live()
+
+    /** Once per field, and only once the dot is on screen: the kind of field and the text around the cursor. */
+    @JvmStatic
+    fun fieldShown(inputType: Int, before: CharSequence?, after: CharSequence?) {
+        if (!fieldLineOwed || !live()) return
+        fieldLineOwed = false
+        write(RecordingLines.field(sinceStart(), FieldKind.TEXT.word, inputType, before.text(), after.text()))
+    }
+
+    /**
+     * A key that is not a delete. [codePoint]: what it writes, or not a code point for a
+     * functional key, which is then named by [keyCode]. [x], [y]: negative without a touch point.
+     */
+    @JvmStatic
+    fun key(codePoint: Int, keyCode: Int, x: Int, y: Int, repeat: Boolean) {
+        if (keyCode == KeyCode.DELETE || keyCode == KeyCode.DELETE_WORD) return // the backspace line
+        if (!live()) return
+        writeHeldUndo()
+        clipboardTextFollows = false
+        writeKeyboardIfChanged()
+        val writes = codePoint > 0
+        if (writes) lastKeyAt = now()
+        val touched = x >= 0 && y >= 0
+        write(RecordingLines.key(
+            sinceStart(), if (writes) codePoint else keyCode, if (writes) String(Character.toChars(codePoint)) else "",
+            x.takeIf { touched }, y.takeIf { touched }, repeat,
+        ))
+    }
+
+    private fun writeKeyboardIfChanged() {
+        val keyboard = currentKeyboard.get() ?: return
+        if (writtenKeyboard.get() === keyboard) return
+        writtenKeyboard = WeakReference(keyboard)
+        val keys = keyboard.sortedKeys.map { key ->
+            val code = key.code
+            val label = if (code > 0) String(Character.toChars(code)) else key.outputText ?: key.label ?: ""
+            KeyRect(code, label, key.x, key.y, key.width, key.height)
+        }
+        write(RecordingLines.keyboard(
+            sinceStart(), keyboard.mId.element.name.lowercase(Locale.ROOT), keyboard.mOccupiedWidth, keyboard.mOccupiedHeight, keys,
+        ))
+    }
+
+    /**
+     * A backspace. [before] and [after]: the end of the text before the cursor, read before and
+     * after the keyboard handled the key; [selection]: what was selected. [word]: the key deletes
+     * whole words.
+     */
+    @JvmStatic
+    fun backspace(before: CharSequence?, after: CharSequence?, selection: CharSequence?, word: Boolean, repeat: Boolean) {
+        if (!live()) return
+        val fixTakenBack = takeHeldUndo()
+        val t = sinceStart()
+        lastKeyAt = now()
+        clipboardTextFollows = false
+        val was = before.text()
+        val writtenWithSeparator = lastWritten?.let { it + lastSeparator }
+        val deleted: String
+        val what: String
+        if (!selection.isNullOrEmpty()) {
+            deleted = selection.toString()
+            what = "selection"
+        } else if (fixTakenBack != null && writtenWithSeparator != null && was.endsWith(writtenWithSeparator)) {
+            deleted = writtenWithSeparator // the written word went, the typed letters came back
+            what = "word"
+        } else {
+            deleted = gone(was, after.text())
+            what = if (word || deleted.codePointCount(0, deleted.length) > 1) "word" else "letter"
+        }
+        write(RecordingLines.backspace(t, deleted, what, repeat))
+        if (fixTakenBack != null) write(fixTakenBack)
+    }
+
+    /**
+     * The end of [before] that is no longer there in [after]. Both are only the last characters
+     * before the cursor, so after a deletion [after] may start one character earlier.
+     */
+    private fun gone(before: String, after: String): String {
+        var moved = 0 // the window moved back with the cursor
+        while (moved < before.length && !after.endsWith(before.substring(0, before.length - moved))) moved++
+        var same = 0 // the window stayed
+        while (same < before.length && same < after.length && before[same] == after[same]) same++
+        var count = minOf(moved, before.length - same)
+        // never half of a letter that is two characters long
+        if (count in 1 until before.length && Character.isLowSurrogate(before[before.length - count])) count++
+        return before.substring(before.length - count)
+    }
+
+    /**
+     * The engine answered for [typed] (`Suggest.kt`). [mayWrite]: the space will write [fix].
+     * Comes from the thread that looks up suggestions.
+     */
+    @JvmStatic
+    fun engine(
+        typed: String, fix: String?, forStart: Boolean, packSentence: Boolean, mayWrite: Boolean,
+        stockCorrection: Boolean, continued: Boolean,
+    ) {
+        if (!live()) return
+        engineFix = fix.takeIf { mayWrite }
+        val answer = SuffixBar.lastEngineAnswer
+        val (inPackDicts, inOtherLanguage, barSentence) = SuffixChain.factsForRecording(typed)
+        write(RecordingLines.engine(
+            sinceStart(), typed, fix, forStart,
+            answer?.fixes.orEmpty().take(FIXES_KEPT).map { FixScore(it.text, it.score) }, (answer?.source ?: PersonalEngine.Source.NONE).name,
+            inPackDicts, inOtherLanguage, packSentence, barSentence, mayWrite, stockCorrection, continued,
+        ))
+    }
+
+    /** The bar was given [words] to show. */
+    @JvmStatic
+    fun bar(words: SuggestedWords) {
+        if (!live()) return
+        val list = words.suggestedWordInfoList
+        val willWrite = if (words.willAutoCorrect && list.size > SuggestedWords.INDEX_OF_AUTO_CORRECTION) SuggestedWords.INDEX_OF_AUTO_CORRECTION else -1
+        val ms = if (lastKeyAt < 0) -1 else now() - lastKeyAt
+        lastKeyAt = -1
+        write(RecordingLines.bar(
+            sinceStart(),
+            list.mapIndexed { index, info -> BarWord(info.word, kindOf(info), index < OWN_ASKED && isOwn(info.word)) },
+            willWrite, stock = willWrite >= 0 && list[willWrite].sourceDict !== SuffixChain.SOURCE, ms = ms,
+        ))
+    }
+
+    private fun kindOf(info: SuggestedWordInfo): String = when {
+        info.isKindOf(SuggestedWordInfo.KIND_TYPED) -> "typed"
+        info.sourceDict === SuffixChain.FILL_SOURCE -> "fill"
+        info.sourceDict !== SuffixChain.SOURCE -> "heliboard"
+        info.isKindOf(SuggestedWordInfo.KIND_CORRECTION) -> "fix"
+        else -> "continuation"
+    }
+
+    /** From the owner's own words or a learned stem: the engine knows the word, the pack alone does not. */
+    private fun isOwn(word: String) = SuffixChain.knows(word) && !SuffixChain.isWordOfPack(word)
+
+    /** A slot of the bar was tapped. [open]: the keyboard's own path, on which a word can stay open. */
+    @JvmStatic
+    fun pick(words: SuggestedWords, picked: SuggestedWordInfo, open: Boolean, autoSpace: Boolean) {
+        if (!live()) return
+        writeHeldUndo()
+        lastKeyAt = -1
+        val list = words.suggestedWordInfoList
+        val slot = list.indexOfFirst { it === picked }.takeIf { it >= 0 } ?: list.indexOfFirst { it.word == picked.word }
+        write(RecordingLines.pick(sinceStart(), slot, picked.word, kindOf(picked), open, autoSpace))
+    }
+
+    /** A word was written into the field for the letters [typed]. */
+    @JvmStatic
+    fun word(typed: String, written: String, picked: Boolean, separator: String) {
+        if (!live()) return
+        writeHeldUndo()
+        write(RecordingLines.word(sinceStart(), typed, written, RecordingLines.decidedBy(typed, written, picked, engineFix), separator))
+        engineFix = null
+        lastWritten = written
+        lastSeparator = separator
+        flush()
+    }
+
+    /**
+     * Taken back with backspace. [what]: `fix` ([back] is what was typed) or `autospace`
+     * ([back] is the form that is open again). The keyboard knows of a fix while it still
+     * handles the backspace, so that line waits for the backspace line.
+     */
+    @JvmStatic
+    fun undo(what: String, back: CharSequence) {
+        if (!live()) return
+        val line = RecordingLines.undo(sinceStart(), what, back.toString())
+        if (what == "fix") {
+            writeHeldUndo()
+            holdUndo(line)
+        } else write(line)
+    }
+
+    /** The cursor was moved or text was selected, not by typing. */
+    @JvmStatic
+    fun cursor(from: Int, to: Int, selEnd: Int, before: CharSequence?, after: CharSequence?) {
+        if (!live()) return
+        writeHeldUndo()
+        lastKeyAt = -1
+        write(RecordingLines.cursor(sinceStart(), from, to, selEnd, before.text(), after.text()))
+    }
+
+    /**
+     * Text that did not come from keys. [kind]: paste, clipboard, slide, voice or text.
+     * [length]: negative if not known. [word]: for slide and text only; what a paste or the
+     * clipboard held is never passed in.
+     */
+    @JvmStatic
+    fun other(kind: String, length: Int, word: String?) {
+        if (!live()) return
+        if (kind == "text" && clipboardTextFollows) { // the clipboard suggestion is written as text: its line is there already
+            clipboardTextFollows = false
+            return
+        }
+        clipboardTextFollows = kind == "clipboard"
+        writeHeldUndo()
+        lastKeyAt = -1
+        write(RecordingLines.other(sinceStart(), kind, length.takeIf { it >= 0 }, word))
+    }
+
+    /**
+     * The emoji or clipboard view opens or closes. The view covers the bar, so nothing in it is
+     * recorded; this is the one line that is written while the dot is not on screen.
+     */
+    @JvmStatic
+    fun view(which: String, open: Boolean) {
+        val wasOpen = openView
+        if (open == (wasOpen == which)) return // open already, or not the view that is open
+        openView = null
+        if (!state.fieldAllows || state.expired()) return
+        if (open && wasOpen != null) write(RecordingLines.view(sinceStart(), wasOpen, false)) // from one view straight into the other
+        if (open) openView = which
+        write(RecordingLines.view(sinceStart(), which, open))
+    }
+
+    /** The table of the owner's words changed. [what]: learn, unlearn, forget or spaceWrong. */
+    @JvmStatic
+    fun table(what: String, word: String) {
+        if (!live()) return
+        write(RecordingLines.table(sinceStart(), what, word))
+    }
+
+    /** Brings the file up to date (a word ended, a field closed). Does not wait for the disk. */
+    @JvmStatic
+    fun flush() {
+        if (state.isOn && linesForTest == null) recordingFile?.flush()
+    }
+
+    private fun CharSequence?.text(): String = this?.toString() ?: ""
+
+    /** How many of the engine's candidates for a fix are kept, best first. */
+    private const val FIXES_KEPT = 3
+    /** For how many words of the bar, from the first, "the owner's own" is asked. */
+    private const val OWN_ASKED = 4
 
     // ------- writing -------
 

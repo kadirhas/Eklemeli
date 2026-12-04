@@ -213,6 +213,8 @@ class ClipboardHistoryManager(
         }
         val onClickListener = View.OnClickListener {
             dontShowCurrentSuggestion = true
+            // Eklemeli: the recording mode notes the length only, never what the clipboard held
+            if (hasText) io.github.kadirhas.eklemeli.recording.Recording.other("clipboard", content.length, null)
             if (hasText) latinIME.onTextInput(content.toString())
             else latinIME.onEvent(Event.createSoftwareKeypressEvent(KeyCode.CLIPBOARD_PASTE, 0,
                 Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false))

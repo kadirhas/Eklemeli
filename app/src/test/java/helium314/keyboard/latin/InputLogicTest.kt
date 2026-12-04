@@ -57,9 +57,18 @@ import org.robolectric.shadows.ShadowLog
 import java.util.*
 import kotlin.math.min
 import kotlin.streams.asSequence
+import io.github.kadirhas.eklemeli.recording.Recording
+import io.github.kadirhas.eklemeli.recording.StopReason
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [
@@ -1489,6 +1498,178 @@ class InputLogicTest {
     // ------- helper functions ---------
 
     // should be called before every test, so the same state is guaranteed
+    // ------- Eklemeli: the recording mode ---------
+
+    private val recordedLines: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+    private var recordingMarkOnScreen = true
+
+    /** Switches recording on in the field as it is now. A field opened afterwards by the test helpers counts as another app. */
+    private fun startRecording() {
+        Recording.startForTest(recordedLines, { 0 }, { recordingMarkOnScreen }, timer = false)
+        latinIME.prefs().edit { putBoolean(Recording.PREF_MODE, true) }
+        Recording.toggle(EditorInfo().apply { packageName = "com.example.chat"; inputType = InputType.TYPE_CLASS_TEXT })
+        recordedLines.clear() // the session line
+    }
+
+    private fun recorded(): List<JsonObject> = recordedLines.toList().map { Json.parseToJsonElement(it).jsonObject }
+    private fun recorded(kind: String) = recorded().filter { it.string("e") == kind }
+    private fun kinds() = recorded().map { it.string("e") }
+    private fun JsonObject.string(name: String) = this[name]!!.jsonPrimitive.content
+
+    private fun heldDelete() {
+        latinIME.onEvent(Event.createSoftwareKeypressEvent(Event.NOT_A_CODE_POINT, KeyCode.DELETE, 0,
+            Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, true))
+        handleMessages()
+        checkConnectionConsistency()
+    }
+
+    @Test fun `typed letters are recorded with their touch points`() {
+        typeTurkishWithTouchPoints()
+        startRecording()
+        tap('y', 588 to 70)
+        val keys = recorded("key")
+        assertEquals(1, keys.size)
+        assertEquals(listOf("y", "588", "70", "false", "false"), listOf("out", "x", "y", "repeat", "popup").map { keys[0].string(it) })
+    }
+
+    @Test fun `a fix at the space and taking it back are recorded`() {
+        typeTurkishWithTouchPoints()
+        startRecording()
+        typeTapped("yaoacak", 2 to 'p')
+        press(' ')
+        assertEquals("yapacak ", text)
+        val word = recorded("word").single()
+        assertEquals(listOf("yaoacak", "yapacak", "engine", " "), listOf("typed", "written", "by", "sep").map { word.string(it) })
+        val engine = recorded("engine").last()
+        assertEquals(listOf("yaoacak", "yapacak", "true"), listOf("typed", "fix", "mayWrite").map { engine.string(it) })
+        assertEquals("yapacak", engine["fixes"]!!.jsonArray.first().jsonObject.string("w"))
+
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("yaoacak", text)
+        assertEquals(listOf("backspace", "undo"), kinds().takeLast(2))
+        assertEquals("yapacak ", recorded("backspace").single().string("deleted"))
+        val undo = recorded("undo").single()
+        assertEquals(listOf("fix", "yaoacak"), listOf("what", "back").map { undo.string(it) })
+        // the order of a whole word: its keys, the engine's answer, the space, the word, what was
+        // learned from it; taking the fix back first takes back what was learned
+        assertEquals(listOf("key", "engine", "key", "word", "table", "table", "backspace", "undo"), kinds().takeLast(8))
+        assertEquals(listOf("learn" to "yapacak", "unlearn" to "yapacak"), recorded("table").map { it.string("what") to it.string("w") })
+    }
+
+    @Test fun `a tapped form with its automatic space, and the space deleted, are recorded`() {
+        typeTurkish()
+        chainInput("yap")
+        startRecording()
+        pickContinuation("yapacak")
+        assertEquals("yapacak ", text)
+        val pick = recorded("pick").single()
+        assertEquals(listOf("yapacak", "continuation", "true", "true"), listOf("w", "kind", "open", "autoSpace").map { pick.string(it) })
+
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals(listOf("backspace", "undo"), kinds().takeLast(2))
+        assertEquals(" ", recorded("backspace").single().string("deleted"))
+        val undo = recorded("undo").single()
+        assertEquals(listOf("autospace", "yapacak"), listOf("what", "back").map { undo.string(it) })
+
+        press('l')
+        val table = recorded("table").single { it.string("what") == "spaceWrong" }
+        assertEquals(listOf("spaceWrong", "yapacak"), listOf("what", "w").map { table.string(it) })
+    }
+
+    @Test fun `a tapped form that stays open is recorded without an automatic space`() {
+        typeTurkish()
+        chainInput("gel")
+        startRecording()
+        pickContinuation("geliyor")
+        val pick = recorded("pick").single()
+        assertEquals(listOf("geliyor", "true", "false"), listOf("w", "open", "autoSpace").map { pick.string(it) })
+    }
+
+    @Test fun `HeliBoard's own tapped suggestion is recorded as a pick and a word`() {
+        chainInput("hel")
+        startRecording()
+        latinIME.pickSuggestionManually(SuggestedWordInfo("hello", "", 0, SuggestedWordInfo.KIND_CORRECTION, dict, 0, 0))
+        handleMessages()
+        val pick = recorded("pick").single()
+        assertEquals(listOf("hello", "heliboard", "false", "false"), listOf("w", "kind", "open", "autoSpace").map { pick.string(it) })
+        val word = recorded("word").single()
+        assertEquals(listOf("hel", "hello", "pick"), listOf("typed", "written", "by").map { word.string(it) })
+    }
+
+    @Test fun `a held backspace is recorded as repeats`() {
+        setText("yapacak")
+        startRecording()
+        functionalKeyPress(KeyCode.DELETE)
+        heldDelete()
+        heldDelete()
+        assertEquals("yapa", text)
+        val backspaces = recorded("backspace")
+        assertEquals(listOf("k", "a", "c"), backspaces.map { it.string("deleted") })
+        assertEquals(listOf("false", "true", "true"), backspaces.map { it.string("repeat") })
+        assertEquals(listOf("letter", "letter", "letter"), backspaces.map { it.string("what") })
+        assertTrue(recorded("key").isEmpty())
+    }
+
+    @Test fun `a cursor move is recorded with the text around it`() {
+        setText("yap gel")
+        startRecording()
+        setCursorPosition(3)
+        val cursor = recorded("cursor").single()
+        assertEquals(listOf("7", "3", "3", "yap", " gel"), listOf("from", "to", "selEnd", "before", "after").map { cursor.string(it) })
+    }
+
+    @Test fun `typing does not count as a cursor move`() {
+        startRecording()
+        chainInput("yap gel ")
+        assertTrue(recorded("cursor").isEmpty())
+        assertEquals(8, recorded("key").size)
+    }
+
+    @Test fun `pasted text leaves only its length`() {
+        val clipboard = latinIME.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", "gizli şey"))
+        startRecording()
+        functionalKeyPress(KeyCode.CLIPBOARD_PASTE)
+        assertEquals("gizli şey", text)
+        val paste = recorded("other").single()
+        assertEquals(listOf("paste", "9"), listOf("kind", "len").map { paste.string(it) })
+        assertFalse(recordedLines.any { "gizli" in it })
+    }
+
+    @Test fun `text written by one key is recorded as text`() {
+        startRecording()
+        input(".com")
+        val other = recorded("other").single()
+        assertEquals(listOf("text", "4", ".com"), listOf("kind", "len", "w").map { other.string(it) })
+    }
+
+    @Test fun `a word learned from typing is recorded as a change of the table`() {
+        typeTurkish()
+        startRecording()
+        chainInput("geliyorum ")
+        chainInput("geliyorum ")
+        assertTrue(recorded("table").any { it.string("what") == "learn" && it.string("w") == "geliyorum" })
+    }
+
+    @Test fun `nothing is recorded while paused`() {
+        startRecording()
+        recordingMarkOnScreen = false
+        chainInput("yap ")
+        functionalKeyPress(KeyCode.DELETE)
+        assertTrue(recordedLines.isEmpty())
+        recordingMarkOnScreen = true
+        input('y')
+        assertEquals(1, recorded("key").size)
+    }
+
+    @Test fun `off, typing writes nothing`() {
+        Recording.startForTest(recordedLines, { 0 }, { true }, timer = false)
+        chainInput("yap gel ")
+        functionalKeyPress(KeyCode.DELETE)
+        setCursorPosition(2)
+        assertTrue(recordedLines.isEmpty())
+    }
+
     @BeforeTest
     fun reset() {
         // reset input connection & facilitator
@@ -1496,6 +1677,9 @@ class InputLogicTest {
         ShadowInputMethodService.reset()
         lastAddedWord = ""
         SuffixChain.setEngineForTest(null) // Eklemeli
+        Recording.stop(StopReason.KEY) // Eklemeli: a recording never runs on into the next test
+        recordedLines.clear()
+        recordingMarkOnScreen = true
         keyboardCapsMode = CapsMode.OFF
         wordsByLanguage = null
         sentenceLocale = null

@@ -78,6 +78,7 @@ import helium314.keyboard.latin.utils.TimestampKt;
 import io.github.kadirhas.eklemeli.CapitalLetter;
 import io.github.kadirhas.eklemeli.SuffixBar;
 import io.github.kadirhas.eklemeli.SuffixChain;
+import io.github.kadirhas.eklemeli.recording.Recording;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -255,6 +256,7 @@ public final class InputLogic {
                 && !textBeforeCursorMayBeUrlOrSimilar(settingsValues, true)
                 && !mConnection.textBeforeCursorLooksLikeURL()
                 && !(mConnection.getCodePointBeforeCursor() == Constants.CODE_PERIOD && mConnection.wordBeforeCursorMayBeEmail());
+        Recording.pick(mSuggestedWords, suggestionInfo, true, endsWord); // the recording mode (design 7.12)
         if (endsWord) {
             // Committed as plain text, without the alternatives HeliBoard usually attaches: if the
             // space is deleted, the word must come back with fresh continuations, not old ones.
@@ -380,6 +382,7 @@ public final class InputLogic {
      */
     public InputTransaction onTextInput(SettingsValues settingsValues, Event event, CapsMode keyboardCapsMode, LatinIME.UIHandler handler) {
         String rawText = event.getTextToCommit().toString();
+        Recording.other("text", rawText.length(), rawText); // Eklemeli
         InputTransaction inputTransaction = new InputTransaction(settingsValues, event,
                 SystemClock.uptimeMillis(), mSpaceState,
                 getActualCapsMode(settingsValues, keyboardCapsMode));
@@ -454,6 +457,7 @@ public final class InputLogic {
             Event event = Event.createPunctuationSuggestionPickedEvent(suggestionInfo);
             return onCodeInput(settingsValues, event, keyboardCapsMode, handler);
         }
+        Recording.pick(mSuggestedWords, suggestionInfo, false, false); // Eklemeli
         if (GestureDataGatheringKt.useBackgroundGathering) {
             if (mWordComposer.isBatchMode())
                 // should only happen selecting different suggestion for gesture typed word
@@ -613,6 +617,8 @@ public final class InputLogic {
                     newSelStart, newSelEnd, false /* shouldFinishComposition */);
         }
 
+        if (Recording.live()) Recording.cursor(oldSelStart, newSelStart, newSelEnd, // Eklemeli
+                mConnection.getTextBeforeCursor(100, 0), mConnection.getTextAfterCursor(40, 0));
         // The cursor has been moved : we now accept to perform recapitalization
         mRecapitalizeStatus.enable();
         // We moved the cursor. If we are touching a word, we need to resume suggestion.
@@ -642,6 +648,7 @@ public final class InputLogic {
     public InputTransaction onCodeInput(SettingsValues settingsValues, @NonNull Event event,
             CapsMode keyboardCapsMode, LatinIME.UIHandler handler) {
         mJustRevertedACommit = false;
+        if (Recording.live()) Recording.key(event.getCodePoint(), event.getKeyCode(), event.getX(), event.getY(), event.isKeyRepeat()); // Eklemeli
 
         if (GestureDataGatheringKt.useBackgroundGathering && mConnection.hasSelection())
             BackgroundGatheringCache.INSTANCE.onEditSelection(mConnection.getSelectedText(0), mConnection.getTextBeforeCursor(40, 0), mConnection.getTextAfterCursor(40, 0));
@@ -866,12 +873,12 @@ public final class InputLogic {
         }
         switch (keyCode) {
             case KeyCode.DELETE:
-                handleBackspaceEvent(event, inputTransaction, false);
+                handleBackspaceEventRecorded(event, inputTransaction, false); // Eklemeli
                 // Backspace is a functional key, but it affects the contents of the editor.
                 inputTransaction.setDidAffectContents();
                 break;
             case KeyCode.DELETE_WORD:
-                handleBackspaceEvent(event, inputTransaction, true);
+                handleBackspaceEventRecorded(event, inputTransaction, true); // Eklemeli
                 inputTransaction.setDidAffectContents();
                 break;
             case KeyCode.SHIFT: {
@@ -1027,6 +1034,7 @@ public final class InputLogic {
                 mLatinIME.showInputPickerDialog();
                 break;
             case KeyCode.VOICE_INPUT:
+                Recording.other("voice", 0, null); // Eklemeli: what is spoken is written by another app
                 // switching to shortcut IME, shift state, keyboard,... is handled by LatinIME,
                 // {@link KeyboardSwitcher#onEvent(Event)}, or {@link #onPressKey(int,int,boolean)} and {@link #onReleaseKey(int,boolean)}.
                 // We need to switch to the shortcut IME. This is handled by LatinIME since the
@@ -1431,6 +1439,24 @@ public final class InputLogic {
      * @param event The event to handle.
      * @param inputTransaction The transaction in progress.
      */
+    /**
+     * Eklemeli: a backspace with its line in the recording (design 7.12): what was deleted is
+     * read off the text before the cursor, before and after HeliBoard handles the key. With
+     * recording off this is handleBackspaceEvent and one check.
+     */
+    private void handleBackspaceEventRecorded(Event event, InputTransaction inputTransaction, boolean deleteWord) {
+        if (!Recording.live()) {
+            handleBackspaceEvent(event, inputTransaction, deleteWord);
+            return;
+        }
+        final CharSequence before = mConnection.getTextBeforeCursor(RECORDED_BEFORE_BACKSPACE, 0);
+        final CharSequence selection = mConnection.hasSelection() ? mConnection.getSelectedText(0) : null;
+        handleBackspaceEvent(event, inputTransaction, deleteWord);
+        Recording.backspace(before, mConnection.getTextBeforeCursor(RECORDED_BEFORE_BACKSPACE, 0), selection, deleteWord, event.isKeyRepeat());
+        if (mChainFormReopened != null) Recording.undo("autospace", mChainFormReopened);
+    }
+    private static final int RECORDED_BEFORE_BACKSPACE = 48;
+
     private void handleBackspaceEvent(Event event, InputTransaction inputTransaction, boolean deleteWord) {
         // Eklemeli: a backspace right after an automatic space reopens the word; the next key
         // tells whether the space was wrong.
@@ -2107,6 +2133,7 @@ public final class InputLogic {
      */
     private void revertCommit(final InputTransaction inputTransaction) {
         final CharSequence originallyTypedWord = mLastComposedWord.mTypedWord;
+        Recording.undo("fix", originallyTypedWord); // Eklemeli
         final CharSequence committedWord = mLastComposedWord.mCommittedWord;
         final String committedWordString = committedWord.toString();
         final int cancelLength = committedWord.length();
@@ -2489,6 +2516,7 @@ public final class InputLogic {
         if (TextUtils.isEmpty(batchInputText)) {
             return;
         }
+        Recording.other("slide", batchInputText.length(), batchInputText); // Eklemeli
         mConnection.beginBatchEdit();
         if (SpaceState.PHANTOM == mSpaceState) {
             insertAutomaticSpaceIfOptionsAndTextAllow(settingsValues);
@@ -2605,6 +2633,8 @@ public final class InputLogic {
      */
     private void commitChosenWord(SettingsValues settingsValues, String chosenWord,
                                   @Nullable SuggestedWordInfo chosenWordInfo, int commitType, String separatorString) {
+        if (Recording.live()) Recording.word(mWordComposer.getTypedWord(), chosenWord, // Eklemeli
+                commitType == LastComposedWord.COMMIT_TYPE_MANUAL_PICK, separatorString);
         long startTimeMillis = 0;
         if (DebugFlags.DEBUG_ENABLED) {
             startTimeMillis = SystemClock.elapsedRealtime();
@@ -2854,6 +2884,7 @@ public final class InputLogic {
         // we try to deal with this by committing the text if the clipboard content is simply text,
         // and use KeyEvent.KEYCODE_PASTE otherwise except for apps that are known to ignore it
         String primaryClip = mLatinIME.getClipboardHistoryManager().getPrimaryClipIfText();
+        Recording.other("paste", primaryClip == null ? -1 : primaryClip.length(), null); // Eklemeli: the length only, never the text
         if (primaryClip != null) {
             mConnection.commitText(primaryClip, 1);
             return;

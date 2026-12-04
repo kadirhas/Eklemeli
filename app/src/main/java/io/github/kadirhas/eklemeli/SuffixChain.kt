@@ -13,6 +13,7 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.Log
+import io.github.kadirhas.eklemeli.recording.Recording
 import suffixchain.engine.CompiledPack
 import suffixchain.engine.EngineOptions
 import suffixchain.engine.LetterSwaps
@@ -231,6 +232,18 @@ object SuffixChain {
     @JvmStatic
     fun suggest(typed: String): List<Suggestion> = answer(typed).suggestions
 
+    /**
+     * What [answer] tells the engine about [typed], for the recording mode (design 7.12): HeliBoard's
+     * dictionaries of the pack's language have it; it is a word of another enabled language; the
+     * bar's language is the pack's.
+     */
+    fun factsForRecording(typed: String): Triple<Boolean, Boolean, Boolean> {
+        val current = loaded ?: return Triple(false, false, false)
+        return Triple(
+            isWordOfDictionaries(typed, current), otherWords(current)(typed.lowercase(current.locale)), sentenceIsInPackLanguage(current),
+        )
+    }
+
     /** True if [word] is a complete word of the pack's language, in any capitalisation. */
     @JvmStatic
     fun knows(word: String): Boolean = loaded?.personal?.knows(word) ?: false
@@ -315,7 +328,9 @@ object SuffixChain {
         val current = loaded ?: return
         if (!learningAllowed()) return
         val written = if (mayHaveSentenceCapital) withoutSentenceCapital(word, current) else word
+        val before = current.personal.changes
         current.personal.learn(written, sentenceIsInPackLanguage(current), otherWords(current))
+        if (current.personal.changes != before) Recording.table("learn", written)
         saveSoon(current)
     }
 
@@ -335,7 +350,10 @@ object SuffixChain {
                 if (current.personal.changes != before) break
             }
         }
-        if (current.personal.changes != before) saveSoon(current)
+        if (current.personal.changes != before) {
+            Recording.table("unlearn", word)
+            saveSoon(current)
+        }
     }
 
     /**
@@ -350,7 +368,10 @@ object SuffixChain {
         val facilitator = dictionaries
         val locales = listOf(current.locale, Locale.ROOT) + (if (facilitator == null) emptyList() else otherLocales(current, facilitator))
         for (written in (listOf(word) + locales.map { word.lowercase(it) }).distinct()) current.personal.forget(written)
-        if (current.personal.changes != before) saveSoon(current)
+        if (current.personal.changes != before) {
+            Recording.table("forget", word)
+            saveSoon(current)
+        }
     }
 
     /** The user deleted the automatic space behind [form] and went on with the word. */
@@ -358,7 +379,9 @@ object SuffixChain {
     fun spaceWasWrong(form: String) {
         val current = loaded ?: return
         if (!learningAllowed()) return
+        val before = current.personal.changes
         current.personal.spaceWasWrong(form)
+        if (current.personal.changes != before) Recording.table("spaceWrong", form)
         saveSoon(current)
     }
 

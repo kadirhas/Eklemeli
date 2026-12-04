@@ -931,6 +931,7 @@ public class LatinIME extends InputMethodService implements
                 currentSettingsValues.mGestureTrailEnabled,
                 currentSettingsValues.mGestureFloatingPreviewTextEnabled);
 
+        recordFieldIfOwed(); // Eklemeli: the recording mode
         if (TRACE) Debug.startMethodTracing("/data/trace/latinime");
     }
 
@@ -968,6 +969,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     void onFinishInputViewInternal(final boolean finishingInput) {
+        io.github.kadirhas.eklemeli.recording.Recording.flush(); // Eklemeli: the recording is brought up to date when a field closes
         super.onFinishInputView(finishingInput);
         Log.i(TAG, "onFinishInputView");
         cleanupInternalStateForFinishInput();
@@ -1332,6 +1334,17 @@ public class LatinIME extends InputMethodService implements
         return null != mSuggestionStripView;
     }
 
+    /**
+     * Eklemeli: the recording's line about the field being typed in (design 7.12), written once
+     * per field as soon as the red dot is on screen.
+     */
+    public void recordFieldIfOwed() {
+        if (!io.github.kadirhas.eklemeli.recording.Recording.owesFieldLine()) return;
+        final EditorInfo field = getCurrentInputEditorInfo();
+        io.github.kadirhas.eklemeli.recording.Recording.fieldShown(field == null ? 0 : field.inputType,
+                mInputLogic.mConnection.getTextBeforeCursor(100, 0), mInputLogic.mConnection.getTextAfterCursor(40, 0));
+    }
+
     private void setSuggestedWords(SuggestedWords suggestedWords) {
         SettingsValues currentSettingsValues = mSettings.getCurrent();
         mInputLogic.setSuggestedWords(suggestedWords);
@@ -1351,6 +1364,8 @@ public class LatinIME extends InputMethodService implements
                 || currentSettingsValues.mInputAttributes.mApplicationSpecifiedCompletionOn
                 // We should clear the contextual strip if there is no suggestion from dictionaries.
                 || noSuggestionsFromDictionaries) {
+            recordFieldIfOwed(); // Eklemeli: the recording mode
+            io.github.kadirhas.eklemeli.recording.Recording.bar(suggestedWords); // Eklemeli
             mSuggestionStripView.setSuggestions(suggestedWords,
                     mRichImm.getCurrentSubtype().isRtlSubtype());
             // Auto hide the toolbar if dictionary suggestions are available

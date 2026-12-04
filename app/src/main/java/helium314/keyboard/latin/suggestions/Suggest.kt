@@ -34,6 +34,7 @@ import helium314.keyboard.latin.utils.useBackgroundGathering
 import io.github.kadirhas.eklemeli.SuffixBar
 import io.github.kadirhas.eklemeli.SuffixChain
 import io.github.kadirhas.eklemeli.TouchPoints
+import io.github.kadirhas.eklemeli.recording.Recording
 import suffixchain.engine.PersonalEngine
 import java.util.Locale
 import kotlin.math.max
@@ -174,6 +175,10 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                             && !(fixIsForStart && (packSentence || info.sourceDict.mLocale?.language == packLanguage))
                     }
             }
+            if (Recording.live()) Recording.engine( // Eklemeli: the recording mode
+                typedWordString, fix?.word, fixIsForStart, packSentence, engineFix != null, stockHasAutoCorrection,
+                suggestionsContainer.any { SuffixBar.continuesTyped(it.word, typedWordString) },
+            )
             if (engineFix != null) hasAutoCorrection = true
             val merged = SuffixBar.merge(typedWordString, suggestionsContainer, continuations, hasAutoCorrection && engineFix == null,
                 packLanguagePreferred, engineFix, source == PersonalEngine.Source.CORRECTED)

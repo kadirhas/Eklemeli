@@ -105,6 +105,12 @@ object SuffixBar {
         val fixIsForStart: Boolean = false,
     )
 
+    /** The engine's last answer to [answer], for the recording mode (design 7.12): its candidates for a fix and their scores. */
+    @JvmStatic
+    @Volatile
+    var lastEngineAnswer: PersonalEngine.Answer? = null
+        private set
+
     /** Engine suggestions for [typed] as suggestion entries, written the way the user is typing. */
     fun continuations(typed: String, capsMode: CapsMode): List<SuggestedWordInfo> = answer(typed, capsMode).entries
 
@@ -116,6 +122,7 @@ object SuffixBar {
     fun answer(typed: String, capsMode: CapsMode, points: TouchPoints? = null, packSentence: Boolean = false): BarAnswer {
         val locale = SuffixChain.locale ?: return BarAnswer(emptyList(), PersonalEngine.Source.NONE, null)
         val answer = SuffixChain.answer(typed, points, packSentence)
+        lastEngineAnswer = answer
         val fix = if (answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown) answer.clearFix() else null
         return BarAnswer(
             entries(answer.suggestions, capsMode, locale), answer.source,
