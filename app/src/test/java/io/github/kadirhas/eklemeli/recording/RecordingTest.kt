@@ -337,11 +337,18 @@ class RecordingTest {
     private fun suggestions(vararg words: SuggestedWordInfo, willAutoCorrect: Boolean = false) =
         SuggestedWords(arrayListOf(*words), null, words.first(), false, willAutoCorrect, false, InputStyle.TYPING, 0)
 
-    private fun emptyKeyboard() = Keyboard(KeyboardParams().apply {
+    private fun emptyKeyboard(element: KeyboardElement = KeyboardElement.ALPHABET, width: Int = 0) = Keyboard(KeyboardParams().apply {
         GRID_HEIGHT = 1
         GRID_WIDTH = 1
-        mId = KeyboardLayoutSet.getFakeKeyboardId(KeyboardElement.ALPHABET)
+        mId = KeyboardLayoutSet.getFakeKeyboardId(element)
+        mOccupiedWidth = width
     })
+
+    private fun keyboardLines() = recorded().filter { it.text("e") == "keyboard" }
+    private fun typeOn(keyboard: Keyboard) {
+        Recording.keyboard(keyboard)
+        Recording.key('y'.code, Event.NOT_A_KEY_CODE, 588, 70, false)
+    }
 
     @Test fun `the bar line names kinds and the word the space will write`() {
         start()
@@ -403,6 +410,55 @@ class RecordingTest {
         assertEquals(3, lines.size) // nothing until a key is pressed on it
         Recording.key('p'.code, Event.NOT_A_KEY_CODE, 900, 70, false)
         assertEquals(listOf("keyboard", "key", "key", "keyboard", "key"), kinds())
+    }
+
+    @Test fun `a keyboard that comes back is named by its number, without its keys`() {
+        start()
+        typeOn(emptyKeyboard())
+        typeOn(emptyKeyboard(KeyboardElement.ALPHABET_AUTOMATIC_SHIFTED))
+        typeOn(emptyKeyboard()) // another object, the same layout as the first
+        typeOn(emptyKeyboard(KeyboardElement.ALPHABET_AUTOMATIC_SHIFTED))
+        val keyboards = keyboardLines()
+        assertEquals(listOf("1", "2", "1", "2"), keyboards.map { it.text("n") })
+        assertEquals(listOf(true, true, false, false), keyboards.map { "keys" in it })
+        assertEquals(listOf("alphabet", "alphabet_automatic_shifted"), keyboards.drop(2).map { it.text("id") })
+        assertEquals(listOf("0", "0"), keyboards.drop(2).map { it.text("width") })
+    }
+
+    @Test fun `a layout of another size with the same name gets its own number and its keys`() {
+        start()
+        typeOn(emptyKeyboard())
+        typeOn(emptyKeyboard(width = 900)) // the same name, as after one-handed mode or another language
+        val keyboards = keyboardLines()
+        assertEquals(listOf("1", "2"), keyboards.map { it.text("n") })
+        assertTrue(keyboards.all { "keys" in it })
+    }
+
+    @Test fun `a new session writes its keyboards in full again`() {
+        val keyboard = emptyKeyboard()
+        start()
+        typeOn(keyboard)
+        Recording.toggle(info("a", text)) // off
+        start()
+        typeOn(keyboard)
+        val again = keyboardLines().single()
+        assertEquals("1", again.text("n"))
+        assertTrue("keys" in again)
+    }
+
+    @Test fun `the bar line keeps the first six words and says how many there were`() {
+        start()
+        val heliboard = Dictionary.PhonyDictionary("main")
+        val words = listOf("ya", "yap", "yapı", "yaz", "yar", "yan", "yat", "yay", "yak")
+        Recording.bar(suggestions(*words.mapIndexed { index, word ->
+            info(word, if (index == 0) SuggestedWordInfo.KIND_TYPED else SuggestedWordInfo.KIND_COMPLETION, if (index == 0) Dictionary.DICTIONARY_USER_TYPED else heliboard)
+        }.toTypedArray()))
+        val bar = last("bar")
+        assertEquals(words.take(6), bar["words"]!!.jsonArray.map { it.jsonObject.text("w") })
+        assertEquals("9", bar.text("of"))
+
+        Recording.bar(suggestions(info("ya", SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED)))
+        assertEquals("1", last("bar").text("of"))
     }
 
     @Test fun `a key with and without a touch point, and a functional key`() {

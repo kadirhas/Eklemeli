@@ -30,7 +30,7 @@ object RecordingReader {
     /** The fields every line of a kind must have, besides `e` and `t`. */
     private val FIELDS = mapOf(
         "session" to listOf("at", "version", "versionCode", "app", "languages", "settings"),
-        "keyboard" to listOf("id", "width", "height", "keys"),
+        "keyboard" to listOf("id", "width", "height"), // then keys, or the number n of a keyboard written in full before
         "field" to listOf("kind", "inputType", "before", "after"),
         "key" to listOf("c", "out", "repeat", "popup"), // x and y only with a touch point
         "backspace" to listOf("deleted", "what", "repeat"),
@@ -38,7 +38,7 @@ object RecordingReader {
             "typed", "fix", "forStart", "fixes", "source", "inPackDicts", "inOtherLanguage", "packSentence", "barSentence",
             "mayWrite", "stockCorrection", "continued",
         ),
-        "bar" to listOf("words", "willWrite", "stock", "ms"),
+        "bar" to listOf("words", "willWrite", "stock", "ms"), // of (how many words there were) since 0.7.1
         "pick" to listOf("slot", "w", "kind", "open", "autoSpace"),
         "word" to listOf("typed", "written", "by", "sep"),
         "undo" to listOf("what", "back"),
@@ -59,6 +59,8 @@ object RecordingReader {
         var autoSpacesDeleted = 0
         var slowestBarMs = 0L
         var ended: String? = null
+        /** The numbers of the keyboards this session has written in full. */
+        val keyboards = HashSet<Long>()
 
         fun summary() = SessionSummary(
             at, app, lastT / 60_000.0, keys, words, fixesWritten, fixesTakenBack, slotsTapped, autoSpacesDeleted, slowestBarMs, ended,
@@ -85,6 +87,14 @@ object RecordingReader {
             session.lastT = t
             when (kind) {
                 "key" -> session.keys++
+                "keyboard" -> when {
+                    // since 0.7.1 a keyboard is written in full once per session, and named by its number after that
+                    "keys" in line -> if ("n" in line) session.keyboards.add(line.number("n", number))
+                    "n" !in line -> throw RecordingFormatException(number, "a keyboard line without \"keys\" and without \"n\"")
+                    line.number("n", number) !in session.keyboards -> throw RecordingFormatException(
+                        number, "a keyboard line names keyboard ${line.number("n", number)}, which this session has not written in full",
+                    )
+                }
                 "word" -> {
                     session.words++
                     if (line.text("by", number) == "engine") session.fixesWritten++

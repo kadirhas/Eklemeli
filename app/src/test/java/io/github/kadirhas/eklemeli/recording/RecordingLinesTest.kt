@@ -43,7 +43,7 @@ class RecordingLinesTest {
             personalised = true, oneHanded = false, landscape = false,
         ),
         "keyboard" to RecordingLines.keyboard(
-            0, "letters", 1080, 760,
+            0, "letters", 1080, 760, 1,
             listOf(KeyRect(121, "y", 540, 0, 98, 150), KeyRect(97, "a", 0, 150, 98, 150)),
         ),
         "field" to RecordingLines.field(1, "text", 1, "", ""),
@@ -61,7 +61,7 @@ class RecordingLinesTest {
                 BarWord("yap", "continuation", false),
                 BarWord("yapıyorum", "continuation", true),
             ),
-            willWrite = -1, stock = false, ms = 21,
+            of = 3, willWrite = -1, stock = false, ms = 21,
         ),
         "pick" to RecordingLines.pick(2000, 2, "yapıyorum", "continuation", open = true, autoSpace = true),
         "word" to RecordingLines.word(4000, "yaoacak", "yapacak", "engine", " "),
@@ -83,6 +83,13 @@ class RecordingLinesTest {
             assertEquals(names(parse(expected)), names(parse(line)), kind)
             assertEquals(expected, line, kind)
         }
+    }
+
+    @Test fun `a keyboard that was written before is a short line with its number`() {
+        assertEquals(
+            """{"e":"keyboard","t":5,"id":"letters","width":1080,"height":760,"n":1}""",
+            RecordingLines.keyboard(5, "letters", 1080, 760, 1, null),
+        )
     }
 
     @Test fun `a key without a touch point has no place and is marked as a popup letter`() {

@@ -40,12 +40,12 @@ One JSON object per line. Every line has `e` (the kind) and `t` (milliseconds si
 | `e` | Fields |
 |---|---|
 | `session` | `at` (local date and time, ISO), `version`, `versionCode`, `app` (package), `languages` (list), `settings`: `autoCorrection`, `autoSpaceShare` (the automatic-space share of 7.3), `autospaceAfterPunctuation`, `personalised`, `oneHanded`, `landscape` |
-| `keyboard` | `id` (which keyboard: letters, shifted, symbols…), `width`, `height`, `keys`: list of `c` (code), `l` (what it writes), `x`, `y`, `w`, `h` in pixels |
+| `keyboard` | `id` (which keyboard: letters, shifted, symbols…), `width`, `height`, `n` (since 0.7.1: the number of this keyboard in its session, from 1), `keys`: list of `c` (code), `l` (what it writes), `x`, `y`, `w`, `h` in pixels. Since 0.7.1 `keys` is there only the first time a session writes a keyboard; later the line names it by `n` |
 | `field` | `kind` (`FieldKind.word`), `inputType`, `before` (up to 100 characters), `after` (up to 40) |
 | `key` | `c`, `out` (what it wrote), `x`, `y` (absent without a touch point), `repeat`, `popup` (true when the event has no touch point) |
 | `backspace` | `deleted` (the text that went), `what` (`letter`, `selection`, `word`), `repeat` |
 | `engine` | `typed`, `fix` (or null), `forStart`, `fixes` (the first three of `PersonalEngine.Answer.fixes`: `w`, `score`), `source` (`PersonalEngine.Source` name), `inPackDicts`, `inOtherLanguage`, `packSentence` (`SuffixChain.wordsBeforeShowPackLanguage`), `barSentence` (`sentenceIsInPackLanguage`), `mayWrite`, `stockCorrection`, `continued` |
-| `bar` | `words`: list of `w`, `kind` (`typed`, `continuation`, `fix`, `fill`, `heliboard`), `own`; `willWrite` (index, or -1), `stock` (the word to write is HeliBoard's own correction), `ms` (since the last `key` or `backspace`) |
+| `bar` | `words`: list of `w`, `kind` (`typed`, `continuation`, `fix`, `fill`, `heliboard`), `own` (since 0.7.1 the first six words only); `of` (since 0.7.1: how many words the list had); `willWrite` (index, or -1), `stock` (the word to write is HeliBoard's own correction), `ms` (since the last `key` or `backspace`) |
 | `pick` | `slot`, `w`, `kind`, `open`, `autoSpace` |
 | `word` | `typed`, `written`, `by` (`typed`, `engine`, `heliboard`, `pick`, `capital`), `sep` |
 | `undo` | `what` (`fix`, `autospace`), `back` (what was put back) |
@@ -61,18 +61,18 @@ The made-up recording (Task 5 creates it at `suffix-engine/cli/src/test/resource
 
 ```
 {"e":"session","t":0,"at":"2026-01-05T20:15:00","version":"0.7.0","versionCode":11,"app":"com.example.chat","languages":["tr","en","sv"],"settings":{"autoCorrection":true,"autoSpaceShare":50,"autospaceAfterPunctuation":false,"personalised":true,"oneHanded":false,"landscape":false}}
-{"e":"keyboard","t":0,"id":"letters","width":1080,"height":760,"keys":[{"c":121,"l":"y","x":540,"y":0,"w":98,"h":150},{"c":97,"l":"a","x":0,"y":150,"w":98,"h":150}]}
+{"e":"keyboard","t":0,"id":"letters","width":1080,"height":760,"n":1,"keys":[{"c":121,"l":"y","x":540,"y":0,"w":98,"h":150},{"c":97,"l":"a","x":0,"y":150,"w":98,"h":150}]}
 {"e":"field","t":1,"kind":"text","inputType":1,"before":"","after":""}
 {"e":"key","t":900,"c":121,"out":"y","x":588,"y":70,"repeat":false,"popup":false}
 {"e":"key","t":1100,"c":97,"out":"a","x":50,"y":220,"repeat":false,"popup":false}
 {"e":"engine","t":1105,"typed":"ya","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":true}
-{"e":"bar","t":1121,"words":[{"w":"ya","kind":"typed","own":false},{"w":"yap","kind":"continuation","own":false},{"w":"yapıyorum","kind":"continuation","own":true}],"willWrite":-1,"stock":false,"ms":21}
+{"e":"bar","t":1121,"words":[{"w":"ya","kind":"typed","own":false},{"w":"yap","kind":"continuation","own":false},{"w":"yapıyorum","kind":"continuation","own":true}],"of":3,"willWrite":-1,"stock":false,"ms":21}
 {"e":"pick","t":2000,"slot":2,"w":"yapıyorum","kind":"continuation","open":true,"autoSpace":true}
 {"e":"backspace","t":2600,"deleted":" ","what":"letter","repeat":false}
 {"e":"undo","t":2600,"what":"autospace","back":"yapıyorum"}
 {"e":"table","t":2900,"what":"spaceWrong","w":"yapıyorum"}
 {"e":"key","t":2900,"c":100,"out":"d","repeat":false,"popup":true}
-{"e":"bar","t":2934,"words":[{"w":"yapıyorumd","kind":"typed","own":false}],"willWrite":-1,"stock":false,"ms":34}
+{"e":"bar","t":2934,"words":[{"w":"yapıyorumd","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":34}
 {"e":"word","t":4000,"typed":"yaoacak","written":"yapacak","by":"engine","sep":" "}
 {"e":"undo","t":4500,"what":"fix","back":"yaoacak"}
 {"e":"word","t":5000,"typed":"yaoacak","written":"yaoacak","by":"typed","sep":" "}

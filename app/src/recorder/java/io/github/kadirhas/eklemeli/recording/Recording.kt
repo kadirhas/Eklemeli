@@ -248,6 +248,8 @@ object Recording {
     /** The keyboard on screen. Kept without holding it in memory longer than the keyboard itself does. */
     private var currentKeyboard = WeakReference<Keyboard>(null)
     private var writtenKeyboard = WeakReference<Keyboard>(null)
+    /** The keyboards this session has written in full (name, size and keys), each with its number. */
+    private val writtenLayouts = HashMap<List<Any>, Int>()
     private var fieldLineOwed = false
     /** When the last letter or backspace came, or -1: the next bar line says how long the bar took. */
     private var lastKeyAt = -1L
@@ -269,6 +271,7 @@ object Recording {
     /** A new session: nothing is left over from the one before. */
     private fun sessionBegins() {
         writtenKeyboard = WeakReference(null)
+        writtenLayouts.clear()
         fieldLineOwed = true
         lastKeyAt = -1
         engineFix = null
@@ -331,9 +334,13 @@ object Recording {
             val label = if (code > 0) String(Character.toChars(code)) else key.outputText ?: key.label ?: ""
             KeyRect(code, label, key.x, key.y, key.width, key.height)
         }
-        write(RecordingLines.keyboard(
-            sinceStart(), keyboard.mId.element.name.lowercase(Locale.ROOT), keyboard.mOccupiedWidth, keyboard.mOccupiedHeight, keys,
-        ))
+        val id = keyboard.mId.element.name.lowercase(Locale.ROOT)
+        // A keyboard is written in full once per session. The letters and their capitals take turns
+        // at every sentence, and each of those lines would hold all the keys again.
+        val layout = listOf(id, keyboard.mOccupiedWidth, keyboard.mOccupiedHeight, keys)
+        val known = writtenLayouts[layout]
+        val n = known ?: (writtenLayouts.size + 1).also { writtenLayouts[layout] = it }
+        write(RecordingLines.keyboard(sinceStart(), id, keyboard.mOccupiedWidth, keyboard.mOccupiedHeight, n, keys.takeIf { known == null }))
     }
 
     /**
@@ -413,8 +420,9 @@ object Recording {
         lastKeyAt = -1
         write(RecordingLines.bar(
             sinceStart(),
-            list.mapIndexed { index, info -> BarWord(info.word, kindOf(info), index < OWN_ASKED && isOwn(info.word)) },
-            willWrite, stock = willWrite >= 0 && list[willWrite].sourceDict !== SuffixChain.SOURCE, ms = ms,
+            // the bar shows three; the list behind it can hold some twenty more, on every key
+            list.take(BAR_WORDS).mapIndexed { index, info -> BarWord(info.word, kindOf(info), index < OWN_ASKED && isOwn(info.word)) },
+            list.size, willWrite, stock = willWrite >= 0 && list[willWrite].sourceDict !== SuffixChain.SOURCE, ms = ms,
         ))
     }
 
@@ -534,6 +542,8 @@ object Recording {
     private const val FIXES_KEPT = 3
     /** For how many words of the bar, from the first, "the owner's own" is asked. */
     private const val OWN_ASKED = 4
+    /** How many words of the bar's list a bar line holds: the three on screen and three more. */
+    private const val BAR_WORDS = 6
 
     // ------- writing -------
 

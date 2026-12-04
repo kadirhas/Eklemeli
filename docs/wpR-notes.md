@@ -69,6 +69,26 @@ Left as they are, for a later package or the owner's word:
 - `check-apks.sh` looks at the code of the two APKs, not at their manifests or resources.
 - Seen and left: a field that asks for no suggestions or holds a web address is recorded like any text field; a stop by the timer while the keyboard is hidden shows no message (the `end` line says why); with the toolbar mode "suggestion strip only" the mode can be enabled although there may be no place for the Record key; a tapped form that ends its word has a `pick` line and no `word` line, so the reader's "words" leaves it out.
 
+## 0.7.1: a smaller file
+
+The first real recording from the phone (2026-12-04, 0.7.0, two short sessions, 95 keys and 14 words) proved the chain: the mailed file was complete, the reader accepted it, and every key line had its touch point. It also showed that the file grows too fast: 125 KB, about 9 KB per word, so the 10 MB limit would come after about a thousand words.
+
+| Kind of line | Lines | Share of the file |
+|---|---|---|
+| `bar` | 89 | 57% |
+| `keyboard` | 11 | 22% |
+| `engine` | 61 | 12% |
+| `key` | 95 | 6% |
+| all others | 47 | 3% |
+
+- **Bar lines** held the whole list behind the bar, up to 26 words on every key. Now: the first six (the three on screen and three more), and `of` says how many there were. A tapped slot still names its word, also from further down the list.
+- **Keyboard lines** held all 51 keys each time the letters and the capitals took turns. Now each keyboard gets a number `n` in its session and is written with its keys once; when it comes back, a short line names it. A keyboard with the same name and other keys or another size (another language, one-handed mode) gets a number of its own. A new session starts again at 1.
+- The reader reads both versions, and refuses a short keyboard line whose number its session has not written in full.
+
+Checked on the emulator with the signed 0.7.1 APKs (`check-apks.sh` passed, version code 12): six sentences, 55 keys. The two keyboards (letters, and letters with the automatic capital) were written in full once each and named eleven times after that; bar lines held at most six words while their lists had up to 25; the reader accepted the file. The file came to 684 bytes per key, against 1,318 in the real 0.7.0 recording: about half. `bar` lines are now 45% of the file, `engine` lines 26%, `keyboard` lines 13% (less in a longer session). At about seven keys per word that is room for roughly two thousand words in the 10 MB.
+
+Seen once during this check, not part of this change: right after the update was installed, the keyboard's new process found no language pack ("no language pack in assets/suffixchain" in the log) and so showed no suffix suggestions and wrote no `engine` lines until its process was restarted. Eight more installs, alternating the two APKs, all loaded the pack. The loader tries once per process (`SuffixChain.start`); trying again when the pack is not found would close this.
+
 ## Known limits
 
 - **Pasted text can still end up in the file.** A paste with the keyboard's own key, and a tapped clipboard suggestion, leave only their length. But the lines that hold the text around the cursor (field opened, cursor moved, backspace) show whatever is in the field, and that includes text pasted earlier, text pasted through the app's own menu, and text an app writes into the field by itself. Until this is changed, do not paste anything that matters while the dot is red.

@@ -2,6 +2,12 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.7.1
+
+- **Nothing changes in how the keyboard types, and nothing in the `-release` file but its version.**
+- **The `-recording` file writes a recording about half the size.** A first real recording grew by about 9 KB per word, so a thousand words would have reached the 10 MB limit; now there is room for about two thousand. A line for the bar now holds its first six words (the three on screen and three more) and says how many there were; before it held all of them, often more than twenty. A keyboard is written with all its keys once per recording session; when it comes back, as letters and capitals do at every sentence, one short line names it.
+- The reader on the PC (`suffix-engine/recording.sh`) reads recordings of 0.7.0 and of 0.7.1.
+
 ## 0.7.0
 
 - **Nothing changes in how the keyboard types.** This version is about measuring: the next steps are to be designed on real typing, not on a simulated finger.

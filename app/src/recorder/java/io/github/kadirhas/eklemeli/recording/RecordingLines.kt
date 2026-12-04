@@ -11,7 +11,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /** A key of the keyboard on screen: what it writes and its rectangle in pixels. */
-class KeyRect(val code: Int, val label: String, val x: Int, val y: Int, val w: Int, val h: Int)
+data class KeyRect(val code: Int, val label: String, val x: Int, val y: Int, val w: Int, val h: Int)
 
 /** A word of the bar. [kind]: typed, continuation, fix, fill or heliboard. [own]: from the owner's own words or a learned stem. */
 class BarWord(val word: String, val kind: String, val own: Boolean)
@@ -55,11 +55,16 @@ object RecordingLines {
         }
     }
 
-    fun keyboard(t: Long, id: String, width: Int, height: Int, keys: List<KeyRect>) = line("keyboard", t) {
+    /**
+     * [n]: the number of this keyboard in its session, from 1. [keys]: null for a keyboard that
+     * the session has written before; the line then only says that this keyboard is back.
+     */
+    fun keyboard(t: Long, id: String, width: Int, height: Int, n: Int, keys: List<KeyRect>?) = line("keyboard", t) {
         put("id", id)
         put("width", width)
         put("height", height)
-        putJsonArray("keys") {
+        put("n", n)
+        if (keys != null) putJsonArray("keys") {
             keys.forEach { key ->
                 add(buildJsonObject {
                     put("c", key.code)
@@ -127,7 +132,8 @@ object RecordingLines {
     }
 
     /** [willWrite]: the index of the word the space would write, or -1. [stock]: that word is HeliBoard's own correction. */
-    fun bar(t: Long, words: List<BarWord>, willWrite: Int, stock: Boolean, ms: Long) = line("bar", t) {
+    /** [words]: the first words of the bar's list; [of]: how many words the list had. */
+    fun bar(t: Long, words: List<BarWord>, of: Int, willWrite: Int, stock: Boolean, ms: Long) = line("bar", t) {
         putJsonArray("words") {
             words.forEach { word ->
                 add(buildJsonObject {
@@ -137,6 +143,7 @@ object RecordingLines {
                 })
             }
         }
+        put("of", of)
         put("willWrite", willWrite)
         put("stock", stock)
         put("ms", ms)

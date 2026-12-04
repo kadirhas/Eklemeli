@@ -71,6 +71,38 @@ class RecordingReaderTest {
     }
 
     @Test
+    fun `a keyboard that comes back is a short line with the number of its first line`() {
+        val index = madeUp.indexOfFirst { it.startsWith("""{"e":"key"""") }
+        val again = """{"e":"keyboard","t":899,"id":"letters","width":1080,"height":760,"n":1}"""
+        val lines = madeUp.toMutableList().also { it.add(index, again) }
+        assertEquals(read(madeUp).map(::numbers), read(lines).map(::numbers))
+    }
+
+    @Test
+    fun `a short keyboard line whose number was not written in full in its session is refused`() {
+        val index = madeUp.indexOfFirst { it.startsWith("""{"e":"key"""") }
+        val unknown = """{"e":"keyboard","t":899,"id":"letters","width":1080,"height":760,"n":2}"""
+        val refused = assertFailsWith<RecordingFormatException> { read(madeUp.toMutableList().also { it.add(index, unknown) }) }
+        assertEquals(index + 1, refused.lineNumber)
+
+        // the number belongs to the session: a second session has to write the keyboard in full again
+        val known = """{"e":"keyboard","t":0,"id":"letters","width":1080,"height":760,"n":1}"""
+        val second = listOf(madeUp.first(), known)
+        assertEquals(madeUp.size + 2, assertFailsWith<RecordingFormatException> { read(madeUp + second) }.lineNumber)
+
+        val neither = """{"e":"keyboard","t":899,"id":"letters","width":1080,"height":760}"""
+        assertEquals(index + 1, assertFailsWith<RecordingFormatException> { read(madeUp.toMutableList().also { it.add(index, neither) }) }.lineNumber)
+    }
+
+    @Test
+    fun `a recording of version 0_7_0 is still read`() {
+        // 0.7.0 wrote every keyboard in full without a number, and bar lines without the count of all words
+        val old = madeUp.map { it.replace(""""n":1,""", "").replace(Regex(""""of":\d+,"""), "") }
+        assertTrue(old.none { "\"n\"" in it || "\"of\"" in it })
+        assertEquals(read(madeUp).map(::numbers), read(old).map(::numbers))
+    }
+
+    @Test
     fun `a line without its time is refused`() {
         val lines = madeUp.toMutableList().also { it[4] = it[4].replace(""","t":1100""", "") }
         assertEquals(5, assertFailsWith<RecordingFormatException> { read(lines) }.lineNumber)

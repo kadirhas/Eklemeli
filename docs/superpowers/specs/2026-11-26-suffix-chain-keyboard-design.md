@@ -442,7 +442,8 @@ A typo that the owner leaves as it is cannot be seen from the events. Those are 
 - Delete ends a running recording, and removes the copy made for sharing as well as the file.
 - The file provider is the keyboard's own, named only in the manifest of the builds with the recorder, and can hand out the folder `cache/recording` only.
 - The release page says what the `-recording` file is from 0.7.0 on; older pages are not changed.
-- Not solved, for the owner to decide: the lines that hold the text around the cursor show whatever is in the field, so text that was pasted, also through the app's own menu, can end up in the file although a paste itself leaves only its length.
+- The lines that hold the text around the cursor show whatever is in the field, so text that was pasted, also through the app's own menu, can end up in the file although a paste itself leaves only its length. Owner's decision (2026-12-04): it stays as it is; nothing is pasted while recording.
+- Since 0.7.1 (owner's decision after the first real recording, 2026-12-04, which grew by about 9 KB per word): a bar line holds the first six words of the bar's list and the number of all of them; a keyboard is written with its keys once per session and named by its number when it comes back.
 
 ## 8. How it plugs into HeliBoard
 
