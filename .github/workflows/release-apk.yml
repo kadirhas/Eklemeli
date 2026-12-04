@@ -1,5 +1,6 @@
 name: Release APK
-# Builds the signed Eklemeli release APK and attaches it to a GitHub release.
+# Builds the two signed Eklemeli APKs and attaches them to a GitHub release: the normal one
+# (-release) and the same keyboard with the recording mode (-recording).
 # Needs two repository secrets: KEYSTORE_BASE64 and KEYSTORE_PASSWORD.
 
 on:
@@ -40,19 +41,23 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/eklemeli-release.jks"
 
-      - name: Build release APK
+      - name: Build both APKs
         env:
           EKLEMELI_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          EKLEMELI_KEYSTORE_FILE="$RUNNER_TEMP/eklemeli-release.jks" ./gradlew :app:assembleRelease
+          EKLEMELI_KEYSTORE_FILE="$RUNNER_TEMP/eklemeli-release.jks" ./gradlew :app:assembleRelease :app:assembleRecording
 
-      - name: Check the signature
+      - name: Check the signatures, and that only the recording APK carries the recorder
         run: |
           APK=$(ls app/build/outputs/apk/release/Eklemeli_*-release.apk)
+          APK_RECORDING=$(ls app/build/outputs/apk/recording/Eklemeli_*-recording.apk)
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs "$APK" | grep "SHA-256"
+          "$APKSIGNER" verify --print-certs "$APK_RECORDING" | grep "SHA-256"
+          sh .github/check-apks.sh "$APK" "$APK_RECORDING"
           echo "APK=$APK" >> "$GITHUB_ENV"
+          echo "APK_RECORDING=$APK_RECORDING" >> "$GITHUB_ENV"
 
       - name: Publish the release
         env:
@@ -62,10 +67,10 @@ jobs:
           TAG="v$VERSION"
           sh .github/release-notes.sh "$VERSION" > "$RUNNER_TEMP/notes.md"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
+            gh release upload "$TAG" "$APK" "$APK_RECORDING" --clobber
             gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
           else
-            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "Eklemeli $VERSION" \
+            gh release create "$TAG" "$APK" "$APK_RECORDING" --target "$GITHUB_SHA" --title "Eklemeli $VERSION" \
               --notes-file "$RUNNER_TEMP/notes.md"
           fi
 

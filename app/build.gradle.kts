@@ -56,6 +56,13 @@ android {
             isDebuggable = false
             isJniDebuggable = false
         }
+        // Eklemeli: the same as release, plus the recording mode (design 7.12). Same app id and
+        // signing key, so either APK installs over the other.
+        create("recording") {
+            initWith(getByName("release"))
+            versionNameSuffix = "-recording"
+            matchingFallbacks += "release"
+        }
         create("nouserlib") { // same as release, but does not allow the user to provide a library
             isMinifyEnabled = true
             isShrinkResources = false
@@ -96,6 +103,18 @@ android {
                     output.outputFileName = "Eklemeli_${defaultConfig.versionName}-${variant.buildType}.apk"
                 }
             }
+        }
+    }
+
+    // Eklemeli: the recorder's code is compiled into the recording APK and into the build types
+    // used for tests and the emulator. The normal APK gets an empty stand-in instead.
+    sourceSets {
+        listOf("recording", "debug", "debugNoMinify", "runTests").forEach {
+            getByName(it).kotlin.srcDir("src/recorder/java")
+            getByName(it).res.srcDir("src/recorder/res")
+        }
+        listOf("release", "nouserlib").forEach {
+            getByName(it).kotlin.srcDir("src/noRecorder/java")
         }
     }
 
