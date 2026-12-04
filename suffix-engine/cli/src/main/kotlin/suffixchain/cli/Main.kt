@@ -19,6 +19,7 @@ private const val USAGE = """usage:
   learn <pack> <a,b,c> step ...  the bar with a personal table, in a sentence of the pack's language;
                                  a,b,c are words of another language; a step "+word" is the user
                                  writing that word, any other step shows the bar for it
+  recording <file>               sum up each session of a recording shared from the keyboard's recording mode
 """
 
 fun main(args: Array<String>) {
@@ -46,6 +47,12 @@ private fun run(args: Array<String>) {
             if (words.isEmpty()) Demo.interactive(engine) else Demo.printBars(engine, words)
         }
         args.size == 3 && args[0] == "eval" -> Eval.main(File(args[1]), File(args[2]))
+        args.size == 2 && args[0] == "recording" -> try {
+            val sessions = File(args[1]).useLines(Charsets.UTF_8) { RecordingReader.read(it) }
+            RecordingReader.print(sessions, System.out)
+        } catch (e: RecordingFormatException) {
+            throw IllegalArgumentException("${args[1]} is not a recording of the keyboard: ${e.message}")
+        }
         args.size in 3..4 && args[0] == "taps" -> {
             // The engine's rule first, then rules that differ from it in one thing.
             val base = FixRule.TAPS

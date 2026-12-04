@@ -1,0 +1,125 @@
+package suffixchain.cli
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * The reader of a recording (design 7.12). The made-up recording is the same file the
+ * keyboard's own test writes its lines against, so the phone and the PC agree on the format.
+ */
+class RecordingReaderTest {
+    private val madeUp: List<String> =
+        javaClass.getResource("/made-up-recording.txt")!!.readText(Charsets.UTF_8).lines().filter { it.isNotEmpty() }
+
+    private fun read(lines: List<String>) = RecordingReader.read(lines.asSequence())
+
+    private fun numbers(session: SessionSummary) = listOf(
+        session.keys, session.words, session.fixesWritten, session.fixesTakenBack, session.slotsTapped, session.autoSpacesDeleted,
+    )
+
+    @Test
+    fun `the made-up recording`() {
+        assertEquals(21, madeUp.size)
+        val session = read(madeUp).single()
+        assertEquals("2026-01-05T20:15:00", session.at)
+        assertEquals("com.example.chat", session.app)
+        assertEquals(0.2, session.minutes, 1e-9)
+        assertEquals(3, session.keys)
+        assertEquals(2, session.words)
+        assertEquals(1, session.fixesWritten)
+        assertEquals(1, session.fixesTakenBack)
+        assertEquals(1, session.slotsTapped)
+        assertEquals(1, session.autoSpacesDeleted)
+        assertEquals(34, session.slowestBarMs)
+        assertEquals("time", session.ended)
+    }
+
+    @Test
+    fun `a session without an end line is accepted`() {
+        val session = read(madeUp.dropLast(1)).single()
+        assertNull(session.ended)
+        assertEquals(0.15, session.minutes, 1e-9)
+        assertEquals(listOf(3, 2, 1, 1, 1, 1), numbers(session))
+        assertEquals(34, session.slowestBarMs)
+    }
+
+    @Test
+    fun `two sessions in one file are two summaries`() {
+        val sessions = read(madeUp + madeUp)
+        assertEquals(2, sessions.size)
+        assertEquals(numbers(sessions[0]), numbers(sessions[1]))
+        assertEquals(listOf("time", "time"), sessions.map { it.ended })
+    }
+
+    @Test
+    fun `an unknown kind is refused with its line number`() {
+        val lines = madeUp.toMutableList().also { it[3] = """{"e":"nope","t":1}""" }
+        assertEquals(4, assertFailsWith<RecordingFormatException> { read(lines) }.lineNumber)
+    }
+
+    @Test
+    fun `a line with a missing field is refused`() {
+        val index = madeUp.indexOfFirst { it.startsWith("""{"e":"word"""") }
+        val lines = madeUp.toMutableList().also { it[index] = it[index].replace(""","by":"engine"""", "") }
+        assertTrue("\"by\"" !in lines[index])
+        val refused = assertFailsWith<RecordingFormatException> { read(lines) }
+        assertEquals(index + 1, refused.lineNumber)
+        assertTrue("by" in refused.message!!, refused.message)
+    }
+
+    @Test
+    fun `a line without its time is refused`() {
+        val lines = madeUp.toMutableList().also { it[4] = it[4].replace(""","t":1100""", "") }
+        assertEquals(5, assertFailsWith<RecordingFormatException> { read(lines) }.lineNumber)
+    }
+
+    @Test
+    fun `a line that is not a JSON object is refused`() {
+        for (broken in listOf("not json", "[1,2]", """{"e":"key","t":5""", "")) {
+            val lines = madeUp.toMutableList().also { it[6] = broken }
+            assertEquals(7, assertFailsWith<RecordingFormatException>(broken) { read(lines) }.lineNumber, broken)
+        }
+    }
+
+    @Test
+    fun `a file that does not begin with a session is refused`() {
+        assertEquals(1, assertFailsWith<RecordingFormatException> { read(madeUp.drop(1)) }.lineNumber)
+    }
+
+    @Test
+    fun `an empty file gives no sessions`() {
+        assertTrue(read(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `a key without a touch point and an engine line without a fix are accepted`() {
+        // both are in the made-up recording: x and y are absent, fix is null but there
+        assertTrue(madeUp.any { "\"popup\":true" in it && "\"x\"" !in it })
+        assertTrue(madeUp.any { "\"fix\":null" in it })
+        read(madeUp)
+        val index = madeUp.indexOfFirst { "\"fix\":null" in it }
+        val lines = madeUp.toMutableList().also { it[index] = it[index].replace(""""fix":null,""", "") }
+        assertEquals(index + 1, assertFailsWith<RecordingFormatException> { read(lines) }.lineNumber)
+    }
+
+    @Test
+    fun `the printed summary names every number`() {
+        val out = StringBuilder()
+        RecordingReader.print(read(madeUp), out)
+        val text = out.toString()
+        for (part in listOf(
+            "2026-01-05T20:15:00", "com.example.chat", "0.2 minutes", "keys: 3", "words written: 2", "fixes written by the engine: 1",
+            "fixes taken back: 1", "slots tapped: 1", "automatic spaces deleted: 1", "slowest bar: 34 ms", "ended: time",
+        )) assertTrue(part in text, "$part missing in:\n$text")
+
+        val open = StringBuilder()
+        RecordingReader.print(read(madeUp.dropLast(1)), open)
+        assertTrue("ended: no end line" in open.toString(), open.toString())
+        val none = StringBuilder()
+        RecordingReader.print(emptyList(), none)
+        assertTrue("no sessions" in none.toString(), none.toString())
+    }
+}

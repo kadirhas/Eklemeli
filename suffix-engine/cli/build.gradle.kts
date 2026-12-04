@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     implementation(project(":engine"))
+    implementation(libs.kotlinx.serialization.json) // RecordingReader reads the lines of a recording
     testImplementation(kotlin("test"))
     testImplementation(testFixtures(project(":engine")))
 }

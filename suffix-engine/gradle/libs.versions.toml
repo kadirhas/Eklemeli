@@ -1,8 +1,10 @@
 [versions]
 kotlin = "2.4.0" # the same as the keyboard app, which includes this build
 zemberek = "0.20.1"
+serialization-json = "1.11.0" # the same as the keyboard app; only the reader of recordings in cli uses it
 
 [libraries]
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization-json" }
 zemberek-morphology = { module = "zemberek-nlp:zemberek-morphology", version.ref = "zemberek" }
 
 [plugins]

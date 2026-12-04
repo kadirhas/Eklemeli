@@ -15,5 +15,7 @@ tools/*.txt
 *.patch
 *.diff
 *.sh
+# Eklemeli: a recording shared from the keyboard is the owner's private text and is never committed
+eklemeli-recording-*
 keystore.properties
 *.jks
