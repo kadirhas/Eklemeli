@@ -329,6 +329,7 @@ The scatter of a real finger is an assumption. The measurement runs at three wid
 - A recording leaves the phone in any way other than the owner pressing Share: not through the network (the app has no permission for it), not through Android's backup, not through HeliBoard's settings backup.
 - Typing gets slower, with recording on or off.
 - A real recording ends up in the repository.
+- The normal APK, the one everybody else installs, carries the recorder.
 
 **This changes 7.11 on purpose.** Package 7 said "nothing about taps is stored". That stays true for the keyboard in normal use. Taps are stored only while recording is on, only in the recording file.
 
@@ -339,6 +340,7 @@ The scatter of a real finger is an assumption. The measurement runs at three wid
 - A toolbar key shows its on/off state through `setToolbarButtonActivatedState` in `ToolbarUtils.kt`. Which keys are in the toolbar is a setting (`PREF_TOOLBAR_KEYS`); `upgradeToolbarPrefs` adds a new key to existing settings as "not shown". With the default toolbar mode the keys sit behind the arrow at the left of the bar; a key can be pinned beside the bar in the settings.
 - The arrow at the left of the bar is already replaced by an icon while incognito mode is on (`SuggestionStripView.updateKeys`), and is then shown also where the toolbar is not expandable.
 - The bar is not always on screen: there is none with the toolbar mode "hidden" and while the phone is locked (`LatinIME.java`, `SettingsValues.java`), the emoji and clipboard views cover it while their keys still write text, a hardware keyboard hides the whole keyboard, and the bar can be swiped away (`KeyboardSwitcher.kt`, `SuggestionStripView.kt`).
+- `app/build.gradle.kts` names each APK `Eklemeli_<version>-<build type>.apk`, and Android compiles the folder `app/src/<build type>/` only into that build type. The release workflow (`.github/workflows/release-apk.yml`) builds, checks and attaches the `release` APK only. Unit tests run against the `debug` build type.
 - The debug settings page (`settings/screens/DebugScreen.kt`) is hidden in a release build until the version line on the About page has been tapped five times.
 - The manifest has `android:allowBackup="true"`, so Android's own backup may copy the app's files. Files under `Context.getNoBackupFilesDir()` are never copied. HeliBoard's settings backup copies only files that match its own list of patterns (`BackupRestorePreference.kt`).
 - Where each letter of the word being typed was touched is in `WordComposer.getInputPointers()`; `KeyboardLetters.pictureOf` already reads the letter keys of the keyboard on screen. Each key press reaches `KeyboardActionListenerImpl.onCodeInput(primaryCode, x, y, isKeyRepeat)`.
@@ -346,18 +348,19 @@ The scatter of a real finger is an assumption. The measurement runs at three wid
 
 **Approaches considered (2026-12-01).**
 
-| | A. A second APK from the same code | B. One APK, the mode hidden in the debug settings (chosen) | C. Built only on the PC, never published |
+| | A. A second APK from the same code (chosen) | B. One APK, the mode hidden in the debug settings | C. Built only on the PC, never published |
 |---|---|---|---|
 | How | The recording code is compiled only into `Eklemeli_<version>-recording.apk`, attached to each release next to the normal one | The recording code is in the one published APK; it does nothing until the mode is enabled on the hidden debug page | A private build moved to the phone by hand |
 | Gain | The normal APK contains no recording code | Least work; one file to install; nothing new in the release workflow | Nothing about it is public |
 | Cost | Two APKs per release; a second build to test | The public app carries code that can record typed text, behind a hidden switch | Breaks the rule that the phone installs from the releases page; a hand-made step for every version |
 
-The owner chose B ("B is least work, I prefer B at this point").
+The owner first chose B, as the least work, and changed to A on 2026-12-04: one APK with the recording feature and one without "sounds fairer".
 
 Decided before that, as one way with no real alternative: the recorder is the keyboard's own code beside HeliBoard's study, called from the same kinds of places, not built on top of the study's classes, because upstream is about to delete those.
 
 **The owner's decisions.**
 
+- Two APKs: one with the recording mode, one without.
 - The record includes the typed text, and the whole tap history.
 - The switch is on the keyboard.
 - Recording stops by itself when the owner leaves the app or after 15 minutes, whichever comes first.
@@ -367,6 +370,7 @@ Decided before that, as one way with no real alternative: the recorder is the ke
 
 **What the owner sees.**
 
+- **Two files on the releases page.** `Eklemeli_<version>-release.apk` is the keyboard for everyone and has no recording mode. `Eklemeli_<version>-recording.apk` is the same keyboard with it. Both are the same app with the same signature, so either installs over the other and keeps the settings and the learned words, as long as the version is not older than the one installed. The About page of the recording APK shows the version with `-recording`. Everything below is about the recording APK.
 - **Enabling the mode, once.** About → tap the version five times → Debug settings → "Recording mode". This puts a Record key into the toolbar and shows three more lines on the debug page: the size of the recording, Share, Delete. Switching "Recording mode" off again takes the key out of the toolbar and stops a running recording; it does not delete the file.
 - **The switch.** The Record key in the toolbar: the arrow at the left of the bar, then the key. Pinned beside the bar in the toolbar settings, it is one tap. The key shows as activated while recording is on.
 - **The mark.** While recording is on in the field being typed in, the arrow at the left of the bar is a red dot, also where the toolbar is not expandable:
@@ -382,6 +386,8 @@ Decided before that, as one way with no real alternative: the recorder is the ke
 **How it works (builder's calls).**
 
 - **One recorder object in the keyboard's own package** (`io.github.kadirhas.eklemeli.recording`), called through one-line, marked calls from the HeliBoard files named under the constraints. Every call starts with one check of "is recording on in this field"; with recording off that check is all that runs.
+- **Two APKs from one code base.** A new build type `recording` is the `release` build type (same app id, same signing key, same shrinking) with `-recording` added to the version's name. The recorder's code sits in a folder of its own that is compiled into `recording` and into the build types used for tests and the emulator. `release` gets a stand-in in its place: the same object with the same functions, all empty, and a constant that says the recorder is not there. Wherever the shared code would show something of the mode (the Record key, the lines on the debug page), it asks that constant. What the normal APK still holds: the empty stand-in and its one-line calls (the shrinker may remove them), and the key's icon and name as unused resources. It holds no code that records, no file provider, and the key can never appear.
+- **The release workflow** builds both APKs, checks both signatures, and attaches both. Before it publishes, it checks that the normal APK does not contain the recorder (a string that only the recorder holds must be absent from it and present in the recording APK) and stops if it does.
 - **Where the state lives.** Whether the mode is enabled is a setting. Whether recording is running, in which app it was switched on and when it ends are kept in memory only, so a restart of the keyboard always comes back with recording off. "Leaving the app" means: a field opens whose app (`EditorInfo.packageName`) is not the one in which recording was switched on. Hiding the keyboard and coming back to the same app keeps it on. The 15 minutes run from the switch-on and are checked at every event and by a timer, so the dot goes out on time even while nothing is typed.
 - **Writing.** Events are put in a queue and written by a background thread; the file is brought up to date when a word ends and when a field closes. The typing thread never waits for the disk.
 - **The file** is one text file under `getNoBackupFilesDir()`, private to the app: one line per event, each a small JSON object with a kind, the milliseconds since the session began, and its fields. Sessions follow each other in the same file. The limit is 10 MB (mail attachments are usually limited to 20–25 MB); at the limit recording stops with the message.
@@ -413,13 +419,14 @@ A typo that the owner leaves as it is cannot be seen from the events. Those are 
 
 **On the PC.** The engine's command-line tool gets a command that reads a recording and prints a summary per session: minutes, keys, words, fixes written and taken back, slots tapped, automatic spaces deleted, the slowest bar. It refuses a file with a line it does not understand and says which, and it accepts a session without an end line. This is the check that the file is complete and readable; the analysis is package 8's work. The repository holds only a made-up recording for the tests. A real recording is the owner's private text: it is analysed outside the project folder and never committed; `.gitignore` gets a pattern for the shared file's name as a second guard.
 
-**README.** Because the published app now carries the recorder, the top part of the README gets one sentence: recording exists only behind a hidden debug switch, is off unless switched on, keeps its file on the phone, and nothing leaves the phone unless the user shares the file. (Builder's call; the owner had said no README change was needed while a separate APK was planned.)
+**README and release page.** The README is not changed (owner: no need, since the recording mode is a version of its own). The release page of every version ends with one sentence that says what the `-recording` file is: the same keyboard with a recording mode for the developer's own analysis of typing; everyone else takes the `-release` file. (Builder's call, so that nobody installs it by accident.)
 
 **Tests and the emulator check.**
 
 - Unit tests with a clock that the test moves: recording stops at 15 minutes, at another app, at the size limit, and after a restart; it pauses in each kind of field listed and whenever the bar is not on screen, and comes back; nothing is written while off or paused; a line of each kind reads back as written.
 - Tests in the style of `InputLogicTest`: typing a word, a fix at the space, taking it back, a tapped form with an automatic space and its deletion, a held backspace, and a cursor move each leave the expected events in order.
 - On the emulator (Turkish with English and Swedish, a field just opened): the key and the dot; the same wrong letter typed near the border and in the middle of the key gives two different recorded touch points; leaving the app stops it with the message; a password field pauses it; the file is read from the phone and passed through the PC reader; Share opens the share sheet with the file attached; Delete removes it; the time per key with recording on against off.
+- The two built APKs: the recording APK installs over the published normal one and keeps settings and learned words; the normal APK installs back over it; the normal APK shows no Record key and no recording lines on the debug page, and passes the workflow's check.
 
 **Left to the builder.** The names of events and fields. The icon of the key and the exact look of the dot. The wording of the on-screen messages. The size limit and the numbers of characters around the cursor. Whether the finger's first touch (place and time) can be recorded next to the stored touch point without cost, and whether the engine's best other candidates and their scores can be added to its answer without slowing it; both are wanted if cheap. How the timer is kept. Whether the file provider is new or shares an existing one. Test strategy beyond the list above.
 

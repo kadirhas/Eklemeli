@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A mode behind the hidden debug settings that, while switched on from a toolbar key, writes the whole typing history (keys with touch points, the bar, fixes, undos) to a text file on the phone, stops by itself, and can be shared; plus a reader on the PC that prints a summary of a recording.
+**Goal:** A second APK, `Eklemeli_<version>-recording.apk`, with a mode behind the hidden debug settings that, while switched on from a toolbar key, writes the whole typing history (keys with touch points, the bar, fixes, undos) to a text file on the phone, stops by itself, and can be shared; plus a reader on the PC that prints a summary of a recording.
 
-**Architecture:** New code lives in `io.github.kadirhas.eklemeli.recording`: the rules for when recording runs (`RecordingState`, no Android), the file (`RecordingFile`), the text of each line (`RecordingLines`), and one object the keyboard calls (`Recording`). HeliBoard's files get one-line marked calls at the places where the swipe-typing study already has its calls. The PC reader is a new command of `suffix-engine/cli`; the two sides share one made-up recording as a test fixture.
+**Architecture:** A build type `recording` is `release` plus the recorder; the normal `release` APK gets an empty stand-in. The recorder's code lives in `io.github.kadirhas.eklemeli.recording` under `app/src/recorder/`: the rules for when recording runs (`RecordingState`, no Android), the file (`RecordingFile`), the text of each line (`RecordingLines`), and one object the keyboard calls (`Recording`). HeliBoard's files get one-line marked calls at the places where the swipe-typing study already has its calls. The PC reader is a new command of `suffix-engine/cli`; the two sides share one made-up recording as a test fixture.
 
 **Tech Stack:** Kotlin/Java in the `app` module, `kotlinx.serialization.json` (already a dependency of the app) for the lines, Robolectric tests (`InputLogicTest`, `io.github.kadirhas.eklemeli.*`), `suffix-engine/cli` (plain Kotlin, JUnit 5), the Android 15 emulator.
 
@@ -17,6 +17,7 @@
 - It pauses (nothing recorded, no dot, the 15 minutes keep running) in a password field, a no-learning field, with HeliBoard's incognito mode on, in an email-address field, in a field that is not for text, and whenever the bar is not on screen.
 - The file is `recording/recording.txt` under `Context.getNoBackupFilesDir()`. It leaves the phone only through Share. The typing thread never waits for the disk.
 - Pasted text is recorded as a length only. The personal table is not part of the file.
+- The normal APK carries no recorder: `app/src/recorder/` is compiled into the build types `recording`, `debug`, `debugNoMinify` and `runTests`; `release` and `nouserlib` get `app/src/noRecorder/`. Every function of `Recording` that shared code calls exists in both folders with the same signature; from Task 2 on, `./gradlew :app:compileReleaseKotlin :app:compileReleaseJavaWithJavac` passes at every commit.
 - `suffix-engine/engine` gets no change. Changes to HeliBoard's own files are small and marked `// Eklemeli`.
 - The repository holds only a made-up recording. Repository text contains only Eklemeli content.
 - Run test classes separately (`--tests`); HeliBoard's full run hangs. Every shell call starts with `. suffix-engine/env.sh; export ANDROID_HOME=<toolchain>/android-sdk`.
@@ -24,11 +25,11 @@
 
 ## Review Focus
 
-1. The file cannot be written (storage full, folder gone): recording stops with a message, the keyboard keeps typing. Task 3 test `a file that cannot be written stops recording and does not throw`.
-2. Typed text with a line break, a quote, an emoji or `ğ`: it stays one line and reads back the same. Task 4 test `text with a line break and a quote stays one line`.
-3. The Record key is tapped in a password field, or incognito mode is switched on in the middle of a recorded field: no recording, no dot, at once. Task 2 test `the key in a password field does not start`, Task 5 test `incognito switched on in the field pauses at once`.
-4. Share is pressed while recording runs: the shared copy ends with a whole line. Task 3 test `a copy made while lines are queued holds whole lines only`.
-5. The phone sleeps during the 15 minutes: recording is over when it wakes, although no timer fired. Task 5 test `after 15 minutes the first event stops recording even if the timer did not fire`.
+1. The file cannot be written (storage full, folder gone): recording stops with a message, the keyboard keeps typing. Task 4 test `a file that cannot be written stops recording and does not throw`.
+2. Typed text with a line break, a quote, an emoji or `ğ`: it stays one line and reads back the same. Task 5 test `text with a line break and a quote stays one line`.
+3. The Record key is tapped in a password field, or incognito mode is switched on in the middle of a recorded field: no recording, no dot, at once. Task 3 test `the key in a password field does not start`, Task 6 test `incognito switched on in the field pauses at once`.
+4. Share is pressed while recording runs: the shared copy ends with a whole line. Task 4 test `a copy made while lines are queued holds whole lines only`.
+5. The phone sleeps during the 15 minutes: recording is over when it wakes, although no timer fired. Task 6 test `after 15 minutes the first event stops recording even if the timer did not fire`.
 
 ---
 
@@ -56,7 +57,7 @@ One JSON object per line. Every line has `e` (the kind) and `t` (milliseconds si
 
 `by` is decided in this order: a tapped slot is `pick`; written equal to typed is `typed`; written equal to the fix of the last `engine` line whose `mayWrite` was true is `engine`; written differing from typed only in the first letter's capital is `capital`; anything else is `heliboard`.
 
-The made-up recording (Task 4 creates it at `suffix-engine/cli/src/test/resources/made-up-recording.txt`, exactly these 21 lines):
+The made-up recording (Task 5 creates it at `suffix-engine/cli/src/test/resources/made-up-recording.txt`, exactly these 21 lines):
 
 ```
 {"e":"session","t":0,"at":"2026-01-05T20:15:00","version":"0.7.0","versionCode":11,"app":"com.example.chat","languages":["tr","en","sv"],"settings":{"autoCorrection":true,"autoSpaceShare":50,"autospaceAfterPunctuation":false,"personalised":true,"oneHanded":false,"landscape":false}}
@@ -102,10 +103,33 @@ The made-up recording (Task 4 creates it at `suffix-engine/cli/src/test/resource
 - [ ] **Step 4:** Run the test class. Expected: PASS.
 - [ ] **Step 5:** Commit: `feat: HeliBoard's swipe-typing study is switched off`.
 
-### Task 2: When recording runs (`RecordingState`)
+### Task 2: Two APKs
 
 **Files:**
-- Create: `app/src/main/java/io/github/kadirhas/eklemeli/recording/RecordingState.kt`
+- Create: `app/src/recorder/java/io/github/kadirhas/eklemeli/recording/Recording.kt`, `app/src/noRecorder/java/io/github/kadirhas/eklemeli/recording/Recording.kt`, `.github/check-apks.sh` (add with `git add -f`)
+- Modify: `app/build.gradle.kts` (build types and source sets), `.github/workflows/release-apk.yml`, `.github/release-notes.sh`
+- Test: `app/src/test/java/io/github/kadirhas/eklemeli/recording/RecorderIsHereTest.kt`
+
+**Interfaces:**
+- Produces: in both folders `object Recording { const val AVAILABLE: Boolean }` (`true` in `recorder`, `false` in `noRecorder`); later tasks add every function to both, empty in `noRecorder`. In `recorder` also `const val SHARED_NAME = "eklemeli-recording-"`, the start of the shared file's name (Task 4 uses it), which is the string `check-apks.sh` looks for.
+- Decisions:
+  - `create("recording") { initWith(getByName("release")); versionNameSuffix = "-recording" }`, with `matchingFallbacks += "release"` if a dependency needs it. The file name comes out as `Eklemeli_<version>-recording.apk` by the existing naming.
+  - Source sets: `src/recorder/java` and `src/recorder/res` for `recording`, `debug`, `debugNoMinify`, `runTests`; `src/noRecorder/java` for `release`, `nouserlib`. Manifest entries of the recorder (Task 8) are merged into the same four build types and into no other.
+  - `.github/check-apks.sh <release.apk> <recording.apk>` exits non-zero unless `SHARED_NAME`'s text is absent from the first APK's `classes*.dex` and present in the second's, and both APKs have the same signing certificate and the same `versionCode`.
+  - The workflow builds `:app:assembleRelease :app:assembleRecording`, prints both certificates, runs `check-apks.sh` before publishing, and attaches both files. `release-notes.sh` ends every release text with one sentence: the `-recording` file is the same keyboard with a recording mode for the developer's own analysis of typing; everyone else takes the `-release` file.
+
+- [ ] **Step 1: Write the failing test** `the test build has the recorder`: `assertTrue(Recording.AVAILABLE)`.
+- [ ] **Step 2:** Run `./gradlew :app:testDebugUnitTest --tests "io.github.kadirhas.eklemeli.recording.RecorderIsHereTest"`. Expected: does not compile.
+- [ ] **Step 3:** Add the build type, the source sets and the two `Recording` objects.
+- [ ] **Step 4:** Run the test. Expected: PASS. Run `./gradlew :app:compileReleaseKotlin`. Expected: success.
+- [ ] **Step 5:** With the signing values loaded into the environment, run `./gradlew :app:assembleRelease :app:assembleRecording`. Expected: `Eklemeli_0.6.0-release.apk` and `Eklemeli_0.6.0-recording.apk`; `aapt2 dump badging` gives `versionName='0.6.0'` and `versionName='0.6.0-recording'`, the same package name and `versionCode`.
+- [ ] **Step 6:** Write `check-apks.sh` and change the workflow and `release-notes.sh`. Run `sh .github/release-notes.sh 0.6.0`. Expected: the 0.6.0 text followed by the sentence. (`check-apks.sh` cannot pass yet: nothing uses `SHARED_NAME` before Task 4. It is run in Task 10.)
+- [ ] **Step 7:** Commit: `build: a second APK, -recording, that will carry the recording mode`.
+
+### Task 3: When recording runs (`RecordingState`)
+
+**Files:**
+- Create: `app/src/recorder/java/io/github/kadirhas/eklemeli/recording/RecordingState.kt`
 - Test: `app/src/test/java/io/github/kadirhas/eklemeli/recording/RecordingStateTest.kt` (plain JUnit, no Robolectric)
 
 **Interfaces:**
@@ -143,14 +167,14 @@ The made-up recording (Task 4 creates it at `suffix-engine/cli/src/test/resource
 - [ ] **Step 4:** Run the test class. Expected: PASS.
 - [ ] **Step 5:** Commit: `feat: the rules for when the recording mode records`.
 
-### Task 3: The file (`RecordingFile`)
+### Task 4: The file (`RecordingFile`)
 
 **Files:**
-- Create: `app/src/main/java/io/github/kadirhas/eklemeli/recording/RecordingFile.kt`
+- Create: `app/src/recorder/java/io/github/kadirhas/eklemeli/recording/RecordingFile.kt`
 - Test: `app/src/test/java/io/github/kadirhas/eklemeli/recording/RecordingFileTest.kt` (plain JUnit with a temporary folder)
 
 **Interfaces:**
-- Consumes: `StopReason` (Task 2).
+- Consumes: `StopReason` (Task 3).
 - Produces:
   ```kotlin
   class RecordingFile(val file: File, private val limit: Long = LIMIT_BYTES, private val onStop: (StopReason) -> Unit) {
@@ -162,7 +186,7 @@ The made-up recording (Task 4 creates it at `suffix-engine/cli/src/test/resource
       fun awaitWritten()
       val size: Long
       fun delete()
-      /** A copy named eklemeli-recording-<yyyy-MM-dd>.txt in [folder], ending with a whole line. */
+      /** A copy named <Recording.SHARED_NAME><yyyy-MM-dd>.txt in [folder], ending with a whole line. */
       fun copyTo(folder: File, date: java.time.LocalDate): File
       companion object {
           const val LIMIT_BYTES = 10L * 1024 * 1024
@@ -185,10 +209,10 @@ The made-up recording (Task 4 creates it at `suffix-engine/cli/src/test/resource
 - [ ] **Step 4:** Run the test class. Expected: PASS.
 - [ ] **Step 5:** Commit: `feat: the recording file, written in the background with a size limit`.
 
-### Task 4: The text of each line (`RecordingLines`) and the made-up recording
+### Task 5: The text of each line (`RecordingLines`) and the made-up recording
 
 **Files:**
-- Create: `app/src/main/java/io/github/kadirhas/eklemeli/recording/RecordingLines.kt`, `suffix-engine/cli/src/test/resources/made-up-recording.txt`
+- Create: `app/src/recorder/java/io/github/kadirhas/eklemeli/recording/RecordingLines.kt`, `suffix-engine/cli/src/test/resources/made-up-recording.txt`
 - Test: `app/src/test/java/io/github/kadirhas/eklemeli/recording/RecordingLinesTest.kt` (plain JUnit)
 
 **Interfaces:**
@@ -204,11 +228,11 @@ The made-up recording (Task 4 creates it at `suffix-engine/cli/src/test/resource
 - [ ] **Step 5:** Run the test class. Expected: PASS.
 - [ ] **Step 6:** Commit: `feat: the lines of a recording, and a made-up recording for the tests`.
 
-### Task 5: The switch, the mark and the stops (`Recording`)
+### Task 6: The switch, the mark and the stops (`Recording`)
 
 **Files:**
-- Create: `app/src/main/java/io/github/kadirhas/eklemeli/recording/Recording.kt`, `app/src/main/res/drawable/ic_record.xml` (the key), `app/src/main/res/drawable/ic_record_dot.xml` (a red dot that the theme does not recolour)
-- Modify: `app/src/main/java/helium314/keyboard/latin/utils/ToolbarUtils.kt` (`ToolbarKey.RECORD` at the end of the enum; `getCodeForToolbarKey`; `setToolbarButtonActivatedState`; `setToolbarButtonsActivatedStateOnPrefChange`), `keyboard/internal/keyboard_parser/floris/KeyCode.kt` (`const val TOGGLE_RECORDING = -10055`, added to the "heliboard only" list), `keyboard/internal/KeyboardIconsSet.kt` (three styles), `keyboard/KeyboardActionListenerImpl.kt` (`onCodeInput`: `TOGGLE_RECORDING`, and the existing `TOGGLE_INCOGNITO_MODE` branch), `latin/suggestions/SuggestionStripView.kt` (`updateKeys`), `latin/LatinIME.java` (`onCreate`, `onStartInputViewInternal`), `latin/settings/DebugSettings` and `Defaults.kt`, the strings file that holds Eklemeli's other strings
+- Create: `app/src/main/res/drawable/ic_record.xml` (the key), `app/src/main/res/drawable/ic_record_dot.xml` (a red dot that the theme does not recolour)
+- Modify: both `Recording.kt` files of Task 2 (the real one and the stand-in), `app/src/main/java/helium314/keyboard/latin/utils/ToolbarUtils.kt` (`ToolbarKey.RECORD` at the end of the enum; `getCodeForToolbarKey`; `setToolbarButtonActivatedState`; `setToolbarButtonsActivatedStateOnPrefChange`), `keyboard/internal/keyboard_parser/floris/KeyCode.kt` (`const val TOGGLE_RECORDING = -10055`, added to the "heliboard only" list), `keyboard/internal/KeyboardIconsSet.kt` (three styles), `keyboard/KeyboardActionListenerImpl.kt` (`onCodeInput`: `TOGGLE_RECORDING`, and the existing `TOGGLE_INCOGNITO_MODE` branch), `latin/suggestions/SuggestionStripView.kt` (`updateKeys`), `latin/LatinIME.java` (`onCreate`, `onStartInputViewInternal`), `latin/settings/DebugSettings` and `Defaults.kt`, the strings file that holds Eklemeli's other strings
 - Test: `app/src/test/java/io/github/kadirhas/eklemeli/recording/RecordingTest.kt` (Robolectric)
 
 **Interfaces:**
@@ -237,9 +261,9 @@ The made-up recording (Task 4 creates it at `suffix-engine/cli/src/test/resource
 - Decisions:
   - The clock is `SystemClock.elapsedRealtime()`, which counts sleep. A message posted on the main handler for `LIMIT_MS` stops recording while nothing is typed; because such a message can be late after sleep, `live()` and `fieldOpened` check `expired()` too.
   - `fieldKindOf` follows the study's `isBackgroundGatheringUsed`: `InputAttributes(editorInfo, false, "")`; password → `PASSWORD`; `mNoLearning` or `incognito` → `NO_LEARNING`; email variation → `EMAIL_ADDRESS`; not `TYPE_CLASS_TEXT` → `NOT_TEXT`; else `TEXT`. `incognito` is read from the setting `PREF_ALWAYS_INCOGNITO_MODE` itself, because `SettingsValues` reloads late.
-  - `toggle` while off: only with the mode enabled; `state.start(app, kind)`; on success writes `session` (the `keyboard` and `field` lines follow in Task 6) and shows `recording_on`; in a field that pauses it shows `recording_not_here`. While on: `stop(KEY)`.
+  - `toggle` while off: only with the mode enabled; `state.start(app, kind)`; on success writes `session` (the `keyboard` and `field` lines follow in Task 7) and shows `recording_on`; in a field that pauses it shows `recording_not_here`. While on: `stop(KEY)`.
   - `stop` writes the `end` line, flushes, redraws the mark, removes the timer, and for every reason but `KEY` shows a message (`recording_stopped_app`, `_time`, `_size`, `_file`, `_off`).
-  - The RECORD key is offered in the toolbar and in the toolbar settings only while the mode is enabled; the model is `filterBackgroundGatheringToolbarKeys` and its callers.
+  - The RECORD key is offered in the toolbar and in the toolbar settings only where `Recording.AVAILABLE` and while the mode is enabled; the model is `filterBackgroundGatheringToolbarKeys` and its callers. `ToolbarKey.RECORD`, `KeyCode.TOGGLE_RECORDING`, the icons and the strings are shared code and resources; `Recording.toggle` in `noRecorder` is empty.
   - `SuggestionStripView.updateKeys`: incognito keeps its icon; else with `Recording.wantsMark` the arrow shows `ic_record_dot` and is visible in every toolbar mode; else as today. New `fun isRecordingMarkShown(): Boolean` (the dot is the arrow's drawable and `toolbarExpandKey.isShown`). `LatinIME` passes `markOnScreen = hasSuggestionStripView() && mSuggestionStripView.isRecordingMarkShown()`.
   - `LatinIME.onStartInputViewInternal` calls `Recording.fieldOpened(editorInfo)` right after `setGestureDataGatheringMode`; the `TOGGLE_INCOGNITO_MODE` branch calls it again with `latinIME.currentInputEditorInfo`.
 
@@ -262,10 +286,10 @@ The made-up recording (Task 4 creates it at `suffix-engine/cli/src/test/resource
 - [ ] **Step 4:** Run `RecordingTest`, `RecordingStateTest` and `helium314.keyboard.latin.InputLogicTest`. Expected: PASS (HeliBoard's known `...Fails` tests aside).
 - [ ] **Step 5:** Commit: `feat: the Record key, the red dot and the stops of the recording mode`.
 
-### Task 6: What is recorded while typing
+### Task 7: What is recorded while typing
 
 **Files:**
-- Modify: `app/src/main/java/io/github/kadirhas/eklemeli/recording/Recording.kt`, `app/src/main/java/io/github/kadirhas/eklemeli/SuffixBar.kt` (keeps the engine's last answer: `@JvmStatic var lastEngineAnswer: PersonalEngine.Answer?`), `SuffixChain.kt` (`fun factsForRecording(typed: String): Triple<Boolean, Boolean, Boolean>`: in the pack language's dictionaries, a word of another enabled language, `sentenceIsInPackLanguage`; and the `table` calls where `learn`, `unlearn`, `forget`, `spaceWasWrong` really change the table), `helium314/keyboard/latin/inputlogic/InputLogic.java`, `latin/suggestions/Suggest.kt`, `latin/LatinIME.java`, `keyboard/KeyboardSwitcher.kt`
+- Modify: `app/src/recorder/java/io/github/kadirhas/eklemeli/recording/Recording.kt`, `app/src/main/java/io/github/kadirhas/eklemeli/SuffixBar.kt` (keeps the engine's last answer: `@JvmStatic var lastEngineAnswer: PersonalEngine.Answer?`), `SuffixChain.kt` (`fun factsForRecording(typed: String): Triple<Boolean, Boolean, Boolean>`: in the pack language's dictionaries, a word of another enabled language, `sentenceIsInPackLanguage`; and the `table` calls where `learn`, `unlearn`, `forget`, `spaceWasWrong` really change the table), `helium314/keyboard/latin/inputlogic/InputLogic.java`, `latin/suggestions/Suggest.kt`, `latin/LatinIME.java`, `keyboard/KeyboardSwitcher.kt`
 - Test: `app/src/test/java/helium314/keyboard/latin/InputLogicTest.kt` (a new block `// ------- Eklemeli: the recording mode ---------`), `app/src/test/java/io/github/kadirhas/eklemeli/recording/RecordingTest.kt`
 
 **Interfaces:**
@@ -323,16 +347,16 @@ The made-up recording (Task 4 creates it at `suffix-engine/cli/src/test/resource
 - [ ] **Step 5:** Try the two "wanted if cheap" items of the spec: the finger's first touch (place and time, from `PointerTracker`) as `dx`, `dy`, `dt` on the `key` line. Add them only if no new work runs with recording off; otherwise leave them out and say so in the notes. (The engine's other candidates are already in as `fixes`.)
 - [ ] **Step 6:** Commit: `feat: the recording mode writes keys, the bar, fixes and what was taken back`.
 
-### Task 7: The debug page: the mode, the size, Share, Delete
+### Task 8: The debug page: the mode, the size, Share, Delete
 
 **Files:**
-- Create: `app/src/main/java/io/github/kadirhas/eklemeli/recording/RecordingShare.kt` (`class RecordingFileProvider : FileProvider()`, `fun shareIntent(context: Context, copy: File): Intent`), `app/src/main/res/xml/recording_path.xml`
+- Create: `app/src/recorder/java/io/github/kadirhas/eklemeli/recording/RecordingShare.kt` (`class RecordingFileProvider : FileProvider()`, `fun shareIntent(context: Context, copy: File): Intent`), `app/src/recorder/res/xml/recording_path.xml`
 - Modify: `app/src/main/AndroidManifest.xml` (a provider entry modelled on `GestureFileProvider`, authority `${applicationId}.recording`), `app/src/main/java/helium314/keyboard/settings/screens/DebugScreen.kt`, the strings file
 - Test: `app/src/test/java/io/github/kadirhas/eklemeli/recording/RecordingShareTest.kt` (Robolectric)
 
 **Interfaces:**
 - Consumes: `Recording.setMode`, `RecordingFile.of`, `copyTo`, `size`, `delete`, `awaitWritten`.
-- Decisions: four rows on the debug page, the last three only while the mode is enabled: "Recording mode" (switch on `PREF_RECORDING_MODE`; with toolbar mode `HIDDEN` it stays off and shows `recording_needs_bar`), the size (a plain row, in KB or MB), "Share recording" (disabled with an empty file), "Delete recording" (asks once). Share copies to `File(cacheDir, "recording")` with today's date, and `shareIntent` is `ACTION_SEND`, type `text/plain`, `EXTRA_STREAM` the provider's URI, `FLAG_GRANT_READ_URI_PERMISSION`, wrapped in a chooser, with no `EXTRA_EMAIL`, `EXTRA_SUBJECT` or `EXTRA_TEXT`.
+- Decisions: the rows are a composable of the recorder, `@Composable fun RecordingRows()` in `RecordingShare.kt`, with an empty one of the same name in `app/src/noRecorder/`; `DebugScreen.kt` calls it. The provider entry goes into a manifest that only the four build types with the recorder merge. Four rows on the debug page, the last three only while the mode is enabled: "Recording mode" (switch on `PREF_RECORDING_MODE`; with toolbar mode `HIDDEN` it stays off and shows `recording_needs_bar`), the size (a plain row, in KB or MB), "Share recording" (disabled with an empty file), "Delete recording" (asks once). Share copies to `File(cacheDir, "recording")` with today's date, and `shareIntent` is `ACTION_SEND`, type `text/plain`, `EXTRA_STREAM` the provider's URI, `FLAG_GRANT_READ_URI_PERMISSION`, wrapped in a chooser, with no `EXTRA_EMAIL`, `EXTRA_SUBJECT` or `EXTRA_TEXT`.
 
 - [ ] **Step 1: Write the failing tests:**
   - `the share intent carries the file and nothing else`: action `ACTION_SEND`, type `text/plain`, the stream's last path segment is `eklemeli-recording-<today>.txt`, and none of the three extras is present.
@@ -343,7 +367,7 @@ The made-up recording (Task 4 creates it at `suffix-engine/cli/src/test/resource
 - [ ] **Step 4:** Run the test class. Expected: PASS.
 - [ ] **Step 5:** Commit: `feat: enable the recording mode, share and delete the recording from the debug settings`.
 
-### Task 8: The reader on the PC
+### Task 9: The reader on the PC
 
 **Files:**
 - Create: `suffix-engine/cli/src/main/kotlin/suffixchain/cli/RecordingReader.kt`, `suffix-engine/recording.sh` (runs `cli recording <file>`; add with `git add -f`, the root `.gitignore` ignores `*.sh`)
@@ -377,11 +401,11 @@ The made-up recording (Task 4 creates it at `suffix-engine/cli/src/test/resource
 - [ ] **Step 4:** Run the test class and `./recording.sh cli/src/test/resources/made-up-recording.txt`. Expected: PASS, and the block for one session with the numbers of the first test.
 - [ ] **Step 5:** Commit: `feat: a reader on the PC that sums up a recording`.
 
-### Task 9: The emulator check, the notes, version 0.7.0
+### Task 10: The emulator check, the notes, version 0.7.0
 
 **Files:**
 - Create: `docs/wpR-notes.md`
-- Modify: `app/build.gradle.kts` (`versionCode = 11`, `versionName = "0.7.0"`), `CHANGELOG.md` (`## 0.7.0`), `README.md` (one sentence in the top part), `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md` (a list "Set in the build" at the end of 7.12 for anything decided differently)
+- Modify: `app/build.gradle.kts` (`versionCode = 11`, `versionName = "0.7.0"`), `CHANGELOG.md` (`## 0.7.0`), `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md` (a list "Set in the build" at the end of 7.12 for anything decided differently)
 
 - [ ] **Step 1:** Build and install the debug build on the emulator (Turkish with English and Swedish; recipe in the project notes of earlier packages). Enable the mode: About → version five times → Debug settings → Recording mode. Check that the Record key is in the toolbar.
 - [ ] **Step 2:** In a freshly opened SMS field: tap the arrow, then Record. Screenshot: the red dot is in place of the arrow and the message showed. Type `yaoacak` twice after `Bugün `, once with the `o` near the border to `p` and once in the middle of the key, each followed by a space; tap a continuation that gets an automatic space and delete the space; hold backspace; move the cursor into a word.
@@ -390,7 +414,7 @@ The made-up recording (Task 4 creates it at `suffix-engine/cli/src/test/resource
 - [ ] **Step 5:** Read the file: `adb shell run-as io.github.kadirhas.eklemeli.debug cat no_backup/recording/recording.txt` into the session's scratch folder (not the project folder), then `suffix-engine/recording.sh <file>`. Expected: the reader accepts it; the two `o` taps have different `x`; the emoji is in no line; the lines of Step 2 are there in order.
 - [ ] **Step 6:** Share: the share sheet opens with `eklemeli-recording-<date>.txt` attached and nothing filled in. Delete: the size row shows 0.
 - [ ] **Step 7:** Time per key from the debug log, 30 letters each with recording off and on. Expected: no visible difference; the notes give both figures.
-- [ ] **Step 8:** Install the signed release build over the published 0.6.0 and repeat Steps 1 and 2 in short (the release build is minified; the lines must still carry their names).
-- [ ] **Step 9:** Write `docs/wpR-notes.md`: what was built, the emulator results, what was decided differently from the plan, what is still open for the phone. Write the changelog entry and the README sentence (recording exists only behind a hidden debug switch, is off unless switched on, keeps its file on the phone, and nothing leaves the phone unless the user shares the file). Bump the version.
+- [ ] **Step 8:** Build the signed `release` and `recording` APKs and run `sh .github/check-apks.sh` on them. Expected: it passes. Install the published 0.6.0, type a few words so that the table has something, then install the `recording` APK over it: settings and learned words are still there, About shows `0.7.0-recording`; repeat Steps 1 and 2 in short (the build is minified; the lines must still carry their names). Then install the `release` APK over it: it installs, the Record key is gone from the toolbar and its settings, and the debug page has no recording rows.
+- [ ] **Step 9:** Write `docs/wpR-notes.md`: what was built, the emulator results, what was decided differently from the plan, what is still open for the phone. Write the changelog entry (the README is not changed). Bump the version.
 - [ ] **Step 10:** Run `io.github.kadirhas.eklemeli.*`, `InputLogicTest`, `SuggestTest`, and `suffix-engine`'s tests. Expected: PASS (HeliBoard's known failure aside).
 - [ ] **Step 11:** Commit: `docs: notes, changelog and version 0.7.0 for the recording mode`. Stop here: merging, pushing and the tag `v0.7.0` wait for the owner's word.
