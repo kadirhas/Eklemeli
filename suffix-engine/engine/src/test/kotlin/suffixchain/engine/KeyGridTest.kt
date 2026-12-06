@@ -123,4 +123,15 @@ class KeyGridTest {
         assertEquals("0.00,0.00 0.50,0.00", withDigits.offsets(intArrayOf(162, 90), intArrayOf(115, 280), "2q"))
         assertEquals("- 0.50,0.00", KeyGrid.of(lowered, tr).offsets(intArrayOf(162, 90), intArrayOf(115, 280), "2q"))
     }
+
+    @Test
+    fun theGridHandsThePartnersToThePicture() {
+        val rule = FixRule.TAPS.copy(mixUpSupport = 0.1)
+        val withPartners = KeyGrid.of(keys, tr, partners = mapOf('q' to 'a', 'a' to 'q', 'e' to 's', 's' to 'e'))
+        // a tap in the middle of e says nothing for s, a row below: the rule's number stands for it
+        val guess = withPartners.reading(intArrayOf(225), intArrayOf(80), 0, "e", rule).at(0, 'e').first { it.letter == 's' }
+        assertEquals(0.1 to Change.MIX_UP, guess.support to guess.change)
+        assertTrue(grid.reading(intArrayOf(225), intArrayOf(80), 0, "e", rule).at(0, 'e').none { it.change == Change.MIX_UP })
+        assertTrue(withPartners.reading(intArrayOf(225), intArrayOf(80), 0, "e").at(0, 'e').none { it.change == Change.MIX_UP })
+    }
 }

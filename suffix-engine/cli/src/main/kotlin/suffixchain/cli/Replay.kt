@@ -205,7 +205,7 @@ class Replay(
     private val grids = IdentityHashMap<List<DrawnKey>, HashMap<Picture, KeyGrid>>()
 
     private fun grid(keys: List<DrawnKey>, picture: Picture): KeyGrid = grids.getOrPut(keys) { HashMap() }.getOrPut(picture) {
-        KeyGrid.of(keys, locale, picture.spread, picture.shiftAcross, picture.shiftUp, withDigits = true)
+        KeyGrid.of(keys, locale, picture.spread, picture.shiftAcross, picture.shiftUp, withDigits = true, partners = partners)
     }
 
     /** What the engine said, and whether it had to ask something nobody could answer. */

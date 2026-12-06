@@ -33,7 +33,7 @@ object TurkishQ {
     /** How far apart rows are, in key widths: 165 pixels where a key is 90 wide. */
     const val ROW_IN_KEY_WIDTHS = 165.0 / 90
 
-    /** The picture of the keys, the digit row included: every key scatters [spreadAcross] key widths, round on the glass. */
+    /** The picture of the keys, the digit row and the letters that are mixed up included: every key scatters [spreadAcross] key widths, round on the glass. */
     fun tapModel(spreadAcross: Double = TapModel.SPREAD): TapModel =
-        TapModel.fromKeyCentres(centres, spreadAcross, spreadAcross / ROW_IN_KEY_WIDTHS, digits)
+        TapModel.fromKeyCentres(centres, spreadAcross, spreadAcross / ROW_IN_KEY_WIDTHS, digits, partners)
 }

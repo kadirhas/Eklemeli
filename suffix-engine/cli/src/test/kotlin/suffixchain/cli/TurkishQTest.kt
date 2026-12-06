@@ -48,4 +48,13 @@ class TurkishQTest {
         // low on the 8 and to the right
         assertEquals('p', model.guesses('8', Tap(9.3, -0.6)).first().letter)
     }
+
+    @Test
+    fun thePictureKnowsThePartners() {
+        val rule = suffixchain.engine.FixRule.TAPS.copy(mixUpSupport = 0.1)
+        for ((letter, partner) in TurkishQ.partners) {
+            val guess = TurkishQ.tapModel().reading(emptyList(), rule).at(0, letter).first { it.letter == partner }
+            assertEquals(0.1 to suffixchain.engine.Change.MIX_UP, guess.support to guess.change, "$letter")
+        }
+    }
 }

@@ -995,4 +995,41 @@ class PersonalEngineTest {
         assertFalse(FixRule.ONE_LETTER.digits)
         assertEquals(0.25, FixRule.TAPS.copy(floor = 0.25).floor)
     }
+
+    // ---- a Turkish letter typed for its partner ---------------------------------------------------
+
+    /** The keys of ı and i as they lie on the keyboard: far apart. */
+    private val iKeys = TapModel.fromKeyCentres(mapOf('ı' to (7.5 to 0.0), 'i' to (10.4 to 1.0)), partners = mapOf('ı' to 'i', 'i' to 'ı'))
+
+    private fun mixUp(support: Double) = FixRule.TAPS.copy(mixUpSupport = support)
+
+    @Test
+    fun aLetterMixUpIsFixed() { // 400 × 0.1 clears the floor
+        val answer = personal().ask("yapti", iKeys.reading(emptyList(), mixUp(0.1)))
+        assertEquals("yaptı", answer.clearFix()?.text)
+        assertEquals(setOf(Change.MIX_UP), answer.fixes[0].changes)
+        assertEquals(0.1, answer.fixes[0].support, 1e-9)
+    }
+
+    @Test
+    fun withoutTheSwitchAMixUpIsLeft() {
+        assertNull(fixOf("yapti", iKeys.reading(emptyList(), FixRule.TAPS)))
+        assertEquals(0.0, FixRule.TAPS.mixUpSupport)
+    }
+
+    @Test
+    fun aLowNumberLeavesARareWord() { // 400 × 0.001 is under the floor
+        assertNull(fixOf("yapti", iKeys.reading(emptyList(), mixUp(0.001))))
+    }
+
+    @Test
+    fun aMixUpIsNoFixForLettersThatBeginAWord() {
+        // "sira" begins "sirayet": the user may not be done, and no tap speaks for the other key
+        val engine = packOf("sıra" to 5000L, "sirayet" to 20L)
+        val answer = engine.ask("sira", iKeys.reading(emptyList(), mixUp(0.5)))
+        assertEquals(emptyList(), answer.fixes)
+        assertNull(answer.clearFix())
+        // without the longer word the same letters begin nothing known, and get it
+        assertEquals("sıra", packOf("sıra" to 5000L).ask("sira", iKeys.reading(emptyList(), mixUp(0.5))).clearFix()?.text)
+    }
 }

@@ -112,4 +112,47 @@ class TapModelTest {
         assertEquals(emptyList(), model.lettersUnder('9'))
         assertEquals(emptyList(), model.lettersUnder('a'))
     }
+
+    // ---- a letter and the letter it is mixed up with ---------------------------------------------
+
+    /** The keys of [model], with letters that are mixed up with each other: a and z lie far apart, a and b are neighbours. */
+    private fun withPartners(vararg pairs: Pair<Char, Char>) = TapModel.fromKeyCentres(
+        mapOf('a' to (0.0 to 0.0), 'b' to (1.0 to 0.0), 'd' to (0.0 to 1.0), 'z' to (5.0 to 5.0)),
+        partners = pairs.flatMap { (a, b) -> listOf(a to b, b to a) }.toMap(),
+    )
+
+    private val mixUp = FixRule.TAPS.copy(mixUpSupport = 0.1)
+
+    @Test
+    fun aPartnerIsGuessedWithTheRulesNumber() {
+        val guesses = withPartners('a' to 'z').reading(listOf(Tap(0.0, 0.0)), mixUp).at(0, 'a')
+        val partner = guesses.first { it.letter == 'z' }
+        assertEquals(0.1, partner.support)
+        assertEquals(Change.MIX_UP, partner.change)
+        // the tap in the middle of the key speaks less for the keys around it: the partner comes first
+        assertEquals(listOf('z', 'b', 'd'), guesses.map { it.letter })
+        assertEquals(listOf('a'), withPartners('a' to 'z').reading(emptyList(), mixUp).at(0, 'z').map { it.letter })
+    }
+
+    @Test
+    fun withoutTheSwitchNoPartner() {
+        val model = withPartners('a' to 'z')
+        assertTrue(model.reading(listOf(Tap(0.0, 0.0))).at(0, 'a').none { it.letter == 'z' })
+        assertTrue(model.guesses('a', Tap(0.0, 0.0)).none { it.letter == 'z' })
+        assertTrue(this.model.reading(listOf(Tap(0.0, 0.0)), mixUp).at(0, 'a').none { it.letter == 'z' })
+    }
+
+    @Test
+    fun aPartnerThatIsANeighbourKeepsTheBetterOfTheTwo() {
+        val model = withPartners('a' to 'b')
+        // at the border the tap speaks for b by itself
+        val atBorder = model.reading(listOf(Tap(0.5, 0.0)), mixUp).at(0, 'a').filter { it.letter == 'b' }
+        assertEquals(listOf(1.0 to Change.NEIGHBOUR), atBorder.map { it.support to it.change })
+        // in the middle of a it does not
+        val inMiddle = model.reading(listOf(Tap(0.0, 0.0)), mixUp).at(0, 'a').filter { it.letter == 'b' }
+        assertEquals(listOf(0.1 to Change.MIX_UP), inMiddle.map { it.support to it.change })
+    }
+
+    @Test
+    fun aKeptLetterHasNoPartner() = assertEquals(emptyList(), withPartners('a' to 'z').reading(emptyList(), mixUp, keptLetters = 1).at(0, 'a'))
 }

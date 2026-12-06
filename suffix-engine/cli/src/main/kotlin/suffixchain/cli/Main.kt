@@ -35,6 +35,9 @@ private val replaySettings: List<Setting> = FixRule.TAPS.let { base ->
     listOf(
         Setting("today", base),
         Setting("digits", base.copy(digits = true)),
+        Setting("mix-up 0.05", base.copy(mixUpSupport = 0.05)),
+        Setting("mix-up 0.1", base.copy(mixUpSupport = 0.1)),
+        Setting("mix-up 0.2", base.copy(mixUpSupport = 0.2)),
         Setting("no floor", base.copy(floor = 0.0)),
     )
 }

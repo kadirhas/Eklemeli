@@ -20,10 +20,16 @@ class KeyPicture(val x: Double, val y: Double, val spreadAcross: Double, val spr
  * @param reach how far apart two key middles may be for one to be guessed for the other
  * @param digits the digit keys of the number row. A digit can be typed, and then may have been
  *     meant as a letter under it; a digit is never guessed for another key
+ * @param partners the letters that are mixed up with each other, each with its partner, both
+ *     ways; a reading offers the partner when its rule has a [FixRule.mixUpSupport]
  */
-class TapModel(keys: Map<Char, KeyPicture>, reach: Double = LetterSwaps.NEIGHBOUR_REACH, digits: Map<Char, KeyPicture> = emptyMap()) {
+class TapModel(
+    keys: Map<Char, KeyPicture>, reach: Double = LetterSwaps.NEIGHBOUR_REACH, digits: Map<Char, KeyPicture> = emptyMap(),
+    partners: Map<Char, Char> = emptyMap(),
+) {
     private val keys: Map<Char, KeyPicture> = HashMap(keys)
     private val digits: Map<Char, KeyPicture> = HashMap(digits)
+    private val partners: Map<Char, Char> = HashMap(partners)
 
     /** For each digit the letter keys one row below it whose middles are less than [DIGIT_REACH] to the side, nearest first. */
     private val under: Map<Char, List<Char>> = digits.mapValues { (_, digit) ->
@@ -66,9 +72,21 @@ class TapModel(keys: Map<Char, KeyPicture>, reach: Double = LetterSwaps.NEIGHBOU
      */
     fun reading(taps: List<Tap?>, rule: FixRule = FixRule.TAPS, keptLetters: Int = 0): Meant = object : Meant {
         override fun at(index: Int, typed: Char): List<LetterGuess> =
-            if (index < keptLetters || index < 0) emptyList() else guesses(typed, taps.getOrNull(index))
+            if (index < keptLetters || index < 0) emptyList() else withPartner(guesses(typed, taps.getOrNull(index)), typed, rule.mixUpSupport)
 
         override val rule: FixRule = rule
+    }
+
+    /**
+     * [guesses] for [typed] and, with a [support] above 0, the letter [typed] is mixed up with,
+     * unless the tap already speaks for that letter at least as well as a neighbouring key.
+     */
+    private fun withPartner(guesses: List<LetterGuess>, typed: Char, support: Double): List<LetterGuess> {
+        if (support <= 0.0) return guesses
+        val partner = partners[typed] ?: return guesses
+        if (guesses.any { it.letter == partner && it.support >= support }) return guesses
+        return (guesses.filter { it.letter != partner } + LetterGuess(partner, minOf(1.0, support), Change.MIX_UP))
+            .sortedWith(compareByDescending<LetterGuess> { it.support }.thenBy { it.letter })
     }
 
     /** The letter whose key middle is nearest to [tap], x counted in key widths and y in rows; null without keys. */
@@ -96,10 +114,10 @@ class TapModel(keys: Map<Char, KeyPicture>, reach: Double = LetterSwaps.NEIGHBOU
         /** Every key drawn at its [centres] (x in key widths, y in rows) with the same scatter; [digits] likewise. */
         fun fromKeyCentres(
             centres: Map<Char, Pair<Double, Double>>, spreadAcross: Double = SPREAD, spreadDown: Double = SPREAD,
-            digits: Map<Char, Pair<Double, Double>> = emptyMap(),
+            digits: Map<Char, Pair<Double, Double>> = emptyMap(), partners: Map<Char, Char> = emptyMap(),
         ): TapModel {
             fun pictures(at: Map<Char, Pair<Double, Double>>) = at.mapValues { (_, middle) -> KeyPicture(middle.first, middle.second, spreadAcross, spreadDown) }
-            return TapModel(pictures(centres), digits = pictures(digits))
+            return TapModel(pictures(centres), digits = pictures(digits), partners = partners)
         }
     }
 }

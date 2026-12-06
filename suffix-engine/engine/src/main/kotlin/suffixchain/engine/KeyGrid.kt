@@ -102,6 +102,8 @@ class KeyGrid private constructor(
          * @param withDigits the digit keys join the picture: a typed digit is read from where its
          *     key was touched and may have been meant as a letter under it ([lettersUnder]); a
          *     digit is never guessed for a letter. The units still come from the letter keys alone
+         * @param partners the letters that are mixed up with each other, each with its partner, both
+         *     ways (in small letters); offered by a reading whose rule has a [FixRule.mixUpSupport]
          */
         fun of(
             keys: List<DrawnKey>,
@@ -110,7 +112,7 @@ class KeyGrid private constructor(
             shiftAcross: Double = 0.0,
             shiftUp: Double = 0.0,
             withDigits: Boolean = false,
-            @Suppress("UNUSED_PARAMETER") partners: Map<Char, Char> = emptyMap(),
+            partners: Map<Char, Char> = emptyMap(),
         ): KeyGrid {
             val letters = keys.mapNotNull { key ->
                 if (key.code <= 0 || !Character.isLetter(key.code)) return@mapNotNull null
@@ -131,7 +133,7 @@ class KeyGrid private constructor(
             val spreadDown = spread * across / down
             fun pictures(at: Map<Char, Pair<Double, Double>>) =
                 at.mapValues { (_, middle) -> KeyPicture(middle.first + shiftAcross, middle.second - shiftUp, spread, spreadDown) }
-            val model = TapModel(pictures(centres), digits = pictures(digits))
+            val model = TapModel(pictures(centres), digits = pictures(digits), partners = partners)
             return KeyGrid(centres, digits, across, down, locale, model)
         }
 

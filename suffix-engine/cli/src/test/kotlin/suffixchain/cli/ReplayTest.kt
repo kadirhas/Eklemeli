@@ -197,4 +197,16 @@ class ReplayTest {
         val proof = withTheWord.proof()
         assertEquals(proof.decidable, proof.agree)
     }
+
+    // ---- a letter typed for its partner ---------------------------------------------------------
+
+    @Test
+    fun aLetterMixUpIsFixedWithItsNumber() {
+        // "yapti" typed for "yaptı", every key touched in its middle
+        val letters = "yapti".map { letter -> afterTappedForm.keys.first { it.code == letter.code }.let { TypedLetter(letter, it.centreX, it.centreY) } }
+        val case = Case(Sort.WHOLE, 0, letters, 0, afterTappedForm.keys, null, null, "yapti", "yaptı", Kind.MIX_UP)
+        assertEquals("yapti", replay.outcome(case, FixRule.TAPS).writes)
+        assertEquals(HeldBy.NO_CANDIDATE, replay.outcome(case, FixRule.TAPS).heldBy)
+        assertEquals("yaptı", replay.outcome(case, FixRule.TAPS.copy(mixUpSupport = 0.1)).writes)
+    }
 }

@@ -319,7 +319,8 @@ class PersonalEngine(
         for (at in letters.indices) {
             val typedLetter = letters[at]
             for (guess in meant.at(at, typedLetter)) {
-                if (guess.support < START_SEARCH_SUPPORT) continue
+                // Only what a tap speaks for: a fixed number says nothing about this very word.
+                if (guess.change != Change.NEIGHBOUR || guess.support < START_SEARCH_SUPPORT) continue
                 letters[at] = guess.letter
                 val version = String(letters)
                 val wordWeight = wordWeightOf(version)

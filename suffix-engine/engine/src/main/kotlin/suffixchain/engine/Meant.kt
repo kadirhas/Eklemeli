@@ -43,6 +43,9 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  *     last this many letters or fewer
  * @param digits typed letters with digits among them are looked at: a digit of the number row
  *     may have been hit for a letter under it
+ * @param mixUpSupport the support for a letter's partner, the letter it is mixed up with ("i"
+ *     for "ı"): one fixed number, since the other key was hit on purpose and its tap says
+ *     nothing; 0 if a partner is not tried
  */
 data class FixRule(
     val margin: Double = 3.0,
@@ -53,6 +56,7 @@ data class FixRule(
     val tail: Int = 0,
     val ownSupport: Double = 0.0,
     val digits: Boolean = false,
+    val mixUpSupport: Double = 0.0,
 ) {
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1
