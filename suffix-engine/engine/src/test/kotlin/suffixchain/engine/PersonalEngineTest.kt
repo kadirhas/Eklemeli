@@ -1184,4 +1184,159 @@ class PersonalEngineTest {
         }.sorted()[2]
         assertTrue(millis < 20.0, "took $millis ms")
     }
+
+    // ---- a typo that is a word itself -------------------------------------------------------------
+
+    private val word = FixRule.TAPS.copy(wordSupport = 0.5, wordTimes = 5.0, mixUpSupport = 0.1)
+
+    private fun wordPack() = packOf(
+        "geldim" to 2000L, "geldin" to 100L, "acı" to 500L, "açı" to 20L, "kerim" to 5000L, "ılık" to 5000L, "ilik" to 10L, "ve" to 700L, "vd" to 1L,
+    )
+
+    /** The last letter of "geldin" tapped with [support] for the m beside it. */
+    private fun lastTapTowards(letter: Char, support: Double = 0.9, rule: FixRule = word) = meant(rule, 5 to guess(letter, support))
+
+    private fun mixUpAt(index: Int, partner: Char, rule: FixRule = word) = meant(rule, index to listOf(LetterGuess(partner, rule.mixUpSupport, Change.MIX_UP)))
+
+    @Test
+    fun aWordTappedAtTheBorderOfAMuchCommonerWordIsFixed() {
+        val answer = wordPack().ask("geldin", lastTapTowards('m'))
+        assertEquals("geldim", answer.clearFix()?.text)
+        assertTrue(answer.typedIsWord)
+        assertEquals(100L, answer.typedCount)
+        assertEquals(setOf(Change.NEIGHBOUR), answer.fixes[0].changes)
+        assertFalse(answer.startIsKnown)
+        // the bar for the typed word stays as it is
+        val today = wordPack().ask("geldin", lastTapTowards('m', rule = FixRule.TAPS))
+        assertEquals(today.source, answer.source)
+        assertEquals(today.suggestions.map { it.text }, answer.suggestions.map { it.text })
+        assertEquals("geldim", wordPack().ask("Geldin", lastTapTowards('m')).clearFix()?.text)
+    }
+
+    @Test
+    fun aWordTappedInTheMiddleStays() {
+        assertEquals(emptyList(), wordPack().ask("geldin", lastTapTowards('m', 0.01)).fixes)
+        // a tap that speaks for the other key, but not strongly
+        val weak = wordPack().ask("geldin", lastTapTowards('m', 0.3))
+        assertEquals(listOf("geldim"), weak.fixes.map { it.text })
+        assertNull(weak.clearFix())
+        assertEquals("geldim", weak.clearFix(word.copy(wordSupport = 0.3))?.text)
+    }
+
+    @Test
+    fun theCommonerWordIsNeverChangedIntoTheRarer() {
+        val answer = wordPack().ask("geldim", lastTapTowards('n'))
+        assertNull(answer.clearFix())
+        assertEquals(emptyList(), answer.fixes)
+        // 2000 against 100 is twenty times: not enough when the rule asks for more
+        assertNull(wordPack().ask("geldin", lastTapTowards('m', rule = word.copy(wordTimes = 21.0))).clearFix())
+        assertEquals("geldim", wordPack().ask("geldin", lastTapTowards('m', rule = word.copy(wordTimes = 20.0))).clearFix()?.text)
+    }
+
+    @Test
+    fun withTodaysRuleAWordIsStillNotChanged() {
+        val answer = wordPack().ask("geldin", lastTapTowards('m', rule = FixRule.TAPS))
+        assertNull(answer.clearFix())
+        assertEquals(emptyList(), answer.fixes)
+        assertFalse(answer.typedIsWord)
+        assertEquals(Double.POSITIVE_INFINITY, FixRule.TAPS.wordSupport)
+        assertEquals(Double.POSITIVE_INFINITY, FixRule.TAPS.wordTimes)
+    }
+
+    @Test
+    fun aMixUpThatIsAWordIsOfferedAndNeverWritten() { // "açı" and "acı" are both words: 500 against 20
+        val answer = wordPack().ask("açı", mixUpAt(1, 'c'))
+        assertEquals(listOf("acı"), answer.fixes.map { it.text })
+        assertEquals(setOf(Change.MIX_UP), answer.fixes[0].changes)
+        assertNull(answer.clearFix())
+        assertNull(answer.clearFix(word.copy(wordSupport = 0.0)))
+        // the commoner word is offered nothing
+        assertTrue(wordPack().ask("acı", mixUpAt(1, 'ç')).fixes.isEmpty())
+    }
+
+    @Test
+    fun twoMixedUpLettersInAWordAreLeft() { // one letter is changed, not more
+        val both = meant(word, 0 to listOf(LetterGuess('ı', 0.1, Change.MIX_UP)), 2 to listOf(LetterGuess('ı', 0.1, Change.MIX_UP)))
+        assertEquals(emptyList(), wordPack().ask("ilik", both).fixes)
+    }
+
+    @Test
+    fun twoCandidatesThatAreNotClearlyApartAreNotWritten() {
+        val engine = packOf("geldim" to 2000L, "geldin" to 100L, "geldik" to 1900L)
+        val answer = engine.ask("geldin", meant(word, 5 to listOf(LetterGuess('m', 0.9), LetterGuess('k', 0.9))))
+        assertEquals(listOf("geldim", "geldik"), answer.fixes.map { it.text })
+        assertNull(answer.clearFix())
+    }
+
+    @Test
+    fun theUsersOwnWordStays() {
+        val engine = wordPack()
+        engine.type("geldin")
+        assertEquals("geldim", engine.ask("geldin", lastTapTowards('m')).clearFix()?.text)
+        engine.type("geldin")
+        assertEquals(emptyList(), engine.ask("geldin", lastTapTowards('m')).fixes)
+    }
+
+    @Test
+    fun aWordOfAnotherLanguageStaysOutsideAPackSentence() {
+        val engine = wordPack()
+        val alsoEnglish: (String) -> Boolean = { it == "geldin" }
+        assertEquals(emptyList(), engine.suggest("geldin", true, alsoEnglish, lastTapTowards('m')).fixes)
+        assertEquals("geldim", engine.suggest("geldin", true, alsoEnglish, lastTapTowards('m'), packSentence = true).clearFix()?.text)
+        // outside a sentence of the pack's language nothing is looked for at all
+        assertEquals(emptyList(), engine.suggest("geldin", false, isEnglish, lastTapTowards('m')).fixes)
+    }
+
+    @Test
+    fun aWordLeftAloneStays() {
+        val engine = wordPack()
+        assertFalse(engine.isLeftAlone("geldin"))
+        val before = engine.changes
+        engine.leaveAlone("Geldin")
+        assertTrue(engine.isLeftAlone("geldin"))
+        assertTrue(engine.changes > before)
+        assertEquals(emptyList(), engine.ask("geldin", lastTapTowards('m')).fixes)
+        // the other word is not touched by it
+        assertFalse(engine.isLeftAlone("geldim"))
+        // removing the word from the bar ends it
+        engine.forget("geldin")
+        assertFalse(engine.isLeftAlone("geldin"))
+        assertEquals("geldim", engine.ask("geldin", lastTapTowards('m')).clearFix()?.text)
+    }
+
+    @Test
+    fun leftAloneSurvivesWritingAndReading() {
+        val engine = wordPack()
+        engine.leaveAlone("geldin")
+        engine.type("figma")
+        val bytes = ByteArrayOutputStream().also { engine.write(it) }.toByteArray()
+        assertTrue("k\tgeldin\t1\n" in String(bytes, Charsets.UTF_8))
+        val table = PersonalTable.read(ByteArrayInputStream(bytes))
+        assertFalse(table.isEmpty)
+        val again = PersonalEngine(SuffixEngine(LanguagePack.of("tr", listOf(PackEntry("geldin", emptyList(), "geldin", 100L), PackEntry("geldim", emptyList(), "geldim", 2000L))), EngineOptions(slots = 6)), table)
+        assertTrue(again.isLeftAlone("geldin"))
+        assertEquals(emptyList(), again.ask("geldin", lastTapTowards('m')).fixes)
+        // a table with nothing but such a word is not empty, and clearing forgets it
+        val only = PersonalTable().also { it.leaveAlone("geldin") }
+        assertFalse(only.isEmpty)
+        assertTrue(only.copy().isLeftAlone("geldin"))
+        only.clear()
+        assertFalse(only.isLeftAlone("geldin"))
+    }
+
+    @Test
+    fun aDictionaryWordThePackLacksStays() {
+        val nearI = meant(word, 3 to guess('i', 0.9))
+        // letters that begin nothing known get their fix; a word the keyboard's dictionaries have does not
+        assertEquals("kerim", wordPack().ask("kerem", nearI).clearFix()?.text)
+        val known = wordPack().suggest("kerem", true, isEnglish, nearI, inDictionary = true)
+        assertNull(known.clearFix())
+        assertEquals(emptyList(), known.fixes)
+        // a dictionary word the pack counts as well is looked at
+        assertEquals("geldim", wordPack().suggest("geldin", true, isEnglish, lastTapTowards('m'), inDictionary = true).clearFix()?.text)
+        assertNull(wordPack().suggest("geldin", true, isEnglish, lastTapTowards('m', rule = FixRule.TAPS), inDictionary = true).clearFix())
+    }
+
+    @Test
+    fun aShortWordIsLeft() = assertEquals(emptyList(), wordPack().ask("vd", meant(word, 1 to guess('e', 0.9))).fixes)
 }

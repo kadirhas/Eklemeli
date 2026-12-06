@@ -6,6 +6,7 @@ import suffixchain.engine.LanguagePack
 import suffixchain.engine.PackEntry
 import suffixchain.engine.SuffixEngine
 import suffixchain.engine.StemPack
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -221,5 +222,74 @@ class ReplayTest {
         assertNull(outcome.heldBy)
         // a word typed right stays
         assertEquals("gönderdim", replay.outcome(case("gönderdim"), rule).writes)
+    }
+
+    // ---- a typo that is a word itself -----------------------------------------------------------
+
+    /** The small pack with a word and the much commoner word one key away from it. */
+    private val withBothWords = Replay(
+        SuffixEngine(
+            LanguagePack.of(
+                "tr", StemPack.entries + PackEntry("geldim", emptyList(), "geldim", 2000) + PackEntry("geldin", emptyList(), "geldin", 100), StemPack.rule,
+            ),
+            EngineOptions(slots = 6),
+        ),
+        MadeUpReplay.sessions(), MadeUpReplay.tr, TurkishQ.partners,
+    )
+
+    /** The word [typed] of the made-up recording, which ends in "n", its last key touched [share] of the way to the key of "m". */
+    private fun towardsM(from: Replay, typed: String, share: Double): Case {
+        val recorded = from.cases.cases.first { it.sort == Sort.WHOLE && it.typed == typed }
+        val n = recorded.keys.first { it.code == 'n'.code }
+        val m = recorded.keys.first { it.code == 'm'.code }
+        val last = TypedLetter('n', (n.centreX + share * (m.centreX - n.centreX)).roundToInt(), n.centreY)
+        return Case(
+            recorded.sort, recorded.session, recorded.letters.dropLast(1) + last, 0, recorded.keys, recorded.facts, recorded.bar,
+            recorded.phoneWrote, recorded.meant, recorded.kind, recorded.barSentence, recorded.packSentence, recorded.tableAt,
+        )
+    }
+
+    private val wordRule = FixRule.TAPS.copy(wordSupport = 0.3, wordTimes = 5.0)
+
+    @Test
+    fun aWordTouchedAtTheBorderOfAMuchCommonerWordIsFixedWithItsNumbers() {
+        val case = towardsM(withBothWords, "geldin", 0.48)
+        // today the keyboard hands no touch points over for a word its dictionaries have
+        val today = withBothWords.outcome(case, FixRule.TAPS)
+        assertEquals("geldin", today.writes)
+        assertNull(today.engineFix)
+        assertEquals(emptyList(), today.wordFixes)
+        val outcome = withBothWords.outcome(case, wordRule)
+        assertEquals("geldim", outcome.engineFix)
+        assertEquals("geldim", outcome.writes)
+        assertEquals(listOf("geldim"), outcome.wordFixes)
+        assertNull(outcome.heldBy)
+    }
+
+    @Test
+    fun aFixForAWordTheTapDoesNotSpeakForStronglyIsOfferedAndNotWritten() {
+        val offered = withBothWords.outcome(towardsM(withBothWords, "geldin", 0.48), wordRule.copy(wordSupport = 0.8))
+        assertEquals("geldin", offered.writes)
+        assertNull(offered.engineFix)
+        assertEquals(listOf("geldim"), offered.wordFixes)
+        assertEquals(HeldBy.WORD_SUPPORT, offered.heldBy)
+    }
+
+    @Test
+    fun aWordTouchedInItsMiddleOrNotMuchRarerIsOfferedNothing() {
+        assertEquals(emptyList(), withBothWords.outcome(towardsM(withBothWords, "geldin", 0.0), wordRule).wordFixes)
+        val notOftenEnough = withBothWords.outcome(towardsM(withBothWords, "geldin", 0.48), wordRule.copy(wordTimes = 30.0))
+        assertEquals(emptyList(), notOftenEnough.wordFixes)
+        assertEquals("geldin", notOftenEnough.writes)
+    }
+
+    @Test
+    fun aDictionaryWordThePackLacksStaysUnderAWordRule() {
+        // the pack has "yaptım" and not "yaptın", which the keyboard's dictionaries have
+        val case = towardsM(replay, "yaptın", 0.48)
+        val outcome = replay.outcome(case, wordRule)
+        assertEquals("yaptın", outcome.writes)
+        assertNull(outcome.engineFix)
+        assertEquals(HeldBy.IN_DICTIONARY, outcome.heldBy)
     }
 }

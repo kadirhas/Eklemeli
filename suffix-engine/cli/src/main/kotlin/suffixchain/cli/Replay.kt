@@ -1,5 +1,6 @@
 package suffixchain.cli
 
+import suffixchain.engine.Change
 import suffixchain.engine.DrawnKey
 import suffixchain.engine.FixFor
 import suffixchain.engine.FixRule
@@ -54,6 +55,12 @@ enum class HeldBy {
     /** The typed letters begin a known word and the tap does not speak for the fix strongly enough. */
     START_SUPPORT,
 
+    /** The typed letters are a word and the tap does not speak for the meant word strongly enough. */
+    WORD_SUPPORT,
+
+    /** The typed letters are a word and the meant word differs by a letter's partner: offered, never written. */
+    PARTNER_OF_A_WORD,
+
     /** The engine's fix is the meant word, and a suggestion that continues the typed letters held it back. */
     CONTINUED,
 
@@ -70,8 +77,13 @@ enum class HeldBy {
  * @param heldBy for a case whose meant word is known and is not what [writes] says: why
  * @param nanos the time the engine took to answer
  * @param byWordList the answer rests on a word list, for a string the file never answered
+ * @param wordFixes for typed letters that are a word of the pack: the words the engine names
+ *     instead, the first of which is [engineFix] if it is clear enough; the keyboard may offer them
  */
-class Outcome(val writes: String, val engineFix: String?, val gap: Gap?, val heldBy: HeldBy?, val nanos: Long, val byWordList: Boolean = false)
+class Outcome(
+    val writes: String, val engineFix: String?, val gap: Gap?, val heldBy: HeldBy?, val nanos: Long, val byWordList: Boolean = false,
+    val wordFixes: List<String> = emptyList(),
+)
 
 /**
  * The bench against the phone: every `engine` line of the recording answered again under
@@ -213,19 +225,26 @@ class Replay(
         val answer: PersonalEngine.Answer, val fix: String?, val keepsAsTyped: Boolean, val unknown: Boolean, val nanos: Long,
         val byList: Boolean,
     ) {
-        val fixFor: FixFor get() = if (answer.startIsKnown) FixFor.START_OF_A_WORD else FixFor.UNKNOWN_LETTERS
+        val fixFor: FixFor
+            get() = when {
+                answer.typedIsWord -> FixFor.A_WORD
+                answer.startIsKnown -> FixFor.START_OF_A_WORD
+                else -> FixFor.UNKNOWN_LETTERS
+            }
     }
 
     /**
      * Asks the engine as the keyboard does (`SuffixChain.answer`, `SuffixBar.answer`).
      *
      * @param letters null for a word the phone had no touch points for
-     * @param withTaps false where the keyboard hands no touch points over: its dictionaries have the typed word
+     * @param inDictionary the keyboard's dictionaries of the pack's language have the typed word. Today the keyboard
+     *     hands no touch points over then; under a rule that looks at words ([FixRule.wordSupport]) it does
      */
     private fun ask(
-        typed: String, letters: List<TypedLetter>?, keptLetters: Int, keys: List<DrawnKey>, withTaps: Boolean,
+        typed: String, letters: List<TypedLetter>?, keptLetters: Int, keys: List<DrawnKey>, inDictionary: Boolean,
         barSentence: Boolean, packSentence: Boolean, tableAt: Int, rule: FixRule, picture: Picture,
     ): Said {
+        val withTaps = !inDictionary || rule.wordSupport != Double.POSITIVE_INFINITY
         val table = personalAt(tableAt)
         val asking = Asking()
         val meant = if (!withTaps) {
@@ -236,8 +255,8 @@ class Replay(
             grid(keys, picture).reading(xs, ys, keptLetters, typed, rule)
         }
         val started = System.nanoTime()
-        val answer = table.suggest(typed, barSentence, asking, meant, packSentence)
-        val fix = if (answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown) answer.clearFix() else null
+        val answer = table.suggest(typed, barSentence, asking, meant, packSentence, inDictionary)
+        val fix = if (answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown || answer.typedIsWord) answer.clearFix() else null
         val nanos = System.nanoTime() - started
         val keeps = table.keepsAsTyped(typed, barSentence, asking)
         return Said(answer, fix?.text, keeps, asking.unknown > 0, nanos, asking.fromList > 0)
@@ -297,7 +316,7 @@ class Replay(
     private fun isReproduced(case: Case): Boolean = reproduced.getOrPut(case) {
         val facts = case.facts ?: return@getOrPut true
         val said = ask(
-            case.typed, case.letters, case.keptLetters, case.keys, !facts.inPackDicts, facts.barSentence, facts.packSentence,
+            case.typed, case.letters, case.keptLetters, case.keys, facts.inPackDicts, facts.barSentence, facts.packSentence,
             case.tableAt, FixRule.TAPS, DEFAULT_PICTURE,
         )
         if (said.unknown) return@getOrPut true // nothing to compare; the case is a gap of its own kind
@@ -315,7 +334,7 @@ class Replay(
     fun outcome(case: Case, rule: FixRule, spread: Double = TapModel.SPREAD, shiftAcross: Double = 0.0, shiftUp: Double = 0.0): Outcome {
         val facts = case.facts
         val said = ask(
-            case.typed, case.letters, case.keptLetters, case.keys, facts?.inPackDicts != true, case.barSentence, case.packSentence,
+            case.typed, case.letters, case.keptLetters, case.keys, facts?.inPackDicts == true, case.barSentence, case.packSentence,
             case.tableAt, rule, Picture(spread, shiftAcross, shiftUp),
         )
         var gap = if (said.unknown) Gap.OTHER_LANGUAGE else null
@@ -343,7 +362,8 @@ class Replay(
         if (!isReproduced(case)) gap = Gap.NOT_REPRODUCED
         val meant = case.meant
         val heldBy = if (meant == null || same(writes, meant)) null else heldBy(case, meant, said, rule, stockWord != null, continuedHeld)
-        return Outcome(writes, said.fix, gap, heldBy, said.nanos, said.byList)
+        val wordFixes = if (said.answer.typedIsWord) said.answer.fixes.map { it.text } else emptyList()
+        return Outcome(writes, said.fix, gap, heldBy, said.nanos, said.byList, wordFixes)
     }
 
     /** The first condition, in the order of [HeldBy], that explains why [meant] is not what the space writes. */
@@ -358,12 +378,14 @@ class Replay(
         val known = answer.source == PersonalEngine.Source.PACK || answer.source == PersonalEngine.Source.LEARNED_STEM ||
             answer.source == PersonalEngine.Source.OWN_WORD || engine.knows(case.typed)
         if (fixes.isEmpty() && known) return HeldBy.KNOWN_AS_TYPED
-        if (facts?.inPackDicts == true) return HeldBy.IN_DICTIONARY
+        if (facts?.inPackDicts == true && !answer.typedIsWord) return HeldBy.IN_DICTIONARY
         val place = fixes.indexOfFirst { same(it.text, meant) }
         if (place < 0) return HeldBy.NO_CANDIDATE
         if (!same(said.fix, meant)) {
             if (place > 0) return HeldBy.MARGIN
             val first = fixes[0]
+            if (answer.typedIsWord && Change.MIX_UP in first.changes) return HeldBy.PARTNER_OF_A_WORD
+            if (answer.typedIsWord && first.support < rule.wordSupport) return HeldBy.WORD_SUPPORT
             if (answer.startIsKnown && first.support < rule.startSupport) return HeldBy.START_SUPPORT
             if (first.held && first.score < rule.floor) return HeldBy.FLOOR
             return HeldBy.MARGIN
@@ -386,7 +408,7 @@ class Replay(
         for (asked in cases.asked) {
             val facts = asked.facts
             val said = ask(
-                facts.typed, asked.letters, asked.keptLetters, asked.keys, !facts.inPackDicts, facts.barSentence, facts.packSentence,
+                facts.typed, asked.letters, asked.keptLetters, asked.keys, facts.inPackDicts, facts.barSentence, facts.packSentence,
                 asked.tableAt, FixRule.TAPS, DEFAULT_PICTURE,
             )
             if (said.unknown) continue

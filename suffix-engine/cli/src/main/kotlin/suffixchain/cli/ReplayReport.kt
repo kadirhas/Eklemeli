@@ -128,11 +128,13 @@ object ReplayReport {
         var right = 0
         var wrong = 0
         var left = 0
+        var offered = 0
         var rebuiltMeant = 0
         var rebuiltAnother = 0
         var rebuiltNothing = 0
         var kept = 0
         var changed = 0
+        var keptOffered = 0
         var newWhole = 0
         var newRebuilt = 0
         var broken = 0
@@ -233,10 +235,14 @@ object ReplayReport {
                         val meant = case.meant ?: continue // unclear: on neither side
                         val asMeant = asMeant(case, now)
                         if (replay.sameWord(case.typed, meant)) {
-                            rows.all.apply { if (asMeant) kept++ else changed++ }
+                            rows.all.apply {
+                                if (asMeant) kept++ else changed++
+                                if (asMeant && now.wordFixes.isNotEmpty()) keptOffered++
+                            }
                         } else {
                             rows.both(case.kind) {
                                 if (asMeant) right++ else if (replay.sameWord(now.writes, case.typed)) left++ else wrong++
+                                if (!asMeant && now.wordFixes.any { replay.sameWord(it, meant) }) offered++
                                 if (asMeant && !asMeant(case, before)) newWhole++
                             }
                         }
@@ -265,8 +271,11 @@ object ReplayReport {
             append("  of ${rebuilt.size} rebuilt words and ${taps.size} taps on a longer form\n")
             if (replay.listAgrees != null) append("  under today's rule the answer for $byList of these ${cases.size} cases rests on a word list\n")
             append("  right, wrong, left: of the whole words meant as another word, the space writes the meant word, another word, the typed letters\n")
+            append("  offered: of those the space does not write as meant, the typed letters are a word and the meant word is among\n")
+            append("    the words the engine names instead; the keyboard may show it on the bar\n")
             append("  rebuilt: of the rebuilt words, the engine names the meant word, another word, nothing\n")
-            append("  typed right: of the whole words typed right, the space keeps them, changes them\n")
+            append("  typed right: of the whole words typed right, the space keeps them, changes them; kept, offered a fix: of those kept,\n")
+            append("    the engine names another word for the bar\n")
             append("  newly right: whole + rebuilt words the rule gets right and today's rule does not\n")
             append("  newly broken: whole words that end as meant today and not under the rule; bars disturbed: taps on a longer form\n")
             append("    where the rule names a fix and today's does not. Both are counted under the kind of the change the rule made\n")
@@ -281,14 +290,17 @@ object ReplayReport {
         }
 
         private fun ruleTable(title: String, rows: List<Row>, withTypedRight: Boolean): String {
-            val head = listOf("rule", "right", "wrong", "left", "rebuilt: meant", "another", "nothing") +
-                (if (withTypedRight) listOf("typed right: kept", "changed") else emptyList()) +
+            val head = listOf("rule", "right", "wrong", "left", "offered", "rebuilt: meant", "another", "nothing") +
+                (if (withTypedRight) listOf("typed right: kept", "changed", "kept, offered a fix") else emptyList()) +
                 listOf("newly right", "newly broken", "bars disturbed", "undecidable", "verdict")
             val lines = rows.mapIndexed { index, row ->
                 val base = index == 0
                 val gaps = row.gaps.values.sum()
-                listOf(settings[index].name, "${row.right}", "${row.wrong}", "${row.left}", "${row.rebuiltMeant}", "${row.rebuiltAnother}", "${row.rebuiltNothing}") +
-                    (if (withTypedRight) listOf("${row.kept}", "${row.changed}") else emptyList()) +
+                listOf(
+                    settings[index].name, "${row.right}", "${row.wrong}", "${row.left}", "${row.offered}",
+                    "${row.rebuiltMeant}", "${row.rebuiltAnother}", "${row.rebuiltNothing}",
+                ) +
+                    (if (withTypedRight) listOf("${row.kept}", "${row.changed}", "${row.keptOffered}") else emptyList()) +
                     listOf(
                         if (base) "-" else "${row.newWhole}+${row.newRebuilt}",
                         if (base) "-" else "${row.broken}",

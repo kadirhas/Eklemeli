@@ -74,6 +74,10 @@ class PersonalEngine(
      * @param startIsKnown true if the typed letters begin something known and are not a word
      *     themselves; then [suggestions] and [source] are for the letters as typed, and [fixes]
      *     are what the letters may have been meant as instead
+     * @param typedIsWord true if the typed letters are a word of the pack and [fixes] are the
+     *     words, written many times more often, that it may have been meant as instead;
+     *     [suggestions] and [source] are for the word as typed
+     * @param typedCount with [typedIsWord]: how often the pack has the typed word
      */
     class Answer(
         val suggestions: List<Suggestion>,
@@ -82,6 +86,8 @@ class PersonalEngine(
         val unknownTail: Int = 0,
         val rule: FixRule = FixRule.ONE_LETTER,
         val startIsKnown: Boolean = false,
+        val typedIsWord: Boolean = false,
+        val typedCount: Long = 0,
     ) {
         /**
          * The word the space may write instead of the typed letters: the first of [fixes] if its
@@ -90,9 +96,21 @@ class PersonalEngine(
          * fewer set the typed word apart from known words: a rare form that is written right
          * looks like that ("bildiriyorduk"). With [startIsKnown] the changed letter also needs
          * [FixRule.startSupport], and the tail does not count.
+         *
+         * With [typedIsWord] the tap of the changed letter needs [FixRule.wordSupport], the
+         * word must be written [FixRule.wordTimes] as often as the typed one, and it must be
+         * ahead by the margin. A letter's partner is never written over a word: the other key was
+         * hit on purpose, so the rarer of the two words would be changed whenever it is meant.
          */
         fun clearFix(rule: FixRule = this.rule): Suggestion? {
             val first = fixes.firstOrNull() ?: return null
+            if (typedIsWord) {
+                if (Change.MIX_UP in first.changes) return null
+                if (first.support < rule.wordSupport || first.count < rule.wordTimes * typedCount) return null
+                val next = fixes.getOrNull(1)
+                if (next != null && first.score < rule.margin * next.score) return null
+                return Suggestion(first.text, first.count, 0)
+            }
             if (startIsKnown) {
                 if (first.support < rule.startSupport) return null
             } else if (unknownTail <= rule.tail) {
@@ -170,14 +188,23 @@ class PersonalEngine(
      *     language. Then letters that begin a word of the pack get their fix although they are a
      *     word of another language as typed ("vet" for "ver"): a bare word of another language
      *     in the middle of such a sentence is rare. A word the user wrote twice stays.
+     * @param inDictionary true if the keyboard's own dictionaries of the pack's language have
+     *     the typed word. Such a word is left as it is, unless the pack counts it too and the
+     *     rule of [meant] looks at words ([FixRule.wordSupport])
      */
     fun suggest(
         typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant? = null, packSentence: Boolean = false,
+        inDictionary: Boolean = false,
     ): Answer {
         val text = engine.normalized(typed) ?: return withDigits(typed, guessStems, isOtherWord, meant) ?: Answer(emptyList(), Source.NONE)
         synchronized(lock) {
             val plain = plain(text, guessStems, isOtherWord)
             if (meant == null || !guessStems || text.length < SHORTEST_TO_CORRECT) return plain
+            val typedCount = engine.wordCount(text)
+            if (inDictionary && typedCount == 0L) return plain
+            if (typedCount > 0 && meant.rule.wordSupport != Double.POSITIVE_INFINITY) {
+                return withWordFixes(plain, text, typedCount, meant, isOtherWord, packSentence)
+            }
             // A word written once is not trusted yet: a reading as a stem that rests only on it
             // does not stop the correction ("yaoacak" written once is still a typo).
             val guessed = plain.source == Source.GUESSED_WHOLE || plain.source == Source.GUESSED_PART
@@ -383,6 +410,43 @@ class PersonalEngine(
     }
 
     /**
+     * [plain], the answer for typed letters that are a word of the pack, with the words of the
+     * pack they become when one letter is changed and that are written [FixRule.wordTimes] as
+     * often: by a neighbouring key the tap speaks for, or by the letter's partner. Not for a
+     * word the user took a fix back for, wrote twice, or that is a word of another language
+     * outside a sentence of the pack's language.
+     */
+    private fun withWordFixes(
+        plain: Answer, text: String, typedCount: Long, meant: Meant, isOtherWord: (String) -> Boolean, packSentence: Boolean,
+    ): Answer {
+        val rule = meant.rule
+        if (table.isLeftAlone(text) || (own[text]?.count ?: 0) >= USES_TO_TRUST) return plain
+        val atLeast = rule.wordTimes * typedCount
+        var fixes: ArrayList<Fix>? = null
+        val letters = text.toCharArray()
+        for (at in letters.indices) {
+            val typedLetter = letters[at]
+            for (guess in meant.at(at, typedLetter)) {
+                val tapSpeaks = guess.change == Change.NEIGHBOUR && guess.support >= START_SEARCH_SUPPORT
+                if (!tapSpeaks && guess.change != Change.MIX_UP) continue
+                letters[at] = guess.letter
+                val version = String(letters)
+                val count = engine.wordCount(version)
+                if (count > 0 && count >= atLeast) {
+                    val found = fixes ?: ArrayList<Fix>().also { fixes = it }
+                    found.add(Fix(spelled(version), count, guess.support, held = true, changes = setOf(guess.change)))
+                }
+            }
+            letters[at] = typedLetter
+        }
+        val found = fixes ?: return plain
+        // Asked last: it costs lookups in other dictionaries, and most words have no candidate.
+        if (!packSentence && isOtherWord(text)) return plain
+        found.sortWith(compareByDescending<Fix> { it.score }.thenBy { it.text })
+        return Answer(plain.suggestions, plain.source, found, rule = rule, typedIsWord = true, typedCount = typedCount)
+    }
+
+    /**
      * True if something [corrected] accepts may begin with [start]: a word of the pack, a word
      * the user wrote, or a learned stem with or without letters after it. Called under [lock].
      */
@@ -571,8 +635,28 @@ class PersonalEngine(
                 rebuildIndex() // forms read as this stem are plain words again
                 forgotten = true
             }
+            if (table.endLeaveAlone(text)) forgotten = true
             if (forgotten) changed()
         }
+    }
+
+    /**
+     * The user took back a fix that changed the word [word] into another word: from now on it
+     * is kept as typed. Removing the word from the bar ([forget]) ends this.
+     */
+    fun leaveAlone(word: String) {
+        val text = engine.normalized(word) ?: return
+        synchronized(lock) {
+            if (table.isLeftAlone(text)) return
+            table.leaveAlone(text)
+            changed()
+        }
+    }
+
+    /** True if [word] is kept as typed because a fix for it was taken back. */
+    fun isLeftAlone(word: String): Boolean {
+        val text = engine.normalized(word) ?: return false
+        synchronized(lock) { return table.isLeftAlone(text) }
     }
 
     /** The user deleted the automatic space behind [form] and went on with the word. */

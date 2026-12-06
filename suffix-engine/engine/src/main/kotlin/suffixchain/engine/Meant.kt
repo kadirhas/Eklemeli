@@ -52,6 +52,11 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  * @param missingSupport the support for adding a letter that was left out; 0 if not tried
  * @param lengthChangeFrom the number of typed letters from which one letter may be dropped or
  *     added; such a change counts as one of the wrong letters the length allows
+ * @param wordSupport for typed letters that are a word of the pack: the support the tap of the
+ *     changed letter needs for the space to write another word; infinite if a word is never
+ *     looked at
+ * @param wordTimes and how many times more often than the typed word the other word must be
+ *     written
  */
 data class FixRule(
     val margin: Double = 3.0,
@@ -67,6 +72,8 @@ data class FixRule(
     val extraNearSupport: Double = 0.0,
     val missingSupport: Double = 0.0,
     val lengthChangeFrom: Int = Int.MAX_VALUE,
+    val wordSupport: Double = Double.POSITIVE_INFINITY,
+    val wordTimes: Double = Double.POSITIVE_INFINITY,
 ) {
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1

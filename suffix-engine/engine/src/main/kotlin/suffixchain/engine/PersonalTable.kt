@@ -13,13 +13,15 @@ import java.io.OutputStream
  *   s<TAB>stem<TAB>group      a stem from outside the pack and the harmony group it takes
  *   c<TAB>form<TAB>count      how often the user deleted the automatic space after this form
  *                             and went on with the word
+ *   k<TAB>word<TAB>1          a word of the pack the user took a fix back for: it is kept as typed
  */
 class PersonalTable {
     private val words = HashMap<String, Int>()
     private val harmonies = java.util.TreeMap<String, Int>()
     private val continued = HashMap<String, Int>()
+    private val alone = HashSet<String>()
 
-    val isEmpty: Boolean get() = words.isEmpty() && harmonies.isEmpty() && continued.isEmpty()
+    val isEmpty: Boolean get() = words.isEmpty() && harmonies.isEmpty() && continued.isEmpty() && alone.isEmpty()
 
     fun count(word: String): Int = words[word] ?: 0
 
@@ -59,12 +61,23 @@ class PersonalTable {
         continued[form] = continuedAfterSpace(form) + 1
     }
 
+    /** [word] is a word as typed and is not changed into another word any more. */
+    fun leaveAlone(word: String) {
+        alone.add(word)
+    }
+
+    fun isLeftAlone(word: String): Boolean = word in alone
+
+    /** Returns true if [word] was left alone until now. */
+    fun endLeaveAlone(word: String): Boolean = alone.remove(word)
+
     /** An independent copy, for writing the table without holding up its user. */
     fun copy(): PersonalTable {
         val copy = PersonalTable()
         copy.words.putAll(words)
         copy.harmonies.putAll(harmonies)
         copy.continued.putAll(continued)
+        copy.alone.addAll(alone)
         return copy
     }
 
@@ -72,6 +85,7 @@ class PersonalTable {
         words.clear()
         harmonies.clear()
         continued.clear()
+        alone.clear()
     }
 
     /** Forgets the least used words until at most [keep] are left. */
@@ -90,6 +104,7 @@ class PersonalTable {
         section('w', words)
         section('s', harmonies)
         section('c', continued)
+        section('k', alone.associateWith { 1 })
         writer.flush()
     }
 
@@ -114,6 +129,7 @@ class PersonalTable {
                         'w' -> if (number > 0) table.words[fields[1]] = number
                         's' -> table.harmonies[fields[1]] = number
                         'c' -> if (number > 0) table.continued[fields[1]] = number
+                        'k' -> if (number > 0) table.alone.add(fields[1])
                     }
                 }
             } catch (e: Exception) {

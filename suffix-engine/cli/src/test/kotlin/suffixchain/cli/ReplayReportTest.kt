@@ -5,8 +5,12 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import suffixchain.engine.EngineOptions
 import suffixchain.engine.FixRule
+import suffixchain.engine.LanguagePack
+import suffixchain.engine.PackEntry
 import suffixchain.engine.StemPack
+import suffixchain.engine.SuffixEngine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -180,5 +184,42 @@ class ReplayReportTest {
         assertEquals(listOf("NO_CANDIDATE", "left", "left", "left"), digit.drop(7))
         val rebuiltLine = sheet.single { it[0] == "REBUILT" }
         assertEquals(listOf("FLOOR", "nothing", "nothing", "meant"), rebuiltLine.drop(7))
+    }
+
+    // ---- a typo that is a word itself --------------------------------------------------------------
+
+    /** The small pack with a word of the made-up recording and the much commoner word one key away from it. */
+    private val withBothWords = Replay(
+        SuffixEngine(
+            LanguagePack.of(
+                "tr", StemPack.entries + PackEntry("geldim", emptyList(), "geldim", 2000) + PackEntry("geldin", emptyList(), "geldin", 100), StemPack.rule,
+            ),
+            EngineOptions(slots = 6),
+        ),
+        MadeUpReplay.sessions(), MadeUpReplay.tr, TurkishQ.partners,
+    )
+
+    /** Every key of the made-up recording is touched in its middle; for a finger that aims left of the middle such a touch speaks for the key to the right. */
+    private fun aimingLeft(name: String, rule: FixRule) = Setting(name, rule, shiftAcross = -0.45)
+
+    private val wordSettings = listOf(
+        aimingLeft("today", FixRule.TAPS),
+        aimingLeft("a word", FixRule.TAPS.copy(wordSupport = 0.25, wordTimes = 5.0)),
+        aimingLeft("a word, strong tap", FixRule.TAPS.copy(wordSupport = 0.8, wordTimes = 5.0)),
+    )
+    private val wordReport by lazy { ReplayReport.of(withBothWords, wordSettings) }
+
+    @Test
+    fun aTypoThatIsAWordIsCountedAsRightOrAsOffered() {
+        // "geldin" for "geldim"
+        assertEquals("1+0", cell(wordReport, "Rules, NEIGHBOUR", "a word", "newly right"))
+        assertEquals("0", cell(wordReport, "Rules, NEIGHBOUR", "a word", "offered"))
+        assertEquals("0+0", cell(wordReport, "Rules, NEIGHBOUR", "a word, strong tap", "newly right"))
+        assertEquals("1", cell(wordReport, "Rules, NEIGHBOUR", "a word, strong tap", "offered"))
+        assertEquals("0", cell(wordReport, "Rules, NEIGHBOUR", "today", "offered"))
+        assertEquals("1", cell(wordReport, "Rules, in all", "a word, strong tap", "offered"))
+        // no word typed right is offered another word
+        assertEquals("0", cell(wordReport, "Rules, in all", "a word", "kept, offered a fix"))
+        assertHas(wordReport, "offered: ")
     }
 }

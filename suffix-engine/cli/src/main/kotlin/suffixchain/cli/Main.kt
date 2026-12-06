@@ -46,7 +46,14 @@ private val replaySettings: List<Setting> = FixRule.TAPS.let { base ->
         Setting("length halved", length.copy(extraSupport = 0.025, extraNearSupport = 0.1, missingSupport = 0.01)),
         Setting("length doubled", length.copy(extraSupport = 0.1, extraNearSupport = 0.4, missingSupport = 0.04)),
         Setting("no floor", base.copy(floor = 0.0)),
-    )
+    ) +
+        // a typo that is a word itself: the support its tap needs, and how many times more often the other word is written;
+        // with a letter's partner, which is offered and never written
+        listOf(0.3, 0.5, 0.8).flatMap { support ->
+            listOf(3, 5, 10, 20).map { times ->
+                Setting("word $support x$times", base.copy(wordSupport = support, wordTimes = times.toDouble(), mixUpSupport = 0.1))
+            }
+        }
 }
 
 fun main(args: Array<String>) {
