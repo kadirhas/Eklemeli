@@ -212,9 +212,13 @@ object ReplayReport {
             val all = Row()
             val byKind = HashMap<Kind?, Row>()
 
-            fun both(kind: Kind?, count: Row.() -> Unit) {
+            /** The rows of the kind DIGIT once more, by where the digit sits in the typed letters of the case. */
+            val digitPlaces = HashMap<String, Row>()
+
+            fun both(kind: Kind?, case: Case, count: Row.() -> Unit) {
                 all.count()
                 byKind.getOrPut(kind) { Row() }.count()
+                if (kind == Kind.DIGIT) digitPlaces.getOrPut(digitPlace(case)) { Row() }.count()
             }
         }
 
@@ -227,7 +231,7 @@ object ReplayReport {
                 if (gap != null) {
                     // only a word meant as another word is of a kind
                     val typo = case.sort != Sort.CONTINUATION_TAP && case.meant?.let { !replay.sameWord(case.typed, it) } == true
-                    if (typo) rows.both(case.kind) { gaps.merge(gap, 1, Int::plus) } else rows.all.gaps.merge(gap, 1, Int::plus)
+                    if (typo) rows.both(case.kind, case) { gaps.merge(gap, 1, Int::plus) } else rows.all.gaps.merge(gap, 1, Int::plus)
                     continue
                 }
                 when (case.sort) {
@@ -240,23 +244,23 @@ object ReplayReport {
                                 if (asMeant && now.wordFixes.isNotEmpty()) keptOffered++
                             }
                         } else {
-                            rows.both(case.kind) {
+                            rows.both(case.kind, case) {
                                 if (asMeant) right++ else if (replay.sameWord(now.writes, case.typed)) left++ else wrong++
                                 if (!asMeant && now.wordFixes.any { replay.sameWord(it, meant) }) offered++
                                 if (asMeant && !asMeant(case, before)) newWhole++
                             }
                         }
                         // charged to the kind of the change the rule made, if it made one
-                        if (!asMeant && asMeant(case, before)) rows.both(replay.kindOf(case, now.writes) ?: case.kind) { broken++ }
+                        if (!asMeant && asMeant(case, before)) rows.both(replay.kindOf(case, now.writes) ?: case.kind, case) { broken++ }
                     }
-                    Sort.REBUILT -> rows.both(case.kind) {
+                    Sort.REBUILT -> rows.both(case.kind, case) {
                         val meant = namesMeant(case, now)
                         if (meant) rebuiltMeant++ else if (now.engineFix != null) rebuiltAnother++ else rebuiltNothing++
                         if (meant && !namesMeant(case, before)) newRebuilt++
                     }
                     Sort.CONTINUATION_TAP -> {
                         val fix = now.engineFix
-                        if (fix != null && before.engineFix == null) rows.both(replay.kindOf(case, fix)) { bars++ }
+                        if (fix != null && before.engineFix == null) rows.both(replay.kindOf(case, fix), case) { bars++ }
                     }
                 }
             }
@@ -286,6 +290,11 @@ object ReplayReport {
                 val rows = all.map { it.byKind[kind] ?: Row() }
                 if (kind == null && all.none { kind in it.byKind }) continue
                 append(ruleTable("Rules, ${label(kind)}", rows, withTypedRight = false))
+                if (kind != Kind.DIGIT) continue
+                for (place in listOf(BETWEEN_LETTERS, AFTER_LAST_LETTER)) {
+                    if (all.none { place in it.digitPlaces }) continue
+                    append(ruleTable("Rules, DIGIT, $place", all.map { it.digitPlaces[place] ?: Row() }, withTypedRight = false))
+                }
             }
         }
 
@@ -372,5 +381,13 @@ object ReplayReport {
         }
     }
 
+    /** A digit after the last letter may be meant as a digit ("saat 5"); one between letters hardly ever is. */
+    private fun digitPlace(case: Case): String {
+        val lastLetter = case.typed.indexOfLast { it.isLetter() }
+        return if (case.typed.withIndex().none { (at, char) -> char.isDigit() && at < lastLetter }) AFTER_LAST_LETTER else BETWEEN_LETTERS
+    }
+
     private const val OTHER_KIND = "other"
+    private const val BETWEEN_LETTERS = "between letters"
+    private const val AFTER_LAST_LETTER = "after the last letter"
 }

@@ -199,11 +199,14 @@ class PersonalEngine(
         val text = engine.normalized(typed) ?: return withDigits(typed, guessStems, isOtherWord, meant) ?: Answer(emptyList(), Source.NONE)
         synchronized(lock) {
             val plain = plain(text, guessStems, isOtherWord)
-            if (meant == null || !guessStems || text.length < SHORTEST_TO_CORRECT) return plain
+            if (meant == null || text.length < meant.rule.shortest) return plain
+            val rule = meant.rule
+            if (!guessStems && !rule.otherSentences) return plain
             val typedCount = engine.wordCount(text)
             if (inDictionary && typedCount == 0L) return plain
-            if (typedCount > 0 && meant.rule.wordSupport != Double.POSITIVE_INFINITY) {
-                return withWordFixes(plain, text, typedCount, meant, isOtherWord, packSentence)
+            if (typedCount > 0 && rule.wordSupport != Double.POSITIVE_INFINITY) {
+                // Another word for a word only where the sentence is known to be in the pack's language.
+                return if (guessStems) withWordFixes(plain, text, typedCount, meant, isOtherWord, packSentence) else plain
             }
             // A word written once is not trusted yet: a reading as a stem that rests only on it
             // does not stop the correction ("yaoacak" written once is still a typo).
@@ -211,8 +214,18 @@ class PersonalEngine(
             val strict = if (guessed) plain(text, true, isOtherWord, onceWrittenIsStem = false) else plain
             // Letters that begin a word of the pack are not a typo, even when that word is too
             // many steps away to be offered.
-            if (strict.source != Source.NONE || engine.begins(text)) return if (guessed) plain else withStartFixes(plain, text, meant, isOtherWord, packSentence)
-            if (isKnownAsTyped(text, isOtherWord)) return plain
+            if (strict.source != Source.NONE || engine.begins(text)) {
+                if (!guessed) return withStartFixes(plain, text, meant, isOtherWord, packSentence)
+                // Read as a word of another language with a suffix chain, by spelling alone ("feldi" as
+                // Swedish "fel" with "-di"): with its switch that reading yields to a fix that is clear.
+                if (!rule.spellingYields || strict.source != Source.GUESSED_PART || engine.begins(text)) return plain
+                return corrected(text, meant, isOtherWord)?.takeIf { it.clearFix() != null } ?: plain
+            }
+            if (isKnownAsTyped(text, isOtherWord, bySpellingToo = false)) return plain
+            if (guessedReading(text, isOtherWord, onceWrittenIsStem = false) != null) {
+                // A complete word read that way, as above.
+                return if (rule.spellingYields) corrected(text, meant, isOtherWord)?.takeIf { it.clearFix() != null } ?: plain else plain
+            }
             return corrected(text, meant, isOtherWord) ?: plain
         }
     }
@@ -223,9 +236,9 @@ class PersonalEngine(
      * under it. Null if there is nothing to say, as for any text that is not letters alone.
      */
     private fun withDigits(typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant?): Answer? {
-        if (meant == null || !meant.rule.digits || !guessStems) return null
+        if (meant == null || !meant.rule.digits || (!guessStems && !meant.rule.otherSentences)) return null
         val text = engine.normalizedWithDigits(typed) ?: return null
-        if (text.length < SHORTEST_TO_CORRECT) return null
+        if (text.length < meant.rule.shortest) return null
         synchronized(lock) {
             // A word of another language may have a digit ("mp3").
             if (isOtherWord(text)) return null

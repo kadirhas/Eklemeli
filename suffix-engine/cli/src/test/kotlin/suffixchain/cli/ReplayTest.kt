@@ -292,4 +292,34 @@ class ReplayTest {
         assertNull(outcome.engineFix)
         assertEquals(HeldBy.IN_DICTIONARY, outcome.heldBy)
     }
+
+    // ---- the conditions that held known misses back ------------------------------------------------
+
+    @Test
+    fun aMissHeldByTheBarsLanguageIsFixedWithItsSwitch() {
+        val recorded = list.cases.first { it.sort == Sort.WHOLE && it.typed == "yaoacak" }
+        assertEquals("yapacak", replay.outcome(recorded, FixRule.TAPS).writes)
+        // the same touches under a bar of another language
+        val case = Case(
+            recorded.sort, recorded.session, recorded.letters, 0, recorded.keys, null, null, "yaoacak", "yapacak", Kind.NEIGHBOUR,
+            barSentence = false, tableAt = recorded.tableAt,
+        )
+        assertEquals("yaoacak", replay.outcome(case, FixRule.TAPS).writes)
+        assertEquals(HeldBy.BAR_LANGUAGE, replay.outcome(case, FixRule.TAPS).heldBy)
+        val outcome = replay.outcome(case, FixRule.TAPS.copy(otherSentences = true))
+        assertEquals("yapacak", outcome.writes)
+        assertNull(outcome.heldBy)
+    }
+
+    @Test
+    fun twoLettersAreHeldByTheirLengthUntilTheSwitch() {
+        // "vr" for "ve", the r touched nearly at the border of the e
+        val keys = afterTappedForm.keys
+        fun key(letter: Char) = keys.first { it.code == letter.code }
+        val r = TypedLetter('r', (key('r').centreX + 0.48 * (key('e').centreX - key('r').centreX)).roundToInt(), key('r').centreY)
+        val case = Case(Sort.WHOLE, 0, listOf(TypedLetter('v', key('v').centreX, key('v').centreY), r), 0, keys, null, null, "vr", "ve", Kind.NEIGHBOUR)
+        assertEquals("vr", replay.outcome(case, FixRule.TAPS).writes)
+        assertEquals(HeldBy.TOO_SHORT, replay.outcome(case, FixRule.TAPS).heldBy)
+        assertEquals("ve", replay.outcome(case, FixRule.TAPS.copy(shortest = 2)).writes)
+    }
 }

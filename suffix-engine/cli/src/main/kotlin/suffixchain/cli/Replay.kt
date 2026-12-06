@@ -371,8 +371,8 @@ class Replay(
         val facts = case.facts
         val answer = said.answer
         val fixes = answer.fixes
-        if (!case.barSentence) return HeldBy.BAR_LANGUAGE
-        if (case.typed.length < SHORTEST_TO_CORRECT) return HeldBy.TOO_SHORT
+        if (!case.barSentence && !rule.otherSentences) return HeldBy.BAR_LANGUAGE
+        if (case.typed.length < rule.shortest) return HeldBy.TOO_SHORT
         val guessed = answer.source == PersonalEngine.Source.GUESSED_WHOLE || answer.source == PersonalEngine.Source.GUESSED_PART
         if (guessed || (facts?.inOtherLanguage == true && fixes.isEmpty())) return HeldBy.READ_AS_OTHER_LANGUAGE
         val known = answer.source == PersonalEngine.Source.PACK || answer.source == PersonalEngine.Source.LEARNED_STEM ||
@@ -438,7 +438,6 @@ class Replay(
         const val SLOTS = 6
         const val LEARNED_BEFORE = "words learned before the recording"
         const val UNEXPLAINED = "unexplained"
-        private const val SHORTEST_TO_CORRECT = 3
         private const val SESSION_GAP = 100_000_000L
         private val DEFAULT_PICTURE = Picture(TapModel.SPREAD, 0.0, 0.0)
     }

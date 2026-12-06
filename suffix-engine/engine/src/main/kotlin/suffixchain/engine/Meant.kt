@@ -57,6 +57,12 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  *     looked at
  * @param wordTimes and how many times more often than the typed word the other word must be
  *     written
+ * @param otherSentences true to look for a fix also where the sentence is not known to be in
+ *     the pack's language. A word of another language stays as before, and a word of the pack
+ *     as typed is still looked at only in a sentence of the pack's language
+ * @param spellingYields true if a reading of the typed letters as a word of another language
+ *     with a suffix chain, which rests on their spelling alone, yields to a clear fix
+ * @param shortest the fewest typed letters for which a fix is looked for
  */
 data class FixRule(
     val margin: Double = 3.0,
@@ -74,6 +80,9 @@ data class FixRule(
     val lengthChangeFrom: Int = Int.MAX_VALUE,
     val wordSupport: Double = Double.POSITIVE_INFINITY,
     val wordTimes: Double = Double.POSITIVE_INFINITY,
+    val otherSentences: Boolean = false,
+    val spellingYields: Boolean = false,
+    val shortest: Int = 3,
 ) {
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1
@@ -88,6 +97,14 @@ data class FixRule(
          * its tap speaks for it. The numbers come from the measurement in docs/wp7-notes.md.
          */
         val TAPS = FixRule(margin = 3.0, floor = 0.5, twoWrongFrom = 4, threeWrongFrom = 8, startSupport = 0.3, ownSupport = 0.001)
+
+        /**
+         * [TAPS] with the kinds of fix that the replay of a real recording found worth switching
+         * on: a digit of the number row read as a letter under it, and one letter too many
+         * dropped from five typed letters on. The counts are in docs/wp8-notes.md. The keyboard
+         * still uses [TAPS].
+         */
+        val MISSED = TAPS.copy(digits = true, extraSupport = 0.025, extraNearSupport = 0.1, lengthChangeFrom = 5)
     }
 }
 

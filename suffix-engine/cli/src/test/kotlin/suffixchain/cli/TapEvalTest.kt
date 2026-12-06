@@ -54,4 +54,14 @@ class TapEvalTest {
         assertEquals(100_000L, counts.sum())
         assertTrue(counts[0] in 20_000L..80_000L, counts.toList().toString())
     }
+
+    @Test
+    fun aRuleWithNewKindsIsSearchedWithThem() {
+        // a correct word the pack lacks, which is a word of the pack with one letter doubled
+        val report = eval().report(listOf(Finger(0.01)), listOf(FixRule.TAPS, FixRule.MISSED), listOf("yapacaak" to 2L))
+        fun changed(label: String) = report.lines().first { it.startsWith("| $label |") }.split('|').map { it.trim() }[8] // "correct unknown words changed"
+        val today = "floor 0.5, two wrong letters from 4, three from 8, starts from support 0.30, margin 3.0"
+        assertEquals("0.0%", changed(today))
+        assertEquals("100.0%", changed("$today, digits, a letter too many from 5"))
+    }
 }

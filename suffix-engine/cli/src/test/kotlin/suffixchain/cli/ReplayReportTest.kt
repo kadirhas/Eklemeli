@@ -222,4 +222,15 @@ class ReplayReportTest {
         assertEquals("0", cell(wordReport, "Rules, in all", "a word", "kept, offered a fix"))
         assertHas(wordReport, "offered: ")
     }
+
+    // ---- digits by where they sit -------------------------------------------------------------------
+
+    @Test
+    fun digitsAreReportedByWhereTheySit() {
+        // "yapı5or": the digit sits between letters
+        assertEquals("1", cell(report, "Rules, DIGIT, between letters", "today", "left"))
+        assertEquals(cell(report, "Rules, DIGIT", "today", "left"), cell(report, "Rules, DIGIT, between letters", "today", "left"))
+        assertTrue("Rules, DIGIT, after the last letter" !in report, report)
+        assertHas(report, "DIGIT, between letters")
+    }
 }

@@ -45,7 +45,21 @@ private val replaySettings: List<Setting> = FixRule.TAPS.let { base ->
         Setting("length from 6", length.copy(lengthChangeFrom = 6)),
         Setting("length halved", length.copy(extraSupport = 0.025, extraNearSupport = 0.1, missingSupport = 0.01)),
         Setting("length doubled", length.copy(extraSupport = 0.1, extraNearSupport = 0.4, missingSupport = 0.04)),
+        Setting("length halved from 4", length.copy(extraSupport = 0.025, extraNearSupport = 0.1, missingSupport = 0.01, lengthChangeFrom = 4)),
+        Setting("length halved from 6", length.copy(extraSupport = 0.025, extraNearSupport = 0.1, missingSupport = 0.01, lengthChangeFrom = 6)),
+        Setting("extra only, halved", base.copy(extraSupport = 0.025, extraNearSupport = 0.1, lengthChangeFrom = 5)),
+        Setting("missing only, halved", base.copy(missingSupport = 0.01, lengthChangeFrom = 5)),
+        // the kinds that came out on, together
+        Setting("missed", FixRule.MISSED),
         Setting("no floor", base.copy(floor = 0.0)),
+        Setting("floor 0.1", base.copy(floor = 0.1)),
+        Setting("floor 0.25", base.copy(floor = 0.25)),
+        // the keys as the recording shows fingers to hit them: a wider scatter, a little right of and above the middle
+        Setting("picture measured", base, spread = 0.29, shiftAcross = 0.04, shiftUp = 0.03),
+        // the conditions that held known misses back, each loosened alone
+        Setting("any sentence", base.copy(otherSentences = true)),
+        Setting("spelling yields", base.copy(spellingYields = true)),
+        Setting("from 2 letters", base.copy(shortest = 2)),
     ) +
         // a typo that is a word itself: the support its tap needs, and how many times more often the other word is written;
         // with a letter's partner, which is offered and never written
@@ -120,7 +134,8 @@ private fun run(args: Array<String>) {
                 three: Int = base.threeWrongFrom, start: Double = base.startSupport,
             ) = FixRule(margin, floor, two, three, start, base.tail, base.ownSupport)
             val never = Int.MAX_VALUE
-            val rules = listOf(base) +
+            // The rule with the kinds the replay bench found worth switching on, next to today's.
+            val rules = listOf(base, FixRule.MISSED) +
                 listOf(0.0, 0.1, 0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 30.0).map { rule(floor = it) } +
                 listOf(rule(two = never, three = never)) + // one wrong letter only
                 listOf(6, 5, 4, 3).map { rule(two = it) } +

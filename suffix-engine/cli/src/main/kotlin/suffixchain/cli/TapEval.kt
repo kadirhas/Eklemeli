@@ -262,11 +262,13 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
             var taken = 0L
         }
         val rows = rules.map { Row(it) }
-        // The search depends only on how many letters may be wrong; margin, floor and the
-        // support a start needs are applied to its answer afterwards.
-        val groups = rows.groupBy { it.rule.twoWrongFrom to it.rule.threeWrongFrom }.map { (key, group) ->
-            FixRule(twoWrongFrom = key.first, threeWrongFrom = key.second, startSupport = 0.0) to group
-        }
+        // The search depends only on how many letters may be wrong and on the kinds of fix
+        // looked for; margin, floor and the support a start needs are applied to its answer
+        // afterwards.
+        val plain = FixRule()
+        val groups = rows.groupBy {
+            it.rule.copy(margin = plain.margin, floor = plain.floor, startSupport = 0.0, tail = plain.tail, ownSupport = plain.ownSupport)
+        }.toList()
         val table = Tally()
         var tableChanged = 0L
         var tableChangedShort = 0L
@@ -367,7 +369,10 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
     /** [rule] in words, as the report's rows name it. */
     fun label(rule: FixRule): String =
         "floor ${if (rule.floor % 1.0 == 0.0) f(rule.floor, 0) else rule.floor.toString()}, two wrong letters ${from(rule.twoWrongFrom)}, three ${from(rule.threeWrongFrom)}, " +
-            "starts ${if (rule.startSupport == Double.POSITIVE_INFINITY) "never" else "from support ${f(rule.startSupport, 2)}"}, margin ${f(rule.margin, 1)}"
+            "starts ${if (rule.startSupport == Double.POSITIVE_INFINITY) "never" else "from support ${f(rule.startSupport, 2)}"}, margin ${f(rule.margin, 1)}" +
+            (if (rule.digits) ", digits" else "") +
+            (if (rule.extraSupport > 0.0 || rule.extraNearSupport > 0.0) ", a letter too many from ${rule.lengthChangeFrom}" else "") +
+            (if (rule.missingSupport > 0.0) ", a letter missing from ${rule.lengthChangeFrom}" else "")
 
     private companion object {
         const val SLOTS = 3

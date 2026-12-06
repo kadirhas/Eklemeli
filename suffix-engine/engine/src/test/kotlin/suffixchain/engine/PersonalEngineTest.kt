@@ -1339,4 +1339,110 @@ class PersonalEngineTest {
 
     @Test
     fun aShortWordIsLeft() = assertEquals(emptyList(), wordPack().ask("vd", meant(word, 1 to guess('e', 0.9))).fixes)
+
+    // ---- the conditions that held known misses back, each with its switch --------------------------
+
+    private val anySentence = FixRule.TAPS.copy(otherSentences = true)
+
+    @Test
+    fun withItsSwitchATypoIsFixedWhateverTheBarsLanguage() {
+        val engine = personal()
+        // the bar's language is not the pack's: today nothing is looked at
+        assertNull(engine.suggest("yaoacak", false, isEnglish, meant(FixRule.TAPS, 2 to guess('p', 0.5))).clearFix())
+        val answer = engine.suggest("yaoacak", false, isEnglish, meant(anySentence, 2 to guess('p', 0.5)))
+        assertEquals(PersonalEngine.Source.CORRECTED, answer.source)
+        assertEquals("yapacak", answer.clearFix()?.text)
+        // a digit likewise, with the switch of its own
+        assertEquals("yapacak", engine.suggest("ya8acak", false, isEnglish, eightAt(2, anySentence.copy(digits = true))).clearFix()?.text)
+        assertNull(engine.suggest("ya8acak", false, isEnglish, eightAt(2, anySentence)).clearFix())
+    }
+
+    @Test
+    fun withTheSwitchAWordOfAnotherLanguageStillStays() {
+        val answer = personal().suggest("yaoacak", false, { it == "yaoacak" }, meant(anySentence, 2 to guess('p', 0.5)))
+        assertNull(answer.clearFix())
+        assertEquals(emptyList(), answer.fixes)
+        // and nothing is read as a stem by its spelling there, as before
+        assertEquals(PersonalEngine.Source.NONE, personal().suggest("brancht", false, isEnglish, meant(anySentence)).source)
+    }
+
+    @Test
+    fun aWordAsTypedIsLookedAtOnlyInTheBarsLanguage() {
+        val rule = word.copy(otherSentences = true)
+        assertEquals("geldim", wordPack().suggest("geldin", true, isEnglish, lastTapTowards('m', rule = rule)).clearFix()?.text)
+        assertEquals(emptyList(), wordPack().suggest("geldin", false, isEnglish, lastTapTowards('m', rule = rule)).fixes)
+    }
+
+    private val spelling = FixRule.TAPS.copy(spellingYields = true)
+
+    /** "yapscak" is a word of another language here, so "yapscaklar" reads as that word with a suffix. */
+    private val withAStem: (String) -> Boolean = { it == "yapscak" }
+
+    @Test
+    fun aCompleteWordReadBySpellingAloneIsFixedOnlyWithItsSwitch() {
+        val engine = personal()
+        assertTrue(engine.keepsAsTyped("yapscaklar", true, withAStem))
+        assertNull(engine.suggest("yapscaklar", true, withAStem, meant(FixRule.TAPS, 3 to guess('a', 0.5))).clearFix())
+        val answer = engine.suggest("yapscaklar", true, withAStem, meant(spelling, 3 to guess('a', 0.5)))
+        assertEquals(PersonalEngine.Source.CORRECTED, answer.source)
+        assertEquals("yapacaklar", answer.clearFix()?.text)
+    }
+
+    /** The small pack with "kurul"; "kurs" is a word of another language, so "kursl" reads as it with the start of a suffix. */
+    private fun withKurul() = PersonalEngine(
+        SuffixEngine(LanguagePack.of("tr", StemPack.entries + PackEntry("kurul", emptyList(), "kurul", 5000), StemPack.rule), EngineOptions(slots = 6)),
+        slots = 6, clock = { now },
+    )
+
+    private val isKurs: (String) -> Boolean = { it == "kurs" }
+
+    @Test
+    fun anUnfinishedWordReadBySpellingAloneIsFixedOnlyWithItsSwitch() {
+        val engine = withKurul()
+        val today = engine.suggest("kursl", true, isKurs, meant(FixRule.TAPS, 3 to guess('u', 0.5)))
+        assertEquals(PersonalEngine.Source.GUESSED_PART, today.source)
+        assertNull(today.clearFix())
+        val answer = engine.suggest("kursl", true, isKurs, meant(spelling, 3 to guess('u', 0.5)))
+        assertEquals(PersonalEngine.Source.CORRECTED, answer.source)
+        assertEquals("kurul", answer.clearFix()?.text)
+    }
+
+    @Test
+    fun withTheSwitchAReadingBySpellingStaysWhereNoFixIsClear() {
+        val engine = withKurul()
+        // no tap speaks for another letter: the bar keeps the forms of the stem
+        val answer = engine.suggest("kursl", true, isKurs, meant(spelling))
+        assertEquals(PersonalEngine.Source.GUESSED_PART, answer.source)
+        assertEquals(engine.suggest("kursl", true, isKurs).suggestions.map { it.text }, answer.suggestions.map { it.text })
+        assertEquals(PersonalEngine.Source.NONE, personal().suggest("yapscaklar", true, withAStem, meant(spelling)).source)
+        // the word of the other language itself, and a word the user wrote twice, stay
+        assertNull(personal().suggest("yapscak", true, withAStem, meant(spelling, 3 to guess('a', 0.5))).clearFix())
+        val taught = personal()
+        taught.learn("yapscaklar", true, withAStem)
+        taught.learn("yapscaklar", true, withAStem)
+        assertNull(taught.suggest("yapscaklar", true, withAStem, meant(spelling, 3 to guess('a', 0.5))).clearFix())
+    }
+
+    @Test
+    fun twoLettersAreLookedAtOnlyWithTheirSwitch() {
+        val engine = personal()
+        assertNull(engine.ask("vr", meant(FixRule.TAPS, 1 to guess('e', 0.9))).clearFix())
+        assertEquals("ve", engine.ask("vr", meant(FixRule.TAPS.copy(shortest = 2), 1 to guess('e', 0.9))).clearFix()?.text)
+        assertNull(engine.ask("v", meant(FixRule.TAPS.copy(shortest = 2), 0 to guess('b', 0.9))).clearFix())
+        // a digit among two letters too
+        assertNull(engine.ask("v3", meant(digits, 1 to listOf(LetterGuess('e', 0.9, Change.DIGIT)))).clearFix())
+        assertEquals("ve", engine.ask("v3", meant(digits.copy(shortest = 2), 1 to listOf(LetterGuess('e', 0.9, Change.DIGIT)))).clearFix()?.text)
+    }
+
+    // ---- the rule with the kinds the replay bench found worth switching on -----------------------
+
+    @Test
+    fun theMeasuredRuleIsTodaysWithDigitsAndALetterTooMany() {
+        val missed = FixRule.MISSED
+        assertEquals(FixRule.TAPS, missed.copy(digits = false, extraSupport = 0.0, extraNearSupport = 0.0, lengthChangeFrom = Int.MAX_VALUE))
+        assertTrue(missed.digits && missed.extraSupport > 0.0 && missed.extraNearSupport > missed.extraSupport)
+        assertEquals("yapacak", fixOf("ya8acak", eightAt(2, missed)))
+        assertEquals("yapacak", fixOf("yapacaak", meant(missed)))
+        assertNull(fixOf("yapacaak", meant(FixRule.TAPS)))
+    }
 }
