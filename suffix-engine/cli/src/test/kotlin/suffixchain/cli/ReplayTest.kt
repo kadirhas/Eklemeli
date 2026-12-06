@@ -4,6 +4,7 @@ import suffixchain.engine.FixRule
 import suffixchain.engine.StemPack
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -68,6 +69,38 @@ class ReplayTest {
 
     @Test
     fun aStringTheFileNeverAnsweredIsAGap() = assertEquals(Gap.OTHER_LANGUAGE, replay.outcome(caseAskingAboutAStem, FixRule.TAPS).gap)
+
+    private fun withList(vararg words: String) =
+        Replay(StemPack.engine(), MadeUpReplay.sessions(), MadeUpReplay.tr, TurkishQ.partners, DictWords.asker(listOf(words.toSet())))
+
+    @Test
+    fun aWordListAnswersWhatTheFileNeverDid() {
+        val withList = withList("branch")
+        val outcome = withList.outcome(withList.cases.cases.first { it.typed == "branchte" }, FixRule.TAPS)
+        assertNull(outcome.gap)
+        assertTrue(outcome.byWordList)
+        assertFalse(withList.outcome(withList.cases.cases.first { it.typed == "yapacak" }, FixRule.TAPS).byWordList)
+        assertFalse(replay.outcome(caseAskingAboutAStem, FixRule.TAPS).byWordList)
+    }
+
+    @Test
+    fun aWordListIsCheckedAgainstTheFilesOwnAnswers() {
+        assertNull(replay.listAgrees)
+        assertEquals(46, replay.answeredStrings)
+        assertEquals(46, withList("branch").listAgrees)
+        // the file says that "yapacak" is no word of another language
+        assertEquals(45, withList("branch", "yapacak").listAgrees)
+    }
+
+    @Test
+    fun theProofCountsTheLinesThatNeededAWordList() {
+        val without = replay.proof()
+        val with = withList("branch").proof()
+        assertEquals(0, without.byWordList)
+        assertTrue(with.byWordList > 0)
+        assertEquals(without.decidable + with.byWordList, with.decidable)
+        assertEquals(with.decidable, with.agree)
+    }
 
     @Test
     fun keptLettersAndPopupLettersInACase() {

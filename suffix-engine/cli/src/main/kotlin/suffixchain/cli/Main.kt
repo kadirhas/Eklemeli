@@ -22,10 +22,26 @@ private const val USAGE = """usage:
                                  a,b,c are words of another language; a step "+word" is the user
                                  writing that word, any other step shows the bar for it
   recording <file>               sum up each session of a recording shared from the keyboard's recording mode
-  replay <pack> <file> [<file> ...]
+  ${ReplayArgs.USAGE}
                                  replay each recording through the engine: what the space would write for every
-                                 recorded word under today's rule and under others. Prints counts, never typed text
+                                 recorded word under today's rule and under others. Prints counts, never typed text.
+                                 --half: only the sessions with an even (0) or odd (1) number; --cases: one line
+                                 per known miss, without its letters; --dicts: the folder of the keyboard's
+                                 dictionaries, asked about strings the recording has no answer for
 """
+
+/** The rules the replay compares; today's first. */
+private val replaySettings: List<Setting> = FixRule.TAPS.let { base ->
+    fun rule(margin: Double = base.margin, floor: Double = base.floor, start: Double = base.startSupport) =
+        FixRule(margin, floor, base.twoWrongFrom, base.threeWrongFrom, start, base.tail, base.ownSupport)
+    listOf(
+        Setting("today", base),
+        Setting("floor 0.25", rule(floor = 0.25)),
+        Setting("no floor", rule(floor = 0.0)),
+        Setting("margin 2", rule(margin = 2.0)),
+        Setting("start 0.2", rule(start = 0.2)),
+    )
+}
 
 fun main(args: Array<String>) {
     try {
@@ -58,20 +74,29 @@ private fun run(args: Array<String>) {
         } catch (e: RecordingFormatException) {
             throw IllegalArgumentException("${args[1]} is not a recording of the keyboard: ${e.message}")
         }
-        args.size >= 3 && args[0] == "replay" -> {
+        args.isNotEmpty() && args[0] == "replay" -> {
+            val replayArgs = ReplayArgs.parse(args.drop(1))
             // As the keyboard opens it: six suggestions an answer.
-            val pack = Eval.openPack(File(args[1]))
+            val pack = Eval.openPack(replayArgs.pack)
             val engine = SuffixEngine(pack, EngineOptions(slots = Replay.SLOTS))
-            args.drop(2).forEachIndexed { index, path ->
+            replayArgs.files.forEachIndexed { index, file ->
                 val sessions = try {
-                    File(path).useLines(Charsets.UTF_8) { RecordingFile.read(it) }
+                    file.useLines(Charsets.UTF_8) { RecordingFile.read(it) }
                 } catch (e: RecordingFormatException) {
                     throw IllegalArgumentException("recording ${index + 1} is not a recording of the keyboard: ${e.message}")
                 }
-                val replay = Replay(engine, sessions, Locale.forLanguageTag(pack.language), TurkishQ.partners)
-                if (args.size > 3) println("==== recording ${index + 1} of ${args.size - 2} ====")
-                println(ReplayReport.read(replay))
-                println(ReplayReport.proof(replay.proof()))
+                if (replayArgs.files.size > 1) println("==== recording ${index + 1} of ${replayArgs.files.size} ====")
+                // The word lists of the languages the recording was typed with, as the keyboard has them.
+                val lists = replayArgs.dicts?.let { folder ->
+                    ReplayArgs.otherLanguages(sessions, pack.language).mapNotNull { tag ->
+                        val dictionary = ReplayArgs.dictionary(folder, tag)
+                        if (dictionary == null) println("no word list for the language $tag in the folder of dictionaries")
+                        dictionary?.let { DictWords.read(it.readBytes()) }
+                    }
+                }
+                val otherWords = lists?.takeIf { it.isNotEmpty() }?.let(DictWords::asker)
+                val replay = Replay(engine, sessions, Locale.forLanguageTag(pack.language), TurkishQ.partners, otherWords)
+                print(ReplayReport.of(replay, replaySettings, replayArgs.half, replayArgs.sheet))
             }
         }
         args.size in 3..4 && args[0] == "taps" -> {

@@ -1,7 +1,14 @@
 package suffixchain.cli
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import suffixchain.engine.FixRule
 import suffixchain.engine.StemPack
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** The report of the replay bench on the made-up recording. */
@@ -22,5 +29,154 @@ class ReplayReportTest {
         val text = ReplayReport.proof(replay.proof())
         assertHas(text, "of ${replay.cases.asked.size} engine lines", "lines where the file or the bench names a fix: 4, of which 4 agree (100.0%)")
         assertTrue(Replay.UNEXPLAINED !in text, text)
+    }
+
+    // ---- the whole report --------------------------------------------------------------------------
+
+    private val today = Setting("today", FixRule.TAPS)
+    private val sameAgain = Setting("same again", FixRule.TAPS)
+    private val noFloor = FixRule.TAPS.let { Setting("no floor", FixRule(it.margin, 0.0, it.twoWrongFrom, it.threeWrongFrom, it.startSupport, it.tail, it.ownSupport)) }
+    private val settings = listOf(today, sameAgain, noFloor)
+    private val report by lazy { ReplayReport.of(replay, settings) }
+
+    /** With a word list the rebuilt word can be decided: it asks about strings that never were typed letters. */
+    private val withList = Replay(StemPack.engine(), MadeUpReplay.sessions(), MadeUpReplay.tr, TurkishQ.partners, DictWords.asker(listOf(setOf("branch"))))
+    private val reportWithList by lazy { ReplayReport.of(withList, settings) }
+    private val reportWithSheet by lazy { ReplayReport.of(withList, settings, sheet = true) }
+
+    /** The rows of the table under the first line that starts with [title], each as its cells. */
+    private fun rows(text: String, title: String): List<List<String>> {
+        val lines = text.lines().map { it.trim() }
+        val start = lines.indexOfFirst { it.startsWith(title) }
+        assertTrue(start >= 0, "no \"$title\" in:\n$text")
+        return lines.drop(start + 1).dropWhile { !it.startsWith("|") }.takeWhile { it.startsWith("|") }
+            .map { line -> line.trim('|').split('|').map { it.trim() } }
+            .filter { cells -> cells.any { cell -> cell.any { it != '-' } } } // the line under the head
+    }
+
+    private fun cell(text: String, title: String, row: String, column: String): String {
+        val table = rows(text, title)
+        val at = table.first().indexOf(column)
+        assertTrue(at >= 0, "no column \"$column\" under \"$title\": ${table.first()}")
+        return table.firstOrNull { it[0] == row }?.get(at) ?: error("no row \"$row\" under \"$title\" in:\n$text")
+    }
+
+    /** Every string of the made-up recording that is typed text and long enough not to be part of an English word of the report by chance. */
+    private val wordsOfTheMadeUpRecording: Set<String> by lazy {
+        val found = HashSet<String>()
+        fun walk(value: JsonElement) {
+            when (value) {
+                is JsonPrimitive -> if (value.isString) found.add(value.content)
+                is JsonArray -> value.forEach(::walk)
+                is JsonObject -> value["w"]?.let(::walk) // a word of the bar; its other fields are categories
+            }
+        }
+        for (line in MadeUpReplay.lines) {
+            val json = Json.parseToJsonElement(line) as JsonObject
+            if ((json["e"] as JsonPrimitive).content in setOf("session", "keyboard")) continue
+            for (field in listOf("typed", "written", "w", "words", "fix", "fixes", "before", "after")) json[field]?.let(::walk)
+        }
+        found.filter { it.length >= 4 }.toSet()
+    }
+
+    @Test
+    fun everyBlockNamesItsDenominator() {
+        assertTrue("yapacak" in wordsOfTheMadeUpRecording && "yapı5or" in wordsOfTheMadeUpRecording)
+        assertHas(
+            report, "of 2 sessions", "known misses", "What was read", "The proof", "Known misses, whole words: ",
+            "Known misses, rebuilt words: ", "Rules, in all", "Rules, NEIGHBOUR", "Time per answer, of 21 answers",
+        )
+        assertTrue("one per line" !in report, report)
+    }
+
+    @Test
+    fun theReportHoldsNoWordOfTheRecording() {
+        assertHas(reportWithSheet, "Known misses, one per line")
+        assertEquals(emptyList(), wordsOfTheMadeUpRecording.filter { it in reportWithSheet })
+    }
+
+    @Test
+    fun aSettingThatFixesNothingIsOff() {
+        assertTrue("| today " in report && "off" in report)
+        assertEquals("off", cell(report, "Rules, in all", "same again", "verdict"))
+        assertEquals("0+0", cell(report, "Rules, in all", "same again", "newly right"))
+        assertEquals("-", cell(report, "Rules, in all", "today", "verdict"))
+    }
+
+    @Test
+    fun aHalfCountsOnlyItsSessions() {
+        val half = ReplayReport.of(replay, settings, half = 1)
+        assertHas(half, "of 1 sessions")
+        assertTrue("of 2 sessions" !in half, half)
+        val other = ReplayReport.of(replay, settings, half = 0)
+        fun answers(text: String) = Regex("Time per answer, of (\\d+) answers").find(text)!!.groupValues[1].toInt()
+        assertEquals(21, answers(half) + answers(other))
+    }
+
+    @Test
+    fun knownMissesByKindAndWhatHeldThem() {
+        // the digit in "yapı5or", and "gömderdim" rebuilt
+        assertEquals("1", cell(report, "Known misses, whole words", "DIGIT", "known misses"))
+        assertEquals("1", cell(report, "Known misses, whole words", "DIGIT", "NO_CANDIDATE"))
+        // "geldin" and "yaptın" are words
+        assertEquals("2", cell(report, "Known misses, whole words", "NEIGHBOUR", "IN_DICTIONARY"))
+        assertEquals("4", cell(report, "Known misses, whole words", "in all", "known misses"))
+        assertHas(report, "Known misses, rebuilt words: 0 of the 1 rebuilt words (1 of them cannot be decided)")
+        assertEquals("1", cell(reportWithList, "Known misses, rebuilt words", "NEIGHBOUR", "FLOOR"))
+    }
+
+    @Test
+    fun aRuleIsCountedNextToTodays() {
+        // "yaoacak" is fixed under every rule; without a floor the engine also names "gönderdim" for the rebuilt word
+        assertTrue(cell(report, "Rules, in all", "today", "right").toInt() >= 1)
+        assertEquals(cell(report, "Rules, in all", "today", "right"), cell(report, "Rules, in all", "no floor", "right"))
+        assertEquals("0", cell(reportWithList, "Rules, in all", "today", "rebuilt: meant"))
+        assertEquals("1", cell(reportWithList, "Rules, in all", "no floor", "rebuilt: meant"))
+        assertEquals("0+1", cell(reportWithList, "Rules, in all", "no floor", "newly right"))
+        assertEquals("0+1", cell(reportWithList, "Rules, NEIGHBOUR", "no floor", "newly right"))
+        assertEquals("0+0", cell(reportWithList, "Rules, DIGIT", "no floor", "newly right"))
+        // one more fix is far from five
+        assertEquals("off", cell(reportWithList, "Rules, in all", "no floor", "verdict"))
+        assertEquals("0", cell(reportWithList, "Rules, in all", "today", "undecidable"))
+        assertHas(reportWithList, "the answer for 2 of these 21 cases rests on a word list", "give the file's answer for 46 of those 46 strings (100.0%)")
+    }
+
+    @Test
+    fun whatCannotBeDecidedIsLeftOutAndCounted() {
+        // "branchte" and the rebuilt word ask about strings the file never answered
+        assertEquals("2 (OTHER_LANGUAGE 2)", cell(report, "Rules, in all", "today", "undecidable"))
+        assertEquals("1 (OTHER_LANGUAGE 1)", cell(report, "Rules, NEIGHBOUR", "no floor", "undecidable"))
+        assertEquals("0", cell(report, "Rules, in all", "no floor", "rebuilt: meant"))
+        // a word typed right is of no kind
+        assertTrue("Rules, other" !in report, report)
+        // the fix the owner took back twice, and the one of the keyboard's own corrector that stayed
+        assertEquals("2", cell(report, "Rules, in all", "today", "changed"))
+    }
+
+    @Test
+    fun theVerdictFollowsTheLine() {
+        assertEquals("on", ReplayReport.verdict(fixed = 5, broken = 1))
+        assertEquals("on", ReplayReport.verdict(fixed = 6, broken = 2))
+        assertEquals("near the line", ReplayReport.verdict(fixed = 4, broken = 0))
+        assertEquals("near the line", ReplayReport.verdict(fixed = 5, broken = 2))
+        assertEquals("off", ReplayReport.verdict(fixed = 3, broken = 0))
+        assertEquals("off", ReplayReport.verdict(fixed = 6, broken = 4))
+        assertEquals("off", ReplayReport.verdict(fixed = 0, broken = 0))
+    }
+
+    @Test
+    fun theSheetHasOneLinePerKnownMiss() {
+        val sheet = rows(reportWithSheet, "Known misses, one per line")
+        val whole = Regex("Known misses, whole words: (\\d+)").find(reportWithSheet)!!.groupValues[1].toInt()
+        val rebuilt = Regex("Known misses, rebuilt words: (\\d+)").find(reportWithSheet)!!.groupValues[1].toInt()
+        assertEquals(4 to 1, whole to rebuilt)
+        assertEquals(whole + rebuilt, sheet.size - 1)
+        assertEquals(listOf("sort", "kind", "length", "change at", "tap offset", "typed is written", "meant is written", "held by today", "today", "same again", "no floor"), sheet.first())
+        // "yapı5or": seven letters, the fifth is the digit
+        val digit = sheet.single { it[1] == "DIGIT" }
+        assertEquals(listOf("WHOLE", "DIGIT", "7", "5"), digit.take(4))
+        assertEquals(listOf("NO_CANDIDATE", "left", "left", "left"), digit.drop(7))
+        val rebuiltLine = sheet.single { it[0] == "REBUILT" }
+        assertEquals(listOf("FLOOR", "nothing", "nothing", "meant"), rebuiltLine.drop(7))
     }
 }

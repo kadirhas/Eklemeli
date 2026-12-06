@@ -69,21 +69,26 @@ enum class HeldBy {
  * @param gap not null if the answer rests on something the file does not hold
  * @param heldBy for a case whose meant word is known and is not what [writes] says: why
  * @param nanos the time the engine took to answer
+ * @param byWordList the answer rests on a word list, for a string the file never answered
  */
-class Outcome(val writes: String, val engineFix: String?, val gap: Gap?, val heldBy: HeldBy?, val nanos: Long)
+class Outcome(val writes: String, val engineFix: String?, val gap: Gap?, val heldBy: HeldBy?, val nanos: Long, val byWordList: Boolean = false)
 
 /**
  * The bench against the phone: every `engine` line of the recording answered again under
  * today's rule.
  *
  * @param lines all `engine` lines
- * @param decidable those for which the file answers everything the engine asked
+ * @param decidable those for which the file, or a word list, answers everything the engine asked
  * @param agree decidable lines where fix and "the space may write it" equal the recorded ones
  * @param withFix decidable lines where the file or the bench names a fix
  * @param withFixAgree those of [withFix] that agree
  * @param causes the lines of [withFix] that disagree, by what explains them
+ * @param byWordList the lines of [decidable] for which a word list had to answer
  */
-class Proof(val lines: Int, val decidable: Int, val agree: Int, val withFix: Int, val withFixAgree: Int, val causes: Map<String, Int>)
+class Proof(
+    val lines: Int, val decidable: Int, val agree: Int, val withFix: Int, val withFixAgree: Int, val causes: Map<String, Int>,
+    val byWordList: Int = 0,
+)
 
 /**
  * Replays a recording through the engine's real code (design 7.13): the recorded letters, touch
@@ -94,12 +99,14 @@ class Proof(val lines: Int, val decidable: Int, val agree: Int, val withFix: Int
  * be written, that word is taken from the file, under every rule.
  *
  * @param otherWords answers "is this a word of another enabled language" for a string the file
- *     never answered; without it such a question makes the case a gap
+ *     never answered (the word lists of the keyboard, see [DictWords]); without it such a
+ *     question makes the case a gap. The file's own answer always comes first, and
+ *     [listAgrees] says how well the lists repeat the file's answers.
  */
 class Replay(
     private val engine: SuffixEngine,
     val sessions: List<RecSession>,
-    private val locale: Locale,
+    val locale: Locale,
     private val partners: Map<Char, Char>,
     private val otherWords: ((String) -> Boolean)? = null,
 ) {
@@ -119,6 +126,12 @@ class Replay(
     /** How often following the `table` lines asked about a string the file never answered. */
     var tableAskedUnknown = 0
         private set
+
+    /** How many different strings the file answers. */
+    val answeredStrings: Int get() = answered.size
+
+    /** For how many of the [answeredStrings] the word lists give the file's answer; null without word lists. */
+    val listAgrees: Int? get() = otherWords?.let { lists -> answered.count { (word, answer) -> lists(word) == answer } }
 
     init {
         val bothWays = HashSet<String>()
@@ -143,8 +156,9 @@ class Replay(
     /** Asks the file, then [otherWords]; counts the questions nobody could answer. */
     private inner class Asking : (String) -> Boolean {
         var unknown = 0
+        var fromList = 0
 
-        override fun invoke(word: String): Boolean = answered[word] ?: otherWords?.invoke(word) ?: run {
+        override fun invoke(word: String): Boolean = answered[word] ?: otherWords?.invoke(word)?.also { fromList++ } ?: run {
             unknown++
             false
         }
@@ -195,7 +209,10 @@ class Replay(
     }
 
     /** What the engine said, and whether it had to ask something nobody could answer. */
-    private class Said(val answer: PersonalEngine.Answer, val fix: String?, val keepsAsTyped: Boolean, val unknown: Boolean, val nanos: Long) {
+    private class Said(
+        val answer: PersonalEngine.Answer, val fix: String?, val keepsAsTyped: Boolean, val unknown: Boolean, val nanos: Long,
+        val byList: Boolean,
+    ) {
         val fixFor: FixFor get() = if (answer.startIsKnown) FixFor.START_OF_A_WORD else FixFor.UNKNOWN_LETTERS
     }
 
@@ -223,7 +240,7 @@ class Replay(
         val fix = if (answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown) answer.clearFix() else null
         val nanos = System.nanoTime() - started
         val keeps = table.keepsAsTyped(typed, barSentence, asking)
-        return Said(answer, fix?.text, keeps, asking.unknown > 0, nanos)
+        return Said(answer, fix?.text, keeps, asking.unknown > 0, nanos, asking.fromList > 0)
     }
 
     /** Whether the space may write a fix, if the suggestion that continues the typed letters is of the pack's language, and if it is of another. */
@@ -246,6 +263,28 @@ class Replay(
     }
 
     private fun same(a: String?, b: String?): Boolean = if (a == null || b == null) a == b else ReplayCases.sameButCapitals(a, b, locale)
+
+    // ---- for the report --------------------------------------------------------------------------
+
+    private val gridsWithDigits = IdentityHashMap<List<DrawnKey>, KeyGrid>()
+
+    private fun gridWithDigits(keys: List<DrawnKey>) = gridsWithDigits.getOrPut(keys) { KeyGrid.of(keys, locale, withDigits = true) }
+
+    /** True if [a] and [b] are the same word but for capitals. */
+    fun sameWord(a: String, b: String): Boolean = ReplayCases.sameButCapitals(a, b, locale)
+
+    /** The kind of change from the typed letters of [case] to [written]; null if they are the same or differ in another way. */
+    fun kindOf(case: Case, written: String): Kind? = ReplayCases.kindOf(case.typed, written, gridWithDigits(case.keys), partners, locale)
+
+    /** For every typed letter of [case] how far it was touched from the middle of its key, as [KeyGrid.offsets] gives it. */
+    fun offsets(case: Case): List<String> {
+        val xs = IntArray(case.letters.size) { case.letters[it].x }
+        val ys = IntArray(case.letters.size) { case.letters[it].y }
+        return gridWithDigits(case.keys).offsets(xs, ys, case.typed).split(' ')
+    }
+
+    /** How often the pack has [word] written. */
+    fun timesWritten(word: String): Long = engine.wordCount(word)
 
     // ---- cases -----------------------------------------------------------------------------------
 
@@ -301,7 +340,7 @@ class Replay(
         if (!isReproduced(case)) gap = Gap.NOT_REPRODUCED
         val meant = case.meant
         val heldBy = if (meant == null || same(writes, meant)) null else heldBy(case, meant, said, rule, stockWord != null, continuedHeld)
-        return Outcome(writes, said.fix, gap, heldBy, said.nanos)
+        return Outcome(writes, said.fix, gap, heldBy, said.nanos, said.byList)
     }
 
     /** The first condition, in the order of [HeldBy], that explains why [meant] is not what the space writes. */
@@ -339,6 +378,7 @@ class Replay(
         var agree = 0
         var withFix = 0
         var withFixAgree = 0
+        var byWordList = 0
         val causes = LinkedHashMap<String, Int>()
         for (asked in cases.asked) {
             val facts = asked.facts
@@ -348,13 +388,14 @@ class Replay(
             )
             if (said.unknown) continue
             decidable++
+            if (said.byList) byWordList++
             val agrees = agrees(facts, facts.typed, said, asked.autoCorrection, reopened = asked.letters == null)
             if (agrees) agree++
             if (facts.fix == null && said.fix == null) continue
             withFix++
             if (agrees) withFixAgree++ else causes.merge(causeOf(facts, said, asked.tableAt), 1, Int::plus)
         }
-        return Proof(cases.asked.size, decidable, agree, withFix, withFixAgree, causes)
+        return Proof(cases.asked.size, decidable, agree, withFix, withFixAgree, causes, byWordList)
     }
 
     /** What the bench can tell by itself about a line it answers otherwise than the phone did. */

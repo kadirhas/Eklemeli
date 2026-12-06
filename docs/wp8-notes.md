@@ -44,7 +44,7 @@ A word that differs from what was written only in capitals (`İyi`, `iyi`, `Iyi`
 **What the bench cannot know.**
 
 - The keyboard's own corrector does not run on the PC. Where the recording says its correction would be written, that word is taken from the file under every rule.
-- "Is this a word of another enabled language" is answered by the recording only for letters that were typed. A case in which the engine asks about any other string is counted as undecidable.
+- "Is this a word of another enabled language" is answered by the recording only for letters that were typed: 2,609 different strings. While it searches, the engine also asks about the starts of a word, and a rebuilt word was never typed as such. For those strings the bench asks the keyboard's own dictionaries of the other languages the recording names (English and Swedish), read from the files the app ships (`DictWords`, `replay.sh` passes their folder). The recording's own answer always comes first. On all 2,609 strings the recording answers, the lists give the same answer. Without the lists 453 of the 4,825 `engine` lines, 115 of the 935 whole words and 21 of the 46 rebuilt words could not be decided; with them all can. Under today's rule the answer for 137 of the 989 cases rests on a list.
 - The table of the owner's learned words is not in a recording. The bench starts with an empty one and follows what the recording says was learned and taken back.
 
 ## The proof
@@ -54,9 +54,11 @@ Before any new rule is judged, the bench has to give the phone's own answers und
 | | Lines |
 |---|---|
 | `engine` lines | 4,825 |
-| can be decided (the file answers everything the engine asks) | 4,372 |
-| of them the bench agrees with the phone, in the fix and in "the space may write it" | 4,370 |
-| lines where the file or the bench names a fix | 108 |
-| of them agree | 106 (98.1%) |
+| can be decided (the file, or for 453 of them a word list, answers everything the engine asks) | 4,825 |
+| of them the bench agrees with the phone, in the fix and in "the space may write it" | 4,822 (99.9%) |
+| lines where the file or the bench names a fix | 234 |
+| of them agree | 231 (98.7%) |
 
-The two lines that disagree have a candidate that neither the pack nor the bench's table knows: a word the owner had taught the phone before the recording began. No disagreement is unexplained. The limit of the design was 2 in 100 of the lines with a fix without a named cause.
+The three lines that disagree have a candidate that neither the pack nor the bench's table knows: a word the owner had taught the phone before the recording began. No disagreement is unexplained. The limit of the design was 2 in 100 of the lines with a fix without a named cause.
+
+Without the word lists the same proof covers 4,372 lines, of which 4,370 agree, and 108 lines with a fix, of which 106 agree (98.1%). The 453 lines that only a list makes decidable therefore agree with the phone but for one, which is of the same cause.

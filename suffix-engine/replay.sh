@@ -12,4 +12,6 @@ HERE=$(pwd)
 . ./env.sh
 ./gradlew -q :cli:installDist
 cd "$START"
-"$HERE/cli/build/install/cli/bin/cli" replay "$HERE/../app/src/main/assets/suffixchain/tr.pack" "$@"
+# The keyboard's own dictionaries answer "is this a word of another language" where the recording does not.
+"$HERE/cli/build/install/cli/bin/cli" replay "$HERE/../app/src/main/assets/suffixchain/tr.pack" \
+    --dicts "$HERE/../app/src/main/assets/dicts" "$@"

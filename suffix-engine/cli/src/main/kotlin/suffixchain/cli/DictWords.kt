@@ -1,0 +1,95 @@
+package suffixchain.cli
+
+import java.util.Locale
+
+/**
+ * Reads the words of one of the keyboard's own binary dictionaries (`main_<language>.dict`,
+ * format version 2, as `FormatSpec.java` of the keyboard describes it). The replay bench asks
+ * these lists "is this a word of another language" for a string the recording never answered.
+ */
+object DictWords {
+    private const val MAGIC = 0x9BC13AFE.toInt()
+    private const val HEADER_SIZE_AT = 8
+    private const val CHILDREN_MASK = 0xC0
+    private const val CHILDREN_ONE_BYTE = 0x40
+    private const val CHILDREN_TWO_BYTES = 0x80
+    private const val CHILDREN_THREE_BYTES = 0xC0
+    private const val SEVERAL_LETTERS = 0x20
+    private const val IS_A_WORD_END = 0x10
+    private const val HAS_SHORTCUTS = 0x08
+    private const val HAS_NEXT_WORDS = 0x04
+    private const val NOT_A_WORD = 0x02
+    private const val LETTERS_END = 0x1F
+    private const val SMALLEST_ONE_BYTE_LETTER = 0x20
+    private const val LINK_HAS_NEXT = 0x80
+    private const val LINK_ADDRESS_MASK = 0x30
+
+    /** Every word of the dictionary in [bytes], as it is spelled there. */
+    fun read(bytes: ByteArray): Set<String> {
+        fun byte(at: Int) = bytes[at].toInt() and 0xFF
+        fun number(at: Int, size: Int): Int = (0 until size).fold(0) { sum, i -> (sum shl 8) or byte(at + i) }
+        require(bytes.size > HEADER_SIZE_AT + 4 && number(0, 4) == MAGIC) { "not a dictionary of the keyboard" }
+        val words = HashSet<String>()
+        // node arrays still to read: where each starts and the letters that lead to it
+        val open = ArrayDeque<Pair<Int, String>>()
+        open.add(number(HEADER_SIZE_AT, 4) to "")
+        try {
+            while (open.isNotEmpty()) {
+                val (start, before) = open.removeLast()
+                var at = start
+                var nodes = byte(at++)
+                if (nodes and 0x80 != 0) nodes = ((nodes and 0x7F) shl 8) or byte(at++)
+                repeat(nodes) {
+                    val flags = byte(at++)
+                    val letters = StringBuilder(before)
+                    do {
+                        val first = byte(at)
+                        if (first == LETTERS_END) {
+                            at++
+                            break
+                        }
+                        if (first < SMALLEST_ONE_BYTE_LETTER) {
+                            letters.appendCodePoint(number(at, 3))
+                            at += 3
+                        } else {
+                            letters.appendCodePoint(first)
+                            at++
+                        }
+                    } while (flags and SEVERAL_LETTERS != 0)
+                    val ends = flags and IS_A_WORD_END != 0
+                    if (ends) at++ // how common the word is
+                    val size = when (flags and CHILDREN_MASK) {
+                        CHILDREN_ONE_BYTE -> 1
+                        CHILDREN_TWO_BYTES -> 2
+                        CHILDREN_THREE_BYTES -> 3
+                        else -> 0
+                    }
+                    // the address counts from where it is written; 0 says there are no children
+                    val children = if (size == 0) 0 else number(at, size)
+                    if (children != 0) open.add(at + children to letters.toString())
+                    at += size
+                    if (flags and HAS_SHORTCUTS != 0) at += number(at, 2)
+                    if (flags and HAS_NEXT_WORDS != 0) {
+                        do {
+                            val link = byte(at++)
+                            at += (link and LINK_ADDRESS_MASK) shr 4
+                        } while (link and LINK_HAS_NEXT != 0)
+                    }
+                    if (ends && flags and NOT_A_WORD == 0) words.add(letters.toString())
+                }
+            }
+        } catch (e: IndexOutOfBoundsException) {
+            throw IllegalArgumentException("not a dictionary of the keyboard: it ends inside a word")
+        }
+        return words
+    }
+
+    /**
+     * Answers as the keyboard does (`SuffixChain.otherWords`): a word, given in small letters,
+     * is a word of one of [lists] as it stands or with a capital first letter.
+     */
+    fun asker(lists: List<Set<String>>): (String) -> Boolean = { word ->
+        val capital = word.replaceFirstChar { it.titlecase(Locale.ROOT) }
+        lists.any { word in it || capital in it }
+    }
+}

@@ -1,0 +1,40 @@
+package suffixchain.cli
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** The words of a binary dictionary of the keyboard, read from a handmade one. */
+class DictWordsTest {
+    private fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
+
+    /** The words `at`, `ate`, `Bo` and `ş`; `atx` is marked as not a word. */
+    private val dict = bytes(
+        0x9B, 0xC1, 0x3A, 0xFE, 0x00, 0xCA, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, // header of 12 bytes
+        0x03, // three nodes
+        0x70, 'a'.code, 't'.code, 0x1F, 0x50, 0x12, // several letters, a word, children 18 bytes on
+        0x34, 'B'.code, 'o'.code, 0x1F, 0x50, 0x12, 0x07, // a word with one link to a next word
+        0x18, 0x00, 0x01, 0x5F, 0x50, 0x00, 0x05, 0x01, 0x02, 0x03, // a letter of three bytes, a word with a shortcut list of 5 bytes
+        0x02, // the children of `at`
+        0x10, 'e'.code, 0x50,
+        0x12, 'x'.code, 0x50,
+    )
+
+    @Test
+    fun readsTheWordsAndSkipsWhatIsNotAWord() = assertEquals(setOf("at", "ate", "Bo", "ş"), DictWords.read(dict))
+
+    @Test
+    fun anotherFileIsRefused() {
+        assertFailsWith<IllegalArgumentException> { DictWords.read(bytes(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)) }
+    }
+
+    @Test
+    fun asksAsTheKeyboardDoesAlsoWithACapital() {
+        val isWord = DictWords.asker(listOf(setOf("at"), setOf("Bo")))
+        assertTrue(isWord("at"))
+        assertTrue(isWord("bo"))
+        assertFalse(isWord("ta"))
+    }
+}

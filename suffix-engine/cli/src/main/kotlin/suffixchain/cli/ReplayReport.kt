@@ -1,12 +1,67 @@
 package suffixchain.cli
 
+import suffixchain.engine.FixRule
+import suffixchain.engine.TapModel
+import java.util.EnumMap
+import java.util.IdentityHashMap
 import java.util.Locale
+
+/**
+ * A rule to compare with today's: the engine's rule and the picture of the keys.
+ *
+ * @param spread how wide a finger scatters around the middle of a key, in key gaps
+ * @param shiftAcross how far to the right of a key's middle the finger aims, in key gaps
+ * @param shiftUp how far above it, in row gaps
+ */
+class Setting(
+    val name: String, val rule: FixRule, val spread: Double = TapModel.SPREAD, val shiftAcross: Double = 0.0, val shiftUp: Double = 0.0,
+)
 
 /**
  * The report of the replay bench (design 7.13). It holds counts, categories and single
  * letters, and no word of the recording.
  */
 object ReplayReport {
+    /** A kind is worth switching on from this many fixes for each right word broken or bar disturbed, */
+    const val FIXED_PER_BROKEN = 3
+
+    /** and from this many fixes in all. */
+    const val FIXED_AT_LEAST = 5
+
+    /**
+     * All blocks: what was read, the proof, the known misses under today's rule, every rule of
+     * [settings] next to the first one (today's), the time per answer and, with [sheet], one
+     * line per known miss.
+     *
+     * @param half null for all sessions; 0 or 1 to count only the sessions with an even or an
+     *     odd number, counted from 0. The first two blocks are always about the whole recording.
+     */
+    fun of(replay: Replay, settings: List<Setting>, half: Int? = null, sheet: Boolean = false): String {
+        require(settings.isNotEmpty()) { "no rule to report on" }
+        require(half == null || half == 0 || half == 1) { "a half is 0 or 1" }
+        val sessions = replay.sessions.indices.count { half == null || it % 2 == half }
+        val cases = replay.cases.cases.filter { half == null || it.session % 2 == half }
+        val counted = Counted(replay, settings, cases)
+        return buildString {
+            append(read(replay))
+            append('\n')
+            append(proof(replay.proof()))
+            append('\n')
+            if (half != null) {
+                append("From here on: half $half, the sessions with an ${if (half == 0) "even" else "odd"} number, counted from 0: $sessions sessions out of ${replay.sessions.size}\n\n")
+            }
+            append(counted.knownMisses(sessions))
+            append('\n')
+            append(counted.rules(sessions))
+            append('\n')
+            append(counted.times())
+            if (sheet) {
+                append('\n')
+                append(counted.sheet())
+            }
+        }
+    }
+
     /** What was read: sessions, keys, words; the cases by sort; what was left out. */
     fun read(replay: Replay): String = buildString {
         val sessions = replay.sessions
@@ -24,13 +79,19 @@ object ReplayReport {
         append("  among the whole words:\n")
         append("    changed afterwards into something unclear: ${list.unclear} (reworded; on neither side)\n")
         append("  digits before a first letter: ${list.digitsFirst} (the keyboard never makes them part of a word)\n")
-        append("  strings the file answers both ways for \"a word of another language\": ${replay.answeredBothWays}\n")
+        append("  strings the file answers for \"a word of another language\": ${replay.answeredStrings}, both ways at different times: ${replay.answeredBothWays}\n")
+        replay.listAgrees?.let { agrees ->
+            append("  the word lists of the other languages give the file's answer for $agrees of those ${replay.answeredStrings} strings (${share(agrees, replay.answeredStrings)});\n")
+            append("    they are asked only about a string the file never answered\n")
+        }
     }
 
     /** The bench against the phone under today's rule. */
     fun proof(proof: Proof): String = buildString {
         append("The proof: every engine line answered again under today's rule\n")
-        append("  of ${proof.lines} engine lines, ${proof.decidable} can be decided (the file answers everything the engine asks)\n")
+        append("  of ${proof.lines} engine lines, ${proof.decidable} can be decided (the file")
+        append(if (proof.byWordList > 0) ", or for ${proof.byWordList} of them a word list, answers" else " answers")
+        append(" everything the engine asks)\n")
         append("  of those ${proof.decidable}: ${proof.agree} agree with the phone (${share(proof.agree, proof.decidable)})\n")
         append("  lines where the file or the bench names a fix: ${proof.withFix}, of which ${proof.withFixAgree} agree (${share(proof.withFixAgree, proof.withFix)})\n")
         if (proof.causes.isNotEmpty()) {
@@ -39,5 +100,265 @@ object ReplayReport {
         }
     }
 
+    /**
+     * The verdict of the rule for switching a kind on: "on" from [FIXED_PER_BROKEN] fixes for
+     * each right word broken or bar disturbed and [FIXED_AT_LEAST] fixes in all; "near the
+     * line" if one fix more, or one break fewer, would make it "on"; else "off".
+     */
+    fun verdict(fixed: Int, broken: Int): String {
+        fun on(fixed: Int, broken: Int) = fixed >= FIXED_AT_LEAST && fixed >= FIXED_PER_BROKEN * broken
+        return when {
+            on(fixed, broken) -> "on"
+            fixed > 0 && (on(fixed + 1, broken) || (broken > 0 && on(fixed, broken - 1))) -> "near the line"
+            else -> "off"
+        }
+    }
+
     internal fun share(part: Int, whole: Int): String = if (whole == 0) "-" else String.format(Locale.ROOT, "%.1f%%", 100.0 * part / whole)
+
+    /** A table with a line of dashes under its head; every column as wide as its widest cell. */
+    private fun table(indent: String, rows: List<List<String>>): String {
+        val widths = rows.first().indices.map { column -> rows.maxOf { it[column].length } }
+        fun line(cells: List<String>) = cells.withIndex().joinToString(" | ", "$indent| ", " |\n") { (column, cell) -> cell.padEnd(widths[column]) }
+        return line(rows.first()) + line(widths.map { "-".repeat(it) }) + rows.drop(1).joinToString("") { line(it) }
+    }
+
+    /** What a rule does with the typos of one kind, or of all; the costs are charged to the kind of the change the rule made. */
+    private class Row {
+        var right = 0
+        var wrong = 0
+        var left = 0
+        var rebuiltMeant = 0
+        var rebuiltAnother = 0
+        var rebuiltNothing = 0
+        var kept = 0
+        var changed = 0
+        var newWhole = 0
+        var newRebuilt = 0
+        var broken = 0
+        var bars = 0
+        val gaps = EnumMap<Gap, Int>(Gap::class.java)
+    }
+
+    /** The outcomes of [cases] under every rule of [settings], the first of which is today's. */
+    private class Counted(val replay: Replay, val settings: List<Setting>, val cases: List<Case>) {
+        private fun outcomes(setting: Setting): IdentityHashMap<Case, Outcome> = IdentityHashMap<Case, Outcome>().also { map ->
+            for (case in cases) map[case] = replay.outcome(case, setting.rule, setting.spread, setting.shiftAcross, setting.shiftUp)
+        }
+
+        val perSetting: List<IdentityHashMap<Case, Outcome>> = settings.map(::outcomes)
+        val today = perSetting.first()
+
+        private val whole = cases.filter { it.sort == Sort.WHOLE }
+        private val rebuilt = cases.filter { it.sort == Sort.REBUILT }
+        private val taps = cases.filter { it.sort == Sort.CONTINUATION_TAP }
+
+        /** Whole words whose meant word is known and is another than the typed letters. */
+        private val typos = whole.filter { case -> case.meant?.let { !replay.sameWord(case.typed, it) } == true }
+        private val typedRight = whole.filter { case -> case.meant?.let { replay.sameWord(case.typed, it) } == true }
+
+        private fun asMeant(case: Case, outcome: Outcome) = replay.sameWord(outcome.writes, case.meant!!)
+
+        private fun namesMeant(case: Case, outcome: Outcome) = outcome.engineFix?.let { replay.sameWord(it, case.meant!!) } == true
+
+        private fun label(kind: Kind?) = kind?.name ?: OTHER_KIND
+
+        // ---- block 3 ----------------------------------------------------------------------------
+
+        /** The typos today's rule does not end as meant, and the rebuilt words for which it does not name the meant word. */
+        private val missedWhole = typos.filter { today.getValue(it).gap == null && !asMeant(it, today.getValue(it)) }
+        private val missedRebuilt = rebuilt.filter { today.getValue(it).gap == null && !namesMeant(it, today.getValue(it)) }
+
+        fun knownMisses(sessions: Int): String = buildString {
+            append("Known misses under today's rule, of $sessions sessions\n")
+            append("  a known miss: a word the owner meant as another word than its typed letters, which today's rule does not write\n")
+            append("  what held the meant word back is the first condition that applies, in the order of the columns\n")
+            append(
+                missTable(
+                    "Known misses, whole words: ${missedWhole.size} of the ${typos.size} whole words meant as another word " +
+                        "(${typos.count { today.getValue(it).gap != null }} of them cannot be decided)",
+                    missedWhole,
+                ),
+            )
+            append(
+                missTable(
+                    "Known misses, rebuilt words: ${missedRebuilt.size} of the ${rebuilt.size} rebuilt words " +
+                        "(${rebuilt.count { today.getValue(it).gap != null }} of them cannot be decided)",
+                    missedRebuilt,
+                ),
+            )
+        }
+
+        private fun missTable(title: String, misses: List<Case>): String {
+            val held = misses.groupBy { today.getValue(it).heldBy ?: HeldBy.OTHER }
+            val columns = HeldBy.values().filter { it in held }
+            val kinds = (Kind.values().map { it as Kind? } + null).filter { kind -> misses.any { it.kind == kind } }
+            val rows = ArrayList<List<String>>()
+            rows.add(listOf("kind", "known misses") + columns.map { it.name })
+            for (kind in kinds) {
+                val ofKind = misses.filter { it.kind == kind }
+                rows.add(listOf(label(kind), ofKind.size.toString()) + columns.map { column -> held.getValue(column).count { it.kind == kind }.toString() })
+            }
+            rows.add(listOf("in all", misses.size.toString()) + columns.map { held.getValue(it).size.toString() })
+            return "  $title\n" + table("    ", rows)
+        }
+
+        // ---- block 4 ----------------------------------------------------------------------------
+
+        /** The rows of one rule: in all (the key null is not used for it) and per kind. */
+        private class Rows {
+            val all = Row()
+            val byKind = HashMap<Kind?, Row>()
+
+            fun both(kind: Kind?, count: Row.() -> Unit) {
+                all.count()
+                byKind.getOrPut(kind) { Row() }.count()
+            }
+        }
+
+        private fun rowsOf(outcomes: IdentityHashMap<Case, Outcome>): Rows {
+            val rows = Rows()
+            for (case in cases) {
+                val now = outcomes.getValue(case)
+                val before = today.getValue(case)
+                val gap = now.gap ?: before.gap
+                if (gap != null) {
+                    // only a word meant as another word is of a kind
+                    val typo = case.sort != Sort.CONTINUATION_TAP && case.meant?.let { !replay.sameWord(case.typed, it) } == true
+                    if (typo) rows.both(case.kind) { gaps.merge(gap, 1, Int::plus) } else rows.all.gaps.merge(gap, 1, Int::plus)
+                    continue
+                }
+                when (case.sort) {
+                    Sort.WHOLE -> {
+                        val meant = case.meant ?: continue // unclear: on neither side
+                        val asMeant = asMeant(case, now)
+                        if (replay.sameWord(case.typed, meant)) {
+                            rows.all.apply { if (asMeant) kept++ else changed++ }
+                        } else {
+                            rows.both(case.kind) {
+                                if (asMeant) right++ else if (replay.sameWord(now.writes, case.typed)) left++ else wrong++
+                                if (asMeant && !asMeant(case, before)) newWhole++
+                            }
+                        }
+                        // charged to the kind of the change the rule made, if it made one
+                        if (!asMeant && asMeant(case, before)) rows.both(replay.kindOf(case, now.writes) ?: case.kind) { broken++ }
+                    }
+                    Sort.REBUILT -> rows.both(case.kind) {
+                        val meant = namesMeant(case, now)
+                        if (meant) rebuiltMeant++ else if (now.engineFix != null) rebuiltAnother++ else rebuiltNothing++
+                        if (meant && !namesMeant(case, before)) newRebuilt++
+                    }
+                    Sort.CONTINUATION_TAP -> {
+                        val fix = now.engineFix
+                        if (fix != null && before.engineFix == null) rows.both(replay.kindOf(case, fix)) { bars++ }
+                    }
+                }
+            }
+            return rows
+        }
+
+        fun rules(sessions: Int): String = buildString {
+            val all = settings.indices.map { rowsOf(perSetting[it]) }
+            val byList = cases.count { today.getValue(it).byWordList }
+            append("Rules next to today's, of $sessions sessions\n")
+            append("  of ${whole.size} whole words: ${typos.size} meant as another word, ${typedRight.size} typed right, ${whole.size - typos.size - typedRight.size} unclear;\n")
+            append("  of ${rebuilt.size} rebuilt words and ${taps.size} taps on a longer form\n")
+            if (replay.listAgrees != null) append("  under today's rule the answer for $byList of these ${cases.size} cases rests on a word list\n")
+            append("  right, wrong, left: of the whole words meant as another word, the space writes the meant word, another word, the typed letters\n")
+            append("  rebuilt: of the rebuilt words, the engine names the meant word, another word, nothing\n")
+            append("  typed right: of the whole words typed right, the space keeps them, changes them\n")
+            append("  newly right: whole + rebuilt words the rule gets right and today's rule does not\n")
+            append("  newly broken: whole words that end as meant today and not under the rule; bars disturbed: taps on a longer form\n")
+            append("    where the rule names a fix and today's does not. Both are counted under the kind of the change the rule made\n")
+            append("  undecidable: the answer rests on something the file does not hold, under the rule or under today's; left out of every other column\n")
+            append("  verdict: on from $FIXED_PER_BROKEN newly right for each newly broken or bar disturbed and $FIXED_AT_LEAST newly right in all\n")
+            append(ruleTable("Rules, in all", all.map { it.all }, withTypedRight = true))
+            for (kind in Kind.values().map { it as Kind? } + null) {
+                val rows = all.map { it.byKind[kind] ?: Row() }
+                if (kind == null && all.none { kind in it.byKind }) continue
+                append(ruleTable("Rules, ${label(kind)}", rows, withTypedRight = false))
+            }
+        }
+
+        private fun ruleTable(title: String, rows: List<Row>, withTypedRight: Boolean): String {
+            val head = listOf("rule", "right", "wrong", "left", "rebuilt: meant", "another", "nothing") +
+                (if (withTypedRight) listOf("typed right: kept", "changed") else emptyList()) +
+                listOf("newly right", "newly broken", "bars disturbed", "undecidable", "verdict")
+            val lines = rows.mapIndexed { index, row ->
+                val base = index == 0
+                val gaps = row.gaps.values.sum()
+                listOf(settings[index].name, "${row.right}", "${row.wrong}", "${row.left}", "${row.rebuiltMeant}", "${row.rebuiltAnother}", "${row.rebuiltNothing}") +
+                    (if (withTypedRight) listOf("${row.kept}", "${row.changed}") else emptyList()) +
+                    listOf(
+                        if (base) "-" else "${row.newWhole}+${row.newRebuilt}",
+                        if (base) "-" else "${row.broken}",
+                        if (base) "-" else "${row.bars}",
+                        if (gaps == 0) "0" else "$gaps (" + row.gaps.entries.joinToString(", ") { "${it.key} ${it.value}" } + ")",
+                        if (base) "-" else verdict(row.newWhole + row.newRebuilt, row.broken + row.bars),
+                    )
+            }
+            return "  $title\n" + table("    ", listOf(head) + lines)
+        }
+
+        // ---- block 5 ----------------------------------------------------------------------------
+
+        /** Every case asked a second time, so that the first answers of a run do not count as slow. */
+        fun times(): String {
+            val rows = ArrayList<List<String>>()
+            rows.add(listOf("rule", "middle", "slowest"))
+            for (setting in settings) {
+                val nanos = outcomes(setting).values.map { it.nanos }.sorted()
+                rows.add(listOf(setting.name, millis(nanos.getOrNull(nanos.size / 2)), millis(nanos.lastOrNull())))
+            }
+            return "Time per answer, of ${cases.size} answers per rule (every whole word, rebuilt word and tap, asked a second time)\n" + table("    ", rows)
+        }
+
+        private fun millis(nanos: Long?): String = if (nanos == null) "-" else String.format(Locale.ROOT, "%.2f ms", nanos / 1e6)
+
+        // ---- block 6 ----------------------------------------------------------------------------
+
+        fun sheet(): String {
+            val rows = ArrayList<List<String>>()
+            rows.add(
+                listOf("sort", "kind", "length", "change at", "tap offset", "typed is written", "meant is written", "held by today") +
+                    settings.map { it.name },
+            )
+            for (case in missedWhole + missedRebuilt) {
+                val meant = case.meant!!
+                val typed = case.typed.lowercase(replay.locale)
+                val other = meant.lowercase(replay.locale)
+                val at = typed.indices.firstOrNull { it >= other.length || typed[it] != other[it] } ?: typed.length
+                rows.add(
+                    listOf(
+                        case.sort.name, label(case.kind), "${typed.length}", "${at + 1}", replay.offsets(case).getOrNull(at) ?: "-",
+                        times(replay.timesWritten(case.typed)), times(replay.timesWritten(meant)), (today.getValue(case).heldBy ?: HeldBy.OTHER).name,
+                    ) + perSetting.map { outcomes -> result(case, outcomes.getValue(case)) },
+                )
+            }
+            return "Known misses, one per line, without their letters (${rows.size - 1} lines)\n" +
+                "  change at: the place of the first letter that differs; tap offset: how far that letter was touched from the middle of\n" +
+                "  its key, across and down, in key gaps and row gaps; is written: how often the pack has the word, as a range\n" +
+                table("    ", rows)
+        }
+
+        private fun result(case: Case, outcome: Outcome): String = when {
+            outcome.gap != null -> "undecidable"
+            case.sort == Sort.REBUILT -> if (namesMeant(case, outcome)) "meant" else if (outcome.engineFix != null) "another" else "nothing"
+            asMeant(case, outcome) -> "right"
+            replay.sameWord(outcome.writes, case.typed) -> "left"
+            else -> "wrong"
+        }
+
+        /** A range instead of the number, which could tell which word it is. */
+        private fun times(count: Long): String = when {
+            count == 0L -> "never"
+            count < 10 -> "under 10"
+            count < 100 -> "under 100"
+            count < 1_000 -> "under 1,000"
+            count < 10_000 -> "under 10,000"
+            else -> "10,000 or more"
+        }
+    }
+
+    private const val OTHER_KIND = "other"
 }
