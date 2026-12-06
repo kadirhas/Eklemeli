@@ -1,0 +1,65 @@
+package suffixchain.engine
+
+/**
+ * What the keyboard knows when it decides whether the space may write the engine's fix.
+ *
+ * @param correctionOn the setting and the field allow a correction
+ * @param stockCorrection the keyboard's own corrector has a correction that it will write
+ * @param composing a word is being typed
+ * @param reopened the word was reopened by the cursor, and not kept open by a tapped form
+ * @param hasDigits the typed word has a digit
+ * @param mostlyCapitals mostly capitals and not all capitals
+ * @param endsWithQuote the typed word ends with a quote mark
+ * @param continuedInPackLanguage a suggestion from a dictionary of the pack's language continues the typed letters
+ * @param continuedInOtherLanguage a suggestion from another dictionary continues them
+ */
+class SpaceFacts(
+    val correctionOn: Boolean,
+    val stockCorrection: Boolean,
+    val composing: Boolean,
+    val reopened: Boolean,
+    val hasDigits: Boolean,
+    val mostlyCapitals: Boolean,
+    val endsWithQuote: Boolean,
+    val continuedInPackLanguage: Boolean,
+    val continuedInOtherLanguage: Boolean,
+)
+
+/** What the typed letters were when the engine found its fix. */
+enum class FixFor {
+    /** They begin nothing known. */
+    UNKNOWN_LETTERS,
+
+    /** They begin a known word but are not one. */
+    START_OF_A_WORD,
+
+    /** They are a word. */
+    A_WORD,
+}
+
+/** Whether the space writes the engine's fix: one function for the keyboard and for a replay on the PC. */
+object SpaceRule {
+    /**
+     * True if the space may write the engine's fix for the typed letters.
+     *
+     * A suggestion that continues the typed letters says the word may be unfinished ("grea" for
+     * "great") and holds a fix for unknown letters back. Letters that begin a word of the pack's
+     * language are continued by that language's dictionaries as a matter of course: there only
+     * a continuation in another language holds the fix back, and not even that once the words
+     * before show the sentence to be in the pack's language. A word that is complete is nearly
+     * always the start of longer ones, so no continuation holds back a fix for a word.
+     *
+     * @param packSentence the words before show a sentence of the pack's language
+     * @param fixReplacesEveryDigit the fix has no digit left; without it a word with a digit is never changed
+     */
+    fun mayWrite(facts: SpaceFacts, fixFor: FixFor, packSentence: Boolean, fixReplacesEveryDigit: Boolean = false): Boolean {
+        if (!facts.correctionOn || facts.stockCorrection || !facts.composing || facts.reopened) return false
+        if (facts.mostlyCapitals || facts.endsWithQuote) return false
+        if (facts.hasDigits && !fixReplacesEveryDigit) return false
+        return when (fixFor) {
+            FixFor.UNKNOWN_LETTERS -> !facts.continuedInPackLanguage && !facts.continuedInOtherLanguage
+            FixFor.START_OF_A_WORD -> packSentence || !facts.continuedInOtherLanguage
+            FixFor.A_WORD -> true
+        }
+    }
+}

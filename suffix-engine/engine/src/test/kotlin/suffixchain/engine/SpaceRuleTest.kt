@@ -1,0 +1,75 @@
+package suffixchain.engine
+
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class SpaceRuleTest {
+    private fun facts(
+        correctionOn: Boolean = true,
+        stockCorrection: Boolean = false,
+        composing: Boolean = true,
+        reopened: Boolean = false,
+        digits: Boolean = false,
+        mostlyCapitals: Boolean = false,
+        endsWithQuote: Boolean = false,
+        pack: Boolean = false,
+        other: Boolean = false,
+    ) = SpaceFacts(correctionOn, stockCorrection, composing, reopened, digits, mostlyCapitals, endsWithQuote, pack, other)
+
+    /** With these facts today's fix is written. */
+    private val ok = facts()
+
+    /** [this] with a suggestion that continues the typed letters in the pack's language, in another, or with a digit in the word. */
+    private fun SpaceFacts.with(pack: Boolean = continuedInPackLanguage, other: Boolean = continuedInOtherLanguage, digits: Boolean = hasDigits) =
+        SpaceFacts(correctionOn, stockCorrection, composing, reopened, digits, mostlyCapitals, endsWithQuote, pack, other)
+
+    @Test
+    fun writtenWhenNothingHoldsItBack() {
+        for (fixFor in FixFor.values()) for (packSentence in listOf(false, true)) assertTrue(SpaceRule.mayWrite(ok, fixFor, packSentence), "$fixFor")
+    }
+
+    @Test
+    fun eachOfHeliBoardsConditionsHoldsItBack() {
+        val held = mapOf(
+            "the correction is off" to facts(correctionOn = false),
+            "HeliBoard has a correction of its own" to facts(stockCorrection = true),
+            "no word is being typed" to facts(composing = false),
+            "the word was reopened" to facts(reopened = true),
+            "mostly capitals" to facts(mostlyCapitals = true),
+            "a quote mark at the end" to facts(endsWithQuote = true),
+        )
+        for ((what, facts) in held) for (fixFor in FixFor.values()) for (packSentence in listOf(false, true)) {
+            assertFalse(SpaceRule.mayWrite(facts, fixFor, packSentence, fixReplacesEveryDigit = true), "$what, $fixFor")
+        }
+    }
+
+    @Test
+    fun aContinuationHoldsBackAFixForUnknownLetters() {
+        for (packSentence in listOf(false, true)) {
+            assertFalse(SpaceRule.mayWrite(ok.with(pack = true), FixFor.UNKNOWN_LETTERS, packSentence))
+            assertFalse(SpaceRule.mayWrite(ok.with(other = true), FixFor.UNKNOWN_LETTERS, packSentence))
+        }
+    }
+
+    @Test
+    fun aStartFixYieldsOnlyToAnotherLanguageOutsideAPackSentence() {
+        assertTrue(SpaceRule.mayWrite(ok.with(pack = true), FixFor.START_OF_A_WORD, false))
+        assertFalse(SpaceRule.mayWrite(ok.with(other = true), FixFor.START_OF_A_WORD, false))
+        assertFalse(SpaceRule.mayWrite(ok.with(pack = true, other = true), FixFor.START_OF_A_WORD, false))
+        assertTrue(SpaceRule.mayWrite(ok.with(other = true), FixFor.START_OF_A_WORD, true))
+    }
+
+    @Test
+    fun aFixForAWordIsNotHeldBackByAContinuation() {
+        assertTrue(SpaceRule.mayWrite(ok.with(pack = true, other = true), FixFor.A_WORD, false))
+        assertTrue(SpaceRule.mayWrite(ok.with(pack = true, other = true), FixFor.A_WORD, true))
+    }
+
+    @Test
+    fun aDigitHoldsItBackUnlessTheFixReplacesEveryDigit() {
+        assertFalse(SpaceRule.mayWrite(ok.with(digits = true), FixFor.UNKNOWN_LETTERS, false))
+        assertTrue(SpaceRule.mayWrite(ok.with(digits = true), FixFor.UNKNOWN_LETTERS, false, fixReplacesEveryDigit = true))
+        assertTrue(SpaceRule.mayWrite(ok, FixFor.UNKNOWN_LETTERS, false, fixReplacesEveryDigit = true))
+    }
+}

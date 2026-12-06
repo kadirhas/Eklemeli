@@ -35,7 +35,10 @@ import io.github.kadirhas.eklemeli.SuffixBar
 import io.github.kadirhas.eklemeli.SuffixChain
 import io.github.kadirhas.eklemeli.TouchPoints
 import io.github.kadirhas.eklemeli.recording.Recording
+import suffixchain.engine.FixFor
 import suffixchain.engine.PersonalEngine
+import suffixchain.engine.SpaceFacts
+import suffixchain.engine.SpaceRule
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -164,20 +167,31 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             // continuation in another language holds the fix back, and not even that once the
             // words before show the sentence to be in the pack's language. Such a fix is shown
             // only when the space will write it; otherwise the bar keeps its continuations.
+            // Eklemeli: the conditions themselves are SpaceRule's, which a replay on the PC uses too.
             val packLanguage = SuffixChain.locale?.language
+            var continuedInPackLanguage = false
+            var continuedInOtherLanguage = false
+            for (info in suggestionsContainer) {
+                if (!SuffixBar.continuesTyped(info.word, typedWordString)) continue
+                if (info.sourceDict.mLocale?.language == packLanguage) continuedInPackLanguage = true else continuedInOtherLanguage = true
+            }
+            val spaceFacts = SpaceFacts(
+                correctionOn = isCorrectionEnabled,
+                stockCorrection = hasAutoCorrection,
+                composing = wordComposer.isComposingWord,
+                reopened = wordComposer.isResumed && !wordComposer.isKeptOpenAfterTap,
+                hasDigits = wordComposer.hasDigits(),
+                mostlyCapitals = wordComposer.isMostlyCaps && !wordComposer.isAllUpperCase,
+                endsWithQuote = trailingSingleQuotesCount != 0,
+                continuedInPackLanguage = continuedInPackLanguage,
+                continuedInOtherLanguage = continuedInOtherLanguage,
+            )
             val engineFix = fix?.takeIf {
-                isCorrectionEnabled && !hasAutoCorrection && wordComposer.isComposingWord
-                    && (!wordComposer.isResumed || wordComposer.isKeptOpenAfterTap)
-                    && !wordComposer.hasDigits() && !(wordComposer.isMostlyCaps && !wordComposer.isAllUpperCase)
-                    && trailingSingleQuotesCount == 0
-                    && suggestionsContainer.none { info ->
-                        SuffixBar.continuesTyped(info.word, typedWordString)
-                            && !(fixIsForStart && (packSentence || info.sourceDict.mLocale?.language == packLanguage))
-                    }
+                SpaceRule.mayWrite(spaceFacts, if (fixIsForStart) FixFor.START_OF_A_WORD else FixFor.UNKNOWN_LETTERS, packSentence)
             }
             if (Recording.live()) Recording.engine( // Eklemeli: the recording mode
                 typedWordString, fix?.word, fixIsForStart, packSentence, engineFix != null, stockHasAutoCorrection,
-                suggestionsContainer.any { SuffixBar.continuesTyped(it.word, typedWordString) },
+                continuedInPackLanguage || continuedInOtherLanguage,
             )
             if (engineFix != null) hasAutoCorrection = true
             val merged = SuffixBar.merge(typedWordString, suggestionsContainer, continuations, hasAutoCorrection && engineFix == null,
