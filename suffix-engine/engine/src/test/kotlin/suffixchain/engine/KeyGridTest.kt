@@ -1,0 +1,93 @@
+package suffixchain.engine
+
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class KeyGridTest {
+    private val tr = Locale.forLanguageTag("tr")
+
+    // Two letter rows in pixels: keys 90 apart, rows 165 apart.
+    private val keys = listOf(
+        DrawnKey('q'.code, 45, 80), DrawnKey('w'.code, 135, 80), DrawnKey('e'.code, 225, 80),
+        DrawnKey('a'.code, 50, 245), DrawnKey('s'.code, 148, 245),
+    )
+
+    // Digits 1 and 2 one row above: 1 lies over q, 2 over w and e.
+    private val digitKeys = listOf(DrawnKey('1'.code, 54, -85), DrawnKey('2'.code, 162, -85))
+    private val grid = KeyGrid.of(keys, tr)
+
+    @Test
+    fun unitsComeFromTheLetterKeys() {
+        assertEquals(90.0, grid.across)
+        assertEquals(165.0, grid.down)
+    }
+
+    @Test
+    fun aTapAtTheBorderSpeaksForTheNeighbour() =
+        assertEquals(1.0, grid.reading(intArrayOf(90), intArrayOf(80), 0, "q").at(0, 'q').first { it.letter == 'w' }.support, 1e-9)
+
+    @Test
+    fun aNegativePointIsNoPoint() =
+        assertEquals(TapModel.NO_TAP, grid.reading(intArrayOf(-1), intArrayOf(-1), 0, "q").at(0, 'q')[0].support)
+
+    @Test
+    fun aPointFarFromItsOwnKeyIsNoPoint() = // 0.76 key gaps to the right of q's middle
+        assertEquals(TapModel.NO_TAP, grid.reading(intArrayOf(114), intArrayOf(80), 0, "q").at(0, 'q')[0].support)
+
+    @Test
+    fun aCapitalIsItsSmallLetter() = assertEquals('w', grid.reading(intArrayOf(90), intArrayOf(80), 0, "Q").at(0, 'q')[0].letter)
+
+    @Test
+    fun keptLettersAreNotReplaced() = assertEquals(emptyList(), grid.reading(null, null, 1, "q").at(0, 'q'))
+
+    @Test
+    fun aShiftMovesTheMiddle() { // the scatter's middle 0.1 key gaps to the right: a tap there is a centre tap
+        val shifted = KeyGrid.of(keys, tr, shiftAcross = 0.1)
+        assertTrue(
+            shifted.reading(intArrayOf(54), intArrayOf(80), 0, "q").at(0, 'q')[0].support <
+                grid.reading(intArrayOf(54), intArrayOf(80), 0, "q").at(0, 'q')[0].support,
+        )
+    }
+
+    @Test
+    fun aShiftUpMovesTheMiddleTowardsTheRowAbove() { // a tap above a's middle speaks less for q once the scatter sits higher
+        val shifted = KeyGrid.of(keys, tr, shiftUp = 0.1)
+        fun q(grid: KeyGrid) = grid.reading(intArrayOf(50), intArrayOf(190), 0, "a").at(0, 'a').first { it.letter == 'q' }.support
+        assertTrue(q(shifted) < q(grid))
+    }
+
+    @Test
+    fun offsetsNameNoLetter() {
+        assertEquals("0.50,0.00", grid.offsets(intArrayOf(90), intArrayOf(80), "q"))
+        assertEquals("- -", grid.offsets(null, null, "qw"))
+    }
+
+    @Test
+    fun neighboursAreTheKeysOneMayBeGuessedFor() {
+        assertTrue(grid.areNeighbours('q', 'w'))
+        assertTrue(grid.areNeighbours('w', 'q'))
+        assertTrue(!grid.areNeighbours('q', 'e'))
+        assertTrue(!grid.areNeighbours('q', 'q'))
+        assertTrue(!grid.areNeighbours('q', 'x'))
+    }
+
+    @Test
+    fun theLettersUnderADigit() {
+        val withDigits = KeyGrid.of(keys + digitKeys, tr, withDigits = true)
+        assertEquals(listOf('q'), withDigits.lettersUnder('1'))
+        assertEquals(listOf('w', 'e'), withDigits.lettersUnder('2'))
+        assertEquals(emptyList(), grid.lettersUnder('1'))
+        assertEquals(emptyList(), KeyGrid.of(keys + digitKeys, tr).lettersUnder('1'))
+        assertEquals(grid.down, withDigits.down)
+        assertEquals(grid.across, withDigits.across)
+    }
+
+    @Test
+    fun aGridWithoutLetterKeysAnswersNothing() {
+        val empty = KeyGrid.of(listOf(DrawnKey(','.code, 10, 10)), tr)
+        assertEquals(emptyList(), empty.reading(intArrayOf(10), intArrayOf(10), 0, "q").at(0, 'q'))
+        assertEquals(1.0, empty.across)
+    }
+}

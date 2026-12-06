@@ -2,11 +2,13 @@
 package io.github.kadirhas.eklemeli
 
 import helium314.keyboard.keyboard.Keyboard
+import suffixchain.engine.DrawnKey
+import suffixchain.engine.KeyGrid
 import java.lang.ref.WeakReference
 import java.util.Locale
 
 /** A key as [KeyboardLetters] needs it: its code and the centre of the key, in pixels. */
-internal class LetterKey(val code: Int, val centreX: Int, val centreY: Int)
+internal typealias LetterKey = DrawnKey
 
 /**
  * The letter keys the keyboard shows, measured for the suffix engine: where the middle of each
@@ -26,34 +28,5 @@ object KeyboardLetters {
     }
 
     /** The picture of [keys]: every key's middle is its drawn centre, in the keyboard's own units. */
-    internal fun pictureOf(keys: List<LetterKey>, locale: Locale): KeyboardPicture {
-        val measured = measure(keys, locale) ?: return KeyboardPicture(emptyMap(), 1.0, 1.0, locale)
-        return KeyboardPicture(measured.centres, measured.across, measured.down, locale)
-    }
-
-    /** The letter keys with their centres in the keyboard's own units, and those units in pixels. */
-    private class Measured(val centres: Map<Char, Pair<Double, Double>>, val across: Double, val down: Double)
-
-    /**
-     * The letter keys among [keys]. The units: across, the usual gap between neighbouring keys of
-     * a row; down, the usual gap between rows. Null without letter keys.
-     */
-    private fun measure(keys: List<LetterKey>, locale: Locale): Measured? {
-        val letters = keys.mapNotNull { key ->
-            if (key.code <= 0 || !Character.isLetter(key.code)) return@mapNotNull null
-            val small = String(Character.toChars(key.code)).lowercase(locale)
-            if (small.length == 1) small[0] to key else null
-        }
-        if (letters.isEmpty()) return null
-        val rows = letters.map { it.second }.groupBy { it.centreY }.toSortedMap()
-        val across = median(rows.values.flatMap { row -> row.map { it.centreX }.sorted().zipWithNext { a, b -> b - a } })
-        val down = median(rows.keys.toList().zipWithNext { a, b -> b - a })
-        return Measured(letters.associate { (letter, key) -> letter to (key.centreX / across to key.centreY / down) }, across, down)
-    }
-
-    /** The middle value of [gaps], or 1 if there are none, so that a single key or row still works. */
-    private fun median(gaps: List<Int>): Double {
-        val positive = gaps.filter { it > 0 }.sorted()
-        return if (positive.isEmpty()) 1.0 else positive[positive.size / 2].toDouble()
-    }
+    internal fun pictureOf(keys: List<LetterKey>, locale: Locale): KeyboardPicture = KeyboardPicture(KeyGrid.of(keys, locale))
 }
