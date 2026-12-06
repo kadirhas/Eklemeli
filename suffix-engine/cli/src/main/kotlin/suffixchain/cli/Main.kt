@@ -1,8 +1,10 @@
 package suffixchain.cli
 
+import suffixchain.engine.EngineOptions
 import suffixchain.engine.FixRule
 import suffixchain.engine.SuffixEngine
 import java.io.File
+import java.util.Locale
 import kotlin.system.exitProcess
 
 private const val USAGE = """usage:
@@ -20,6 +22,9 @@ private const val USAGE = """usage:
                                  a,b,c are words of another language; a step "+word" is the user
                                  writing that word, any other step shows the bar for it
   recording <file>               sum up each session of a recording shared from the keyboard's recording mode
+  replay <pack> <file> [<file> ...]
+                                 replay each recording through the engine: what the space would write for every
+                                 recorded word under today's rule and under others. Prints counts, never typed text
 """
 
 fun main(args: Array<String>) {
@@ -52,6 +57,22 @@ private fun run(args: Array<String>) {
             RecordingReader.print(sessions, System.out)
         } catch (e: RecordingFormatException) {
             throw IllegalArgumentException("${args[1]} is not a recording of the keyboard: ${e.message}")
+        }
+        args.size >= 3 && args[0] == "replay" -> {
+            // As the keyboard opens it: six suggestions an answer.
+            val pack = Eval.openPack(File(args[1]))
+            val engine = SuffixEngine(pack, EngineOptions(slots = Replay.SLOTS))
+            args.drop(2).forEachIndexed { index, path ->
+                val sessions = try {
+                    File(path).useLines(Charsets.UTF_8) { RecordingFile.read(it) }
+                } catch (e: RecordingFormatException) {
+                    throw IllegalArgumentException("recording ${index + 1} is not a recording of the keyboard: ${e.message}")
+                }
+                val replay = Replay(engine, sessions, Locale.forLanguageTag(pack.language), TurkishQ.partners)
+                if (args.size > 3) println("==== recording ${index + 1} of ${args.size - 2} ====")
+                println(ReplayReport.read(replay))
+                println(ReplayReport.proof(replay.proof()))
+            }
         }
         args.size in 3..4 && args[0] == "taps" -> {
             // The engine's rule first, then rules that differ from it in one thing.

@@ -140,6 +140,7 @@ class ReplayCasesTest {
     fun aWordThatCameBackAfterAnUndoIsNotFromKeys() {
         // twice the typed letters of a fix taken back, and twice a word changed by hand after its space
         assertEquals(4, list.notFromKeys)
+        assertEquals(mapOf(ReplayCases.AFTER_UNDO to 2, ReplayCases.AFTER_BACKSPACE to 2), list.leftOut)
     }
 
     @Test

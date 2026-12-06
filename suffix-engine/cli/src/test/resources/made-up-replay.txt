@@ -309,7 +309,7 @@
 {"e":"key","t":3520,"c":99,"out":"c","x":360,"y":577,"repeat":false,"popup":false}
 {"e":"key","t":3560,"c":97,"out":"a","x":50,"y":412,"repeat":false,"popup":false}
 {"e":"key","t":3600,"c":107,"out":"k","x":736,"y":412,"repeat":false,"popup":false}
-{"e":"engine","t":3640,"typed":"yaoacak","fix":null,"forStart":false,"fixes":[],"source":"OWN_WORD","inPackDicts":false,"inOtherLanguage":false,"packSentence":true,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false}
+{"e":"engine","t":3640,"typed":"yaoacak","fix":null,"forStart":false,"fixes":[],"source":"GUESSED_WHOLE","inPackDicts":false,"inOtherLanguage":false,"packSentence":true,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false}
 {"e":"bar","t":3680,"words":[{"w":"yaoacak","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30}
 {"e":"key","t":3720,"c":32,"out":" ","x":495,"y":742,"repeat":false,"popup":false}
 {"e":"word","t":3760,"typed":"yaoacak","written":"yaoacak","by":"typed","sep":" "}

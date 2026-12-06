@@ -83,8 +83,12 @@ class Asked(
  * @param unclear whole words changed afterwards into something that is none of the kinds
  * @param digitsFirst digits written straight before the first letter of a word
  * @param asked every `engine` line, in the order of the file
+ * @param leftOut the words of [notFromKeys] by what made the reader lose them
  */
-class CaseList(val cases: List<Case>, val notFromKeys: Int, val unclear: Int, val digitsFirst: Int, val asked: List<Asked> = emptyList())
+class CaseList(
+    val cases: List<Case>, val notFromKeys: Int, val unclear: Int, val digitsFirst: Int, val asked: List<Asked> = emptyList(),
+    val leftOut: Map<String, Int> = emptyMap(),
+)
 
 /**
  * Reads the words of a recording as cases for the replay bench (design 7.13), and what was
@@ -99,13 +103,21 @@ class CaseList(val cases: List<Case>, val notFromKeys: Int, val unclear: Int, va
  *   the owner typed on, and what was finished after the run was meant.
  */
 object ReplayCases {
+    // Why the reader could not follow a word to its end.
+    const val AFTER_BACKSPACE = "the owner went back into a word that had ended (the keyboard reopens it)"
+    const val AFTER_UNDO = "the typed letters came back after a fix was taken back"
+    const val AFTER_AUTOMATIC_SPACE = "a tapped form reopened by deleting its automatic space"
+    const val AFTER_CURSOR = "the cursor was moved, a field opened, or text came from elsewhere"
+    const val NOT_SEEN = "no letter of it was seen typed"
+    const val LETTERS_DIFFER = "its letters are not the keys that were seen"
+
     /** Lines that come between two things the owner did and say nothing about what the owner did. */
     private val BETWEEN = setOf("engine", "bar", "table", "keyboard")
 
     fun of(sessions: List<RecSession>, partners: Map<Char, Char>, locale: Locale): CaseList {
         val walk = Walk(partners, locale)
         sessions.forEachIndexed { index, session -> walk.session(index, session) }
-        return CaseList(walk.cases, walk.notFromKeys, walk.unclear, walk.digitsFirst, walk.asked)
+        return CaseList(walk.cases, walk.notFromKeys, walk.unclear, walk.digitsFirst, walk.asked, walk.leftOut)
     }
 
     /**
@@ -215,6 +227,7 @@ object ReplayCases {
         var notFromKeys = 0
         var unclear = 0
         var digitsFirst = 0
+        val leftOut = LinkedHashMap<String, Int>()
         private var tables = 0
         private val grids = IdentityHashMap<List<DrawnKey>, KeyGrid>()
 
@@ -227,6 +240,7 @@ object ReplayCases {
             val keyboards = HashMap<Long, List<DrawnKey>>()
             var keys: List<DrawnKey> = emptyList()
             var open: Open? = null
+            var lostBy = NOT_SEEN
             var digitBefore = false
             for ((at, line) in lines.withIndex()) {
                 when (line.kind) {
@@ -280,6 +294,7 @@ object ReplayCases {
                         val deleted = line.text("deleted")
                         if (word == null || line.text("what") != "letter" || deleted.isEmpty() || !word.text.endsWith(deleted)) {
                             open = null // behind the word, or something the reader cannot follow
+                            lostBy = AFTER_BACKSPACE
                         } else {
                             if (!word.inRun) {
                                 word.inRun = true
@@ -344,11 +359,16 @@ object ReplayCases {
                     "word" -> {
                         digitBefore = false
                         val word = open
+                        val lost = lostBy
                         open = null
+                        lostBy = NOT_SEEN
                         if (line.text("by") == "pick") continue // the tap before it was the case
                         val typed = line.text("typed")
                         if (word == null || !word.fromKeys || !sameButCapitals(word.text, typed, locale)) {
                             notFromKeys++
+                            // A word the owner went back into has its first letters from before and its last from keys.
+                            val why = if (word != null && !word.fromKeys) AFTER_AUTOMATIC_SPACE else if (word != null && lost == NOT_SEEN) LETTERS_DIFFER else lost
+                            leftOut.merge(why, 1, Int::plus)
                             continue
                         }
                         val written = line.text("written")
@@ -368,12 +388,14 @@ object ReplayCases {
                                 back.changed()
                             }
                         } else {
+                            lostBy = AFTER_UNDO
                             null // the typed letters are back in the field, as a word the reader did not see typed
                         }
                     }
                     "table" -> tables++
                     "cursor", "field", "other", "view", "session", "end" -> {
                         open = null
+                        lostBy = AFTER_CURSOR
                         digitBefore = false
                     }
                 }

@@ -1,0 +1,136 @@
+package suffixchain.cli
+
+import suffixchain.engine.FixRule
+import suffixchain.engine.StemPack
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The made-up recording replayed through the engine, with a small pack. */
+class ReplayTest {
+    private val replay = Replay(StemPack.engine(), MadeUpReplay.sessions(), MadeUpReplay.tr, TurkishQ.partners)
+    private val list = replay.cases
+
+    private fun case(typed: String) = list.cases.first { it.sort == Sort.WHOLE && it.typed == typed }
+
+    private val stockCase = case("yaptu")
+    private val caseAskingAboutAStem = case("branchte")
+    private val afterTappedForm = case("yapacaklar")
+    private val withPopup = case("yaptı")
+
+    @Test
+    fun todaysRuleWritesWhatThePhoneWrote() {
+        val outcome = replay.outcome(case("yaoacak"), FixRule.TAPS)
+        assertEquals("yapacak", outcome.writes)
+        assertEquals("yapacak", outcome.engineFix)
+        assertNull(outcome.gap)
+        assertNull(outcome.heldBy)
+        assertTrue(outcome.nanos > 0)
+    }
+
+    @Test
+    fun aWordTypedRightStaysUnderEveryRule() {
+        for (rule in listOf(FixRule.TAPS, FixRule.ONE_LETTER, FixRule(margin = 1.0))) {
+            assertEquals("yapacak", replay.outcome(case("yapacak"), rule).writes)
+            assertEquals("gönderdim", replay.outcome(case("gönderdim"), rule).writes)
+        }
+    }
+
+    @Test
+    fun aWordTheEngineCannotFixIsLeft() {
+        val o = replay.outcome(case("yapı5or"), FixRule.TAPS)
+        assertEquals("yapı5or", o.writes)
+        assertEquals(HeldBy.NO_CANDIDATE, o.heldBy)
+        assertNull(o.gap)
+    }
+
+    @Test
+    fun whatHeldTheMeantWordBack() {
+        assertEquals(HeldBy.IN_DICTIONARY, replay.outcome(case("geldin"), FixRule.TAPS).heldBy)
+        assertEquals(HeldBy.NO_CANDIDATE, replay.outcome(case("yaptıım"), FixRule.TAPS).heldBy)
+        // "gömderdim" for "gönderdim": the m was touched in its middle, and the fix stays under the floor
+        val rebuilt = list.cases.single { it.sort == Sort.REBUILT }
+        assertEquals(HeldBy.FLOOR, replay.outcome(rebuilt, FixRule.TAPS).heldBy)
+        assertEquals("gömderdim", replay.outcome(rebuilt, FixRule.TAPS).writes)
+        // without a floor the same fix is written
+        assertEquals("gönderdim", replay.outcome(rebuilt, FixRule.TAPS.let { FixRule(it.margin, 0.0, it.twoWrongFrom, it.threeWrongFrom) }).writes)
+    }
+
+    @Test
+    fun heliBoardsOwnCorrectionIsTakenFromTheFile() {
+        // without the keyboard's own correction a rule without a floor would write the engine's "yaptı"
+        assertEquals("yaptı", assertNotNull(replay.outcome(stockCase, FixRule(margin = 1.0)).engineFix))
+        assertEquals(stockCase.phoneWrote, replay.outcome(stockCase, FixRule(margin = 1.0)).writes)
+        assertEquals("yaptın", replay.outcome(stockCase, FixRule.TAPS).writes)
+    }
+
+    @Test
+    fun aStringTheFileNeverAnsweredIsAGap() = assertEquals(Gap.OTHER_LANGUAGE, replay.outcome(caseAskingAboutAStem, FixRule.TAPS).gap)
+
+    @Test
+    fun keptLettersAndPopupLettersInACase() {
+        assertEquals(afterTappedForm.typed, replay.outcome(afterTappedForm, FixRule.TAPS).writes)
+        assertEquals("yaptı", replay.outcome(withPopup, FixRule.TAPS).writes)
+    }
+
+    @Test
+    fun lettersOfATappedFormAreNotReplaced() {
+        // "yaoacak" tapped as a form, then "lar" typed: the o belongs to the form and stays
+        fun case(kept: Int): Case {
+            val letters = "yaoacak".map { TypedLetter(it, -1, -1) } + afterTappedForm.letters.drop(7)
+            return Case(Sort.REBUILT, 1, letters, kept, afterTappedForm.keys, null, null, null, "yapacaklar", Kind.NEIGHBOUR, tableAt = 0)
+        }
+        assertEquals("yaoacaklar", replay.outcome(case(7), FixRule.TAPS).writes)
+        assertEquals("yapacaklar", replay.outcome(case(0), FixRule.TAPS).writes)
+    }
+
+    @Test
+    fun theProofAgreesOnTheMadeUpRecording() {
+        val p = replay.proof()
+        assertEquals(p.withFix, p.withFixAgree)
+        assertTrue(p.withFix >= 4, "lines with a fix: ${p.withFix}")
+        assertEquals(p.decidable, p.agree)
+        assertEquals(list.asked.size, p.lines)
+        assertTrue(p.decidable < p.lines) // the word typed too fast asks about starts the file never answered
+        assertTrue(p.causes.isEmpty(), p.causes.toString())
+    }
+
+    @Test
+    fun aDisagreementIsCountedAndNamed() {
+        // the same recording against an engine that lacks nothing but answers otherwise: a rule is not the phone's
+        val lines = MadeUpReplay.lines.map { it.replace(""""fix":"yapacak"""", """"fix":"yapacaklar"""") }
+        val other = Replay(StemPack.engine(), RecordingFile.read(lines.asSequence()), MadeUpReplay.tr, TurkishQ.partners).proof()
+        assertTrue(other.withFixAgree < other.withFix)
+        assertEquals(other.withFix - other.withFixAgree, other.causes.values.sum())
+        assertTrue("unexplained" in other.causes, other.causes.toString())
+    }
+
+    @Test
+    fun aCaseThePhoneAnsweredOtherwiseIsNotReproduced() {
+        val lines = MadeUpReplay.lines.map { it.replace(""""fix":"yapacak"""", """"fix":"yapacaklar"""") }
+        val other = Replay(StemPack.engine(), RecordingFile.read(lines.asSequence()), MadeUpReplay.tr, TurkishQ.partners)
+        val case = other.cases.cases.first { it.sort == Sort.WHOLE && it.typed == "yaoacak" }
+        assertEquals(Gap.NOT_REPRODUCED, other.outcome(case, FixRule.TAPS).gap)
+        assertEquals(Gap.NOT_REPRODUCED, other.outcome(case, FixRule.ONE_LETTER).gap)
+    }
+
+    @Test
+    fun aLearnedWordFollowsTheTableLines() {
+        // the fix for "yaoacak" was taken back twice, each time the word was learned: the third time it stays
+        val typedAgain = list.cases.filter { it.sort == Sort.WHOLE && it.typed == "yaoacak" }
+        assertEquals(4, typedAgain.size)
+        assertEquals(listOf("yapacak", "yapacak", "yapacak", "yaoacak"), typedAgain.map { replay.outcome(it, FixRule.TAPS).writes })
+        assertNull(replay.outcome(typedAgain.last(), FixRule.TAPS).engineFix)
+        // asked out of order, each case still gets the table as it was before it
+        assertEquals("yapacak", replay.outcome(typedAgain.first(), FixRule.TAPS).writes)
+    }
+
+    @Test
+    fun aWiderScatterMakesACentreTapSpeakForItsNeighbour() {
+        val rebuilt = list.cases.single { it.sort == Sort.REBUILT }
+        assertEquals("gömderdim", replay.outcome(rebuilt, FixRule.TAPS).writes)
+        assertEquals("gönderdim", replay.outcome(rebuilt, FixRule.TAPS, spread = 0.6).writes)
+    }
+}

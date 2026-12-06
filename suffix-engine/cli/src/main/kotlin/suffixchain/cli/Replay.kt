@@ -1,0 +1,379 @@
+package suffixchain.cli
+
+import suffixchain.engine.DrawnKey
+import suffixchain.engine.FixFor
+import suffixchain.engine.FixRule
+import suffixchain.engine.KeyGrid
+import suffixchain.engine.PersonalEngine
+import suffixchain.engine.PersonalTable
+import suffixchain.engine.SpaceFacts
+import suffixchain.engine.SpaceRule
+import suffixchain.engine.SuffixEngine
+import suffixchain.engine.TapModel
+import java.util.IdentityHashMap
+import java.util.Locale
+
+/** Why the bench cannot say what the space would write for a case. */
+enum class Gap {
+    /** The engine asked whether a string is a word of another language, and the file never answered for that string. */
+    OTHER_LANGUAGE,
+
+    /** A suggestion continued the typed letters, and whether the fix is written depends on its language, which the file lacks. */
+    CONTINUATION_LANGUAGE,
+
+    /** Under today's rule the bench does not get the answer the phone gave for this very word. */
+    NOT_REPRODUCED,
+}
+
+/** What held the meant word back, for a case in which the space would not write it. */
+enum class HeldBy {
+    /** The bar's language was not the pack's. */
+    BAR_LANGUAGE,
+
+    /** Fewer than three letters. */
+    TOO_SHORT,
+
+    /** The typed letters are a word of another language, or one with a suffix chain. */
+    READ_AS_OTHER_LANGUAGE,
+
+    /** The typed letters are a word, or begin one, and the engine found no fix. */
+    KNOWN_AS_TYPED,
+
+    /** The keyboard's dictionaries of the pack's language have the typed word, so the engine got no touch points. */
+    IN_DICTIONARY,
+
+    /** The meant word is not among the engine's fixes. */
+    NO_CANDIDATE,
+
+    /** The meant word is the engine's first fix, under the floor. */
+    FLOOR,
+
+    /** The meant word is among the fixes and not clearly ahead. */
+    MARGIN,
+
+    /** The typed letters begin a known word and the tap does not speak for the fix strongly enough. */
+    START_SUPPORT,
+
+    /** The engine's fix is the meant word, and a suggestion that continues the typed letters held it back. */
+    CONTINUED,
+
+    /** The keyboard's own correction was written instead. */
+    STOCK,
+    OTHER,
+}
+
+/**
+ * What the space would write for a case under a rule.
+ *
+ * @param engineFix the engine's clear fix, whether or not the space writes it
+ * @param gap not null if the answer rests on something the file does not hold
+ * @param heldBy for a case whose meant word is known and is not what [writes] says: why
+ * @param nanos the time the engine took to answer
+ */
+class Outcome(val writes: String, val engineFix: String?, val gap: Gap?, val heldBy: HeldBy?, val nanos: Long)
+
+/**
+ * The bench against the phone: every `engine` line of the recording answered again under
+ * today's rule.
+ *
+ * @param lines all `engine` lines
+ * @param decidable those for which the file answers everything the engine asked
+ * @param agree decidable lines where fix and "the space may write it" equal the recorded ones
+ * @param withFix decidable lines where the file or the bench names a fix
+ * @param withFixAgree those of [withFix] that agree
+ * @param causes the lines of [withFix] that disagree, by what explains them
+ */
+class Proof(val lines: Int, val decidable: Int, val agree: Int, val withFix: Int, val withFixAgree: Int, val causes: Map<String, Int>)
+
+/**
+ * Replays a recording through the engine's real code (design 7.13): the recorded letters, touch
+ * points and keys, the recorded facts of each `engine` line, and a table of learned words that
+ * starts empty and follows the recording's `table` lines.
+ *
+ * The keyboard's own corrector does not run here: where a `bar` line says its correction would
+ * be written, that word is taken from the file, under every rule.
+ *
+ * @param otherWords answers "is this a word of another enabled language" for a string the file
+ *     never answered; without it such a question makes the case a gap
+ */
+class Replay(
+    private val engine: SuffixEngine,
+    val sessions: List<RecSession>,
+    private val locale: Locale,
+    private val partners: Map<Char, Char>,
+    private val otherWords: ((String) -> Boolean)? = null,
+) {
+    val cases: CaseList = ReplayCases.of(sessions, partners, locale)
+
+    /** The file's answers to "is this a word of another language", by the typed letters in small letters. */
+    private val answered = HashMap<String, Boolean>()
+
+    /** How many strings the file answered both ways at different times. */
+    var answeredBothWays = 0
+        private set
+
+    private class TableLine(val what: String, val word: String, val barSentence: Boolean, val at: Long)
+
+    private val tableLines = ArrayList<TableLine>()
+
+    /** How often following the `table` lines asked about a string the file never answered. */
+    var tableAskedUnknown = 0
+        private set
+
+    init {
+        val bothWays = HashSet<String>()
+        sessions.forEachIndexed { index, session ->
+            var barSentence = true
+            for (line in session.lines) {
+                when (line.kind) {
+                    "engine" -> {
+                        barSentence = line.flag("barSentence")
+                        val typed = line.text("typed").lowercase(locale)
+                        val before = answered.put(typed, line.flag("inOtherLanguage"))
+                        if (before != null && before != line.flag("inOtherLanguage")) bothWays.add(typed)
+                    }
+                    // Sessions follow each other on one clock: the table takes a word back only within a minute.
+                    "table" -> tableLines.add(TableLine(line.text("what"), line.text("w"), barSentence, index * SESSION_GAP + line.t))
+                }
+            }
+        }
+        answeredBothWays = bothWays.size
+    }
+
+    /** Asks the file, then [otherWords]; counts the questions nobody could answer. */
+    private inner class Asking : (String) -> Boolean {
+        var unknown = 0
+
+        override fun invoke(word: String): Boolean = answered[word] ?: otherWords?.invoke(word) ?: run {
+            unknown++
+            false
+        }
+    }
+
+    // ---- the table of learned words, as it was before a given `table` line ---------------------
+
+    private var now = 0L
+    private var personal = PersonalEngine(engine, PersonalTable(), SLOTS) { now }
+    private var applied = 0
+
+    private fun personalAt(tableAt: Int): PersonalEngine {
+        if (tableAt < applied) {
+            personal = PersonalEngine(engine, PersonalTable(), SLOTS) { now }
+            applied = 0
+        }
+        while (applied < tableAt && applied < tableLines.size) apply(tableLines[applied++])
+        return personal
+    }
+
+    private fun apply(line: TableLine) {
+        now = line.at
+        val asking = Asking()
+        when (line.what) {
+            "learn" -> personal.learn(line.word, line.barSentence, asking)
+            "unlearn" -> {
+                val before = personal.changes
+                // as the keyboard does: the word may have been stored without the capital that started its sentence
+                for (word in listOf(line.word, line.word.replaceFirstChar { it.lowercase(locale) }, line.word.replaceFirstChar { it.lowercase(Locale.ROOT) }).distinct()) {
+                    personal.unlearn(word)
+                    if (personal.changes != before) break
+                }
+            }
+            "forget" -> for (word in listOf(line.word, line.word.lowercase(locale), line.word.lowercase(Locale.ROOT)).distinct()) personal.forget(word)
+            "spaceWrong" -> personal.spaceWasWrong(line.word)
+        }
+        tableAskedUnknown += asking.unknown
+    }
+
+    // ---- the engine's answer ---------------------------------------------------------------------
+
+    private data class Picture(val spread: Double, val shiftAcross: Double, val shiftUp: Double)
+
+    private val grids = IdentityHashMap<List<DrawnKey>, HashMap<Picture, KeyGrid>>()
+
+    private fun grid(keys: List<DrawnKey>, picture: Picture): KeyGrid = grids.getOrPut(keys) { HashMap() }.getOrPut(picture) {
+        KeyGrid.of(keys, locale, picture.spread, picture.shiftAcross, picture.shiftUp)
+    }
+
+    /** What the engine said, and whether it had to ask something nobody could answer. */
+    private class Said(val answer: PersonalEngine.Answer, val fix: String?, val keepsAsTyped: Boolean, val unknown: Boolean, val nanos: Long) {
+        val fixFor: FixFor get() = if (answer.startIsKnown) FixFor.START_OF_A_WORD else FixFor.UNKNOWN_LETTERS
+    }
+
+    /**
+     * Asks the engine as the keyboard does (`SuffixChain.answer`, `SuffixBar.answer`).
+     *
+     * @param letters null for a word the phone had no touch points for
+     * @param withTaps false where the keyboard hands no touch points over: its dictionaries have the typed word
+     */
+    private fun ask(
+        typed: String, letters: List<TypedLetter>?, keptLetters: Int, keys: List<DrawnKey>, withTaps: Boolean,
+        barSentence: Boolean, packSentence: Boolean, tableAt: Int, rule: FixRule, picture: Picture,
+    ): Said {
+        val table = personalAt(tableAt)
+        val asking = Asking()
+        val meant = if (!withTaps) {
+            null
+        } else {
+            val xs = letters?.let { all -> IntArray(all.size) { all[it].x } }
+            val ys = letters?.let { all -> IntArray(all.size) { all[it].y } }
+            grid(keys, picture).reading(xs, ys, keptLetters, typed, rule)
+        }
+        val started = System.nanoTime()
+        val answer = table.suggest(typed, barSentence, asking, meant, packSentence)
+        val fix = if (answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown) answer.clearFix() else null
+        val nanos = System.nanoTime() - started
+        val keeps = table.keepsAsTyped(typed, barSentence, asking)
+        return Said(answer, fix?.text, keeps, asking.unknown > 0, nanos)
+    }
+
+    /** Whether the space may write a fix, if the suggestion that continues the typed letters is of the pack's language, and if it is of another. */
+    private fun mayWrite(
+        typed: String, said: Said, correctionOn: Boolean, stock: Boolean, reopened: Boolean, continued: Boolean, packSentence: Boolean,
+    ): Pair<Boolean, Boolean> {
+        val capitals = typed.count { it.isUpperCase() }
+        fun facts(inPackLanguage: Boolean) = SpaceFacts(
+            correctionOn = correctionOn,
+            stockCorrection = stock,
+            composing = true,
+            reopened = reopened,
+            hasDigits = typed.any { it.isDigit() },
+            mostlyCapitals = capitals > 1 && capitals != typed.length,
+            endsWithQuote = typed.endsWith('\''),
+            continuedInPackLanguage = continued && inPackLanguage,
+            continuedInOtherLanguage = continued && !inPackLanguage,
+        )
+        return SpaceRule.mayWrite(facts(true), said.fixFor, packSentence) to SpaceRule.mayWrite(facts(false), said.fixFor, packSentence)
+    }
+
+    private fun same(a: String?, b: String?): Boolean = if (a == null || b == null) a == b else ReplayCases.sameButCapitals(a, b, locale)
+
+    // ---- cases -----------------------------------------------------------------------------------
+
+    private val reproduced = IdentityHashMap<Case, Boolean>()
+
+    /** True if under today's rule the bench answers for [case] what the phone answered on the case's own `engine` line. */
+    private fun isReproduced(case: Case): Boolean = reproduced.getOrPut(case) {
+        val facts = case.facts ?: return@getOrPut true
+        val said = ask(
+            case.typed, case.letters, case.keptLetters, case.keys, !facts.inPackDicts, facts.barSentence, facts.packSentence,
+            case.tableAt, FixRule.TAPS, DEFAULT_PICTURE,
+        )
+        if (said.unknown) return@getOrPut true // nothing to compare; the case is a gap of its own kind
+        agrees(facts, case.typed, said, sessions[case.session].autoCorrection, reopened = false)
+    }
+
+    private fun agrees(facts: RecordedFacts, typed: String, said: Said, correctionOn: Boolean, reopened: Boolean): Boolean {
+        if (!same(said.fix, facts.fix)) return false
+        if (said.fix == null) return !facts.mayWrite
+        val (inPack, inOther) = mayWrite(typed, said, correctionOn, facts.stockCorrection && !said.keepsAsTyped, reopened, facts.continued, facts.packSentence)
+        return facts.mayWrite == inPack || facts.mayWrite == inOther
+    }
+
+    /** What the space would write for [case] under [rule], with the keys read by [spread] and the shifts. */
+    fun outcome(case: Case, rule: FixRule, spread: Double = TapModel.SPREAD, shiftAcross: Double = 0.0, shiftUp: Double = 0.0): Outcome {
+        val facts = case.facts
+        val said = ask(
+            case.typed, case.letters, case.keptLetters, case.keys, facts?.inPackDicts != true, case.barSentence, case.packSentence,
+            case.tableAt, rule, Picture(spread, shiftAcross, shiftUp),
+        )
+        var gap = if (said.unknown) Gap.OTHER_LANGUAGE else null
+        // Where the keyboard's own correction would be written, it is: nothing in the engine changes that.
+        val bar = case.bar
+        val stockWord = when {
+            bar != null -> bar.writes.takeIf { bar.stock }
+            facts != null && facts.stockCorrection && !said.keepsAsTyped -> case.phoneWrote
+            else -> null
+        }
+        var continuedHeld = false
+        var writes = case.typed
+        if (said.fix != null) {
+            val (inPack, inOther) = mayWrite(
+                case.typed, said, sessions[case.session].autoCorrection, stock = false, reopened = false,
+                continued = facts?.continued ?: false, packSentence = case.packSentence,
+            )
+            continuedHeld = !inOther
+            if (stockWord == null) {
+                if (inPack != inOther && gap == null) gap = Gap.CONTINUATION_LANGUAGE
+                if (inPack && inOther) writes = said.fix
+            }
+        }
+        if (stockWord != null) writes = stockWord
+        if (!isReproduced(case)) gap = Gap.NOT_REPRODUCED
+        val meant = case.meant
+        val heldBy = if (meant == null || same(writes, meant)) null else heldBy(case, meant, said, rule, stockWord != null, continuedHeld)
+        return Outcome(writes, said.fix, gap, heldBy, said.nanos)
+    }
+
+    /** The first condition, in the order of [HeldBy], that explains why [meant] is not what the space writes. */
+    private fun heldBy(case: Case, meant: String, said: Said, rule: FixRule, stockWrote: Boolean, continuedHeld: Boolean): HeldBy {
+        val facts = case.facts
+        val answer = said.answer
+        val fixes = answer.fixes
+        if (!case.barSentence) return HeldBy.BAR_LANGUAGE
+        if (case.typed.length < SHORTEST_TO_CORRECT) return HeldBy.TOO_SHORT
+        val guessed = answer.source == PersonalEngine.Source.GUESSED_WHOLE || answer.source == PersonalEngine.Source.GUESSED_PART
+        if (guessed || (facts?.inOtherLanguage == true && fixes.isEmpty())) return HeldBy.READ_AS_OTHER_LANGUAGE
+        val known = answer.source == PersonalEngine.Source.PACK || answer.source == PersonalEngine.Source.LEARNED_STEM ||
+            answer.source == PersonalEngine.Source.OWN_WORD || engine.knows(case.typed)
+        if (fixes.isEmpty() && known) return HeldBy.KNOWN_AS_TYPED
+        if (facts?.inPackDicts == true) return HeldBy.IN_DICTIONARY
+        val place = fixes.indexOfFirst { same(it.text, meant) }
+        if (place < 0) return HeldBy.NO_CANDIDATE
+        if (!same(said.fix, meant)) {
+            if (place > 0) return HeldBy.MARGIN
+            val first = fixes[0]
+            if (answer.startIsKnown && first.support < rule.startSupport) return HeldBy.START_SUPPORT
+            if (first.held && first.score < rule.floor) return HeldBy.FLOOR
+            return HeldBy.MARGIN
+        }
+        if (continuedHeld) return HeldBy.CONTINUED
+        if (stockWrote) return HeldBy.STOCK
+        return HeldBy.OTHER
+    }
+
+    // ---- the proof -------------------------------------------------------------------------------
+
+    /** Every `engine` line of the recording answered again under [FixRule.TAPS] and compared with what the line says. */
+    fun proof(): Proof {
+        var decidable = 0
+        var agree = 0
+        var withFix = 0
+        var withFixAgree = 0
+        val causes = LinkedHashMap<String, Int>()
+        for (asked in cases.asked) {
+            val facts = asked.facts
+            val said = ask(
+                facts.typed, asked.letters, asked.keptLetters, asked.keys, !facts.inPackDicts, facts.barSentence, facts.packSentence,
+                asked.tableAt, FixRule.TAPS, DEFAULT_PICTURE,
+            )
+            if (said.unknown) continue
+            decidable++
+            val agrees = agrees(facts, facts.typed, said, asked.autoCorrection, reopened = asked.letters == null)
+            if (agrees) agree++
+            if (facts.fix == null && said.fix == null) continue
+            withFix++
+            if (agrees) withFixAgree++ else causes.merge(causeOf(facts, said, asked.tableAt), 1, Int::plus)
+        }
+        return Proof(cases.asked.size, decidable, agree, withFix, withFixAgree, causes)
+    }
+
+    /** What the bench can tell by itself about a line it answers otherwise than the phone did. */
+    private fun causeOf(facts: RecordedFacts, said: Said, tableAt: Int): String {
+        val table = personalAt(tableAt)
+        // The phone's table held words from before the recording; the bench's starts empty.
+        val ownSource = facts.source == "OWN_WORD" || facts.source == "LEARNED_STEM"
+        val unknownCandidate = (facts.fixes + listOfNotNull(facts.fix)).any { !engine.knows(it) && !table.knows(it) }
+        if ((ownSource && said.answer.source.name != facts.source) || unknownCandidate) return LEARNED_BEFORE
+        return UNEXPLAINED
+    }
+
+    companion object {
+        /** As the keyboard asks the engine: six suggestions an answer. */
+        const val SLOTS = 6
+        const val LEARNED_BEFORE = "words learned before the recording"
+        const val UNEXPLAINED = "unexplained"
+        private const val SHORTEST_TO_CORRECT = 3
+        private const val SESSION_GAP = 100_000_000L
+        private val DEFAULT_PICTURE = Picture(TapModel.SPREAD, 0.0, 0.0)
+    }
+}
