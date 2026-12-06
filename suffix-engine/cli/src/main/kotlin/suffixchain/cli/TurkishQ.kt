@@ -18,6 +18,13 @@ object TurkishQ {
 
     val swaps: LetterSwaps = LetterSwaps.fromKeyCentres(centres)
 
+    /**
+     * The Turkish letters that are mixed up with each other: each letter with its partner, both
+     * ways. The two keys are not neighbours; the other one was hit on purpose.
+     */
+    val partners: Map<Char, Char> =
+        listOf('ı' to 'i', 'o' to 'ö', 'u' to 'ü', 'c' to 'ç', 's' to 'ş', 'g' to 'ğ').flatMap { (a, b) -> listOf(a to b, b to a) }.toMap()
+
     /** How far apart rows are, in key widths: 165 pixels where a key is 90 wide. */
     const val ROW_IN_KEY_WIDTHS = 165.0 / 90
 

@@ -1,0 +1,124 @@
+package suffixchain.cli
+
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/** A line of a recording that is not what the keyboard writes. [lineNumber] counts from 1. */
+class RecordingFormatException(val lineNumber: Int, message: String) : Exception("line $lineNumber: $message")
+
+/**
+ * One line of a recording.
+ *
+ * @param kind what the line is about (`e` in the file)
+ * @param t milliseconds since the first line of its session
+ * @param number its place in the file, from 1
+ */
+class RecLine(val kind: String, val t: Long, val json: JsonObject, val number: Int) {
+    fun has(name: String): Boolean = name in json
+
+    fun text(name: String): String = primitive(name).content
+
+    /** The text of [name], or null if the file has `null` there. */
+    fun textOrNull(name: String): String? = if (json[name] is JsonNull) null else text(name)
+
+    fun number(name: String): Long =
+        primitive(name).content.toLongOrNull() ?: throw RecordingFormatException(number, "\"$name\" is not a whole number")
+
+    fun flag(name: String): Boolean = primitive(name).content == "true"
+
+    /** The objects of the list [name]. */
+    fun list(name: String): List<JsonObject> =
+        (json[name] as? JsonArray)?.map { it as? JsonObject ?: throw RecordingFormatException(number, "\"$name\" does not hold objects") }
+            ?: throw RecordingFormatException(number, "a line without the list \"$name\"")
+
+    private fun primitive(name: String): JsonPrimitive =
+        json[name] as? JsonPrimitive ?: throw RecordingFormatException(number, "a line without \"$name\"")
+}
+
+/**
+ * One session of a recording: from a `session` line to the line before the next one.
+ *
+ * @param autoCorrection the keyboard's auto-correction was switched on
+ */
+class RecSession(val lines: List<RecLine>, val autoCorrection: Boolean)
+
+/**
+ * A recording of the keyboard's recording mode (design 7.12) as sessions of lines.
+ *
+ * The format is one JSON object per line, written by `RecordingLines` in the keyboard app. A
+ * recording of 0.7.0 (every keyboard in full and without a number, bar lines without the count
+ * of all words) is read like one of 0.7.1. A real recording is the owner's private text: it is
+ * read where the owner keeps it, never copied into the repository.
+ */
+object RecordingFile {
+    /** The fields every line of a kind must have, besides `e` and `t`. */
+    private val FIELDS = mapOf(
+        "session" to listOf("at", "version", "versionCode", "app", "languages", "settings"),
+        "keyboard" to listOf("id", "width", "height"), // then keys, or the number n of a keyboard written in full before
+        "field" to listOf("kind", "inputType", "before", "after"),
+        "key" to listOf("c", "out", "repeat", "popup"), // x and y only with a touch point
+        "backspace" to listOf("deleted", "what", "repeat"),
+        "engine" to listOf(
+            "typed", "fix", "forStart", "fixes", "source", "inPackDicts", "inOtherLanguage", "packSentence", "barSentence",
+            "mayWrite", "stockCorrection", "continued",
+        ),
+        "bar" to listOf("words", "willWrite", "stock", "ms"), // of (how many words there were) since 0.7.1
+        "pick" to listOf("slot", "w", "kind", "open", "autoSpace"),
+        "word" to listOf("typed", "written", "by", "sep"),
+        "undo" to listOf("what", "back"),
+        "cursor" to listOf("from", "to", "selEnd", "before", "after"),
+        "other" to listOf("kind"), // len only if known, w only for a slide and for text
+        "view" to listOf("which", "open"),
+        "table" to listOf("what", "w"),
+        "end" to listOf("why"),
+    )
+
+    /** The sessions of a recording, every line checked. Throws [RecordingFormatException] at a line the keyboard does not write. */
+    fun read(lines: Sequence<String>): List<RecSession> {
+        val sessions = ArrayList<RecSession>()
+        var current: ArrayList<RecLine>? = null
+        var autoCorrection = false
+        // The numbers of the keyboards the session has written in full.
+        val keyboards = HashSet<Long>()
+        var number = 0
+        for (text in lines) {
+            number++
+            val json = parse(text, number)
+            val kind = (json["e"] as? JsonPrimitive)?.content ?: throw RecordingFormatException(number, "a line without \"e\"")
+            val t = (json["t"] as? JsonPrimitive)?.content?.toLongOrNull() ?: throw RecordingFormatException(number, "a line without its time \"t\"")
+            val line = RecLine(kind, t, json, number)
+            val fields = FIELDS[kind] ?: throw RecordingFormatException(number, "unknown kind of line \"$kind\"")
+            for (field in fields) if (!line.has(field)) throw RecordingFormatException(number, "a $kind line without \"$field\"")
+            if (kind == "session") {
+                current?.let { sessions.add(RecSession(it, autoCorrection)) }
+                current = ArrayList()
+                keyboards.clear()
+                autoCorrection = ((json["settings"] as? JsonObject)?.get("autoCorrection") as? JsonPrimitive)?.content == "true"
+            }
+            val session = current ?: throw RecordingFormatException(number, "a $kind line before the first session line")
+            if (kind == "keyboard") {
+                when {
+                    // since 0.7.1 a keyboard is written in full once per session, and named by its number after that
+                    line.has("keys") -> if (line.has("n")) keyboards.add(line.number("n"))
+                    !line.has("n") -> throw RecordingFormatException(number, "a keyboard line without \"keys\" and without \"n\"")
+                    line.number("n") !in keyboards -> throw RecordingFormatException(
+                        number, "a keyboard line names keyboard ${line.number("n")}, which this session has not written in full",
+                    )
+                }
+            }
+            session.add(line)
+        }
+        current?.let { sessions.add(RecSession(it, autoCorrection)) }
+        return sessions
+    }
+
+    private fun parse(text: String, number: Int): JsonObject = try {
+        Json.parseToJsonElement(text) as? JsonObject
+    } catch (_: SerializationException) {
+        null
+    } ?: throw RecordingFormatException(number, "not a JSON object")
+}
