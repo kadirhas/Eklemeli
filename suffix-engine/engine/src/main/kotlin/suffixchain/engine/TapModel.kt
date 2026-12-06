@@ -75,6 +75,8 @@ class TapModel(
             if (index < keptLetters || index < 0) emptyList() else withPartner(guesses(typed, taps.getOrNull(index)), typed, rule.mixUpSupport)
 
         override val rule: FixRule = rule
+
+        override val keptLetters: Int = keptLetters
     }
 
     /**

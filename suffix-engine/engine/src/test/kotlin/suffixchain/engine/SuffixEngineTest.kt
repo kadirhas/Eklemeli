@@ -135,4 +135,19 @@ class SuffixEngineTest {
         assertEquals(null, engine.normalizedWithDigits(""))
         assertEquals(null, engine.normalized("ya8acak"))
     }
+
+    @Test
+    fun theLettersWithWhichAStartGoesOn() {
+        val stems = StemPack.engine()
+        assertEquals("at", stems.lettersAfter("yap"))
+        assertEquals("dei", stems.lettersAfter("gönder"))
+        assertEquals("l", stems.lettersAfter("yapacak"))
+        assertEquals("", stems.lettersAfter("yapacaklar"))
+        assertEquals("", stems.lettersAfter("x"))
+        // the first letters of words; the placeholders of the suffix classes are no letters
+        assertEquals("bgvy", stems.lettersAfter(""))
+        // the letters that stand first or second in a word of this small pack
+        assertEquals("abegivyö", stems.alphabet)
+        assertTrue(stems.alphabet.none(StemRule::isMark))
+    }
 }

@@ -2,7 +2,9 @@ package suffixchain.engine
 
 import java.io.OutputStream
 import java.util.EnumSet
+import java.util.NavigableSet
 import java.util.TreeMap
+import java.util.TreeSet
 
 /**
  * The suffix engine together with what one user has taught it: the user's own forms come
@@ -252,38 +254,74 @@ class PersonalEngine(
      */
     private fun corrected(text: String, meant: Meant, isOtherWord: (String) -> Boolean): Answer? {
         val rule = meant.rule
-        val versions = ArrayList<Version>()
-        val letters = text.toCharArray()
+        // By their letters: with a letter dropped, two ways may lead to the same version.
+        val found = HashMap<String, Version>()
         val mostWrong = rule.mostWrong(text.length)
+        val kept = meant.keptLetters
+        // One letter may be dropped or added, from a length on and outside a tapped form.
+        val lengthMayChange = text.length >= rule.lengthChangeFrom
+        val mayDrop = lengthMayChange && (rule.extraSupport > 0.0 || rule.extraNearSupport > 0.0)
+        val mayAdd = lengthMayChange && rule.missingSupport > 0.0
+        // The version as far as it is built.
+        val built = StringBuilder(text.length + 1)
 
-        // Goes through the letters in order. A start with which nothing known begins is given
-        // up at once, so that two changed letters do not cost the square of one.
+        /** True if the typed letter at [at] repeats the letter before or after it, or is a key next to that letter's. */
+        fun isBesideItsLike(at: Int): Boolean {
+            val letter = text[at]
+            for (beside in intArrayOf(at - 1, at + 1)) {
+                val other = text.getOrNull(beside) ?: continue
+                if (other == letter) return true
+                if (meant.at(beside, other).any { it.letter == letter && it.change == Change.NEIGHBOUR }) return true
+            }
+            return false
+        }
+
+        // Goes through the typed letters in order. A start with which nothing known begins is
+        // given up at once, so that two changed letters do not cost the square of one.
         // [kinds]: the kinds of the changes so far, one bit for each [Change].
         fun walk(at: Int, wrong: Int, support: Double, kinds: Int) {
-            if (at == letters.size) {
+            if (at == text.length) {
                 if (wrong == 0) return
-                val version = String(letters)
-                val answer = plain(version, false, isOtherWord)
+                val version = built.toString()
+                val before = found[version]
+                if (before != null && before.support >= support) return
+                val answer = before?.answer ?: plain(version, false, isOtherWord)
                 val wordWeight = wordWeightOf(version)
                 if (answer.source != Source.NONE || wordWeight > 0) {
                     val changes = CHANGES.filterTo(EnumSet.noneOf(Change::class.java)) { kinds and (1 shl it.ordinal) != 0 }
-                    versions.add(Version(version, spelled(version), wordWeight, answer, support, wrong, changes))
+                    found[version] = Version(version, spelled(version), wordWeight, answer, support, wrong, changes)
                 }
                 return
             }
-            val typedLetter = letters[at]
-            if (!typedLetter.isDigit() && mayBegin(String(letters, 0, at + 1))) walk(at + 1, wrong, support, kinds)
+            val typedLetter = text[at]
+            val length = built.length
+
+            /** Goes on with [letter] as the next letter of the version, if something known begins like that. */
+            fun with(letter: Char, next: Int, wrong: Int, support: Double, kinds: Int) {
+                built.append(letter)
+                if (mayBegin(built.toString())) walk(next, wrong, support, kinds)
+                built.setLength(length)
+            }
+            if (!typedLetter.isDigit()) with(typedLetter, at + 1, wrong, support, kinds)
             if (wrong == mostWrong) return
             for (guess in meant.at(at, typedLetter)) {
                 // Never nothing: a word the evidence hardly speaks for is still offered in the bar.
-                val together = support * maxOf(guess.support, LEAST_SUPPORT)
-                letters[at] = guess.letter
-                if (mayBegin(String(letters, 0, at + 1))) walk(at + 1, wrong + 1, together, kinds or (1 shl guess.change.ordinal))
+                with(guess.letter, at + 1, wrong + 1, support * maxOf(guess.support, LEAST_SUPPORT), kinds or (1 shl guess.change.ordinal))
             }
-            letters[at] = typedLetter
+            if (kinds and LENGTH_CHANGES != 0 || at < kept) return
+            if (mayDrop) {
+                val number = if (isBesideItsLike(at)) rule.extraNearSupport else rule.extraSupport
+                if (number > 0.0) walk(at + 1, wrong + 1, support * minOf(1.0, number), kinds or (1 shl Change.DROPPED.ordinal))
+            }
+            if (mayAdd) {
+                // The typed letter stays where it is: the added one stands before it.
+                val together = support * minOf(1.0, rule.missingSupport)
+                for (letter in lettersThatGoOn(built.toString())) with(letter, at, wrong + 1, together, kinds or (1 shl Change.ADDED.ordinal))
+            }
         }
         walk(0, 0, 1.0, 0)
-        if (versions.isEmpty()) return null
+        if (found.isEmpty()) return null
+        val versions = ArrayList(found.values)
         versions.sortWith(compareByDescending<Version> { it.weight }.thenBy { it.text })
         val best = versions[0]
         val all = ArrayList<Suggestion>()
@@ -350,6 +388,37 @@ class PersonalEngine(
      */
     private fun mayBegin(start: String): Boolean =
         engine.begins(start) || own.ceilingKey(start)?.startsWith(start) == true || table.hasStemStarting(start) || continuesLearnedStem(start)
+
+    /**
+     * The letters with which something [corrected] accepts goes on after [start], as [mayBegin]
+     * says: for a letter that may have been left out. Called under [lock].
+     */
+    private fun lettersThatGoOn(start: String): Collection<Char> {
+        val letters = TreeSet<Char>()
+        engine.lettersAfter(start).forEach(letters::add)
+        lettersAfter(own.navigableKeySet(), start, letters)
+        if (table.hasStems) {
+            lettersAfter(table.stems, start, letters)
+            // Behind a learned stem: the letters its suffixes are written with.
+            for (letter in engine.alphabet) if (letter !in letters && continuesLearnedStem(start + letter)) letters.add(letter)
+        }
+        return letters
+    }
+
+    /** Adds to [letters] every letter with which a word of [words] goes on after [start]. */
+    private fun lettersAfter(words: NavigableSet<String>, start: String, letters: MutableSet<Char>) {
+        var word = words.ceiling(start)
+        while (word != null && word.startsWith(start)) {
+            if (word.length == start.length) {
+                word = words.higher(word)
+                continue
+            }
+            val next = word[start.length]
+            letters.add(next)
+            if (next == Char.MAX_VALUE) return
+            word = words.ceiling(start + (next + 1))
+        }
+    }
 
     /** True if [start] is a learned stem followed by letters with which a suffix chain of its class begins. */
     private fun continuesLearnedStem(start: String): Boolean {
@@ -750,6 +819,9 @@ class PersonalEngine(
         const val SHORTEST_GUESSED_STEM = 3
 
         private val CHANGES = Change.values()
+
+        /** The bits of the changes that make a word longer or shorter; at most one of them in a word. */
+        private val LENGTH_CHANGES = (1 shl Change.DROPPED.ordinal) or (1 shl Change.ADDED.ordinal)
 
         /** Fewer typed letters are not looked up with a letter changed. */
         const val SHORTEST_TO_CORRECT = 3

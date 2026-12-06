@@ -209,4 +209,17 @@ class ReplayTest {
         assertEquals(HeldBy.NO_CANDIDATE, replay.outcome(case, FixRule.TAPS).heldBy)
         assertEquals("yaptı", replay.outcome(case, FixRule.TAPS.copy(mixUpSupport = 0.1)).writes)
     }
+
+    // ---- a letter too many ----------------------------------------------------------------------
+
+    @Test
+    fun aDoubledLetterIsDroppedWithItsNumbers() {
+        val rule = FixRule.TAPS.copy(extraSupport = 0.05, extraNearSupport = 0.2, missingSupport = 0.02, lengthChangeFrom = 5)
+        assertEquals("yaptıım", replay.outcome(case("yaptıım"), FixRule.TAPS).writes)
+        val outcome = replay.outcome(case("yaptıım"), rule)
+        assertEquals("yaptım", outcome.writes)
+        assertNull(outcome.heldBy)
+        // a word typed right stays
+        assertEquals("gönderdim", replay.outcome(case("gönderdim"), rule).writes)
+    }
 }

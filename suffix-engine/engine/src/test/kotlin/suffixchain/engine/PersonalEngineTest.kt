@@ -1032,4 +1032,156 @@ class PersonalEngineTest {
         // without the longer word the same letters begin nothing known, and get it
         assertEquals("sıra", packOf("sıra" to 5000L).ask("sira", iKeys.reading(emptyList(), mixUp(0.5))).clearFix()?.text)
     }
+
+    // ---- a letter too many, a letter missing ------------------------------------------------------
+
+    private val len = FixRule.TAPS.copy(extraSupport = 0.05, extraNearSupport = 0.2, missingSupport = 0.02, lengthChangeFrom = 5)
+
+    @Test
+    fun aDoubledLetterIsDropped() {
+        val answer = personal().ask("yaptıım", meant(len))
+        assertEquals("yaptım", answer.clearFix()?.text)
+        // dropping the one ı or the other is the same word: it is there once
+        assertEquals(listOf("yaptım"), answer.fixes.map { it.text })
+        assertEquals(0.2, answer.fixes[0].support, 1e-9)
+        assertEquals(setOf(Change.DROPPED), answer.fixes[0].changes)
+        assertEquals(1, answer.fixes[0].changed)
+    }
+
+    @Test
+    fun aMissingLetterIsAdded() {
+        val answer = personal().ask("yapcak", meant(len))
+        assertEquals("yapacak", answer.clearFix()?.text)
+        assertEquals(0.02, answer.fixes[0].support, 1e-9)
+        assertEquals(setOf(Change.ADDED), answer.fixes[0].changes)
+        // the first letter may be the missing one
+        assertEquals("yapacak", fixOf("apacak", meant(len)))
+    }
+
+    @Test
+    fun aLetterTooManyThatIsNoNeighbourGetsTheLowerNumber() {
+        // an e after the ı: not the same letter, not a key next to it
+        val answer = personal().ask("yaptıem", meant(len))
+        assertEquals("yaptım", answer.clearFix()?.text)
+        assertEquals(0.05, answer.fixes[0].support, 1e-9)
+        assertNull(fixOf("yaptıem", meant(len.copy(extraSupport = 0.0))))
+    }
+
+    @Test
+    fun aLetterTooManyNextToItsNeighbourKeyGetsTheHigherNumber() {
+        // an o after the ı: the key beside it, hit along with it; however little the tap of the ı speaks for the o
+        val oBesideI = meant(len.copy(extraSupport = 0.0), 4 to guess('o', 1e-9))
+        val answer = personal().ask("yaptıom", oBesideI)
+        assertEquals("yaptım", answer.clearFix()?.text)
+        assertEquals(0.2, answer.fixes[0].support, 1e-9)
+        // and before it
+        assertEquals("yaptım", fixOf("yaptoım", meant(len.copy(extraSupport = 0.0), 5 to guess('o', 1e-9))))
+    }
+
+    @Test
+    fun aLengthChangeAndAWrongNeighbour() {
+        val answer = personal().ask("yaoacakk", meant(len, 2 to guess('p', 0.9)))
+        assertEquals("yapacak", answer.clearFix()?.text)
+        assertEquals(setOf(Change.NEIGHBOUR, Change.DROPPED), answer.fixes[0].changes)
+        assertEquals(2, answer.fixes[0].changed)
+        assertEquals(0.9 * 0.2, answer.fixes[0].support, 1e-9)
+        // the tap of the typed letter is asked for at the place the letter was typed at, also behind an added one
+        assertEquals("yapacak", fixOf("ypaoak", meant(len, 3 to guess('c', 0.9))))
+    }
+
+    @Test
+    fun notTwoLengthChanges() {
+        assertNull(fixOf("yapcakk", meant(len)))
+        assertEquals(emptyList(), personal().ask("yapcakk", meant(len)).fixes)
+        assertNull(fixOf("yaptııım", meant(len)))
+    }
+
+    @Test
+    fun aLengthChangeCountsAsOneOfTheWrongLetters() {
+        // a letter too many and a wrong neighbouring key are two wrong letters: only from the length that allows two
+        val five = packOf("kalem" to 1000L)
+        assertEquals("kalem", five.ask("kallem", meant(len)).clearFix()?.text)
+        assertEquals(emptyList(), five.ask("kallwm", meant(len.copy(twoWrongFrom = 7), 4 to guess('e', 0.9))).fixes)
+        assertEquals("kalem", five.ask("kallwm", meant(len.copy(twoWrongFrom = 6), 4 to guess('e', 0.9))).fixes.firstOrNull()?.text)
+    }
+
+    @Test
+    fun notBelowTheLength() {
+        assertNull(fixOf("yptı", meant(len)))
+        assertNull(fixOf("yaptıı", meant(len.copy(lengthChangeFrom = 7))))
+        assertEquals("yaptı", fixOf("yaptıı", meant(len.copy(lengthChangeFrom = 6))))
+    }
+
+    @Test
+    fun withoutTheSwitchesAsToday() {
+        assertNull(fixOf("yaptıım", meant(FixRule.TAPS)))
+        assertNull(fixOf("yapcak", meant(FixRule.TAPS)))
+        assertEquals(PersonalEngine.Source.NONE, personal().ask("yaptıım", meant(FixRule.TAPS)).source)
+        // the numbers alone do nothing without a length to start from
+        assertNull(fixOf("yaptıım", meant(len.copy(lengthChangeFrom = Int.MAX_VALUE))))
+        assertEquals(Int.MAX_VALUE, FixRule.TAPS.lengthChangeFrom)
+        // each number is its own switch
+        assertNull(fixOf("yaptıım", meant(len.copy(extraSupport = 0.0, extraNearSupport = 0.0))))
+        assertNull(fixOf("yapcak", meant(len.copy(missingSupport = 0.0))))
+    }
+
+    @Test
+    fun aWordThatBeginsSomethingKnownGetsNoLengthChange() { // on the way to "yapacaklar"
+        val answer = personal().ask("yapacakl", meant(len))
+        assertNull(answer.clearFix())
+        assertEquals(emptyList(), answer.fixes)
+    }
+
+    @Test
+    fun aLetterMissingAtTheEndIsNotAdded() { // the word may simply not be finished
+        val answer = personal().ask("yaoaca", meant(len, 2 to guess('p', 0.9)))
+        assertEquals(emptyList(), answer.fixes)
+        assertTrue(answer.suggestions.any { it.text == "yapacak" })
+    }
+
+    @Test
+    fun theLettersOfATappedFormKeepTheirNumber() {
+        fun kept(letters: Int) = object : Meant {
+            override fun at(index: Int, typed: Char) = emptyList<LetterGuess>()
+            override val rule = len
+            override val keptLetters = letters
+        }
+        // "yaptıı" tapped as a form, "m" typed: nothing of the form is dropped
+        assertNull(fixOf("yaptıım", kept(6)))
+        assertEquals("yaptım", fixOf("yaptıım", kept(5)))
+        // "yap" tapped, "cak" typed: a letter may be added behind the form, not inside it
+        assertEquals("yapacak", fixOf("yapcak", kept(3)))
+        assertNull(fixOf("yapcak", kept(4)))
+    }
+
+    @Test
+    fun aMissingLetterInOneOfTheUsersOwnWords() {
+        val engine = personal()
+        engine.type("figma", "figma")
+        assertEquals("figma", engine.ask("figa", meant(len.copy(lengthChangeFrom = 4))).fixes.firstOrNull()?.text)
+        // and in a form of a learned stem: "branch" with "ten"
+        engine.type("branche")
+        assertEquals("branchten", engine.ask("branchtn", meant(len)).fixes.firstOrNull()?.text)
+        assertEquals("branchten", engine.ask("brnchten", meant(len)).fixes.firstOrNull()?.text)
+    }
+
+    @Test
+    fun aLongWordStaysFastWithLengthChanges() {
+        val word = "abcdefghijklmnoprstuvyzabcdefghijklmnoprstuvyzab" // 48 letters
+        val variants = word.indices.filter { word[it] != 'z' }.map { word.replaceRange(it, it + 1, "z") to 50L }
+        val engine = packOf(word to 100L, *variants.toTypedArray())
+        // a wrong letter, a letter too many and, further on, another wrong letter
+        val typed = word.replaceRange(5, 6, "ö").replaceRange(20, 20, "x").replaceRange(41, 42, "ö")
+        val everywhere = object : Meant {
+            override fun at(index: Int, typed: Char) = ("zabcd" + word.getOrElse(index) { 'z' } + word.getOrElse(index - 1) { 'z' }).toSet().filter { it != typed }.map { LetterGuess(it, 0.9) }
+            override val rule = len.copy(twoWrongFrom = 6, threeWrongFrom = 9)
+        }
+        assertEquals(word, engine.ask(typed, everywhere).fixes[0].text)
+        val millis = (1..5).map {
+            val start = System.nanoTime()
+            engine.ask(typed, everywhere)
+            (System.nanoTime() - start) / 1e6
+        }.sorted()[2]
+        assertTrue(millis < 20.0, "took $millis ms")
+    }
 }

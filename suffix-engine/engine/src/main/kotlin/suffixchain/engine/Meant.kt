@@ -11,10 +11,10 @@ enum class Change {
     /** A letter was typed for the letter it is mixed up with. */
     MIX_UP,
 
-    /** A letter was left out. */
+    /** A typed letter is dropped: it was one too many. */
     DROPPED,
 
-    /** A letter too many was typed. */
+    /** A letter is added: it was left out. */
     ADDED,
 }
 
@@ -46,6 +46,12 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  * @param mixUpSupport the support for a letter's partner, the letter it is mixed up with ("i"
  *     for "ı"): one fixed number, since the other key was hit on purpose and its tap says
  *     nothing; 0 if a partner is not tried
+ * @param extraSupport the support for dropping a typed letter as one too many; 0 if not tried
+ * @param extraNearSupport the same for a typed letter that repeats the letter beside it or is a
+ *     neighbouring key of it: a doubled tap, or two keys hit at once
+ * @param missingSupport the support for adding a letter that was left out; 0 if not tried
+ * @param lengthChangeFrom the number of typed letters from which one letter may be dropped or
+ *     added; such a change counts as one of the wrong letters the length allows
  */
 data class FixRule(
     val margin: Double = 3.0,
@@ -57,6 +63,10 @@ data class FixRule(
     val ownSupport: Double = 0.0,
     val digits: Boolean = false,
     val mixUpSupport: Double = 0.0,
+    val extraSupport: Double = 0.0,
+    val extraNearSupport: Double = 0.0,
+    val missingSupport: Double = 0.0,
+    val lengthChangeFrom: Int = Int.MAX_VALUE,
 ) {
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1
@@ -84,4 +94,7 @@ interface Meant {
 
     /** The rule that goes with this kind of evidence. */
     val rule: FixRule
+
+    /** The first this many letters came from a tapped suggestion: none of them is replaced or dropped, and none is added between them. */
+    val keptLetters: Int get() = 0
 }

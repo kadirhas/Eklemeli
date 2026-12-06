@@ -120,6 +120,8 @@ class CompiledPack private constructor(private val buffer: ByteBuffer) {
 
     internal fun surfaceFirstChar(surface: Int): Char = buffer.getChar(charsAt + 2 * surfaceStart(surface))
 
+    internal fun surfaceChar(surface: Int, index: Int): Char = buffer.getChar(charsAt + 2 * (surfaceStart(surface) + index))
+
     internal fun surface(surface: Int): String {
         val start = surfaceStart(surface)
         return String(CharArray(surfaceLength(surface)) { buffer.getChar(charsAt + 2 * (start + it)) })

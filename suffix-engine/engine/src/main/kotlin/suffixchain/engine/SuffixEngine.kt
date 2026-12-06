@@ -87,6 +87,34 @@ class SuffixEngine(
         return at < pack.surfaceCount && pack.surfaceStartsWith(at, start)
     }
 
+    /**
+     * The letters with which words of the pack go on after [start], in the order of their codes;
+     * [start] as [normalized] gives it, or empty for the first letters. The placeholders of the
+     * suffix classes are left out.
+     */
+    fun lettersAfter(start: String): String {
+        val letters = StringBuilder()
+        var at = pack.lowerBound(start)
+        while (at < pack.surfaceCount && pack.surfaceStartsWith(at, start)) {
+            if (pack.surfaceLength(at) == start.length) {
+                at++
+                continue
+            }
+            val next = pack.surfaceChar(at, start.length)
+            if (!StemRule.isMark(next)) letters.append(next)
+            if (next == Char.MAX_VALUE) break
+            // on to the first word that goes on with a later letter
+            at = pack.lowerBound(start + (next + 1))
+        }
+        return letters.toString()
+    }
+
+    /** The letters the pack's words are written with: those that stand first or second in a word. */
+    val alphabet: String by lazy {
+        val first = lettersAfter("")
+        (first.toList() + first.flatMap { lettersAfter(it.toString()).toList() }).distinct().sorted().joinToString("")
+    }
+
     /** The length of the longest start of [typed] with which a word of the pack begins; 0 if none. */
     fun knownStart(typed: String): Int {
         val text = normalize(typed) ?: return 0

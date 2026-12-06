@@ -32,12 +32,19 @@ private const val USAGE = """usage:
 
 /** The rules the replay compares; today's first. */
 private val replaySettings: List<Setting> = FixRule.TAPS.let { base ->
+    // one letter too many or missing
+    val length = base.copy(extraSupport = 0.05, extraNearSupport = 0.2, missingSupport = 0.02, lengthChangeFrom = 5)
     listOf(
         Setting("today", base),
         Setting("digits", base.copy(digits = true)),
         Setting("mix-up 0.05", base.copy(mixUpSupport = 0.05)),
         Setting("mix-up 0.1", base.copy(mixUpSupport = 0.1)),
         Setting("mix-up 0.2", base.copy(mixUpSupport = 0.2)),
+        Setting("length from 5", length),
+        Setting("length from 4", length.copy(lengthChangeFrom = 4)),
+        Setting("length from 6", length.copy(lengthChangeFrom = 6)),
+        Setting("length halved", length.copy(extraSupport = 0.025, extraNearSupport = 0.1, missingSupport = 0.01)),
+        Setting("length doubled", length.copy(extraSupport = 0.1, extraNearSupport = 0.4, missingSupport = 0.04)),
         Setting("no floor", base.copy(floor = 0.0)),
     )
 }

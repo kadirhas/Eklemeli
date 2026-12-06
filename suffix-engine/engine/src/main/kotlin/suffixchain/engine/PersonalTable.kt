@@ -39,6 +39,9 @@ class PersonalTable {
 
     val hasStems: Boolean get() = harmonies.isNotEmpty()
 
+    /** The learned stems in the order of their letters. */
+    internal val stems: java.util.NavigableSet<String> get() = harmonies.navigableKeySet()
+
     /** True if a learned stem begins with [start], or is it. */
     fun hasStemStarting(start: String): Boolean = harmonies.ceilingKey(start)?.startsWith(start) == true
 
