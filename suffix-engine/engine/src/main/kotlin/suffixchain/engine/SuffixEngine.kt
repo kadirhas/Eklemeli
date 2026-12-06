@@ -225,6 +225,16 @@ class SuffixEngine(
      */
     internal fun rankExact(text: String): List<Suggestion> = rankNormalized(text)
 
+    /**
+     * [word] in small letters if it is letters and digits with at least one of each: what is
+     * left on the screen when a digit of the number row was hit for a letter. Else null.
+     */
+    fun normalizedWithDigits(word: String): String? {
+        if (word.isEmpty() || word.length > MAX_TYPED_LENGTH) return null
+        val text = word.lowercase(locale)
+        return if (text.all(Char::isLetterOrDigit) && text.any(Char::isDigit) && text.any(Char::isLetter)) text else null
+    }
+
     private fun normalize(typed: String): String? {
         if (typed.isEmpty() || typed.length > MAX_TYPED_LENGTH) return null
         val text = typed.lowercase(locale)

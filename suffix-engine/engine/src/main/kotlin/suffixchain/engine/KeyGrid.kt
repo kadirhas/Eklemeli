@@ -46,7 +46,7 @@ class KeyGrid private constructor(
         val taps = taps(xs, ys, typed)
         return small.indices.joinToString(" ") { index ->
             val tap = taps.getOrNull(index) ?: return@joinToString "-"
-            val centre = centres.getValue(small[index])
+            val centre = centreOf(small[index])!!
             String.format(Locale.ROOT, "%.2f,%.2f", tap.x - centre.first, tap.y - centre.second)
         }
     }
@@ -55,17 +55,13 @@ class KeyGrid private constructor(
     fun areNeighbours(a: Char, b: Char): Boolean = b in around.of(a)
 
     /**
-     * The letter keys one row below [digit]'s key whose middles are less than [OWN_KEY_REACH]
-     * key gaps to the side, nearest first; empty for a grid without digits.
+     * The letter keys one row below [digit]'s key whose middles are less than
+     * [TapModel.DIGIT_REACH] key gaps to the side, nearest first; empty for a grid without digits.
      */
-    fun lettersUnder(digit: Char): List<Char> {
-        val at = digits[digit] ?: return emptyList()
-        val rowBelow = centres.values.map { it.second }.filter { it > at.second }.minOrNull() ?: return emptyList()
-        return centres.entries
-            .filter { it.value.second == rowBelow && abs(it.value.first - at.first) < OWN_KEY_REACH }
-            .sortedWith(compareBy<Map.Entry<Char, Pair<Double, Double>>> { abs(it.value.first - at.first) }.thenBy { it.key })
-            .map { it.key }
-    }
+    fun lettersUnder(digit: Char): List<Char> = model.lettersUnder(digit)
+
+    /** The drawn middle of the key of [letter], a small letter or, in a grid with digits, a digit. */
+    private fun centreOf(letter: Char): Pair<Double, Double>? = centres[letter] ?: digits[letter]
 
     /** The touch point of every letter of [typed] in the grid's units; null where there is none to go by. */
     private fun taps(xs: IntArray?, ys: IntArray?, typed: String): List<Tap?> {
@@ -82,7 +78,7 @@ class KeyGrid private constructor(
         val x = xs[index]
         val y = ys[index]
         if (x < 0 || y < 0) return null
-        val centre = centres[letter] ?: return null
+        val centre = centreOf(letter) ?: return null
         val tap = Tap(x / across, y / down)
         // A point that far from its own key was not made on this keyboard as it is now (it was
         // turned or resized since): it says nothing about the keys around the letter.
@@ -103,8 +99,9 @@ class KeyGrid private constructor(
          * @param shiftAcross how far the middle of every key's scatter lies to the right of the
          *     key's drawn middle, in key gaps
          * @param shiftUp how far it lies above the drawn middle, in row gaps
-         * @param withDigits also keep where the digit keys are, for [lettersUnder]; the units
-         *     still come from the letter keys alone
+         * @param withDigits the digit keys join the picture: a typed digit is read from where its
+         *     key was touched and may have been meant as a letter under it ([lettersUnder]); a
+         *     digit is never guessed for a letter. The units still come from the letter keys alone
          */
         fun of(
             keys: List<DrawnKey>,
@@ -132,7 +129,9 @@ class KeyGrid private constructor(
             }
             // Round on the glass: a finger scatters as far down as across, and rows are further apart than keys.
             val spreadDown = spread * across / down
-            val model = TapModel(centres.mapValues { (_, at) -> KeyPicture(at.first + shiftAcross, at.second - shiftUp, spread, spreadDown) })
+            fun pictures(at: Map<Char, Pair<Double, Double>>) =
+                at.mapValues { (_, middle) -> KeyPicture(middle.first + shiftAcross, middle.second - shiftUp, spread, spreadDown) }
+            val model = TapModel(pictures(centres), digits = pictures(digits))
             return KeyGrid(centres, digits, across, down, locale, model)
         }
 

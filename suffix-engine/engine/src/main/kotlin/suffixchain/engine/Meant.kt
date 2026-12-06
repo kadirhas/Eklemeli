@@ -1,12 +1,31 @@
 package suffixchain.engine
 
+/** The kind of a change between what was typed and what it may have been meant as. */
+enum class Change {
+    /** A neighbouring key was hit. */
+    NEIGHBOUR,
+
+    /** A digit of the number row was hit for a letter under it. */
+    DIGIT,
+
+    /** A letter was typed for the letter it is mixed up with. */
+    MIX_UP,
+
+    /** A letter was left out. */
+    DROPPED,
+
+    /** A letter too many was typed. */
+    ADDED,
+}
+
 /**
  * A letter that a typed letter may have been meant as.
  *
  * @param support how well the evidence speaks for it, against the typed letter: 1 means as
  *     well as for the typed letter itself; never above 1
+ * @param change the kind of mistake this would have been
  */
-class LetterGuess(val letter: Char, val support: Double)
+class LetterGuess(val letter: Char, val support: Double, val change: Change = Change.NEIGHBOUR)
 
 /**
  * When the space may write a fix, and how many letters of a word may be wrong.
@@ -22,8 +41,10 @@ class LetterGuess(val letter: Char, val support: Double)
  *     changed letter needs this much support from the evidence; one changed letter needs none
  * @param tail the space leaves a word whose letters part from every known word only in its
  *     last this many letters or fewer
+ * @param digits typed letters with digits among them are looked at: a digit of the number row
+ *     may have been hit for a letter under it
  */
-class FixRule(
+data class FixRule(
     val margin: Double = 3.0,
     val floor: Double = 0.0,
     val twoWrongFrom: Int = Int.MAX_VALUE,
@@ -31,6 +52,7 @@ class FixRule(
     val startSupport: Double = Double.POSITIVE_INFINITY,
     val tail: Int = 0,
     val ownSupport: Double = 0.0,
+    val digits: Boolean = false,
 ) {
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1

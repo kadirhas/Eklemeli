@@ -90,4 +90,37 @@ class KeyGridTest {
         assertEquals(emptyList(), empty.reading(intArrayOf(10), intArrayOf(10), 0, "q").at(0, 'q'))
         assertEquals(1.0, empty.across)
     }
+
+    // ---- digit keys in the picture ---------------------------------------------------------------
+
+    // The same keys 200 pixels lower, the digit row above them: 1 over q, 2 over w and e.
+    private val lowered = keys.map { DrawnKey(it.code, it.centreX, it.centreY + 200) } + listOf(DrawnKey('1'.code, 54, 115), DrawnKey('2'.code, 162, 115))
+    private val withDigits = KeyGrid.of(lowered, tr, withDigits = true)
+
+    @Test
+    fun aDigitIsReadFromWhereItsKeyWasTouched() {
+        // low on the 2 and to the right: over e
+        val guesses = withDigits.reading(intArrayOf(190), intArrayOf(190), 0, "2").at(0, '2')
+        assertEquals(listOf('e', 'w'), guesses.map { it.letter })
+        assertTrue(guesses.all { it.change == Change.DIGIT })
+        assertTrue(guesses[0].support > guesses[1].support)
+        // in the middle of the 2 the tap speaks for the digit
+        assertTrue(withDigits.reading(intArrayOf(162), intArrayOf(115), 0, "2").at(0, '2').all { it.support < 0.001 })
+        // a grid without its digits knows no digit key
+        assertEquals(emptyList(), KeyGrid.of(lowered, tr).reading(intArrayOf(190), intArrayOf(190), 0, "2").at(0, '2'))
+    }
+
+    @Test
+    fun aDigitIsNeverGuessedForALetter() {
+        val high = withDigits.reading(intArrayOf(45), intArrayOf(230), 0, "q").at(0, 'q') // near the upper edge of q
+        assertTrue(high.isNotEmpty() && high.none { it.letter.isDigit() })
+        val plain = KeyGrid.of(lowered, tr).reading(intArrayOf(45), intArrayOf(230), 0, "q").at(0, 'q')
+        assertEquals(plain.map { it.letter to it.support }, high.map { it.letter to it.support })
+    }
+
+    @Test
+    fun theOffsetOfADigitIsFromItsOwnKey() {
+        assertEquals("0.00,0.00 0.50,0.00", withDigits.offsets(intArrayOf(162, 90), intArrayOf(115, 280), "2q"))
+        assertEquals("- 0.50,0.00", KeyGrid.of(lowered, tr).offsets(intArrayOf(162, 90), intArrayOf(115, 280), "2q"))
+    }
 }

@@ -205,7 +205,7 @@ class Replay(
     private val grids = IdentityHashMap<List<DrawnKey>, HashMap<Picture, KeyGrid>>()
 
     private fun grid(keys: List<DrawnKey>, picture: Picture): KeyGrid = grids.getOrPut(keys) { HashMap() }.getOrPut(picture) {
-        KeyGrid.of(keys, locale, picture.spread, picture.shiftAcross, picture.shiftUp)
+        KeyGrid.of(keys, locale, picture.spread, picture.shiftAcross, picture.shiftUp, withDigits = true)
     }
 
     /** What the engine said, and whether it had to ask something nobody could answer. */
@@ -259,7 +259,10 @@ class Replay(
             continuedInPackLanguage = continued && inPackLanguage,
             continuedInOtherLanguage = continued && !inPackLanguage,
         )
-        return SpaceRule.mayWrite(facts(true), said.fixFor, packSentence) to SpaceRule.mayWrite(facts(false), said.fixFor, packSentence)
+        // A fix that leaves a digit in the word is never written.
+        val noDigitLeft = said.fix?.none { it.isDigit() } == true
+        return SpaceRule.mayWrite(facts(true), said.fixFor, packSentence, noDigitLeft) to
+            SpaceRule.mayWrite(facts(false), said.fixFor, packSentence, noDigitLeft)
     }
 
     private fun same(a: String?, b: String?): Boolean = if (a == null || b == null) a == b else ReplayCases.sameButCapitals(a, b, locale)

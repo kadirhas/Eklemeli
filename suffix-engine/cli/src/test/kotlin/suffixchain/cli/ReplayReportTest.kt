@@ -175,6 +175,8 @@ class ReplayReportTest {
         // "yapı5or": seven letters, the fifth is the digit
         val digit = sheet.single { it[1] == "DIGIT" }
         assertEquals(listOf("WHOLE", "DIGIT", "7", "5"), digit.take(4))
+        // the digit was touched low on its own key
+        assertTrue(Regex("-?0\\.\\d\\d,0\\.[3-5]\\d").matches(digit[4]), digit[4])
         assertEquals(listOf("NO_CANDIDATE", "left", "left", "left"), digit.drop(7))
         val rebuiltLine = sheet.single { it[0] == "REBUILT" }
         assertEquals(listOf("FLOOR", "nothing", "nothing", "meant"), rebuiltLine.drop(7))

@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PersonalEngineTest {
@@ -914,5 +915,84 @@ class PersonalEngineTest {
         assertEquals("kubernetes", engine.ask("kibernwtes", meant(rule, 1 to guess('u', 0.5), 6 to guess('e', 0.5))).clearFix()?.text)
         // one changed letter keeps the rule of package 6, whatever the tap says
         assertEquals("kubernetes", engine.ask("kibernetes", meant(rule, 1 to guess('u', 0.00001))).clearFix()?.text)
+    }
+
+    // ---- a digit of the number row hit for the letter under it ----------------------------------
+
+    private val digits = FixRule.TAPS.copy(digits = true)
+
+    /** The 8 sits over o and p: the tap speaks for p with [forP]. */
+    private fun eightAt(index: Int, rule: FixRule, forP: Double = 0.9) =
+        meant(rule, index to listOf(LetterGuess('p', forP, Change.DIGIT), LetterGuess('o', 0.1, Change.DIGIT)))
+
+    private fun fixOf(typed: String, meant: Meant) = personal().ask(typed, meant).clearFix()?.text
+
+    @Test
+    fun aDigitTouchedTowardsALetterIsThatLetter() {
+        val answer = personal().ask("ya8acak", eightAt(2, digits))
+        assertEquals(PersonalEngine.Source.CORRECTED, answer.source)
+        assertEquals("yapacak", answer.clearFix()?.text)
+        assertEquals("yapacak", fixOf("Ya8acak", eightAt(2, digits)))
+    }
+
+    @Test
+    fun withoutTheSwitchADigitWordAnswersNothing() {
+        val answer = personal().ask("ya8acak", eightAt(2, FixRule.TAPS))
+        assertEquals(PersonalEngine.Source.NONE, answer.source)
+        assertEquals(emptyList(), answer.fixes)
+        assertEquals(emptyList(), answer.suggestions)
+    }
+
+    @Test
+    fun aDigitThatMakesNoWordIsLeft() {
+        // 2 over w and e, 3 over e and r, 4 over r and t
+        fun under(index: Int, letters: String) = meant(digits, index to letters.map { LetterGuess(it, 0.9, Change.DIGIT) })
+        assertNull(fixOf("yap2", under(3, "we")))
+        assertNull(fixOf("mp3", under(2, "er")))
+        assertNull(fixOf("a4", under(1, "rt")))
+        assertNull(fixOf("123", meant(digits, 0 to guess('q', 0.9), 1 to guess('w', 0.9), 2 to guess('e', 0.9))))
+    }
+
+    @Test
+    fun aDigitTouchedInTheMiddleStays() { // 300 × 1e-4 is under the floor
+        val answer = personal().ask("ya8acak", eightAt(2, digits, forP = 1e-4))
+        assertEquals("yapacak", answer.fixes[0].text)
+        assertNull(answer.clearFix())
+    }
+
+    @Test
+    fun theFixSaysItsKind() {
+        assertEquals(setOf(Change.DIGIT), personal().ask("ya8acak", eightAt(2, digits)).fixes[0].changes)
+        assertEquals(setOf(Change.NEIGHBOUR), personal().ask("yaoacak", meant(digits, 2 to guess('p', 0.9))).fixes[0].changes)
+        // a digit and a wrong neighbouring key in one word
+        val both = personal().ask("ya8acsk", meant(digits, 2 to listOf(LetterGuess('p', 0.9, Change.DIGIT)), 5 to guess('a', 0.9)))
+        assertEquals("yapacak", both.clearFix()?.text)
+        assertEquals(setOf(Change.DIGIT, Change.NEIGHBOUR), both.fixes[0].changes)
+        assertEquals(2, both.fixes[0].changed)
+    }
+
+    @Test
+    fun aDigitWithNoLetterUnderItAnswersNothing() {
+        assertEquals(PersonalEngine.Source.NONE, personal().ask("ya8", meant(digits)).source)
+        assertEquals(emptyList(), personal().ask("ya8acak", meant(digits)).fixes)
+    }
+
+    @Test
+    fun aDigitWordOfAnotherLanguageStays() {
+        val answer = personal().suggest("ya8acak", true, { it == "ya8acak" }, eightAt(2, digits))
+        assertEquals(PersonalEngine.Source.NONE, answer.source)
+        assertNull(answer.clearFix())
+    }
+
+    @Test
+    fun outsideASentenceOfThePackADigitWordAnswersNothing() =
+        assertEquals(PersonalEngine.Source.NONE, personal().suggest("ya8acak", false, isEnglish, eightAt(2, digits)).source)
+
+    @Test
+    fun aRuleIsVariedInOneNumber() {
+        assertEquals(FixRule.TAPS, FixRule.TAPS.copy())
+        assertFalse(FixRule.TAPS.digits)
+        assertFalse(FixRule.ONE_LETTER.digits)
+        assertEquals(0.25, FixRule.TAPS.copy(floor = 0.25).floor)
     }
 }

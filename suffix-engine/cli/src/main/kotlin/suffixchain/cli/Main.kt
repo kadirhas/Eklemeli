@@ -32,14 +32,10 @@ private const val USAGE = """usage:
 
 /** The rules the replay compares; today's first. */
 private val replaySettings: List<Setting> = FixRule.TAPS.let { base ->
-    fun rule(margin: Double = base.margin, floor: Double = base.floor, start: Double = base.startSupport) =
-        FixRule(margin, floor, base.twoWrongFrom, base.threeWrongFrom, start, base.tail, base.ownSupport)
     listOf(
         Setting("today", base),
-        Setting("floor 0.25", rule(floor = 0.25)),
-        Setting("no floor", rule(floor = 0.0)),
-        Setting("margin 2", rule(margin = 2.0)),
-        Setting("start 0.2", rule(start = 0.2)),
+        Setting("digits", base.copy(digits = true)),
+        Setting("no floor", base.copy(floor = 0.0)),
     )
 }
 

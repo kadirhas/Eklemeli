@@ -37,4 +37,15 @@ class TurkishQTest {
         val expected = Math.exp(-(distance(g.first - v.first, 0.6) - distance(0.0, 0.4)) / 2)
         assertEquals(expected, TurkishQ.tapModel().guesses('g', Tap(g.first, 1.4)).first { it.letter == 'v' }.support, 1e-9)
     }
+
+    @Test
+    fun theDigitRowSitsOverTheFirstLetterRow() {
+        val model = TurkishQ.tapModel()
+        assertEquals(listOf('q'), model.lettersUnder('1'))
+        assertEquals(listOf('y'), model.lettersUnder('5'))
+        assertEquals(listOf('o', 'p'), model.lettersUnder('8'))
+        assertEquals(listOf('ü'), model.lettersUnder('0'))
+        // low on the 8 and to the right
+        assertEquals('p', model.guesses('8', Tap(9.3, -0.6)).first().letter)
+    }
 }

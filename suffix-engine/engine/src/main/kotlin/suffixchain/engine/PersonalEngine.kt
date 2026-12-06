@@ -1,6 +1,7 @@
 package suffixchain.engine
 
 import java.io.OutputStream
+import java.util.EnumSet
 import java.util.TreeMap
 
 /**
@@ -53,8 +54,12 @@ class PersonalEngine(
      * @param held true for a word of the pack, which is held to [FixRule.floor]; the user's own
      *     words and the forms of learned stems are not
      * @param changed how many letters were changed
+     * @param changes the kinds of its changes
      */
-    class Fix(val text: String, val count: Long, val support: Double, val held: Boolean, val changed: Int = 1) {
+    class Fix(
+        val text: String, val count: Long, val support: Double, val held: Boolean, val changed: Int = 1,
+        val changes: Set<Change> = setOf(Change.NEIGHBOUR),
+    ) {
         val score: Double get() = count * support
     }
 
@@ -106,7 +111,10 @@ class PersonalEngine(
      * @param shown [text] as the user writes it ("Figma")
      * @param support how well the evidence speaks for the changed letters, all of them together
      */
-    private class Version(val text: String, val shown: String, val wordWeight: Long, val answer: Answer, val support: Double, val changed: Int) {
+    private class Version(
+        val text: String, val shown: String, val wordWeight: Long, val answer: Answer, val support: Double, val changed: Int,
+        val changes: Set<Change>,
+    ) {
         val isWord: Boolean get() = wordWeight > 0
         // The user's own forms come first with their small counts; the best score is what counts.
         val weight: Double = maxOf(wordWeight, answer.suggestions.maxOfOrNull { it.score } ?: 0L) * support
@@ -164,7 +172,7 @@ class PersonalEngine(
     fun suggest(
         typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant? = null, packSentence: Boolean = false,
     ): Answer {
-        val text = engine.normalized(typed) ?: return Answer(emptyList(), Source.NONE)
+        val text = engine.normalized(typed) ?: return withDigits(typed, guessStems, isOtherWord, meant) ?: Answer(emptyList(), Source.NONE)
         synchronized(lock) {
             val plain = plain(text, guessStems, isOtherWord)
             if (meant == null || !guessStems || text.length < SHORTEST_TO_CORRECT) return plain
@@ -177,6 +185,22 @@ class PersonalEngine(
             if (strict.source != Source.NONE || engine.begins(text)) return if (guessed) plain else withStartFixes(plain, text, meant, isOtherWord, packSentence)
             if (isKnownAsTyped(text, isOtherWord)) return plain
             return corrected(text, meant, isOtherWord) ?: plain
+        }
+    }
+
+    /**
+     * The answer for typed letters with digits among them, if the rule of [meant] looks at
+     * those ([FixRule.digits]): the words they become when every digit is read as a letter
+     * under it. Null if there is nothing to say, as for any text that is not letters alone.
+     */
+    private fun withDigits(typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant?): Answer? {
+        if (meant == null || !meant.rule.digits || !guessStems) return null
+        val text = engine.normalizedWithDigits(typed) ?: return null
+        if (text.length < SHORTEST_TO_CORRECT) return null
+        synchronized(lock) {
+            // A word of another language may have a digit ("mp3").
+            if (isOtherWord(text)) return null
+            return corrected(text, meant, isOtherWord)
         }
     }
 
@@ -224,7 +248,7 @@ class PersonalEngine(
      * of [meant] allows, ranked by how common each version is and how well the evidence speaks
      * for its changed letters; null if no version begins anything known. A version is not read
      * as a stem of another language: correcting words of other languages is their dictionaries'
-     * job.
+     * job. A digit in [text] is never kept: it was meant as a letter, or there is no version.
      */
     private fun corrected(text: String, meant: Meant, isOtherWord: (String) -> Boolean): Answer? {
         val rule = meant.rule
@@ -234,27 +258,31 @@ class PersonalEngine(
 
         // Goes through the letters in order. A start with which nothing known begins is given
         // up at once, so that two changed letters do not cost the square of one.
-        fun walk(at: Int, wrong: Int, support: Double) {
+        // [kinds]: the kinds of the changes so far, one bit for each [Change].
+        fun walk(at: Int, wrong: Int, support: Double, kinds: Int) {
             if (at == letters.size) {
                 if (wrong == 0) return
                 val version = String(letters)
                 val answer = plain(version, false, isOtherWord)
                 val wordWeight = wordWeightOf(version)
-                if (answer.source != Source.NONE || wordWeight > 0) versions.add(Version(version, spelled(version), wordWeight, answer, support, wrong))
+                if (answer.source != Source.NONE || wordWeight > 0) {
+                    val changes = CHANGES.filterTo(EnumSet.noneOf(Change::class.java)) { kinds and (1 shl it.ordinal) != 0 }
+                    versions.add(Version(version, spelled(version), wordWeight, answer, support, wrong, changes))
+                }
                 return
             }
             val typedLetter = letters[at]
-            if (mayBegin(String(letters, 0, at + 1))) walk(at + 1, wrong, support)
+            if (!typedLetter.isDigit() && mayBegin(String(letters, 0, at + 1))) walk(at + 1, wrong, support, kinds)
             if (wrong == mostWrong) return
             for (guess in meant.at(at, typedLetter)) {
                 // Never nothing: a word the evidence hardly speaks for is still offered in the bar.
                 val together = support * maxOf(guess.support, LEAST_SUPPORT)
                 letters[at] = guess.letter
-                if (mayBegin(String(letters, 0, at + 1))) walk(at + 1, wrong + 1, together)
+                if (mayBegin(String(letters, 0, at + 1))) walk(at + 1, wrong + 1, together, kinds or (1 shl guess.change.ordinal))
             }
             letters[at] = typedLetter
         }
-        walk(0, 0, 1.0)
+        walk(0, 0, 1.0, 0)
         if (versions.isEmpty()) return null
         versions.sortWith(compareByDescending<Version> { it.weight }.thenBy { it.text })
         val best = versions[0]
@@ -269,7 +297,7 @@ class PersonalEngine(
             others = others.drop(1)
         }
         for (version in others) version.top()?.let(all::add)
-        val fixes = versions.filter { it.isWord }.map { Fix(it.shown, it.wordWeight, it.support, engine.wordCount(it.text) > 0, it.changed) }
+        val fixes = versions.filter { it.isWord }.map { Fix(it.shown, it.wordWeight, it.support, engine.wordCount(it.text) > 0, it.changed, it.changes) }
             .sortedWith(compareByDescending<Fix> { it.score }.thenBy { it.text })
         return Answer(
             all.filter { engine.normalized(it.text) != text }.distinctBy { it.text }.take(slots), Source.CORRECTED, fixes,
@@ -297,7 +325,7 @@ class PersonalEngine(
                 val wordWeight = wordWeightOf(version)
                 if (wordWeight > 0) {
                     val found = fixes ?: ArrayList<Fix>().also { fixes = it }
-                    found.add(Fix(spelled(version), wordWeight, guess.support, engine.wordCount(version) > 0))
+                    found.add(Fix(spelled(version), wordWeight, guess.support, engine.wordCount(version) > 0, changes = setOf(guess.change)))
                 }
             }
             letters[at] = typedLetter
@@ -719,6 +747,8 @@ class PersonalEngine(
 
         /** A stem nobody has taught yet must be at least this long to be taken by its spelling. */
         const val SHORTEST_GUESSED_STEM = 3
+
+        private val CHANGES = Change.values()
 
         /** Fewer typed letters are not looked up with a letter changed. */
         const val SHORTEST_TO_CORRECT = 3

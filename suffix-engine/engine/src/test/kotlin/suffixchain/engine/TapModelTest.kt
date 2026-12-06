@@ -2,6 +2,7 @@ package suffixchain.engine
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class TapModelTest {
     // x in key widths, y in rows; every key scatters 0.25 both ways
@@ -70,5 +71,45 @@ class TapModelTest {
         assertEquals('a', model.keyAt(Tap(0.4, 0.1)))
         assertEquals('b', model.keyAt(Tap(0.6, 0.1)))
         assertEquals(null, TapModel(emptyMap()).keyAt(Tap(0.0, 0.0)))
+    }
+
+    // ---- a digit key one row above ---------------------------------------------------------------
+
+    /** The 8 sits over a and b, one row above them. */
+    private val withDigit = TapModel.fromKeyCentres(
+        mapOf('a' to (0.0 to 0.0), 'b' to (1.0 to 0.0), 'd' to (0.0 to 1.0), 'z' to (5.0 to 5.0)), digits = mapOf('8' to (0.5 to -1.0)),
+    )
+
+    @Test
+    fun aDigitsGuessesAreTheLettersUnderIt() {
+        // low on the digit key and to the right: the tap speaks for b
+        val guesses = withDigit.guesses('8', Tap(0.7, -0.6))
+        assertEquals(listOf('b', 'a'), guesses.map { it.letter })
+        assertTrue(guesses.all { it.change == Change.DIGIT })
+        assertTrue(guesses[0].support > 10 * guesses[1].support)
+        assertEquals(listOf('a', 'b'), withDigit.guesses('8', Tap(0.3, -0.6)).map { it.letter })
+        // in the middle of the digit key the tap speaks for the digit
+        assertTrue(withDigit.guesses('8', Tap(0.5, -1.0)).all { it.support < 0.001 })
+        // without a touch point
+        assertEquals(listOf(TapModel.NO_TAP, TapModel.NO_TAP), withDigit.guesses('8', null).map { it.support })
+    }
+
+    @Test
+    fun aDigitIsNeverGuessedForALetter() {
+        assertTrue(withDigit.guesses('a', Tap(0.2, -0.4)).none { it.letter.isDigit() })
+        assertEquals(model.guesses('a', Tap(0.2, -0.4)).map { it.letter to it.support }, withDigit.guesses('a', Tap(0.2, -0.4)).map { it.letter to it.support })
+        assertTrue(withDigit.guesses('a', Tap(0.2, -0.4)).all { it.change == Change.NEIGHBOUR })
+    }
+
+    @Test
+    fun withoutDigitKeysADigitHasNoGuesses() = assertEquals(emptyList(), model.guesses('8', Tap(0.5, -1.0)))
+
+    @Test
+    fun theLettersUnderADigitNearestFirst() {
+        val model = TapModel.fromKeyCentres(mapOf('a' to (0.0 to 0.0), 'b' to (1.0 to 0.0), 'd' to (0.0 to 1.0)), digits = mapOf('1' to (0.1 to -1.0), '2' to (0.6 to -1.0), '9' to (3.0 to -1.0)))
+        assertEquals(listOf('a'), model.lettersUnder('1'))
+        assertEquals(listOf('b', 'a'), model.lettersUnder('2'))
+        assertEquals(emptyList(), model.lettersUnder('9'))
+        assertEquals(emptyList(), model.lettersUnder('a'))
     }
 }

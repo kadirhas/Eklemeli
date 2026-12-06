@@ -1,6 +1,10 @@
 package suffixchain.cli
 
+import suffixchain.engine.EngineOptions
 import suffixchain.engine.FixRule
+import suffixchain.engine.LanguagePack
+import suffixchain.engine.PackEntry
+import suffixchain.engine.SuffixEngine
 import suffixchain.engine.StemPack
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -165,5 +169,32 @@ class ReplayTest {
         val rebuilt = list.cases.single { it.sort == Sort.REBUILT }
         assertEquals("gömderdim", replay.outcome(rebuilt, FixRule.TAPS).writes)
         assertEquals("gönderdim", replay.outcome(rebuilt, FixRule.TAPS, spread = 0.6).writes)
+    }
+
+    // ---- a digit of the number row --------------------------------------------------------------
+
+    /** The small pack with the word the digit case was meant as. */
+    private val withTheWord = Replay(
+        SuffixEngine(LanguagePack.of("tr", StemPack.entries + PackEntry("yapıyor", emptyList(), "yapıyor", 250), StemPack.rule), EngineOptions(slots = 6)),
+        MadeUpReplay.sessions(), MadeUpReplay.tr, TurkishQ.partners,
+    )
+
+    @Test
+    fun aDigitTouchedAtItsLowerEdgeIsFixedWithTheSwitch() {
+        val case = withTheWord.cases.cases.first { it.typed == "yapı5or" }
+        val today = withTheWord.outcome(case, FixRule.TAPS)
+        assertEquals("yapı5or", today.writes)
+        assertNull(today.engineFix)
+        val outcome = withTheWord.outcome(case, FixRule.TAPS.copy(digits = true))
+        assertEquals("yapıyor", outcome.engineFix)
+        assertEquals("yapıyor", outcome.writes)
+        assertNull(outcome.heldBy)
+        assertNull(outcome.gap)
+    }
+
+    @Test
+    fun theProofIsTheSameWithDigitKeysInThePicture() {
+        val proof = withTheWord.proof()
+        assertEquals(proof.decidable, proof.agree)
     }
 }

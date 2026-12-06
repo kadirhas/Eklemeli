@@ -124,4 +124,15 @@ class SuffixEngineTest {
         assertFalse(engine.begins("yao"))
         assertFalse(engine.begins("yapacakx"))
     }
+
+    @Test
+    fun lettersWithDigitsAmongThem() {
+        assertEquals("ya8acak", engine.normalizedWithDigits("Ya8acak"))
+        assertEquals("ı5", SuffixEngine(pack, twoStepsDistinct).normalizedWithDigits("I5"))
+        assertEquals(null, engine.normalizedWithDigits("yapacak"))
+        assertEquals(null, engine.normalizedWithDigits("123"))
+        assertEquals(null, engine.normalizedWithDigits("ya-8"))
+        assertEquals(null, engine.normalizedWithDigits(""))
+        assertEquals(null, engine.normalized("ya8acak"))
+    }
 }

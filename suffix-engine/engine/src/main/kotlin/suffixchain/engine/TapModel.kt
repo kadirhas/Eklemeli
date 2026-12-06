@@ -1,5 +1,6 @@
 package suffixchain.engine
 
+import kotlin.math.abs
 import kotlin.math.exp
 
 /** Where a letter was touched: x in key widths, y in rows, as the key middles are given. */
@@ -17,9 +18,21 @@ class KeyPicture(val x: Double, val y: Double, val spreadAcross: Double, val spr
  * key's middle, measured in that key's scatter, the better it speaks for that key.
  *
  * @param reach how far apart two key middles may be for one to be guessed for the other
+ * @param digits the digit keys of the number row. A digit can be typed, and then may have been
+ *     meant as a letter under it; a digit is never guessed for another key
  */
-class TapModel(keys: Map<Char, KeyPicture>, reach: Double = LetterSwaps.NEIGHBOUR_REACH) {
+class TapModel(keys: Map<Char, KeyPicture>, reach: Double = LetterSwaps.NEIGHBOUR_REACH, digits: Map<Char, KeyPicture> = emptyMap()) {
     private val keys: Map<Char, KeyPicture> = HashMap(keys)
+    private val digits: Map<Char, KeyPicture> = HashMap(digits)
+
+    /** For each digit the letter keys one row below it whose middles are less than [DIGIT_REACH] to the side, nearest first. */
+    private val under: Map<Char, List<Char>> = digits.mapValues { (_, digit) ->
+        val rowBelow = keys.values.map { it.y }.filter { it > digit.y }.minOrNull()
+        keys.entries
+            .filter { it.value.y == rowBelow && abs(it.value.x - digit.x) < DIGIT_REACH }
+            .sortedWith(compareBy<Map.Entry<Char, KeyPicture>> { abs(it.value.x - digit.x) }.thenBy { it.key })
+            .map { it.key }
+    }
     private val around: Map<Char, String> = LetterSwaps.fromKeyCentres(keys.mapValues { it.value.x to it.value.y }, reach).let { table ->
         keys.keys.associateWith(table::of)
     }
@@ -30,14 +43,19 @@ class TapModel(keys: Map<Char, KeyPicture>, reach: Double = LetterSwaps.NEIGHBOU
      * [typed] has no key.
      */
     fun guesses(typed: Char, tap: Tap?): List<LetterGuess> {
-        val own = keys[typed] ?: return emptyList()
-        val others = around[typed] ?: return emptyList()
-        if (tap == null) return others.map { LetterGuess(it, NO_TAP) }
+        val digit = digits[typed]
+        val own = digit ?: keys[typed] ?: return emptyList()
+        val others: Iterable<Char> = if (digit != null) under.getValue(typed) else around[typed]?.asIterable() ?: return emptyList()
+        val change = if (digit != null) Change.DIGIT else Change.NEIGHBOUR
+        if (tap == null) return others.map { LetterGuess(it, NO_TAP, change) }
         val ownDensity = density(own, tap)
         return others
-            .map { LetterGuess(it, if (ownDensity > 0.0) minOf(1.0, density(keys.getValue(it), tap) / ownDensity) else 1.0) }
+            .map { LetterGuess(it, if (ownDensity > 0.0) minOf(1.0, density(keys.getValue(it), tap) / ownDensity) else 1.0, change) }
             .sortedWith(compareByDescending<LetterGuess> { it.support }.thenBy { it.letter })
     }
+
+    /** The letters [digit] may have been hit for, nearest first; empty for anything but a digit key of this picture. */
+    fun lettersUnder(digit: Char): List<Char> = under[digit] ?: emptyList()
 
     /**
      * What the letters of a word may have been meant as, from where each was touched.
@@ -72,8 +90,16 @@ class TapModel(keys: Map<Char, KeyPicture>, reach: Double = LetterSwaps.NEIGHBOU
         /** The support for each key around a letter that has no touch point. */
         const val NO_TAP = 0.05
 
-        /** Every key drawn at its [centres] (x in key widths, y in rows) with the same scatter. */
-        fun fromKeyCentres(centres: Map<Char, Pair<Double, Double>>, spreadAcross: Double = SPREAD, spreadDown: Double = SPREAD): TapModel =
-            TapModel(centres.mapValues { (_, at) -> KeyPicture(at.first, at.second, spreadAcross, spreadDown) })
+        /** How far to the side of a digit key's middle the middle of a letter key under it may lie, in key widths; a key ends at 0.5. */
+        const val DIGIT_REACH = 0.75
+
+        /** Every key drawn at its [centres] (x in key widths, y in rows) with the same scatter; [digits] likewise. */
+        fun fromKeyCentres(
+            centres: Map<Char, Pair<Double, Double>>, spreadAcross: Double = SPREAD, spreadDown: Double = SPREAD,
+            digits: Map<Char, Pair<Double, Double>> = emptyMap(),
+        ): TapModel {
+            fun pictures(at: Map<Char, Pair<Double, Double>>) = at.mapValues { (_, middle) -> KeyPicture(middle.first, middle.second, spreadAcross, spreadDown) }
+            return TapModel(pictures(centres), digits = pictures(digits))
+        }
     }
 }
