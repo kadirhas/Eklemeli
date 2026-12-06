@@ -445,6 +445,161 @@ A typo that the owner leaves as it is cannot be seen from the events. Those are 
 - The lines that hold the text around the cursor show whatever is in the field, so text that was pasted, also through the app's own menu, can end up in the file although a paste itself leaves only its length. Owner's decision (2026-12-04): it stays as it is; nothing is pasted while recording.
 - Since 0.7.1 (owner's decision after the first real recording, 2026-12-04, which grew by about 9 KB per word): a bar line holds the first six words of the bar's list and the number of all of them; a keyboard is written with its keys once per session and named by its number when it comes back.
 
+### 7.13 The corrections the keyboard missed, and a bench that replays a recording (owner's decision, 2026-12-06)
+
+**Intent.** The first real recording (2026-12-04 to 12-06, version 0.7.1: 26 sessions, 6,588 keys, 1,033 words ended by a separator, mostly two thumbs) shows where the keyboard still leaves the owner to backspace and retype. Package 8 was planned as "learn the owner's tapping habits" (7.11). The recording says that is not where the gain is: a picture of each key learned from the owner's own taps, tested on sessions it had not seen, got 26 to 32% of the known slips right and changed 2.2 to 2.7% of the taps that were right, which breaks about twice as many words as it fixes. What separates a slip from a meant letter is where the single tap landed (94% of slips lie on the half of the wrong key that faces the meant one), and 0.6.0 uses that already. So the package is re-aimed (owner, 2026-12-06): fix the kinds of mistake the keyboard missed, and judge every new rule by replaying the recording on the PC before it reaches the phone. The owner corrects practically every slip while typing ("I think I corrected every single tap"), so the recording itself says what was meant.
+
+**What the recording shows** (numbers only; no word of a recording appears in this repository).
+
+- The keyboard changed 174 words at the space, capitals aside: HeliBoard's own correction 161, the engine's fix 13. 12 were taken back, all HeliBoard's.
+- Words that stayed wrong at the space and were then put right by hand or by a tap on the bar, with a kind that can be read off the letters:
+
+  | Kind | Known cases | What the engine had said |
+  |---|---|---|
+  | One to three wrong neighbouring keys | 19 | No fix in 18. Of the 16 fixed by hand, the meant word is in the pack's word list in 14, and 8 are a listed word as typed (`geldin` meant as `geldim`), which 7.11 left out on purpose. What the engine made of the typed letters in those 16: a known word or the start of one 7, nothing known and no fix found 4, a word of another language with a suffix 3, a search that did not reach the meant word 1, the meant word named but not written 1. |
+  | A digit of the number row for a letter below it | 12 | No fix in any: the engine does not read a word with a digit, and both correctors refuse to change one. The meant word is a pack word in all 12, and HeliBoard had it on the bar in all 8 that reached the space. |
+  | A letter missing or too many | 8 | No fix. 4 also have a wrong neighbouring key. Of the 4 plain ones, 3 are a listed word as typed. |
+  | A Turkish letter mix-up (`ı`/`i`, `o`/`ö`, `u`/`ü`, `c`/`ç`, `s`/`ş`, `g`/`ğ`) | 4 | No fix. All 4 are a listed word as typed. |
+
+- More slips never reached the space because the owner went back first: 61 runs of backspace for a wrong neighbouring letter and about 28 for a missing or extra letter. What the space would have written there is in the file too (the bar line before the backspace).
+- Digits: a digit stood between letters 22 times, and every one of those taps landed in the lowest fifth of the digit key or below its edge (middle value 1.15 key heights from the key's top). Of 34 digits typed in numbers, 11% landed that low (middle value 0.61). Digits came before letters 7 times and after them 3 times.
+- The taps themselves: scatter 0.29 key widths (the simulation of 7.11 assumed 0.25), a drift of 0.04 key widths to the right and 0.03 row heights up, 29% of taps in the outer fifth of their key.
+
+These are small numbers from one person's thousand words. They show direction; the bench (below) is what turns them into a decision per kind.
+
+**Goals.**
+
+1. **A bench.** A command of the engine's terminal tool replays a recording through the engine's real code, with the recorded taps and the recorded keys, under any set of rules, and reports: misses fixed right, fixed wrong, left; right words broken; cases it cannot decide. Before any new rule is judged, it must reproduce under today's rules what the phone's engine answered.
+2. **A digit hit for a letter** is offered on the bar with its continuations while typing and fixed at the space (`yapı5or` → `yapıyor`: on the Turkish layout `5` lies over `y`). A digit that was meant stays (`a4`, `mp3`, a number).
+3. **A wrong neighbouring key where the engine is silent today.** The typed letters are a word themselves (`geldin` for `geldim`), or one of today's conditions held the fix back although the taps spoke for it. The bench names the condition for every known miss before a rule is changed.
+4. **A letter missing or one too many** (`geliyrum`, `geliyoorum`), alone or together with one wrong neighbouring key.
+5. **A Turkish letter mix-up** (`ilik` for `ılık`).
+6. **Each kind is a switch of its own with numbers of its own.** A kind ships switched on only if the bench shows that it fixes clearly more than it breaks. A kind that does not stays in the engine switched off, and the notes say why.
+7. The picture of a key is set from real taps instead of the assumption of 7.11: one scatter and one shift for all keys, from the recording.
+
+**Non-goals.**
+
+- Learning from the owner's taps, per key or per person. Measured above; dropped. Nothing about taps is stored outside a recording, as in 7.11 and 7.12.
+- HeliBoard's own corrections: which ones it makes, and the 12 it made that were taken back. No pattern was found that the engine could veto on (3 of 26 changed listed words were taken back, against 9 of 148 others). The bench counts them; nothing changes. Where HeliBoard has a correction of its own, it still wins, as in 7.10.
+- Running HeliBoard's corrector on the PC. It is a native library with binary dictionaries.
+- A digit hit for the first letter of a word. HeliBoard writes a digit that begins a word straight into the field and starts the word with the next letter (`InputLogic`, where a word is begun only by a letter), so the engine never sees it, and `2de` reaches it as `de`. Changing how a word begins is not worth it for 7 cases in the recording, some of which will have been meant. The bench counts them.
+- A word reopened by moving the cursor into it, words written by sliding, a missed space bar, two letters in the wrong order.
+- A sentence model. The engine still knows how common a word is, not which word follows which.
+
+**Anti-goals.**
+
+- A word, sentence or fragment from a real recording in the repository: in tests, notes, the changelog, commit messages, this document, or a report file inside the project folder. The owner: the chats are not important, but they must never be public or indexed. Everything public carries counts and made-up examples.
+- A rule tuned until it fits this one recording and then called proven. Numbers are set on part of the sessions and reported on the rest, and the measurement with a simulated finger (7.11) must not get worse.
+- Correctly typed words changed more often than in 0.7.1 without the bench having shown the price.
+- Typing gets noticeably slower on long words.
+- The engine learns a keyboard layout or anything about Android.
+
+**Constraints, found in the code.**
+
+- The engine corrects only when the typed letters begin nothing it knows, the bar's language is the pack's, and at least three letters are typed (`PersonalEngine.suggest`). Letters that begin a known word but are not one get a fix only when one tap speaks for it (`withStartFixes`). Letters that are a word as typed are never looked at (`isKnownAsTyped`). When HeliBoard's dictionaries of the pack's language have the typed word, the keyboard does not even hand the taps over (`SuffixChain.answer` passes no `Meant`).
+- A word with a digit: `SuffixEngine.normalize` gives up on anything that is not a letter, so the engine answers nothing. The picture of the keys holds letter keys only (`KeyboardLetters.measure`). In `Suggest.kt` both the engine's fix and HeliBoard's own correction are refused when `wordComposer.hasDigits()`. A digit typed after a letter stays part of the word being typed until the space; a digit cannot begin a word, and a word reopened later starts after the digit, because HeliBoard does not count a digit as a letter of a word (`SpacingAndPunctuations.isWordCodePoint`). The number row has 10 keys over a top letter row of 12, so a digit lies over two letters (`8` over `o` and `p`, `5` almost wholly over `y`).
+- A fix has as many letters as were typed: the search (`PersonalEngine.corrected`) replaces letters in place, and `Meant.at(index, typed)` gives the evidence by the place of the typed letter.
+- What the engine is told by the keyboard, besides letters and taps: whether the bar's language is the pack's, whether the words before show a sentence of the pack's language, whether HeliBoard's dictionaries of the pack's language have the typed word, and a question it may ask about any string, "is this a word of another enabled language". A recording holds the first three and the answer to the fourth for the typed letters only, on every `engine` line. Because letters are typed one at a time, the earlier `engine` lines of a word often answer the question for its starts, but not always: the bar is refreshed at most every 100 ms, so letters typed faster leave no line for the start between them, and a tapped form leaves none for its starts.
+- What decides whether the space writes the engine's fix sits in `Suggest.kt`: HeliBoard has no correction of its own, no suggestion continues the typed letters (with the exceptions of 7.11), and HeliBoard's own conditions for a correction. The recording holds the outcome per `engine` line (`mayWrite`) and two of the facts behind it: `stockCorrection`, which is taken before the keyboard decides to keep one of the user's own words, so the `bar` line's `willWrite` and `stock` are what say that HeliBoard's correction would be written; and `continued`, which says that some suggestion continues the letters but not in which language. The other conditions (auto-correction on, the word not reopened, no digit, not mostly capitals, no quote mark at the end) can be read from the session line and the typed letters, except a reopened word, which shows as a cursor move before it.
+- The arithmetic that turns key rectangles and touch points into what the engine gets lives in the app (`KeyboardLetters.measure`, `KeyboardPicture.taps`, the 0.75 reach); the terminal tool has its own fixed Turkish Q layout (`TurkishQ`). A recording carries every key's rectangle in pixels and every key press's touch point.
+- The personal table is not in a recording (7.12, on purpose). A recording holds what was learned or removed while it ran (`table` lines) and, for the first words of each bar, whether the engine knew them beyond the pack (`own`).
+- A real recording lives outside the project folder, in a folder that is neither in git nor in the backup of the project. The analysis so far printed counts and single letters only.
+
+**Approaches considered (2026-12-06).**
+
+*How much goes in.*
+
+| | A | B (chosen) | C |
+|---|---|---|---|
+| What | The bench, digits, wrong neighbouring keys including typos that are words | A, and a letter missing or too many, and Turkish letter mix-ups | The bench and digits only |
+| Gain | The two largest kinds | Every kind the recording shows | A sure, small win soon |
+| Cost | Two kinds stay open | A new kind of search in the engine for about 12 more known cases per 1,000 words; the larger package | Most misses stay |
+
+The owner chose B: with each kind a switch that the bench judges, the worst case is to learn with numbers that a kind does not pay.
+
+*How rules are judged.*
+
+| | 1. Replay in the terminal tool (chosen) | 2. Scripts that imitate the rules | 3. Replay on the emulator |
+|---|---|---|---|
+| How | The recording is read by the engine's own tool; the engine's real code answers for the recorded letters and taps; HeliBoard's part is taken from the file | Scripts outside the repository count what a rule would do | The recorded taps are played into the real keyboard on the emulator |
+| Gain | The numbers are the engine's own; seconds per run; any rule can be tried | Quickest to write | HeliBoard's corrector takes part |
+| Cost | HeliBoard's part is fixed to what the file says | Not the code that ships, so the numbers do not carry over | Hours per run for 6,588 keys; depends on timing and on the table of learned words |
+
+The owner left this to the builder; 1 is the builder's call. The emulator is used at the end for a handful of made-up words per kind, as in the packages before.
+
+**The owner's decisions (2026-12-06).**
+
+- Package 8 is the corrections the keyboard missed and a bench that replays the recording; learning tapping habits is dropped.
+- Scope B, each kind judged separately.
+- Whether a fix for a typo that is a word is written at the space or only offered on the bar is decided by the owner at the stop between the two halves, on the bench's numbers.
+- Nothing of the recorded text becomes public.
+- Version 0.8.0. (The owner first leaned to 0.7.x, since 0.7.0 brought nothing for other users, and left it to the builder: so far the middle number rises when the keyboard gains a behaviour.)
+
+**The bench (builder's calls).**
+
+- **The command.** `suffix-engine/replay.sh <recording> [<recording> ...]`, in the terminal tool beside `recording`. It takes the pack the app ships.
+- **Shared code, not a copy.** The arithmetic that makes the engine's evidence out of key rectangles and touch points moves from the app into the engine module, without Android in it; the app keeps thin wrappers. The conditions under which the space writes the engine's fix become one plain function in the engine module that `Suggest.kt` calls with its facts and the bench calls with the recorded ones. Both moves change no behaviour; the existing tests must pass unchanged.
+- **Cases.** Two sorts, reported apart.
+  - *Whole words:* a `word` line, and a tap on a bar slot where the typed letters are the tapped word with one of the mistakes above in it. Each has the typed letters, their touch points, the keyboard on screen, and the facts of its last `engine` and `bar` lines. These are scored on what the space writes.
+  - *Rebuilt words:* a run of backspace inside a word, where the owner saw the slip before the end. The word is rebuilt as it would have reached the space had the owner typed on: the letters and taps up to the backspace, then the letters and taps that followed the corrected spot in the finished word. The phone never had this word, so HeliBoard's part is unknown; these are scored on the engine alone (it names the meant word as a clear fix, another word, or nothing) and are counted as support, not as proof.
+  - A tap on a bar slot that continues correctly typed letters is a case of a third sort, for the cost side only: the rule must not put a fix on the bar there. Such a tap counts as "bar disturbed" if it does.
+- **What was meant.** Read from what the owner did next, by rules written down in the notes and tested on the made-up recording:
+  - kept as the keyboard wrote it: that word was meant;
+  - a fix taken back: the typed letters were meant;
+  - changed by hand or by a tap on the bar right after: the word that stood there in the end, if the change is one of the kinds above; otherwise the case is "reworded or unclear" and counts on neither side;
+  - a backspace run inside a word: the word that was finished after it, if the run changed one spot in one of the kinds above.
+- **What the space would write under a rule.** If the `bar` line says HeliBoard's own correction would be written (`willWrite` with `stock`), that word; nothing in this package changes that. Otherwise the engine's fix under the rule, if the shared function lets it through with the recorded facts; otherwise the typed letters.
+- **The questions the file cannot answer.** "Is this a word of another language" comes from every `engine` line of the same recording (typed letters and their answer); a string that never was typed letters has no answer. The table of learned words starts empty and follows the `table` lines. A new fix of situation 2 below, on a line with `continued` and without a sentence of the pack's language, would need the language of the continuing suggestion, which the file lacks. A case whose answer rests on one of these gaps is counted as undecidable, per kind and per gap, and left out of both sides. The builder may add word lists for the other languages to shrink this share, but a gap is never filled with a guess that is then counted as a result.
+- **Proof first.** Under today's rule (`FixRule.TAPS`, today's conditions) the bench's fix and its `mayWrite` must equal the recorded ones on the `engine` lines it can decide. Two shares are reported: over all such lines, and over the lines where the file or the bench names a fix, which is the one that counts (most lines have no fix on either side and agree for free). Every disagreement is put down to a named cause. If more than 2 in 100 of the lines with a fix disagree without one, the bench is repaired before any rule is judged.
+- **The report**, per rule next to today's, per kind and in all: known misses fixed right, fixed wrong, left; words that were right and would be changed; undecidable; the time per answer. For every known miss under today's rule: the condition that held the fix back (language of the bar, fewer than three letters, a reading as a word of another language, the floor, the margin, more wrong letters than the length allows, a meant key out of reach, the word was known as typed, HeliBoard's dictionary had it, a suggestion continued it). A list of single cases shows them without their letters: the length, where the change sits, its kind, the tap's offset, how common the two words are.
+- **Not fitted to one recording.** The numbers of a rule are set on about half of the sessions and reported on the other half, and the other way round. `taps.sh` (the simulated finger of 7.11) is run with the final rules; its "fixed wrong" and "correct words the pack lacks changed" are reported next to those of 0.7.1.
+- **Who runs it.** The builder, on this PC, on the owner's recording. The file's path is given on the command line and is written nowhere in the repository.
+- **Privacy.** The command prints counts, categories and single letters. It writes no file. The tests use the made-up recording, which gets made-up cases of every kind.
+
+**The kinds of mistake (builder's calls, to be set by the bench).**
+
+One search, as in 7.11, with more kinds of change. Each change brings a number for how well the evidence speaks for it, the score of a candidate stays "how often the word is written, times those numbers", and each kind has a switch.
+
+| Change | Evidence |
+|---|---|
+| A neighbouring key (7.11) | Where the tap landed, from the picture of the keys |
+| A digit to a letter key below it | The same: the number-row keys join the picture as keys that can be typed but are never what was meant. A digit touched at its lower edge speaks for the letters under that spot; a digit touched in the middle speaks for itself |
+| A Turkish letter to its partner | One fixed number: the tap says nothing, the other key was hit on purpose |
+| A typed letter dropped | A fixed number, higher when the letter repeats the one beside it or is a neighbouring key of it |
+| A letter added | A fixed number, the lowest: nothing was typed that could speak for it |
+
+Three situations decide how much evidence a fix needs:
+
+1. **The typed letters begin nothing known** (today's case). All kinds apply. A changed number of letters counts as one of the wrong letters the length allows, and at most one letter is dropped or added per word.
+2. **The typed letters begin a known word but are not one** (7.11's stricter case). The kinds with evidence from a tap apply as today, and digits by nature fall under 1.
+3. **The typed letters are a word** (new). Only when the tap speaks strongly for the other key, or for a letter mix-up, and the other word is written many times more often than the typed one; the bench sets both numbers. A changed number of letters is not tried here: nothing but a sentence model could tell `geldi` from `geldim`. For this the keyboard hands the taps to the engine also when HeliBoard's dictionaries have the typed word, and says so as a fact instead of withholding them. A suggestion that continues the typed letters does not hold such a fix back, in whatever language: a word that is complete is nearly always the start of longer ones (634 of 755 listed words in the recording had a continuation), and the owner ended it. What holds it back is the typed word being a word of another enabled language too, outside a sentence of the pack's language, as in 7.11. Both facts are in the file, so the bench can decide these cases.
+
+Further:
+
+- **The conditions that held known misses back** (the language of the bar, the reading as a word of another language with a suffix, the floor, the reach) are loosened one at a time on the bench, each as a switch, only where the report shows misses behind them.
+- **The picture of the keys** takes its scatter and shift from the recording, one for all keys. The bench compares it with 0.25 and no shift.
+- **Digits where they are meant.** A digit after the last letter is judged like one between letters: the tap and the dictionary decide. The bench reports digits by where they sit. Which letters a digit may stand for comes from the picture: the letter keys under it.
+- **A fix for a word taken back once is not made again.** In situation 3 the typed word is a real word, so the two-use rule of 7.10 does not protect it. The table of learned words remembers the typed word after one undo, and the engine leaves it from then on. Removing the word from the bar (long press) forgets this too.
+- **When a kind is switched on.** On the sessions its numbers were not set on, it fixes at least three known misses for each right word it breaks or bar it disturbs, and it fixes at least five, whole and rebuilt words together and shown apart; and `taps.sh` shows no rise in wrong fixes worth naming. Below that it stays off. The owner sees the counts themselves at the stop, not only the verdict; with numbers this small a kind near the line is the owner's call.
+
+**The keyboard half.**
+
+- The number-row keys reach the picture, and a digit in the word no longer stops the engine's fix when the fix replaces every digit of the word. HeliBoard's own rule for its own corrections stays.
+- The taps are handed over also for a word HeliBoard's dictionaries have (situation 3).
+- A fix with another number of letters is written and taken back like any other.
+- **What the bar shows.** For situations 1 and 2 as today (7.10, 7.11). For situation 3, what the owner chose at the stop: written at the space (then the bar shows the typed word, the fix and one continuation, as 7.11 does for a typo that begins a word), or offered only (the fix takes one slot beside the typed word's continuations and the space leaves the word).
+- **The recording APK** writes, on each `engine` line, the kind of the fix, the language of a suggestion that continues the letters, and every answer HeliBoard's dictionaries gave the engine for that word, so that a later replay has fewer cases it cannot decide. The reader and the bench read recordings of 0.7.0, 0.7.1 and 0.8.0.
+- **Tests.** Engine tests for every kind and situation with made-up words, and for each switch off. Tests in the style of `InputLogicTest`: a digit fix written and taken back, a fix with one letter more and one less, a real-word fix taken back and then left alone.
+- **On the emulator** (Turkish with English and Swedish, a field just opened, taps at exact pixels): `yapı5or` with the `5` touched at its lower edge is fixed and with the `5` touched in the middle stays; `a4` and a number stay; one made-up word per kind that is switched on; a word of another language with a digit stays; the time per key on a long word against 0.7.1.
+- **Then the owner records again** with 0.8.0, and the bench compares the two recordings: misses per 1,000 words by kind, fixes taken back.
+
+**Built in two halves with a stop between.**
+
+1. **On the PC:** the shared code, the bench and its proof, the kinds in the engine, the report. The app behaves as before. At the stop the owner gets one table: per kind, misses fixed, right words broken, undecidable, and the builder's "on" or "off"; and decides how a fix for a typo that is a word is shown.
+2. **The keyboard,** the emulator check, version 0.8.0 (version code 13), notes in `docs/wp8-notes.md`.
+
+**Left to the builder.** The names of commands, switches and fields. Every number: the fixed evidence for a letter mix-up, a dropped and an added letter; the two numbers of situation 3; the scatter and shift; from which length a changed number of letters is tried. The exact rules that read "what was meant" from the lines after a case. How the search stays fast with added and dropped letters, and its time limit. How the table of learned words stores "left alone after an undo". Whether word lists of the other languages are added to the bench. How sessions are split in two. Whether the time between two key presses (the recording has it, HeliBoard keeps it per letter) is worth adding as evidence for a doubled letter. Test strategy beyond the lists above.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -526,7 +681,7 @@ Each is a stopping point. The detailed plan is written separately.
 | 6 | Forgiving a wrong letter (7.10), approach 1: neighbouring keys. Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | A mistyped word still gets its suffix suggestions, and the space fixes it when the fix is clear |
 | 7 | Where the finger landed, and several wrong letters (7.11; owner's decision, 2026-12-01). Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | A word with two wrong letters is fixed at the space; in a rare word, a wrong letter typed near the border of its key is fixed and the same letter typed in the middle of the key is left |
 | R | Recording mode (7.12; owner's decision, 2026-12-01), before package 8 | Switch recording on in a chat, see the red dot, share the file, and get a summary of the session from the PC |
-| 8 | Learning the owner's own tapping habits, on the numbers per key of package 7 (owner's order, 2026-12-01). To be designed, on what the recordings of package R show | The keyboard grows more sure of the mistakes the owner makes most |
+| 8 | The corrections the keyboard missed, and a bench that replays a recording (7.13; owner's decision, 2026-12-06, in place of "learning the owner's tapping habits", which the first recording measured as no gain). Built in two halves with a stop between: the bench and the engine on the PC, then the keyboard | A digit hit for a letter is fixed at the space (`yapı5or` → `yapıyor`); a table that says, per kind of mistake, how many of the recorded misses are now fixed and how many right words are broken |
 | 9 | Restoring Turkish letters from plain typing (section 12), on the lookup of package 6 (owner's order: after wrong letters and learning, because the owner does not use it and HeliBoard already fixes whole words) | `ogrendim` on a UK or US layout offers `öğrendim` and its continuations |
 
 **Order: engine first (builder's call).** The engine is the only part that might not work well, it needs no Android tooling, and the owner can judge the suggestions in a terminal before any effort goes into the phone side.
