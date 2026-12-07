@@ -1,5 +1,6 @@
 package suffixchain.cli
 
+import suffixchain.engine.FixRule
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.SuffixEngine
 import suffixchain.engine.Tap
@@ -57,22 +58,28 @@ object Demo {
         return letters.toString() to taps
     }
 
-    /** The engine's answer for [text], written in the notation of [typed], in a Turkish sentence. */
+    /** The engine's answer for [text], written in the notation of [typed], in a Turkish sentence, under the keyboard's rule. */
     private fun ask(personal: PersonalEngine, text: String, isOtherWord: (String) -> Boolean = { false }): PersonalEngine.Answer {
         val (letters, taps) = typed(text)
-        return personal.suggest(letters, true, isOtherWord, tapModel.reading(taps))
+        return personal.suggest(letters, true, isOtherWord, tapModel.reading(taps, FixRule.KEYBOARD))
     }
 
     /**
      * The bar for [typed], in the notation of [Demo.typed], in a Turkish sentence: the slots,
-     * whether the letters were corrected, and what the space would write.
+     * whether the letters were corrected, and what the space would write. For typed letters that
+     * are a word the space writes nothing else: the bar offers the word the tap may have meant.
      */
     fun bar(personal: PersonalEngine, typed: String): String {
         val answer = ask(personal, typed)
         val slots = answer.suggestions.map { it.text }
         val line = StringBuilder(if (slots.isEmpty()) "(no suggestions)" else slots.joinToString("  ") { "[ $it ]" })
         if (answer.source == PersonalEngine.Source.CORRECTED) line.append("   corrected")
-        answer.clearFix()?.let { line.append("; the space writes ").append(it.text) }
+        val fix = answer.clearFix()
+        when {
+            fix == null -> Unit
+            answer.typedIsWord -> line.append("; the bar offers ").append(fix.text).append(", the space leaves ").append(Demo.typed(typed).first)
+            else -> line.append("; the space writes ").append(fix.text)
+        }
         return line.toString()
     }
 

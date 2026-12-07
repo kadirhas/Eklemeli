@@ -1,10 +1,15 @@
 package suffixchain.cli
 
+import suffixchain.engine.EngineOptions
+import suffixchain.engine.LanguagePack
+import suffixchain.engine.PackEntry
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.StemPack
+import suffixchain.engine.SuffixEngine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DemoTest {
@@ -57,5 +62,17 @@ class DemoTest {
         val line = Demo.bar(personal(), "yao!acak")
         assertTrue(line.startsWith("[ yapacak ]"), line)
         assertTrue(line.endsWith("corrected"), line)
+    }
+
+    @Test
+    fun aWordTappedTowardsAFarCommonerWordIsOfferedAndNotWritten() {
+        // as the keyboard answers since 0.8.0
+        val words = listOf(PackEntry("geldim", emptyList(), "geldim", 2000), PackEntry("geldin", emptyList(), "geldin", 100))
+        val engine = SuffixEngine(LanguagePack.of("tr", StemPack.entries + words, StemPack.rule), EngineOptions(slots = 3))
+        val line = Demo.bar(PersonalEngine(engine, slots = 3), "geldin/m")
+        assertTrue(line.endsWith("the bar offers geldim, the space leaves geldin"), line)
+        assertFalse("the space writes" in line, line)
+        // tapped in the middle of its key, the word gets no offer
+        assertFalse("offers" in Demo.bar(PersonalEngine(engine, slots = 3), "geldin!"))
     }
 }
