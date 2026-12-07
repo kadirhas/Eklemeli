@@ -38,7 +38,8 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  * @param startSupport for typed letters that begin a known word but are not one: the support
  *     the changed letter needs; infinite if such letters are never fixed
  * @param ownSupport one of the user's own words, or a form of a learned stem, with more than one
- *     changed letter needs this much support from the evidence; one changed letter needs none
+ *     changed letter needs this much support from the evidence; one changed letter needs none,
+ *     unless it is a digit read as a letter, which always needs it
  * @param tail the space leaves a word whose letters part from every known word only in its
  *     last this many letters or fewer
  * @param digits typed letters with digits among them are looked at: a digit of the number row

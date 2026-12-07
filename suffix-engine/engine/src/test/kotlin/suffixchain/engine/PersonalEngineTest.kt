@@ -1465,4 +1465,37 @@ class PersonalEngineTest {
         assertEquals("yapacak", fixOf("ya8acak", eightAt(2, both)))
         assertEquals("yapacak", fixOf("yapacaak", meant(both)))
     }
+
+    // ---- found by the review of the keyboard half: a digit that was meant, and words the keyboard learned ----
+
+    /** A digit at [index] with one letter under it; the tap speaks for that letter with [support]. */
+    private fun digitAt(index: Int, letter: Char, support: Double) =
+        meant(FixRule.KEYBOARD, index to listOf(LetterGuess(letter, support, Change.DIGIT)))
+
+    @Test
+    fun aDigitInTheMiddleOfItsKeyIsNotReadIntoAFormOfALearnedStem() {
+        val engine = personal()
+        engine.learn("branchte", true, isEnglish)
+        // "branche" is a form of the learned stem that no pack counts, so no floor holds it back
+        assertNull(engine.ask("branch3", digitAt(6, 'e', 1e-12)).clearFix())
+        // touched at its lower edge the digit is still the letter under it
+        assertEquals("branche", engine.ask("branch3", digitAt(6, 'e', 0.2)).clearFix()?.text)
+    }
+
+    @Test
+    fun aDigitInTheMiddleOfItsKeyIsNotReadIntoAnOwnWord() {
+        val engine = personal()
+        repeat(2) { engine.learn("psy", true, isEnglish) }
+        assertNull(engine.ask("ps5", digitAt(2, 'y', 1e-12)).clearFix())
+        assertEquals("psy", engine.ask("ps5", digitAt(2, 'y', 0.2)).clearFix()?.text)
+    }
+
+    @Test
+    fun aDigitWordTheKeyboardsDictionariesHaveIsLeft() {
+        val answer = personal().suggest("ya8acak", true, isEnglish, eightAt(2, FixRule.KEYBOARD), inDictionary = true)
+        assertEquals(PersonalEngine.Source.NONE, answer.source)
+        assertNull(answer.clearFix())
+        // a word they do not have is fixed as before
+        assertEquals("yapacak", personal().suggest("ya8acak", true, isEnglish, eightAt(2, FixRule.KEYBOARD)).clearFix()?.text)
+    }
 }

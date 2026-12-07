@@ -119,7 +119,9 @@ class PersonalEngine(
             if (first.held && first.score < rule.floor) return null
             // One of the user's own words pulls in what is one letter away, as before; further
             // away the evidence has to speak for it, or every new word near it would be changed.
-            if (!first.held && first.changed > 1 && first.support < rule.ownSupport) return null
+            // For a digit it always has to: a digit touched in the middle of its key was meant
+            // ("branch3" is not "branche"), and no floor holds a word back that no pack counts.
+            if (!first.held && (first.changed > 1 || Change.DIGIT in first.changes) && first.support < rule.ownSupport) return null
             val second = fixes.getOrNull(1)
             if (second != null && first.score < rule.margin * second.score) return null
             return Suggestion(first.text, first.count, 0)
@@ -189,14 +191,15 @@ class PersonalEngine(
      *     word of another language as typed ("vet" for "ver"): a bare word of another language
      *     in the middle of such a sentence is rare. A word the user wrote twice stays.
      * @param inDictionary true if the keyboard's own dictionaries of the pack's language have
-     *     the typed word. Such a word is left as it is, unless the pack counts it too and the
-     *     rule of [meant] looks at words ([FixRule.wordSupport])
+     *     the typed word. Such a word is left as it is, digits and all, unless the pack counts
+     *     it too and the rule of [meant] looks at words ([FixRule.wordSupport])
      */
     fun suggest(
         typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant? = null, packSentence: Boolean = false,
         inDictionary: Boolean = false,
     ): Answer {
-        val text = engine.normalized(typed) ?: return withDigits(typed, guessStems, isOtherWord, meant) ?: Answer(emptyList(), Source.NONE)
+        val text = engine.normalized(typed)
+            ?: return (if (inDictionary) null else withDigits(typed, guessStems, isOtherWord, meant)) ?: Answer(emptyList(), Source.NONE)
         synchronized(lock) {
             val plain = plain(text, guessStems, isOtherWord)
             if (meant == null || text.length < meant.rule.shortest) return plain
@@ -234,6 +237,7 @@ class PersonalEngine(
      * The answer for typed letters with digits among them, if the rule of [meant] looks at
      * those ([FixRule.digits]): the words they become when every digit is read as a letter
      * under it. Null if there is nothing to say, as for any text that is not letters alone.
+     * Not asked for a word the keyboard's own dictionaries have: such a word is left as it is.
      */
     private fun withDigits(typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant?): Answer? {
         if (meant == null || !meant.rule.digits || (!guessStems && !meant.rule.otherSentences)) return null

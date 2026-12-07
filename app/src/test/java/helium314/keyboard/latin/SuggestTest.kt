@@ -897,6 +897,17 @@ class SuggestTest {
         assert(!typed("mp3", low = setOf(2)).willAutoCorrect)
     }
 
+    @Test fun `a digit that was meant stays beside a word the keyboard learned`() {
+        typeWithTheNumberRow()
+        repeat(2) { SuffixChain.learn("zety", false) }
+        // every key touched in its middle: the 5 was meant, although "zety" is one of the owner's words
+        assert(!typed("zet5").willAutoCorrect)
+        // touched at its lower edge, over the y, it is still fixed
+        val low = typed("zet5", low = setOf(3))
+        assert(low.willAutoCorrect)
+        assertEquals("zety", low.suggestedWordInfoList[1].word)
+    }
+
     @Test fun `the keyboard's own correction still leaves a word with a digit`() {
         typeWithTheNumberRow()
         tapTypingSuggestions = suggestionResults(listOf(suggestion("gelin", 650000, turkish)))
