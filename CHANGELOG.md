@@ -2,6 +2,14 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.8.0
+
+- **A digit hit instead of the letter under it is fixed.** With the number row shown, a finger that aims at `y` and lands on the lower edge of the `5` writes `yapı5or`. The bar now shows `yapıyor`, and the space writes it. One backspace right after the space puts `yapı5or` back. This needs auto-correction to be on.
+- **A digit that was meant stays.** A digit touched in the middle of its key, a digit typed from the symbols page, and words like `a4`, `mp3` or `win10` are left as they are.
+- **A word that may be a slip gets the other word in the bar.** When what you typed is a word, one of its letters was hit near the edge of the key next to it, and the word that gives is far more common (at least ten times), that word is offered in the third slot: `gelirin` with the `n` hit near the `m` offers `gelirim`. The space never changes a word like this; only a tap on the offer does. A word you have typed and kept twice gets no offer.
+- **The `-recording` file writes more for each answer:** the offer, the kind of a fix, in which language a suggestion goes on with your letters, and what the dictionaries answered. A recording is about a tenth larger.
+- The reader and the replay on the PC (`suffix-engine/recording.sh`, `suffix-engine/replay.sh`) read recordings of 0.7.0, 0.7.1 and 0.8.0.
+
 ## 0.7.1
 
 - **Nothing changes in how the keyboard types, and nothing in the `-release` file but its version.**

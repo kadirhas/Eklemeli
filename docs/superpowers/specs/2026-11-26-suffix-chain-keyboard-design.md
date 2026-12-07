@@ -444,6 +444,7 @@ A typo that the owner leaves as it is cannot be seen from the events. Those are 
 - The release page says what the `-recording` file is from 0.7.0 on; older pages are not changed.
 - The lines that hold the text around the cursor show whatever is in the field, so text that was pasted, also through the app's own menu, can end up in the file although a paste itself leaves only its length. Owner's decision (2026-12-04): it stays as it is; nothing is pasted while recording.
 - Since 0.7.1 (owner's decision after the first real recording, 2026-12-04, which grew by about 9 KB per word): a bar line holds the first six words of the bar's list and the number of all of them; a keyboard is written with its keys once per session and named by its number when it comes back.
+- Since 0.8.0 (package 8, so that a replay on the PC has less to guess): an `engine` line also has `offer` (the word offered for typed letters that are a word), `changes` (the kinds of change of the engine's first candidate), `continuedPack` and `continuedOther` (a suggestion of the pack's language, of another language, continues the typed letters; `continued` stays), and `asked` (the strings the keyboard asked "is this a word of another enabled language" about, with the answers). A string is in `asked` once per session, and again only if its answer changes.
 
 ### 7.13 The corrections the keyboard missed, and a bench that replays a recording (owner's decision, 2026-12-06)
 
@@ -534,6 +535,21 @@ The owner left this to the builder; 1 is the builder's call. The emulator is use
 - Whether a fix for a typo that is a word is written at the space or only offered on the bar is decided by the owner at the stop between the two halves, on the bench's numbers.
 - Nothing of the recorded text becomes public.
 - Version 0.8.0. (The owner first leaned to 0.7.x, since 0.7.0 brought nothing for other users, and left it to the builder: so far the middle number rises when the keyboard gains a behaviour.)
+
+**The owner's decisions at the stop between the two halves (2026-12-07),** on the bench's numbers (`docs/wp8-notes.md`):
+
+- Into the keyboard goes a digit hit for the letter under it, and nothing else.
+- A letter too many stays off.
+- A fix for a typo that is a word is offered on the bar and not written at the space.
+- "A reading by spelling alone yields" stays off until there is more recording.
+
+**As built (0.8.0, 2026-12-07).** The measurements are in `docs/wp8-notes.md`.
+
+- *On:* a digit of the number row for the letter under it (7 known misses fixed on the recording for 2 words with a digit changed; nothing changes in simulated typing). The space writes it when the fix leaves no digit in the word.
+- *On, offered only:* a word typed with one letter near the border of a neighbouring key, where the word that gives is written at least ten times as often. It takes the third slot of the bar and is never written by the space. The recording had two such cases, one for and one against, so it is shown and not written.
+- *Off:* a letter too many (passes the recording on rebuilt words only, fails simulated typing); a letter missing (fixes nothing, slow); a letter for its Turkish partner (no case to measure); no floor (fails simulated typing); a reading by spelling alone yields (one fix short of the line; the owner's call); a bar in another language, two letters, the recording's own picture of the keys (fix nothing).
+- *Not built from the list of the keyboard half below:* a fix with another number of letters in the app's tests, and "a fix for a word taken back once is not made again" in the app (`leaveAlone` is in the engine): with those kinds off and nothing written for a word, there is nothing to take back.
+- The rule the keyboard uses is `FixRule.KEYBOARD`; the bench answers a session of a recording under the rule of the version that wrote it.
 
 **The bench (builder's calls).**
 
@@ -683,6 +699,8 @@ Each is a stopping point. The detailed plan is written separately.
 | R | Recording mode (7.12; owner's decision, 2026-12-01), before package 8 | Switch recording on in a chat, see the red dot, share the file, and get a summary of the session from the PC |
 | 8 | The corrections the keyboard missed, and a bench that replays a recording (7.13; owner's decision, 2026-12-06, in place of "learning the owner's tapping habits", which the first recording measured as no gain). Built in two halves with a stop between: the bench and the engine on the PC, then the keyboard | A digit hit for a letter is fixed at the space (`yapı5or` → `yapıyor`); a table that says, per kind of mistake, how many of the recorded misses are now fixed and how many right words are broken |
 | 9 | Restoring Turkish letters from plain typing (section 12), on the lookup of package 6 (owner's order: after wrong letters and learning, because the owner does not use it and HeliBoard already fixes whole words) | `ogrendim` on a UK or US layout offers `öğrendim` and its continuations |
+
+**State on 2026-12-07:** packages 1 to 8 and R are built. Package 8 is version 0.8.0; its next step is the owner's second recording, made with 0.8.0, which the bench compares with the first.
 
 **Order: engine first (builder's call).** The engine is the only part that might not work well, it needs no Android tooling, and the owner can judge the suggestions in a terminal before any effort goes into the phone side.
 
