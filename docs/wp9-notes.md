@@ -1,0 +1,195 @@
+# Work package 9 notes: Turkish letters from plain typing
+
+Date: 2026-12-08. Design: section 7.14 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md`. Plan of the engine half: `docs/superpowers/plans/2026-12-07-wp9-plain-letters-engine.md`.
+
+Package 9 is built in two halves. This is the first: the engine, tried and measured in a terminal. Nothing in the app has changed: the phone still runs 0.8.0 as it was, and the pack the app ships is not rebuilt. The keyboard half gets its own plan after the owner's answers at the end of these notes.
+
+## In short
+
+- **Typed without a wrong key, the space writes 96.7% of the words that need a Turkish letter right**, writes another word for 0.2% and leaves 3.1%. Of the words that need no letter it changes 0.16%. Two thirds of what is left is the question word `mı` and its forms, which only the word before can decide.
+- **The suffix bar works from plain letters** (`ogr` → `öğren · öğret · öğrenci`) and saves 37.3% of the typing actions on a US layout, against 39.5% on the Turkish layout.
+- **All six words that 0.8.0 left as typed are written right in the terminal, and two of the three it split in two.** The third, `ogrenemediklerimizden`, is a form the pack does not have; such words stay with HeliBoard, as the design says.
+- **With a wrong key in the word, the US layout fixes nearly as many words as the Turkish one** (85.0% against 88.5% at the middle finger), **but writes another word for about 4% of them**, against 0.3%. The cause is known and not built: point 5 for the owner.
+- **A Turkish word whose plain spelling is in the keyboard's English list is left at the start of a sentence, as designed**; that costs 4.2 points there, nearly all of it in a handful of very common words (`hiç`, `önce`, `böyle`, `eğer`, `tüm`): point 2 for the owner.
+- **A keyboard with the Turkish keys gets the answers it got before.** The replay of the owner's recording and the simulated typing on the Turkish layout print the same reports as before the package.
+- **Time per answer stays where it was** on the PC: 0.012 ms in the middle against 0.008 ms, and 2.7 ms at the slowest while a long word is typed against 2.3 ms.
+
+## What the engine does now
+
+- **The pack names the pairs.** For Turkish: `c ç`, `g ğ`, `i ı`, `o ö`, `s ş`, `u ü`, one way only. They are written by the model builder and stored in the pack (format 4). A pack of the older format still opens and restores nothing; the pack in the app is such a pack until the keyboard half rebuilds it.
+- **The keyboard on screen decides.** Of the pack's pairs, the engine is handed those whose letter has no key (`KeyGrid.of(..., plainLetters)`, `PlainLetters.lacking`). A long press is not a key. With every letter on screen nothing is handed over, and every answer is the one of 0.8.0.
+- **Readings.** For every typed word: the letters as they are, and every version with some of them restored, as far as something known begins that way. A restored letter is a change of its own kind (`Change.RESTORED`): it needs no evidence from the tap, does not count as a wrong letter, and any number of letters of a word may be restored. The letters of a tapped form and a letter typed by long press stay as they are.
+- **The bar** shows the continuations of all readings together: the owner's own forms first, then by how often a form is written. A reading that is a complete word leads its own continuations.
+- **The space** writes the reading that is written most often, if it is written at least three times as often as the next one (`FixRule.restoreMargin`); the typed letters count as a reading when they are a word of the pack. Otherwise it writes nothing, and the best other reading is offered.
+- **Held back by:** a word of another language outside a sentence of the pack's language (then it is only offered), and a word whose restore was taken back (`PersonalEngine.leaveAlone`).
+- **Not held back by:** a reading of the letters as a foreign word with a suffix chain by spelling alone (`bugun` as `bug` with `-un`), the keyboard's own list having the plain spelling (`simdi`), or the table of learned words having it from plain typing under 0.8.0. `keepsAsTyped` no longer tells the keyboard to keep such a word.
+- **A wrong key beside plain letters** goes through the search for typos with restores allowed next to its other changes; restored letters do not use up the wrong letters a word may have (`ogrwndim` → `öğrendim`). A tap meant for the plain key of a missing letter that landed on the key beside it is read as that letter too (`yaptum` → `yaptım`); the measurement found that gap, see "With a finger".
+- **All of it sits behind one rule.** `FixRule.PLAIN` is the keyboard's rule with `restoreMargin = 3`; under every other rule the margin is infinite and nothing restores. The app hands over no pairs yet.
+
+Try it: `suffix-engine/demo.sh --us <words>` types on a US layout; without `--us` it is the Turkish layout as before. The demo knows no English and takes every word as part of a Turkish sentence. It prints the three first forms of the bar and what the space does; that the bar shows the word the space will write is for the keyboard half.
+
+```
+ogr              →  [ öğren ]  [ öğret ]  [ öğrenci ]
+ogrendim         →  [ öğrendim ]  [ öğrendimse ]; the space writes öğrendim
+yapacaklarindan  →  [ yapacaklarından ]; the space writes yapacaklarından
+gorustugumuzde   →  [ görüştüğümüzde ]  [ görüştüğümüzden ]; the space writes görüştüğümüzde
+simdi            →  [ şimdi ]  [ şimdiye ]  [ şimdilik ]; the space writes şimdi
+bugun            →  [ bugün ]  [ bugünkü ]  [ bugünler ]; the space writes bugün
+cok              →  [ çok ]  [ çoktan ]  [ çök ]; the space writes çok
+isi              →  [ işi ]  [ isim ]  [ işin ]; the space writes işi
+oldu             →  [ olduk ]  [ olduğun ]  [ olduğunu ]; the space leaves it; offered: öldü
+kis              →  [ kişi ]  [ kişisel ]  [ kişiler ]; the space writes kış
+sure             →  [ süre ]  [ sürekli ]  [ süreç ]; the space writes süre
+ogrwndim         →  [ öğrendim ]  [ öğrendimse ]  [ öğrendin ]   corrected; the space writes öğrendim
+yaptum           →  [ yaptım ]  [ yaptımsa ]  [ yaptık ]   corrected; the space writes yaptım
+```
+
+On the Turkish layout: `ogr → (no suggestions)`, as before.
+
+## Measurement
+
+Run with `suffix-engine/plain.sh` (about 3 minutes; the report is written to `suffix-engine/data/plain-report.txt`, which is not committed) and, for the finger, `cli taps <pack> <test words> <full list> --us` (about 10 minutes).
+
+**Unit and scope.** Occurrences of the held-back test words, each word counted as often as it occurs: 20,813,020. Every word is typed on a US layout in the plain letters of its keys. 8,300,855 occurrences (39.9%) need at least one letter restored; 12,479,033 need none; 33,132 have a letter the layout cannot type at all (`â î û`) and are left out. The engine alone answers, asked as the keyboard asks it with Turkish first and English added, with an empty table of learned words. What HeliBoard's own corrector does on the phone is not in any number here: where the engine "leaves" letters that are no word, HeliBoard still decides on the phone.
+
+### 1. The space, typed without a wrong key
+
+Shares of the occurrences that need a letter restored; the last column is a share of those that need none.
+
+| margin | right | another word | left: the typed letters are a word | left: they are no word | need none: changed |
+|---|---|---|---|---|---|
+| **3** | **96.7%** | **0.2%** | **2.8%** | **0.3%** | **0.16%** |
+| 5 | 96.3% | 0.1% | 2.9% | 0.7% | 0.14% |
+| 10 | 95.4% | 0.1% | 3.7% | 0.8% | 0.06% |
+| 3, sentence not known | 92.5% | 0.2% | 3.4% | 4.0% | 0.15% |
+
+"Sentence not known": the words before do not show a Turkish sentence, as at the start of one. Every row but the last is inside a Turkish sentence.
+
+What is behind the numbers at margin 3 (the words were listed with a throwaway script from the same public text; the counts are occurrences in the held-back text):
+
+- **Left, the typed letters are a word (2.8%).** Two of the 2.8 points are the question word: `mı` (126,183), `mü`, `mısın`, `mısınız`, `mıydı` and their like. `mi` and `mu` are words too and are written more often, and which of them is meant follows from the vowels of the word before. The design decides by how often a word is written and not by the words around it, so these stay as typed. The rest are pairs such as `ise`/`işe` (13,042), `oldu`/`öldü` (6,440), `sakin`/`sakın` (5,192).
+- **Another word (0.2%).** `soyle` is written `söyle` where `şöyle` was meant (3,894); `oldugunu` becomes `olduğunu` where `öldüğünü` was meant (1,183).
+- **Left, no word (0.3%).** `olmus`: `olmuş` is written 2.9 times as often as `ölmüş`, just under the margin (7,285 and 2,518). Then `dis`, `dus`, `basin`.
+- **Need none, changed (0.16%).** A third of it is one word: `su` is written `şu` (6,666), because `şu` is written 6.5 times as often. Then `adi`, `bas`, `tur`. The figure is too high: the held-back text has plain spellings of its own, and putting them right is counted here as a change (`simdi` 505, `yardim` 223, `ayni` 215, `sekilde` 117).
+- **By the number of restored letters** the share written right rises: 96.4% for one letter, 97.0% for two, 98.0% for three, 98.8% for four or more. Words of 11 letters or more: 99.9% right, and of those that need no letter 0.02% are changed. The long forms, which this keyboard is for, are the safest.
+- **Margin 10 against 3:** 1.3 points fewer words are written right (`su` typed for `şu` alone is 42,868 occurrences, `soyle` for `söyle` 13,473), in exchange for 0.1 points fewer written as another word and 0.10 points fewer changed among the words that need none. Counted per 1,000 typed words that is about 5 fewer right for about 1 fewer wrong.
+- **Sentence not known:** 4.2 points fewer are written right, because a word that is an entry of the keyboard's English list stays outside a Turkish sentence. The entries are `hic` (50,343), `once` (42,058), `boyle` (36,301), `eger` (32,043), `tum` (22,644), `gun` (22,267), `is` (18,319), `gore` (14,682). 91.6% of those occurrences are words the pack counts 10,000 times or more, 98.5% words it counts 1,000 times or more.
+
+If the reading that is written most often were written whatever the margin, the occurrences left as no word (0.3%) would come out right for 0.2% and as another word for 0.1%.
+
+### 2. The bar
+
+The typist of the first measurement (`docs/wp1-results.md`): taps a form whenever that is cheaper than typing on; three slots. Typing actions saved against typing every letter and the space:
+
+| layout | saved | for words of 11 letters or more |
+|---|---|---|
+| US, typed plain | 37.3% | 45.2% |
+| Turkish Q | 39.5% | 48.0% |
+
+The Turkish row is the number of the first measurement. On the US layout the three slots are shared by the readings (`ol` shows forms of `ol…` and `öl…`), and a reading that is a complete word takes a slot of its own, which on the Turkish layout the typed word does not need. How much each of the two costs was not measured apart.
+
+### 3. Words the pack lacks, typed plain
+
+The words of the full list seen fewer than three times, typed plain: 1,289,588 occurrences. The pack lacks the word, so the count takes every change as a wrong one.
+
+| | changed | occurrences |
+|---|---|---|
+| all | 7.0% | 1,289,588 |
+| their own letters are plain | 9.3% | 610,415 |
+| they have a letter the layout lacks | 5.0% | 679,173 |
+
+On the Turkish layout the same count is 1.1% (`docs/wp7-notes.md`). But the figure says little here: this part of the list is mostly plain or half-plain spellings and typos of the text itself. Of 80 changed words picked at random (40 of each row), 76 were, by the builder's reading, put right by the change (`konusulacak` → `konuşulacak`, `yansidigi` → `yansıdığı`, `kustahligi` → `küstahlığı`, `buraua` → `buraya`), 2 were changed wrongly (`tokmuş`, typed `tokmus`, became `yokmuş`) and 2 could be either. So this count gives no reason for a least count for a restored word.
+
+### 4. Words of the other language that a restore changes
+
+Of the 128,309 words of at least three letters in the keyboard's English list that the US layout types as they are, 372 are written as a Turkish word inside a Turkish sentence (margin 3). Outside one, every one of them stays. By how often the written word is counted: 89 at 1,000 or more, 119 from 100, 105 from 10, 59 under 10. The first twenty:
+
+`hic` → `hiç`, `once` → `önce`, `boyle` → `böyle`, `eger` → `eğer`, `tum` → `tüm`, `gun` → `gün`, `gore` → `göre`, `sag` → `sağ`, `gec` → `geç`, `bes` → `beş`, `adi` → `adı`, `dort` → `dört`, `sure` → `süre`, `sans` → `şans`, `ask` → `aşk`, `aldin` → `aldın`, `kopek` → `köpek`, `adina` → `adına`, `ragmen` → `rağmen`, `super` → `süper`.
+
+Most of the common ones are hardly English (`hic`, `eger`, `tum`, `gec`, `bes`); the list has them all the same. English words someone might mean are among them too: `once`, `gun`, `sure`, `ask`, `super`, further down `one`, `care`, `virus`, `bag`. The first 60 are in `plain-report.txt`.
+
+### 5. The keyboard's own word list of the language
+
+- 12.4% of the occurrences that need a letter restored are spelled plain like an entry of HeliBoard's Turkish list (`simdi`, `isi`, `aci`). The keyboard takes those plain letters for a word as typed, which is why 0.8.0 leaves them.
+- 20,532 entries of that list are plain as spelled and not counted by the pack. A restore changes 374 of them inside a Turkish sentence: 105 into a word counted 1,000 times or more, 120 from 100, 104 from 10, 45 under 10. The first twenty:
+
+  `hic` → `hiç`, `boyle` → `böyle`, `artik` → `artık`, `hicbir` → `hiçbir`, `tesekkur` → `teşekkür`, `gore` → `göre`, `lazim` → `lazım`, `yalniz` → `yalnız`, `cabuk` → `çabuk`, `yaninda` → `yanında`, `bos` → `boş`, `AC` → `aç`, `boylece` → `böylece`, `yuksek` → `yüksek`, `yasli` → `yaşlı`, `olum` → `ölüm`, `aci` → `acı`, `olu` → `ölü`, `sans` → `şans`, `kizin` → `kızın`.
+
+  Nearly all of the 374 are plain spellings that the list should not have. Names are among them, by the builder's reading of the list: about 20 entries with a capital that are names or places (`Atina`, `Kore`, `Fas`, `Olsen`, `Duke`, `Sagan`), about 15 names stored in small letters (`hamdi`, `hayri`, `niyazi`, `sabri`, `selami`, `soner`, `yasin`), and about 30 abbreviations in capitals (`SSK`, `UCLA`, `YSK`), which HeliBoard's own rule for words in capitals keeps. Point 4 for the owner.
+
+- **The six words 0.8.0 left as typed,** by name:
+
+  | word | in HeliBoard's Turkish list | the pack counts the plain spelling | the engine told 0.8.0 to keep it as typed | now | the space writes |
+  |---|---|---|---|---|---|
+  | `simdi` | yes | 4,616 times | no | no | `şimdi` |
+  | `bugun` | no | never | yes | no | `bugün` |
+  | `ogrendim` | no | never | yes | no | `öğrendim` |
+  | `yaptim` | no | never | yes | no | `yaptım` |
+  | `soyledi` | no | never | yes | no | `söyledi` |
+  | `soyleyeceklerini` | no | never | yes | no | `söyleyeceklerini` |
+
+  `simdi` stayed because HeliBoard's list has it and the engine had nothing to say against a word. The other five stayed because of this keyboard: each reads, by spelling alone, as a word of English with a Turkish suffix chain (the English list has `bug`, `yap`, `soy` and `ogre`), and for such a word `keepsAsTyped` told the keyboard to drop HeliBoard's correction. Which English word each was read from was not traced one by one. Under a rule that restores, that reading yields to a restored word of the pack.
+
+### 6. With a finger
+
+The simulated finger of package 7 types every word on the US layout, a missing letter on the key of its plain letter. In scope: words of at least 3 letters that the pack has as a complete word, 18,569,692 occurrences typed. As in package 7 the finger's scatter is assumed, not measured.
+
+Words typed with no wrong key: 99.2% come out right, 0.1% as another word, 0.6% are left (all three fingers; these include the words that need no letter).
+
+Words typed with at least one wrong key, next to the Turkish layout's numbers of package 7:
+
+| finger | US, plain: comes out right | another word | left | Turkish Q: fixed right | fixed wrong | left |
+|---|---|---|---|---|---|---|
+| narrow, 0.20 | 87.2% | 3.6% | 9.2% | 90.6% | 0.1% | 9.3% |
+| middle, 0.25 | 85.0% | 4.1% | 10.9% | 88.5% | 0.3% | 11.2% |
+| wide, 0.30 | 79.9% | 4.3% | 15.8% | 84.1% | 0.7% | 15.2% |
+
+By the number of wrong keys at the middle finger: one, 85.2% right, 4.2% another word, 10.6% left (3,643,153 occurrences); two, 86.8%, 3.2%, 10.0% (460,744); three or more, 49.5%, 1.0%, 49.5% (45,287). The US columns are worked out from the three rows of each finger in `suffix-engine/data/taps-us-report.txt`.
+
+- **The first run of this table found a gap, which is fixed.** With one wrong key only 74.2% came out right at the middle finger, and 20.4% were left. A tap meant for the `i` key that stands for `ı` and landed on `u` (`yaptum`) found no fix: the search tried the neighbouring key's letter only as it is, never the letter it is restored to. That is fixed with a test (commit `1b591258`); the table above is the run after the fix.
+- **What is left is the column "another word": about 4% against 0.1 to 0.7%.** On the Turkish layout a typo that happens to be a word is left standing. On the US layout the mistyped letters are far more often a word once letters are restored, and the engine then writes that word, because a restore needs no evidence: `vir`, typed for `bir` with the finger on `v`, is written `vır`. Of the 4.2 points at one wrong key, 3.9 are such restores, and 2.8 are restores to a word the pack counts under 1,000 times (`hayit` → `hayıt` for `hayır`, `artil` → `artıl` for `artık`), where the word that was meant is far more common. The search for typos is not asked at all when a reading with restored letters begins or is a word, so `gub` (for `gün`; `güb` begins `gübre`) gets no fix either. And `defil` (for `değil`) gets none because it begins `defile`: the fix for a typo that still begins a word changes one letter to its neighbour as it is and restores nothing. The plan had these down as not built; point 5 for the owner.
+- **The risk** as package 7 counts it (correct words the pack lacks, every tap on its key): the space changes 7.1 to 7.5%. This is the count of section 3 again, and what is said there holds here.
+
+### 7. Time per answer
+
+On the PC, the 2,000 longest held-back words that need a letter restored, each asked once after a warm-up, and every start of those words, as the bar asks while they are typed (37,992 answers):
+
+| | the full word: middle | slowest | every start: middle | slowest |
+|---|---|---|---|---|
+| typed plain on the US layout | 0.012 ms | 0.22 ms | 0.010 ms | 2.7 ms |
+| typed with their own letters on the Turkish layout | 0.008 ms | 0.17 ms | 0.006 ms | 2.3 ms |
+
+Three runs gave 0.011 to 0.020 ms for the middle of the first row and 0.07 to 0.22 ms for its slowest answer; the machine was busy during the one with 0.020. The plan's limits were twice today's middle and 20 ms for the slowest answer, so the search was left as it is. A unit test holds a word of 40 restorable letters under 20 ms. The phone is slower; the keyboard half measures the time per key there.
+
+### The two reports that must not change
+
+Both were made before the first change with a frozen copy of the tool and the pack, kept outside the project, and again with the code as it is now.
+
+- `replay.sh` on the owner's recording: the same report line by line, apart from the times and the width of their column.
+- `taps.sh` (the simulated typing on the Turkish layout, 186 lines): the same but for three lines, each a mean time with the slowest answer.
+
+The pack of the measurement was rebuilt in the new format between the two runs of `taps.sh`; the replay uses the pack the app ships, which is unchanged.
+
+The app's own tests pass as on `main`: `SuffixChainTest`, `SuffixBarTest`, `KeyboardLettersTest`, `CapitalLetterTest`, `StudyIsOffTest`, `UpdateKeepsSettingsTest`, the recording tests and `SuggestTest`; in `InputLogicTest` 146 of 147, the one failure, `insertLetterIntoWordHangulFails`, being HeliBoard's own that also fails without these changes.
+
+## Not built
+
+- **Anything in the app.** The keyboard does not hand the pairs over, `Suggest.kt` and `SpaceRule` do not know a restore, taking a restore back does not mark the word, the bar does not show the word the space will write, the recording does not write the new kind, and the app's pack has no pairs.
+- **A typo beside plain letters that still begins a word, or is one, once letters are restored** (section 6).
+- **A least count for a restored word.** Section 3 gives no reason for one; section 6 does, for letters that were mistyped.
+- **A second index in the pack by plain spelling.** The times do not ask for it.
+
+Seen on the way, for the keyboard half:
+
+- The app tells the engine whether to guess stems by HeliBoard's guess of the sentence's language, and that guess can turn to English after plain words that look English (`son`, `can`). The readings do not depend on it.
+- A capital `I` typed on a US layout is a small `ı` in Turkish. With Turkish as the language the `i` key writes `İ`, so this matters only if English is the first language.
+- A word with `â`, `î` or `û` cannot be typed plain on either layout and is not restored (a non-goal of the design).
+- If the bar shows the word the space will write in its own place, the engine's list need not lead with it, which would give a slot back (section 2).
+
+## For the owner to decide
+
+1. **The margin.** The three rows of section 1 side by side: 3 writes 1.3 points more words right than 10 and changes 0.1 points more words wrongly on each side. The builder's recommendation: 3, the margin the other fixes use; one backspace takes a wrong restore back, and the word is then left alone.
+2. **A word of another language at the start of a sentence.** As planned it stays, and `Hic`, `Once`, `Boyle`, `Eger`, `Tum` at the start of a sentence are left plain unless HeliBoard corrects them: 4.2 points fewer right there. The other way: restore it there too when the Turkish word is common. From 10,000 counts in this pack that is 30 words of the list of section 4, and two-letter words such as `is`, and brings back 91.6% of the loss; from 1,000 it is 89 words of the list and 98.5%. Its price is an English sentence that starts with `Once`, `Sure`, `Super`, `Ask` or `Gun`. The builder's recommendation: restore from 10,000 counts, because this is for people who write Turkish first, and the take-back keeps an English word for good.
+3. **Typed letters that are no word and have no clear reading** (`olmus`): left to HeliBoard as planned, or written as the reading written most often. The second would be right for 0.2% and wrong for 0.1% of the words that need a letter. The builder's recommendation: leave them to HeliBoard; one wrong for two right is a worse trade than any other fix makes.
+4. **Names in HeliBoard's Turkish list** (section 5). About 35 names of that list would be restored into a Turkish word: `Kore` → `Köre`, `Atina` → `Atına`, `Soner` → `Söner`, `Yasin` → `Yaşın`. The builder's recommendation: no rule of their own for now. Each costs one backspace once, and a rule that trusts the list would bring back the entries that kept `simdi` from being restored. If names turn out to be changed often in daily use, a rule for a word typed with a capital in the middle of a sentence is the next step.
+5. **A typo beside plain letters** (section 6; not one of the plan's four points, the finger brought it up). With a wrong key in the word, about 4% come out as another word, against 0.3% on the Turkish layout, and 0.8.0 probably gets some of these right through HeliBoard (`vir` → `bir`). The builder's recommendation: one more task in the engine before any work in the app, at the start of the keyboard half's plan: for typed letters that are no word, a restored word has to stand against the fixes for a wrong key, each weighed as today by how often the word is written and what the tap says, and a typo that begins a word once letters are restored gets the fix it gets on the Turkish layout. Judged by the table of section 6.

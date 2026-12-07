@@ -746,6 +746,15 @@ The owner chose B.
 
 **Left to the builder.** The names of the kind, the command and the fields. How the pack stores its pairs (a pack built for 0.8.0 has none) and how the model builder is told them. The margin's default before the measurement. Whether a restored word of the pack needs a least count, if measurement 3 shows rare words changed. How the readings and the typo search share one walk, and its time limit. How the bar orders a restored word among the typed word's own continuations when both begin known words. How the emulator list is typed and compared, and whether that helper lives in the repository. Whether the US layout of the terminal tool is a second fixed layout or read from a file. Test strategy beyond the lists above.
 
+**Set in the engine half (2026-12-08; numbers and lists in `docs/wp9-notes.md`).**
+
+- The kind is `Change.RESTORED`. The rule is `FixRule.PLAIN`: the keyboard's rule with `restoreMargin = 3`; under every other rule the margin is infinite and nothing restores. The pairs are a text section of the pack (format 4; a pack of format 3 opens and restores nothing), named by the model builder's Turkish segmenter, and `KeyGrid.of` hands the engine those whose letter has no key on screen.
+- Measured on the held-back text typed plain, without a wrong key: margin 3 writes 96.7% of the words that need a letter right, another word for 0.2%, leaves 3.1%, and changes 0.16% of the words that need none; margins 5 and 10 write fewer words right (96.3% and 95.4%) for 0.1 points fewer written wrongly. At the start of a sentence, where a word of the English list stays, 92.5% are written right. The bar saves 37.3% of the typing actions on the US layout, against 39.5% on the Turkish one. Time per answer on the PC: 0.012 ms in the middle against 0.008 ms with the Turkish letters typed, 2.7 ms at the slowest against 2.3 ms.
+- The readings are not held back by the keyboard's guess of the sentence's language (`guessStems`), only by what this section names. With a reading, the fixes of 7.11 for a typo that still begins a word are not looked for, and a restore of mistyped letters is written without regard to the fixes for a wrong key (`vir` → `vır` where `bir` was meant): with a wrong key in the word, about 4% come out as another word, against 0.3% on the Turkish layout. Not built; put to the owner at the stop.
+- A tap meant for the plain key of a missing letter that lands on the key beside it is read as that letter (`yaptum` → `yaptım`): the search of 7.11 tries a neighbouring key's letter also as the letters it is restored to.
+- No least count for a restored word: the words the pack lacks that plain typing changes are nearly all plain spellings and typos of the text itself. No second index in the pack.
+- The replay of the owner's recording and the simulated typing on the Turkish layout print what they printed before the package.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -830,7 +839,7 @@ Each is a stopping point. The detailed plan is written separately.
 | 8 | The corrections the keyboard missed, and a bench that replays a recording (7.13; owner's decision, 2026-12-06, in place of "learning the owner's tapping habits", which the first recording measured as no gain). Built in two halves with a stop between: the bench and the engine on the PC, then the keyboard | A digit hit for a letter is fixed at the space (`yapı5or` → `yapıyor`); a table that says, per kind of mistake, how many of the recorded misses are now fixed and how many right words are broken |
 | 9 | Turkish letters from plain typing (7.14; owner's decision, 2026-12-07), for people who write Turkish on a US layout. Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | `ogr` on a US layout offers `öğrendim` and its continuations, and the space writes `yapacaklarindan` as `yapacaklarından`; a Turkish layout behaves as before |
 
-**State on 2026-12-07:** packages 1 to 8 and R are built. Package 8 is version 0.8.0; its next step is the owner's second recording, made with 0.8.0, which the bench compares with the first. Package 9 is designed (7.14) and not built.
+**State on 2026-12-08:** packages 1 to 8 and R are built. Package 8 is version 0.8.0; its next step is the owner's second recording, made with 0.8.0, which the bench compares with the first. Package 9 (7.14): the engine half is built and measured in the terminal (`docs/wp9-notes.md`); nothing in the app has changed yet. The keyboard half waits for the owner's decisions at the stop.
 
 **Order: engine first (builder's call).** The engine is the only part that might not work well, it needs no Android tooling, and the owner can judge the suggestions in a terminal before any effort goes into the phone side.
 
