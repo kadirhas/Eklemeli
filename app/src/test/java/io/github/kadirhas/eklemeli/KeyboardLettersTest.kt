@@ -106,6 +106,18 @@ class KeyboardLettersTest {
         assertNoTouchPoint(picture.reading(points, "İs").at(1, 's')) // "İ" is two characters in small letters without Turkish rules
     }
 
+    @Test fun `the number row joins the picture`() {
+        val low = TurkishKeys.points("geli5or", low = setOf(4))
+        val first = TurkishKeys.pictureWithNumberRow.reading(low, "geli5or").at(4, '5').first()
+        assertEquals('y', first.letter)
+        assertTrue(first.support > 0.2, "support ${first.support}")
+        // touched in its middle the digit hardly speaks for a letter under it
+        val middle = TurkishKeys.pictureWithNumberRow.reading(TurkishKeys.points("geli5or"), "geli5or").at(4, '5')
+        assertTrue(middle.isNotEmpty() && middle.all { it.support < 0.01 }, "supports ${middle.map { it.support }}")
+        // a keyboard without a number row: a digit has no key in the picture and says nothing
+        assertTrue(TurkishKeys.picture.reading(low, "geli5or").at(4, '5').isEmpty())
+    }
+
     @Test fun `the distances of the touch points are given without the letters`() {
         val text = TurkishKeys.picture.offsets(TurkishKeys.points("yao", 2 to 'p'), "yao")
         assertEquals("0.00,0.00 0.00,0.00 0.46,0.00", text)

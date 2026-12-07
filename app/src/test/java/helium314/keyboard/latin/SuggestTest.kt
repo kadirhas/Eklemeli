@@ -767,8 +767,8 @@ class SuggestTest {
         enableAutocorrect(confidenceVeryAggressive)
     }
 
-    private fun typed(word: String, vararg towards: Pair<Int, Char>, resumed: Boolean = false, before: String? = null) =
-        getSuggestedWords(false, word, CapsMode.OFF, resumed, TurkishKeys.points(word, *towards),
+    private fun typed(word: String, vararg towards: Pair<Int, Char>, resumed: Boolean = false, before: String? = null, low: Set<Int> = emptySet()) =
+        getSuggestedWords(false, word, CapsMode.OFF, resumed, TurkishKeys.points(word, *towards, low = low),
             if (before == null) NgramContext.EMPTY_PREV_WORDS_INFO else NgramContext(NgramContext.WordInfo(before)))
 
     @Test fun `two wrong letters near their borders are fixed at the space`() {
@@ -873,6 +873,35 @@ class SuggestTest {
         assert(results.willAutoCorrect)
         assertEquals("bit", results.suggestedWordInfoList[1].word)
         assert("bir" !in words(results))
+    }
+
+    // ------- Eklemeli: a digit of the number row hit for the letter under it ---------
+
+    private fun typeWithTheNumberRow() {
+        typeWithTouchPoints()
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+    }
+
+    @Test fun `the space writes a fix that replaces the digit`() {
+        typeWithTheNumberRow()
+        val results = typed("geli5or", low = setOf(4))
+        assert(results.willAutoCorrect)
+        assertEquals("geliyor", results.suggestedWordInfoList[1].word)
+        assert(results.suggestedWordInfoList[1].sourceDict === SuffixChain.SOURCE)
+    }
+
+    @Test fun `a digit that was meant stays`() {
+        typeWithTheNumberRow()
+        for (word in listOf("a4", "mp3", "2024", "geli5or")) assert(!typed(word).willAutoCorrect) { word } // every key touched in its middle
+        assert(!typed("a4", low = setOf(1)).willAutoCorrect)
+        assert(!typed("mp3", low = setOf(2)).willAutoCorrect)
+    }
+
+    @Test fun `the keyboard's own correction still leaves a word with a digit`() {
+        typeWithTheNumberRow()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("gelin", 650000, turkish)))
+        val results = typed("geli5") // touched in its middle: the engine has no fix, HeliBoard would have one
+        assert(!results.willAutoCorrect)
     }
 
     @Test fun `no fix for a resumed word, wherever its points lie`() {

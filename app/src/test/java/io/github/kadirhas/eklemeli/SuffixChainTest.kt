@@ -333,6 +333,32 @@ class SuffixChainTest {
     }
 
     @Test
+    fun aDigitHitForALetterIsFixed() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        val answer = SuffixChain.answer("geli5or", TurkishKeys.points("geli5or", low = setOf(4)))
+        assertEquals(PersonalEngine.Source.CORRECTED, answer.source)
+        assertEquals("geliyor", answer.clearFix()?.text)
+        // touched in its middle the digit was meant
+        assertNull(SuffixChain.answer("geli5or", TurkishKeys.points("geli5or")).clearFix())
+    }
+
+    @Test
+    fun aDigitWithoutATouchOnTheNumberRowStays() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        val low = TurkishKeys.points("geli5or", low = setOf(4))
+        // from the popup of a letter key: no touch point
+        val popup = TouchPoints(low.xs.copyOf().also { it[4] = -1 }, low.ys.copyOf().also { it[4] = -1 }, 0)
+        assertNull(SuffixChain.answer("geli5or", popup).clearFix())
+        // a word reopened by the cursor has no touch points at all
+        assertNull(SuffixChain.answer("geli5or", null).clearFix())
+        // a keyboard without a number row
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        assertNull(SuffixChain.answer("geli5or", low).clearFix())
+    }
+
+    @Test
     fun aTypoThatStillBeginsAWordGetsItsFixFromTheTap() {
         withThePictureOfTheKeys()
         val nearTheBorder = SuffixChain.answer("bie", TurkishKeys.points("bie", 2 to 'r'))

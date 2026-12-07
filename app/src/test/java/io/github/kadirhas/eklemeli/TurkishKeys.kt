@@ -6,7 +6,7 @@ import kotlin.math.roundToInt
 
 /**
  * The letter keys of the Turkish Q layout for tests, at their pixel centres on a screen 1080
- * pixels wide, and touch points on them.
+ * pixels wide, the number row over them, and touch points on them.
  */
 internal object TurkishKeys {
     private val turkish = Locale.forLanguageTag("tr")
@@ -28,8 +28,18 @@ internal object TurkishKeys {
     val keys: List<LetterKey> = keys(rows)
     val picture: KeyboardPicture = KeyboardLetters.pictureOf(keys, turkish)
 
+    /** The number row: ten keys over the twelve of the top letter row, so "5" lies over "y" and "8" over "o" and "p". */
+    const val DIGITS = "1234567890"
+    const val NUMBER_ROW_Y = 1520
+    val numberRow: List<LetterKey> = DIGITS.mapIndexed { n, digit -> LetterKey(digit.code, 54 + 108 * n, NUMBER_ROW_Y) }
+    val pictureWithNumberRow: KeyboardPicture = KeyboardLetters.pictureOf(keys + numberRow, turkish)
+
+    /** A point on the key of [digit] at its lower edge, 48% of the way to the letter row: there the tap speaks for the letter under it. */
+    fun lowOn(digit: Char): Pair<Int, Int> = centre(digit).let { (x, y) -> x to (y + 0.48 * (rowY[0] - NUMBER_ROW_Y)).roundToInt() }
+
     /** The centre of the key of [letter]; a capital has the key of its small letter. */
     fun centre(letter: Char): Pair<Int, Int> {
+        if (letter in DIGITS) return numberRow[DIGITS.indexOf(letter)].let { it.centreX to it.centreY }
         val small = letter.toString().lowercase(turkish)[0]
         val row = rows.indexOfFirst { small in it }
         require(row >= 0) { "no key for $letter" }
@@ -45,11 +55,13 @@ internal object TurkishKeys {
 
     /**
      * Touch points for [word]: every letter in the middle of its key, except the positions in
-     * [towards], which lie towards the key of the given letter.
+     * [towards], which lie towards the key of the given letter, and the digits at the positions
+     * in [low], which were touched at the lower edge of their key.
      */
-    fun points(word: String, vararg towards: Pair<Int, Char>, keptLetters: Int = 0): TouchPoints {
+    fun points(word: String, vararg towards: Pair<Int, Char>, keptLetters: Int = 0, low: Set<Int> = emptySet()): TouchPoints {
         val at = word.map { centre(it) }.toMutableList()
         for ((index, other) in towards) at[index] = towards(word[index], other)
+        for (index in low) at[index] = lowOn(word[index])
         return TouchPoints(IntArray(at.size) { at[it].first }, IntArray(at.size) { at[it].second }, keptLetters)
     }
 }

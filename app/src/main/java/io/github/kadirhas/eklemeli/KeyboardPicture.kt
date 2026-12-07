@@ -2,6 +2,7 @@
 package io.github.kadirhas.eklemeli
 
 import helium314.keyboard.latin.WordComposer
+import suffixchain.engine.FixRule
 import suffixchain.engine.KeyGrid
 import suffixchain.engine.Meant
 
@@ -36,11 +37,11 @@ class TouchPoints(val xs: IntArray, val ys: IntArray, val keptLetters: Int) {
  */
 class KeyboardPicture internal constructor(private val grid: KeyGrid) {
     /**
-     * What the letters of [typed] may have been meant as, from where each was touched. Without
-     * [points] no letter has a touch point.
+     * What the letters of [typed] may have been meant as, from where each was touched, with the
+     * rule the keyboard uses ([FixRule.KEYBOARD]). Without [points] no letter has a touch point.
      */
     fun reading(points: TouchPoints?, typed: String): Meant =
-        grid.reading(points?.xs, points?.ys, points?.keptLetters ?: 0, typed)
+        grid.reading(points?.xs, points?.ys, points?.keptLetters ?: 0, typed, FixRule.KEYBOARD)
 
     /**
      * For every letter of [typed] how far it was touched from the middle of its own key, across

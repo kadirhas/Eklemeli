@@ -186,8 +186,11 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 continuedInPackLanguage = continuedInPackLanguage,
                 continuedInOtherLanguage = continuedInOtherLanguage,
             )
+            // A digit of the number row hit for the letter under it: the engine's fix may be written
+            // when it leaves no digit in the word. HeliBoard's own correction never changes such a word.
             val engineFix = fix?.takeIf {
-                SpaceRule.mayWrite(spaceFacts, if (fixIsForStart) FixFor.START_OF_A_WORD else FixFor.UNKNOWN_LETTERS, packSentence)
+                SpaceRule.mayWrite(spaceFacts, if (fixIsForStart) FixFor.START_OF_A_WORD else FixFor.UNKNOWN_LETTERS, packSentence,
+                    fixReplacesEveryDigit = it.word.none(Char::isDigit))
             }
             if (Recording.live()) Recording.engine( // Eklemeli: the recording mode
                 typedWordString, fix?.word, fixIsForStart, packSentence, engineFix != null, stockHasAutoCorrection,

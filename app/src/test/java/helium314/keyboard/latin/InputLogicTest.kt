@@ -1149,11 +1149,37 @@ class InputLogicTest {
         checkConnectionConsistency()
     }
 
-    /** Types [word] with every letter in the middle of its key, except the positions in [towards], which lie towards that key. */
-    private fun typeTapped(word: String, vararg towards: Pair<Int, Char>) {
+    /**
+     * Types [word] with every letter in the middle of its key, except the positions in [towards], which lie towards that key,
+     * and the digits at the positions in [low], which are touched at the lower edge of their key.
+     */
+    private fun typeTapped(word: String, vararg towards: Pair<Int, Char>, low: Set<Int> = emptySet()) {
         val other = towards.toMap()
-        word.forEachIndexed { index, letter -> tap(letter, other[index]?.let { TurkishKeys.towards(letter, it) } ?: TurkishKeys.centre(letter)) }
+        word.forEachIndexed { index, letter ->
+            tap(letter, when {
+                index in low -> TurkishKeys.lowOn(letter)
+                else -> other[index]?.let { TurkishKeys.towards(letter, it) } ?: TurkishKeys.centre(letter)
+            })
+        }
         handBarOver()
+    }
+
+    @Test fun `a digit fix is written and taken back`() {
+        typeTurkishWithTouchPoints()
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        typeTapped("geli5or", low = setOf(4))
+        press(' ')
+        assertEquals("geliyor ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("geli5or", text)
+    }
+
+    @Test fun `a digit touched in its middle stays`() {
+        typeTurkishWithTouchPoints()
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        typeTapped("geli5or")
+        press(' ')
+        assertEquals("geli5or ", text)
     }
 
     @Test fun `two wrong letters near their borders are fixed at the space`() {

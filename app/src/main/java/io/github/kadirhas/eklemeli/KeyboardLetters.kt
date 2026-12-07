@@ -11,8 +11,8 @@ import java.util.Locale
 internal typealias LetterKey = DrawnKey
 
 /**
- * The letter keys the keyboard shows, measured for the suffix engine: where the middle of each
- * key lies, in the keyboard's own units.
+ * The letter keys the keyboard shows, and the digits of its number row if it has one, measured
+ * for the suffix engine: where the middle of each key lies, in the keyboard's own units.
  */
 object KeyboardLetters {
     private class Cached(val keyboard: WeakReference<Keyboard>, val locale: Locale, val picture: KeyboardPicture)
@@ -27,6 +27,11 @@ object KeyboardLetters {
         return pictureOf(keys, locale).also { cached = Cached(WeakReference(keyboard), locale, it) }
     }
 
-    /** The picture of [keys]: every key's middle is its drawn centre, in the keyboard's own units. */
-    internal fun pictureOf(keys: List<LetterKey>, locale: Locale): KeyboardPicture = KeyboardPicture(KeyGrid.of(keys, locale))
+    /**
+     * The picture of [keys]: every key's middle is its drawn centre, in the keyboard's own units.
+     * Digit keys join it, so that a digit touched at its lower edge can be read as the letter
+     * under it; the units come from the letter keys alone.
+     */
+    internal fun pictureOf(keys: List<LetterKey>, locale: Locale): KeyboardPicture =
+        KeyboardPicture(KeyGrid.of(keys, locale, withDigits = true))
 }
