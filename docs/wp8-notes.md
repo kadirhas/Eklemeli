@@ -1,8 +1,8 @@
 # Work package 8 notes: the corrections the keyboard missed
 
-Date: 2026-12-06, numbers counted again on 2026-12-07 after the review of the branch. Design: section 7.13 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md`. Plan of the first half: `docs/superpowers/plans/2026-12-06-wp8-bench-and-engine.md`.
+Date: 2026-12-06, numbers counted again on 2026-12-07 after the review of the branch; the keyboard half added on 2026-12-07. Design: section 7.13 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md`. Plans: `docs/superpowers/plans/2026-12-06-wp8-bench-and-engine.md` (first half) and `docs/superpowers/plans/2026-12-07-wp8-keyboard.md` (keyboard half).
 
-This is the first half: everything on the PC. The app behaves as in 0.7.1; nothing is released.
+The first half is everything on the PC: the bench, the measurements and the rule that came out. It left the app as in 0.7.1. The keyboard half, at the end of this file, puts the owner's decisions into the app as version 0.8.0.
 
 All numbers below come from the first real recording (version 0.7.1, 2026-12-04 to 12-06). No word of it is in this file: the examples are made up.
 
@@ -206,7 +206,7 @@ Today the engine reads a touch as a scatter of 0.25 key gaps around the middle o
 
 ## The rule that came out
 
-`FixRule.MISSED` is `FixRule.TAPS` with a digit read as a letter under it, and nothing else. On the recording: 7 typos newly right for 2 right words changed, where the 2 are words with a digit the owner left standing. In simulated typing it is today's rule. `FixRule.TAPS` and `TapModel.SPREAD` are untouched, and the app still uses them.
+`FixRule.MISSED` is `FixRule.TAPS` with a digit read as a letter under it, and nothing else. On the recording: 7 typos newly right for 2 right words changed, where the 2 are words with a digit the owner left standing. In simulated typing it is today's rule. `FixRule.TAPS` and `TapModel.SPREAD` are untouched. Since 0.8.0 the app uses `FixRule.KEYBOARD`: `MISSED` and the offer for a word (see "The keyboard half").
 
 Everything else stays off behind its switch:
 
@@ -215,7 +215,7 @@ Everything else stays off behind its switch:
 | A letter too many | passes the recording (rebuilt words only), fails simulated typing |
 | A letter missing | fixes nothing, slow |
 | A letter for its Turkish partner | no case to measure |
-| A typo that is a word | two cases, one for and one against |
+| A typo that is a word | two cases, one for and one against: never written; since 0.8.0 offered on the bar (the owner's decision) |
 | No floor | near the line on the recording, fails simulated typing |
 | A reading by spelling alone yields | one fix short of the line on the recording; simulated typing cannot measure it; the owner's call |
 | A bar in another language, two letters, the recording's picture of the keys | fix nothing |
@@ -244,13 +244,7 @@ The ranges are the slowest answer in three runs (all sessions and each half). An
 
 ## Left for the keyboard half
 
-- The app still uses `FixRule.TAPS` and the picture without the number row: `KeyGrid.of` is called without digits and partners.
-- `Suggest.kt` still refuses any word with a digit and never passes `FixFor.A_WORD`.
-- The touch points are not yet handed over for a word the keyboard's dictionaries have, and `inDictionary` is not yet passed.
-- `leaveAlone` is not yet called when a fix is taken back.
-- A fix with another number of letters is not yet written and taken back in the app's tests.
-- The recording does not yet write the kind of a fix, the language of a suggestion that continues the letters, or the dictionaries' answers to the engine.
-- The recording does not yet say when a word was put right after the cursor moved back into it; the bench leaves those words out.
+This list is closed: see "The keyboard half" at the end, and "Still open" there.
 
 ## For the owner at the stop
 
@@ -265,3 +259,96 @@ The ranges are the slowest answer in three runs (all sessions and each half). An
 2. A letter too many stays off.
 3. A fix for a typo that is a word is offered on the bar and not written at the space.
 4. "A reading by spelling alone yields" stays off until there is more recording.
+
+# The keyboard half: version 0.8.0
+
+Built on 2026-12-07 after the owner's decisions above. The examples are made up, as everywhere in this file.
+
+## What the keyboard does now
+
+- **A digit of the number row hit for the letter under it is fixed.** The picture of the keys now has the number row (`KeyGrid.of(..., withDigits = true)`), and the keyboard asks under `FixRule.KEYBOARD`. `yapı5or` with the `5` touched at its lower edge shows `yapıyor` on the bar, and the space writes it; one backspace puts `yapı5or` back. The space writes such a fix only if it leaves no digit in the word. A `5` touched in its middle, a digit without a touch point (typed from the symbols page, or pasted) and a word that has no fix (`a4`, `mp3`, `win10`) stay.
+- **A word that may be a slip of a far more common word gets that word on the bar.** For typed letters that are a word of the pack, the engine now gets the touch points too. If one letter was touched near the border of a neighbouring key (support from 0.3) and the word that gives is written at least ten times as often, that word is offered in the third slot. The space never writes it (`SpaceRule`: `FixFor.A_WORD` is always false); a tap on it does. HeliBoard's own correction keeps the centre, and a word already among the three slots is not shown twice. A word the owner has typed and kept twice gets no offer any more.
+- **Nothing else changed in how the keyboard types.** The other kinds stay off behind their switches.
+
+`FixRule.KEYBOARD` is `FixRule.MISSED` with `wordSupport = 0.3` and `wordTimes = 10`. The twelve pairs of numbers the bench has rows for touch the same two words of the recording; from ten times on, no other right word of the recording gets an offer.
+
+## The row `keyboard` of the bench
+
+On the first real recording, next to today's rule (0.7.1):
+
+| | today | keyboard |
+|---|---|---|
+| whole words meant as another word: the space writes the meant word | 205 | 212 |
+| ... another word | 1 | 2 |
+| ... the typed letters | 37 | 29 |
+| ... of those, the meant word is offered on the bar | 0 | 1 |
+| whole words typed right: kept | 662 | 660 |
+| ... changed | 12 | 14 |
+| ... kept, and another word offered | 0 | 1 |
+
+The seven newly right words and the two right words changed are the digit fix, as in the first half. The offer adds one meant word shown on the bar and one right word that gets an offer it does not need; neither is written. The proof and the known misses under the rule of 0.7.1 are unchanged: 4,822 of 4,825 lines, 231 of 234 with a fix, 879 of 879 written words, 246 whole words meant as another word, 38 known misses.
+
+## What the recording writes now
+
+An `engine` line of 0.8.0 has five more fields, so that the bench no longer has to guess:
+
+| field | what it says |
+|---|---|
+| `offer` | the word offered for typed letters that are a word, or `null` |
+| `changes` | the kinds of change of the engine's first candidate (`NEIGHBOUR`, `DIGIT`, ...) |
+| `continuedPack`, `continuedOther` | a suggestion of the pack's language, of another language, continues the typed letters (`continued` is still there: one of the two) |
+| `asked` | the strings the keyboard asked "is this a word of another enabled language" about, each with its answer |
+
+`asked` holds every string once per recording session, and again only if its answer changes. The questions are collected where they are asked, so the ones outside the answer for the bar are in too (does the space keep the word; a word being learned). In the four short recordings made on the emulator (18 to 68 keys each) the five fields took 75 to 88 bytes per key, about 9% of the file. 0.7.1 was measured at 684 bytes per key, so a recording of 0.8.0 is roughly a tenth larger.
+
+## The bench reads 0.7.0, 0.7.1 and 0.8.0
+
+- A session is answered under the rule of the version that wrote it (`Replay.recordedRule`): `FixRule.KEYBOARD` from 0.8.0, `FixRule.TAPS` before. The proof, "not reproduced" and the row `today` use it.
+- The proof compares the offer as well: for a word as typed, the bench's word against `offer`, and the line must say that the space writes nothing.
+- The answers in `asked` count as the recording's own. With them and the two language fields a recording of 0.8.0 needs no word list and has no case that cannot be decided for the language of a continuation.
+- The other rows of the report still start from the rule of 0.7.1. With the first real recording of 0.8.0 they should start from the keyboard's rule; until then a row such as `digits` reads as worse than `today` for such a recording.
+- `demo.sh` answers under the keyboard's rule now and prints "the bar offers ..., the space leaves ..." for a word.
+
+## On the emulator
+
+Android 15 emulator, Turkish with English and Swedish, the messaging app, the debug build of this branch as 0.8.0, the table of learned words emptied before each run.
+
+| | Typed | Result |
+|---|---|---|
+| 1 | `yapı5or`, the `5` at its lower edge | the bar shows `yapıyor` in the centre in bold, the space writes it, one backspace brings `yapı5or` back |
+| 2 | `yapı5or`, the `5` in its middle | stays (the bar shows `yapıyor` as a suggestion, not in bold) |
+| 3 | `a4`, `mp3`, `2024` | stay |
+| 4 | `win10` | stays |
+| 5 | `yapı`, `5` from the symbols page (in its middle and at its lower edge), `or` | stays: a key of the symbols page has no touch point |
+| 6 | the same with the number row switched off | stays, no crash; `yaoacak` with the `o` towards `p` is still fixed |
+| 7 | `gelirin`, the last letter at the edge towards `m` | the third slot shows `gelirim`; the space leaves `gelirin`; a tap on the slot writes `gelirim` |
+| 8 | `gelirin`, every key in its middle | no offer: the third slot is a longer form |
+
+Two things seen on the way:
+
+- With `kalım` the offer (`kalın`) is the word HeliBoard shows in the third slot anyway, so the bar looks the same with and without it. The offer is visible only where HeliBoard does not already show the word.
+- With `bizin` and `senim` HeliBoard's own correction writes `bizim` and `senin` at the space, as in 0.7.1; the offer does not change that.
+
+**The recording and the bench together.** Four short recordings made on the emulator with these words were replayed by the bench: 136 of 136 engine lines can be decided without a word list and agree with the phone, 10 of 10 lines with a fix or an offer, 20 of 20 written words.
+
+**Time per key** on a long word (`değerlendirilemeyeceklerinden`, 29 letters) and the same with a digit in place of one letter, touched at its lower edge. The build that was on the emulator before (the engine of 0.7.1) against this branch, in the same emulator session:
+
+| | 0.7.1: middle | 0.7.1: nine in ten under | 0.8.0: middle | 0.8.0: nine in ten under |
+|---|---|---|---|---|
+| the long word, three runs | 72 to 81 ms | 125 to 139 ms | 58 to 77 ms | 80 to 106 ms |
+| with a digit, two runs | 67 and 92 ms | 100 and 138 ms | 58 and 102 ms | 168 and 185 ms |
+
+The emulator was three to five times slower that day than in package 7 (9 to 31 ms then), for both builds. Between the builds there is no difference in the middle; with a digit the slow keys of 0.8.0 were slower in both runs, on two runs each. The phone is not measured.
+
+## Not built, and why
+
+- `PersonalEngine.leaveAlone` is not called by the app: it is for a fix the space wrote for a word as typed, and the space writes none.
+- A fix with another number of letters is not written and taken back in the app's tests: those kinds are off.
+- No offer for a letter's Turkish partner (`mixUpSupport` stays 0): that switch would also turn the kind on for unknown letters, which had no case to measure.
+
+## Still open
+
+- The phone: nothing of 0.8.0 has been typed on a real phone.
+- The next real recording, made with 0.8.0, to count again: the offer (two cases so far), "a reading by spelling alone yields" (one fix short of the line), and the rows of the report started from the keyboard's rule.
+- The recording still does not say when a word was put right after the cursor moved back into it; the bench leaves those words out.
+- A letter too many needs evidence the engine does not get today (the time between two touches); that is a change of the design.
