@@ -46,8 +46,9 @@ object SpaceRule {
      * "great") and holds a fix for unknown letters back. Letters that begin a word of the pack's
      * language are continued by that language's dictionaries as a matter of course: there only
      * a continuation in another language holds the fix back, and not even that once the words
-     * before show the sentence to be in the pack's language. A word that is complete is nearly
-     * always the start of longer ones, so no continuation holds back a fix for a word.
+     * before show the sentence to be in the pack's language. A fix for typed letters that are
+     * a word is never written: it is offered on the bar, and the space leaves the word (the
+     * owner's decision of 2026-12-07).
      *
      * @param packSentence the words before show a sentence of the pack's language
      * @param fixReplacesEveryDigit the fix has no digit left; without it a word with a digit is never changed
@@ -59,7 +60,7 @@ object SpaceRule {
         return when (fixFor) {
             FixFor.UNKNOWN_LETTERS -> !facts.continuedInPackLanguage && !facts.continuedInOtherLanguage
             FixFor.START_OF_A_WORD -> packSentence || !facts.continuedInOtherLanguage
-            FixFor.A_WORD -> true
+            FixFor.A_WORD -> false
         }
     }
 }

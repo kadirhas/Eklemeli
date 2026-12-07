@@ -26,7 +26,9 @@ class SpaceRuleTest {
 
     @Test
     fun writtenWhenNothingHoldsItBack() {
-        for (fixFor in FixFor.values()) for (packSentence in listOf(false, true)) assertTrue(SpaceRule.mayWrite(ok, fixFor, packSentence), "$fixFor")
+        for (fixFor in listOf(FixFor.UNKNOWN_LETTERS, FixFor.START_OF_A_WORD)) {
+            for (packSentence in listOf(false, true)) assertTrue(SpaceRule.mayWrite(ok, fixFor, packSentence), "$fixFor")
+        }
     }
 
     @Test
@@ -61,9 +63,12 @@ class SpaceRuleTest {
     }
 
     @Test
-    fun aFixForAWordIsNotHeldBackByAContinuation() {
-        assertTrue(SpaceRule.mayWrite(ok.with(pack = true, other = true), FixFor.A_WORD, false))
-        assertTrue(SpaceRule.mayWrite(ok.with(pack = true, other = true), FixFor.A_WORD, true))
+    fun aFixForAWordAsTypedIsNeverWritten() {
+        // offered on the bar instead: the owner's decision of 2026-12-07
+        assertTrue(SpaceRule.mayWrite(ok, FixFor.UNKNOWN_LETTERS, true))
+        assertFalse(SpaceRule.mayWrite(ok, FixFor.A_WORD, true))
+        assertFalse(SpaceRule.mayWrite(ok, FixFor.A_WORD, false))
+        assertFalse(SpaceRule.mayWrite(ok.with(pack = true, other = true), FixFor.A_WORD, true))
     }
 
     @Test

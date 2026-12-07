@@ -252,7 +252,7 @@ class ReplayTest {
     private val wordRule = FixRule.TAPS.copy(wordSupport = 0.3, wordTimes = 5.0)
 
     @Test
-    fun aWordTouchedAtTheBorderOfAMuchCommonerWordIsFixedWithItsNumbers() {
+    fun aWordTouchedAtTheBorderOfAMuchCommonerWordIsOfferedWithItsNumbers() {
         val case = towardsM(withBothWords, "geldin", 0.48)
         // today the keyboard hands no touch points over for a word its dictionaries have
         val today = withBothWords.outcome(case, FixRule.TAPS)
@@ -260,10 +260,11 @@ class ReplayTest {
         assertNull(today.engineFix)
         assertEquals(emptyList(), today.wordFixes)
         val outcome = withBothWords.outcome(case, wordRule)
+        // the engine names the word; the space leaves the typed one, and the bar offers the other
         assertEquals("geldim", outcome.engineFix)
-        assertEquals("geldim", outcome.writes)
+        assertEquals("geldin", outcome.writes)
         assertEquals(listOf("geldim"), outcome.wordFixes)
-        assertNull(outcome.heldBy)
+        assertEquals(HeldBy.OFFERED_ONLY, outcome.heldBy)
     }
 
     @Test

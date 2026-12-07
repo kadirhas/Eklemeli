@@ -105,6 +105,15 @@ data class FixRule(
          * off. The counts are in docs/wp8-notes.md. The keyboard still uses [TAPS].
          */
         val MISSED = TAPS.copy(digits = true)
+
+        /**
+         * The rule the keyboard uses since 0.8.0: [MISSED], and for typed letters that are a word of
+         * the pack the word they may have been meant as, when the tap speaks for it as strongly
+         * as a fix for the start of a word needs and that word is written ten times as often.
+         * Such a word is offered on the bar and never written by the space ([SpaceRule]): the
+         * owner's decision of 2026-12-07, with the counts in docs/wp8-notes.md.
+         */
+        val KEYBOARD = MISSED.copy(wordSupport = 0.3, wordTimes = 10.0)
     }
 }
 

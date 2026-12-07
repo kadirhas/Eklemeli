@@ -1437,6 +1437,10 @@ class PersonalEngineTest {
     // ---- the rule with the kinds the replay bench found worth switching on -----------------------
 
     @Test
+    fun theKeyboardsRuleIsTheMeasuredOneWithAnOfferForAWord() =
+        assertEquals(FixRule.MISSED.copy(wordSupport = 0.3, wordTimes = 10.0), FixRule.KEYBOARD)
+
+    @Test
     fun theMeasuredRuleIsTodaysWithDigits() {
         val missed = FixRule.MISSED
         assertEquals(FixRule.TAPS.copy(digits = true), missed)

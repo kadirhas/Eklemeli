@@ -61,6 +61,9 @@ enum class HeldBy {
     /** The typed letters are a word and the meant word differs by a letter's partner: offered, never written. */
     PARTNER_OF_A_WORD,
 
+    /** The typed letters are a word and the meant word is the engine's clear fix: offered on the bar, never written. */
+    OFFERED_ONLY,
+
     /** The engine's fix is the meant word, and a suggestion that continues the typed letters held it back. */
     CONTINUED,
 
@@ -392,6 +395,7 @@ class Replay(
             if (first.held && first.score < rule.floor) return HeldBy.FLOOR
             return HeldBy.MARGIN
         }
+        if (answer.typedIsWord && !stockWrote) return HeldBy.OFFERED_ONLY
         if (continuedHeld) return HeldBy.CONTINUED
         if (stockWrote) return HeldBy.STOCK
         return HeldBy.OTHER

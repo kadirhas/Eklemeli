@@ -52,6 +52,7 @@ private val replaySettings: List<Setting> = FixRule.TAPS.let { base ->
         // digits and a letter too many together, and the rule that came out
         Setting("digits + too many", base.copy(digits = true, extraSupport = 0.025, extraNearSupport = 0.1, lengthChangeFrom = 5)),
         Setting("missed", FixRule.MISSED),
+        Setting("keyboard", FixRule.KEYBOARD),
         Setting("no floor", base.copy(floor = 0.0)),
         Setting("floor 0.1", base.copy(floor = 0.1)),
         Setting("floor 0.25", base.copy(floor = 0.25)),

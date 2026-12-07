@@ -213,8 +213,9 @@ class ReplayReportTest {
     @Test
     fun aTypoThatIsAWordIsCountedAsRightOrAsOffered() {
         // "geldin" for "geldim"
-        assertEquals("1+0", cell(wordReport, "Rules, NEIGHBOUR", "a word", "newly right"))
-        assertEquals("0", cell(wordReport, "Rules, NEIGHBOUR", "a word", "offered"))
+        // a word as typed is never changed by the space: the meant word is offered on the bar
+        assertEquals("0+0", cell(wordReport, "Rules, NEIGHBOUR", "a word", "newly right"))
+        assertEquals("1", cell(wordReport, "Rules, NEIGHBOUR", "a word", "offered"))
         assertEquals("0+0", cell(wordReport, "Rules, NEIGHBOUR", "a word, strong tap", "newly right"))
         assertEquals("1", cell(wordReport, "Rules, NEIGHBOUR", "a word, strong tap", "offered"))
         assertEquals("0", cell(wordReport, "Rules, NEIGHBOUR", "today", "offered"))
