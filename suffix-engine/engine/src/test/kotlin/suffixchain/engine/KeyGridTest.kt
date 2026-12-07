@@ -134,4 +134,34 @@ class KeyGridTest {
         assertTrue(grid.reading(intArrayOf(225), intArrayOf(80), 0, "e", rule).at(0, 'e').none { it.change == Change.MIX_UP })
         assertTrue(withPartners.reading(intArrayOf(225), intArrayOf(80), 0, "e").at(0, 'e').none { it.change == Change.MIX_UP })
     }
+
+    private val turkish = mapOf('c' to "ç", 'g' to "ğ", 'i' to "ı", 'o' to "ö", 's' to "ş", 'u' to "ü")
+
+    /** Rows of letter keys 108 pixels apart, each row half a key further in, rows 165 apart. */
+    private fun rows(vararg rows: String): List<DrawnKey> = rows.flatMapIndexed { row, letters ->
+        letters.mapIndexed { column, letter -> DrawnKey(letter.code, 54 + 54 * row + 108 * column, 80 + 165 * row) }
+    }
+
+    private fun restores(keys: List<DrawnKey>, rule: FixRule = FixRule.PLAIN): Map<Char, String> {
+        val reading = KeyGrid.of(keys, tr, plainLetters = turkish).reading(null, null, 0, "", rule)
+        return "abcdefghijklmnopqrstuvwxyzçğıöşü".associateWith { reading.restoresOf(it) }.filterValues { it.isNotEmpty() }
+    }
+
+    @Test
+    fun onlyTheLettersWithoutAKeyAreHandedOver() {
+        val us = rows("qwertyuiop", "asdfghjkl", "zxcvbnm")
+        assertEquals(turkish, restores(us))
+        assertEquals(emptyMap(), restores(rows("qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç")))
+        assertEquals(turkish - 'o', restores(us + DrawnKey('ö'.code, 1026, 245)))
+        assertEquals(emptyMap(), restores(us, FixRule.KEYBOARD))
+        // a grid that was told of no plain letters restores nothing
+        assertEquals("", KeyGrid.of(us, tr).reading(null, null, 0, "", FixRule.PLAIN).restoresOf('o'))
+        // a plain letter that has no key itself is not handed over: nothing can be typed for it
+        assertEquals(mapOf('s' to "ş"), restores(rows("as")))
+    }
+
+    @Test
+    fun aCapitalKeyCountsAsItsSmallLetter() { // the keyboard draws the capital of "i" as "İ" in Turkish
+        assertEquals(turkish, restores(rows("QWERTYUİOP", "ASDFGHJKL", "ZXCVBNM")))
+    }
 }

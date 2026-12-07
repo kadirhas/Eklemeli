@@ -156,4 +156,26 @@ class TapModelTest {
 
     @Test
     fun aKeptLetterHasNoPartner() = assertEquals(emptyList(), withPartners('a' to 'z').reading(emptyList(), mixUp, keptLetters = 1).at(0, 'a'))
+
+    @Test
+    fun restoresAreOnlyNamedUnderARuleThatRestores() {
+        val model = TapModel.fromKeyCentres(mapOf('o' to (8.5 to 0.0), 'p' to (9.5 to 0.0)), restores = mapOf('o' to "ö"))
+        assertEquals("ö", model.reading(emptyList(), FixRule.PLAIN).restoresOf('o'))
+        assertEquals("", model.reading(emptyList(), FixRule.PLAIN).restoresOf('p'))
+        assertEquals("", model.reading(emptyList(), FixRule.KEYBOARD).restoresOf('o'))
+        // the taps' own guesses do not change
+        assertEquals(
+            model.reading(emptyList(), FixRule.KEYBOARD).at(0, 'o').map { it.letter },
+            model.reading(emptyList(), FixRule.PLAIN).at(0, 'o').map { it.letter },
+        )
+    }
+
+    @Test
+    fun onlyTheRuleForAPlainKeyboardRestores() {
+        for (rule in listOf(FixRule.ONE_LETTER, FixRule.TAPS, FixRule.MISSED, FixRule.KEYBOARD)) assertEquals(false, rule.restores)
+        assertEquals(true, FixRule.PLAIN.restores)
+        assertEquals(3.0, FixRule.PLAIN.restoreMargin)
+        assertEquals(FixRule.KEYBOARD, FixRule.PLAIN.copy(restoreMargin = Double.POSITIVE_INFINITY))
+        assertEquals(5, Change.RESTORED.ordinal) // appended last: the bits of the others stay
+    }
 }

@@ -16,6 +16,9 @@ enum class Change {
 
     /** A letter is added: it was left out. */
     ADDED,
+
+    /** A letter the keyboard has no key for was meant by its plain letter: not a mistake. */
+    RESTORED, // appended last: the bits of the others stay
 }
 
 /**
@@ -64,6 +67,9 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  * @param spellingYields true if a reading of the typed letters as a word of another language
  *     with a suffix chain, which rests on their spelling alone, yields to a clear fix
  * @param shortest the fewest typed letters for which a fix is looked for
+ * @param restoreMargin a word with letters restored (letters the keyboard has no key for, read
+ *     from their plain letters) is written if it is written at least this many times as often
+ *     as the next reading; infinite if letters are never restored
  */
 data class FixRule(
     val margin: Double = 3.0,
@@ -84,7 +90,11 @@ data class FixRule(
     val otherSentences: Boolean = false,
     val spellingYields: Boolean = false,
     val shortest: Int = 3,
+    val restoreMargin: Double = Double.POSITIVE_INFINITY,
 ) {
+    /** True if plain letters are read as the letters the keyboard lacks ([Meant.restoresOf]). */
+    val restores: Boolean get() = restoreMargin != Double.POSITIVE_INFINITY
+
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1
 
@@ -115,6 +125,12 @@ data class FixRule(
          * owner's decision of 2026-12-07, with the counts in docs/wp8-notes.md.
          */
         val KEYBOARD = MISSED.copy(wordSupport = 0.3, wordTimes = 10.0)
+
+        /**
+         * [KEYBOARD] with restoring: the rule for a keyboard without keys for some letters of the
+         * pack's language, where they are typed as their plain letters. No keyboard uses it yet.
+         */
+        val PLAIN = KEYBOARD.copy(restoreMargin = 3.0)
     }
 }
 
@@ -131,4 +147,11 @@ interface Meant {
 
     /** The first this many letters came from a tapped suggestion: none of them is replaced or dropped, and none is added between them. */
     val keptLetters: Int get() = 0
+
+    /**
+     * The letters [typed] may stand for because the keyboard has no key for them ("ö" for "o");
+     * "" if none, and always "" under a rule that does not restore ([FixRule.restores]). Unlike
+     * the guesses of [at] this is no mistake of the typist and needs no evidence.
+     */
+    fun restoresOf(typed: Char): String = ""
 }

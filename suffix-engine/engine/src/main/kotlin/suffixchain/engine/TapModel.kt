@@ -22,14 +22,17 @@ class KeyPicture(val x: Double, val y: Double, val spreadAcross: Double, val spr
  *     meant as a letter under it; a digit is never guessed for another key
  * @param partners the letters that are mixed up with each other, each with its partner, both
  *     ways; a reading offers the partner when its rule has a [FixRule.mixUpSupport]
+ * @param restores the letters this keyboard has no key for, under the plain letter typed
+ *     instead; a reading names them when its rule restores ([FixRule.restores])
  */
 class TapModel(
     keys: Map<Char, KeyPicture>, reach: Double = LetterSwaps.NEIGHBOUR_REACH, digits: Map<Char, KeyPicture> = emptyMap(),
-    partners: Map<Char, Char> = emptyMap(),
+    partners: Map<Char, Char> = emptyMap(), restores: Map<Char, String> = emptyMap(),
 ) {
     private val keys: Map<Char, KeyPicture> = HashMap(keys)
     private val digits: Map<Char, KeyPicture> = HashMap(digits)
     private val partners: Map<Char, Char> = HashMap(partners)
+    private val restores: Map<Char, String> = HashMap(restores)
 
     /** For each digit the letter keys one row below it whose middles are less than [DIGIT_REACH] to the side, nearest first. */
     private val under: Map<Char, List<Char>> = digits.mapValues { (_, digit) ->
@@ -77,6 +80,8 @@ class TapModel(
         override val rule: FixRule = rule
 
         override val keptLetters: Int = keptLetters
+
+        override fun restoresOf(typed: Char): String = if (rule.restores) restores[typed] ?: "" else ""
     }
 
     /**
@@ -117,9 +122,10 @@ class TapModel(
         fun fromKeyCentres(
             centres: Map<Char, Pair<Double, Double>>, spreadAcross: Double = SPREAD, spreadDown: Double = SPREAD,
             digits: Map<Char, Pair<Double, Double>> = emptyMap(), partners: Map<Char, Char> = emptyMap(),
+            restores: Map<Char, String> = emptyMap(),
         ): TapModel {
             fun pictures(at: Map<Char, Pair<Double, Double>>) = at.mapValues { (_, middle) -> KeyPicture(middle.first, middle.second, spreadAcross, spreadDown) }
-            return TapModel(pictures(centres), digits = pictures(digits), partners = partners)
+            return TapModel(pictures(centres), digits = pictures(digits), partners = partners, restores = restores)
         }
     }
 }

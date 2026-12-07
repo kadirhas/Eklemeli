@@ -104,6 +104,10 @@ class KeyGrid private constructor(
          *     digit is never guessed for a letter. The units still come from the letter keys alone
          * @param partners the letters that are mixed up with each other, each with its partner, both
          *     ways (in small letters); offered by a reading whose rule has a [FixRule.mixUpSupport]
+         * @param plainLetters the letters of the language that a keyboard may lack, under the plain
+         *     letter typed instead (a pack names them, see [PlainLetters]). Those without a key
+         *     here, whose plain letter has one, are named by a reading whose rule restores
+         *     ([Meant.restoresOf]); a letter reached only by long press has no key
          */
         fun of(
             keys: List<DrawnKey>,
@@ -113,6 +117,7 @@ class KeyGrid private constructor(
             shiftUp: Double = 0.0,
             withDigits: Boolean = false,
             partners: Map<Char, Char> = emptyMap(),
+            plainLetters: Map<Char, String> = emptyMap(),
         ): KeyGrid {
             val letters = keys.mapNotNull { key ->
                 if (key.code <= 0 || !Character.isLetter(key.code)) return@mapNotNull null
@@ -133,7 +138,8 @@ class KeyGrid private constructor(
             val spreadDown = spread * across / down
             fun pictures(at: Map<Char, Pair<Double, Double>>) =
                 at.mapValues { (_, middle) -> KeyPicture(middle.first + shiftAcross, middle.second - shiftUp, spread, spreadDown) }
-            val model = TapModel(pictures(centres), digits = pictures(digits), partners = partners)
+            val restores = PlainLetters.lacking(plainLetters.filterKeys { it in centres }, centres.keys)
+            val model = TapModel(pictures(centres), digits = pictures(digits), partners = partners, restores = restores)
             return KeyGrid(centres, digits, across, down, locale, model)
         }
 
