@@ -58,7 +58,8 @@ class TapEvalTest {
     @Test
     fun aRuleWithNewKindsIsSearchedWithThem() {
         // a correct word the pack lacks, which is a word of the pack with one letter doubled
-        val report = eval().report(listOf(Finger(0.01)), listOf(FixRule.TAPS, FixRule.MISSED), listOf("yapacaak" to 2L))
+        val tooMany = FixRule.TAPS.copy(digits = true, extraSupport = 0.025, extraNearSupport = 0.1, lengthChangeFrom = 5)
+        val report = eval().report(listOf(Finger(0.01)), listOf(FixRule.TAPS, tooMany), listOf("yapacaak" to 2L))
         fun changed(label: String) = report.lines().first { it.startsWith("| $label |") }.split('|').map { it.trim() }[8] // "correct unknown words changed"
         val today = "floor 0.5, two wrong letters from 4, three from 8, starts from support 0.30, margin 3.0"
         assertEquals("0.0%", changed(today))

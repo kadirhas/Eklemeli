@@ -349,7 +349,8 @@ class PersonalEngine(
                 with(guess.letter, at + 1, wrong + 1, support * maxOf(guess.support, LEAST_SUPPORT), kinds or (1 shl guess.change.ordinal))
             }
             if (kinds and LENGTH_CHANGES != 0 || at < kept) return
-            if (mayDrop) {
+            // A digit is never dropped as a letter too many: its tap speaks for a letter, or it was meant.
+            if (mayDrop && !text[at].isDigit()) {
                 val number = if (isBesideItsLike(at)) rule.extraNearSupport else rule.extraSupport
                 if (number > 0.0) walk(at + 1, wrong + 1, support * minOf(1.0, number), kinds or (1 shl Change.DROPPED.ordinal))
             }

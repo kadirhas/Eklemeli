@@ -91,7 +91,8 @@ class TapModelTest {
         // in the middle of the digit key the tap speaks for the digit
         assertTrue(withDigit.guesses('8', Tap(0.5, -1.0)).all { it.support < 0.001 })
         // without a touch point
-        assertEquals(listOf(TapModel.NO_TAP, TapModel.NO_TAP), withDigit.guesses('8', null).map { it.support })
+        // without a touch point nothing says the digit was not meant: it came from a popup, or the word was reopened
+        assertEquals(emptyList(), withDigit.guesses('8', null))
     }
 
     @Test

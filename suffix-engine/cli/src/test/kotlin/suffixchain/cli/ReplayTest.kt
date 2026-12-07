@@ -322,4 +322,23 @@ class ReplayTest {
         assertEquals(HeldBy.TOO_SHORT, replay.outcome(case, FixRule.TAPS).heldBy)
         assertEquals("ve", replay.outcome(case, FixRule.TAPS.copy(shortest = 2)).writes)
     }
+
+    // ---- found by the review of the branch ----------------------------------------------------------
+
+    @Test
+    fun theProofComparesWhatTheSpaceWritesWithWhatThePhoneWrote() {
+        val proof = replay.proof()
+        // every whole word that ended at a separator; the two words the bench cannot decide are left out
+        val ended = list.cases.count { it.sort == Sort.WHOLE && it.wroteIsRecorded }
+        assertTrue(ended >= 15, "$ended")
+        assertTrue(proof.words in 1..ended)
+        assertEquals(proof.words, proof.wordsAgree)
+        // a case made from a tap on the bar has no written word of its own
+        assertTrue(list.cases.any { it.sort == Sort.WHOLE && !it.wroteIsRecorded })
+        // a word the phone wrote otherwise is counted
+        val word = list.cases.first { it.sort == Sort.WHOLE && it.typed == "gönderdim" }
+        val other = Case(word.sort, word.session, word.letters, word.keptLetters, word.keys, word.facts, word.bar, "gönderdi", word.meant, word.kind, word.barSentence, word.packSentence, word.tableAt)
+        assertFalse(replay.writesWhatThePhoneWrote(other))
+        assertTrue(replay.writesWhatThePhoneWrote(word))
+    }
 }

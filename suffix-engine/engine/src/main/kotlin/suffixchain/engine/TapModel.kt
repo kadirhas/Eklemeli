@@ -46,14 +46,14 @@ class TapModel(
     /**
      * The keys around [typed]'s key, each with how well [tap] speaks for it against [typed]:
      * best first, equally good ones by letter. Without a tap each gets [NO_TAP]. Empty if
-     * [typed] has no key.
+     * [typed] has no key, and for a digit without a tap: nothing says it was not meant.
      */
     fun guesses(typed: Char, tap: Tap?): List<LetterGuess> {
         val digit = digits[typed]
         val own = digit ?: keys[typed] ?: return emptyList()
         val others: Iterable<Char> = if (digit != null) under.getValue(typed) else around[typed]?.asIterable() ?: return emptyList()
         val change = if (digit != null) Change.DIGIT else Change.NEIGHBOUR
-        if (tap == null) return others.map { LetterGuess(it, NO_TAP, change) }
+        if (tap == null) return if (digit != null) emptyList() else others.map { LetterGuess(it, NO_TAP, change) }
         val ownDensity = density(own, tap)
         return others
             .map { LetterGuess(it, if (ownDensity > 0.0) minOf(1.0, density(keys.getValue(it), tap) / ownDensity) else 1.0, change) }

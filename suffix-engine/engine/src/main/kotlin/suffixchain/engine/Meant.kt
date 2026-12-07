@@ -99,12 +99,12 @@ data class FixRule(
         val TAPS = FixRule(margin = 3.0, floor = 0.5, twoWrongFrom = 4, threeWrongFrom = 8, startSupport = 0.3, ownSupport = 0.001)
 
         /**
-         * [TAPS] with the kinds of fix that the replay of a real recording found worth switching
-         * on: a digit of the number row read as a letter under it, and one letter too many
-         * dropped from five typed letters on. The counts are in docs/wp8-notes.md. The keyboard
-         * still uses [TAPS].
+         * [TAPS] with the one kind of fix that came out worth switching on: a digit of the
+         * number row read as a letter under it. One letter too many did well on the replay of a
+         * real recording and changed too many correct words in simulated typing, so it stays
+         * off. The counts are in docs/wp8-notes.md. The keyboard still uses [TAPS].
          */
-        val MISSED = TAPS.copy(digits = true, extraSupport = 0.025, extraNearSupport = 0.1, lengthChangeFrom = 5)
+        val MISSED = TAPS.copy(digits = true)
     }
 }
 

@@ -58,11 +58,12 @@ enum class Kind { NEIGHBOUR, DIGIT, MIX_UP, MISSING, EXTRA, MISSING_AND_NEIGHBOU
  * @param barSentence the bar's language was the pack's at the last `engine` line of its word
  * @param packSentence the words before showed a sentence of the pack's language there
  * @param tableAt how many `table` lines the recording has before it
+ * @param wroteIsRecorded false if no `word` line says what the phone wrote: the case was made from a tap on the bar
  */
 class Case(
     val sort: Sort, val session: Int, val letters: List<TypedLetter>, val keptLetters: Int, val keys: List<DrawnKey>,
     val facts: RecordedFacts?, val bar: RecordedBar?, val phoneWrote: String?, val meant: String?, val kind: Kind?,
-    val barSentence: Boolean = true, val packSentence: Boolean = false, val tableAt: Int = 0,
+    val barSentence: Boolean = true, val packSentence: Boolean = false, val tableAt: Int = 0, val wroteIsRecorded: Boolean = true,
 ) {
     val typed: String = letters.joinToString("") { it.char.toString() }
 }
@@ -340,7 +341,7 @@ object ReplayCases {
                             } else {
                                 val kind = kind(typed, picked, word.keys)
                                 if (kind != null) {
-                                    cases.add(case(Sort.WHOLE, index, word, word.letters, word.kept, word.bar?.writes ?: typed, picked, kind))
+                                    cases.add(case(Sort.WHOLE, index, word, word.letters, word.kept, word.bar?.writes ?: typed, picked, kind, wroteIsRecorded = false))
                                     rebuilt(index, word, picked)
                                 }
                             }
@@ -410,11 +411,12 @@ object ReplayCases {
 
         private fun case(
             sort: Sort, session: Int, word: Open, letters: List<TypedLetter>, kept: Int, phoneWrote: String?, meant: String?, kind: Kind?,
+            wroteIsRecorded: Boolean = true,
         ): Case {
             val whole = sort != Sort.REBUILT
             return Case(
                 sort, session, ArrayList(letters), kept, word.keys, word.facts.takeIf { whole }, word.bar.takeIf { whole }, phoneWrote, meant, kind,
-                word.barSentence, word.packSentence, tables,
+                word.barSentence, word.packSentence, tables, wroteIsRecorded && whole,
             )
         }
 
@@ -433,7 +435,14 @@ object ReplayCases {
                 if (line.kind == "backspace") deleted += line.text("deleted").length
                 next++
             }
-            if (deleted <= separator.length) return written
+            if (deleted <= separator.length) {
+                // Only the separator went, and the word is open again. A tap on the bar that changes it
+                // by one of the kinds says what was meant; a tap on a longer form goes on with the word.
+                val line = lines.getOrNull(next)?.takeIf { deleted > 0 && it.kind == "pick" } ?: return written
+                val picked = line.text("w")
+                val goesOn = picked.length > written.length && picked.lowercase(locale).startsWith(written.lowercase(locale))
+                return if (!goesOn && kind(typed, picked, keys) != null) picked else written
+            }
             // Changed by hand: what stood there in the end is the next word that was written or tapped.
             while (next < lines.size) {
                 val line = lines[next]

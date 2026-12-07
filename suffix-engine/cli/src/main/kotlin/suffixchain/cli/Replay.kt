@@ -96,10 +96,12 @@ class Outcome(
  * @param withFixAgree those of [withFix] that agree
  * @param causes the lines of [withFix] that disagree, by what explains them
  * @param byWordList the lines of [decidable] for which a word list had to answer
+ * @param words whole words that ended at a separator and that the bench can decide
+ * @param wordsAgree those of [words] for which the bench writes what the phone wrote
  */
 class Proof(
     val lines: Int, val decidable: Int, val agree: Int, val withFix: Int, val withFixAgree: Int, val causes: Map<String, Int>,
-    val byWordList: Int = 0,
+    val byWordList: Int = 0, val words: Int = 0, val wordsAgree: Int = 0,
 )
 
 /**
@@ -397,7 +399,13 @@ class Replay(
 
     // ---- the proof -------------------------------------------------------------------------------
 
-    /** Every `engine` line of the recording answered again under [FixRule.TAPS] and compared with what the line says. */
+    /** True if under today's rule the space writes for [case] what the phone wrote, capitals aside. */
+    fun writesWhatThePhoneWrote(case: Case): Boolean = same(outcome(case, FixRule.TAPS).writes, case.phoneWrote)
+
+    /**
+     * Every `engine` line of the recording answered again under [FixRule.TAPS] and compared with
+     * what the line says; and every whole word that ended at a separator, in what the space writes.
+     */
     fun proof(): Proof {
         var decidable = 0
         var agree = 0
@@ -420,7 +428,17 @@ class Replay(
             withFix++
             if (agrees) withFixAgree++ else causes.merge(causeOf(facts, said, asked.tableAt), 1, Int::plus)
         }
-        return Proof(cases.asked.size, decidable, agree, withFix, withFixAgree, causes, byWordList)
+        // What the space writes rests also on the bench's reading of the keyboard's own corrector.
+        var words = 0
+        var wordsAgree = 0
+        for (case in cases.cases) {
+            if (case.sort != Sort.WHOLE || !case.wroteIsRecorded) continue
+            val gap = outcome(case, FixRule.TAPS).gap
+            if (gap == Gap.OTHER_LANGUAGE || gap == Gap.CONTINUATION_LANGUAGE) continue
+            words++
+            if (writesWhatThePhoneWrote(case)) wordsAgree++
+        }
+        return Proof(cases.asked.size, decidable, agree, withFix, withFixAgree, causes, byWordList, words, wordsAgree)
     }
 
     /** What the bench can tell by itself about a line it answers otherwise than the phone did. */

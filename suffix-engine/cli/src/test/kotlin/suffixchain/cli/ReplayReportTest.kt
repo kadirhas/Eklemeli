@@ -32,6 +32,7 @@ class ReplayReportTest {
     fun theProofGivesBothShares() {
         val text = ReplayReport.proof(replay.proof())
         assertHas(text, "of ${replay.cases.asked.size} engine lines", "lines where the file or the bench names a fix: 4, of which 4 agree (100.0%)")
+        assertHas(text, "whole words that ended at a separator", "the bench writes what the phone wrote for ${replay.proof().wordsAgree} (100.0%)")
         assertTrue(Replay.UNEXPLAINED !in text, text)
     }
 

@@ -1437,12 +1437,25 @@ class PersonalEngineTest {
     // ---- the rule with the kinds the replay bench found worth switching on -----------------------
 
     @Test
-    fun theMeasuredRuleIsTodaysWithDigitsAndALetterTooMany() {
+    fun theMeasuredRuleIsTodaysWithDigits() {
         val missed = FixRule.MISSED
-        assertEquals(FixRule.TAPS, missed.copy(digits = false, extraSupport = 0.0, extraNearSupport = 0.0, lengthChangeFrom = Int.MAX_VALUE))
-        assertTrue(missed.digits && missed.extraSupport > 0.0 && missed.extraNearSupport > missed.extraSupport)
+        assertEquals(FixRule.TAPS.copy(digits = true), missed)
         assertEquals("yapacak", fixOf("ya8acak", eightAt(2, missed)))
-        assertEquals("yapacak", fixOf("yapacaak", meant(missed)))
-        assertNull(fixOf("yapacaak", meant(FixRule.TAPS)))
+        // a letter too many passed on the recording and failed in simulated typing: it stays off
+        assertNull(fixOf("yapacaak", meant(missed)))
+    }
+
+    // ---- found by the review of the branch ----------------------------------------------------------
+
+    @Test
+    fun aDigitIsNotDroppedAsALetterTooMany() {
+        val both = FixRule.TAPS.copy(digits = true, extraSupport = 0.025, extraNearSupport = 0.1, lengthChangeFrom = 5)
+        // no tap speaks for a letter under the digit: it was meant, wherever it stands
+        assertNull(fixOf("yapacak5", meant(both)))
+        assertNull(fixOf("yap5acak", meant(both)))
+        assertNull(fixOf("gönderdim3", meant(both)))
+        // a digit touched towards a letter is still that letter, and a doubled letter is still dropped
+        assertEquals("yapacak", fixOf("ya8acak", eightAt(2, both)))
+        assertEquals("yapacak", fixOf("yapacaak", meant(both)))
     }
 }

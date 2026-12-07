@@ -98,6 +98,8 @@ object ReplayReport {
             append("  the ${proof.withFix - proof.withFixAgree} that disagree:\n")
             for ((cause, count) in proof.causes.entries.sortedByDescending { it.value }) append("    $cause: $count\n")
         }
+        append("  whole words that ended at a separator and can be decided: ${proof.words}; ")
+        append("the bench writes what the phone wrote for ${proof.wordsAgree} (${share(proof.wordsAgree, proof.words)})\n")
     }
 
     /**

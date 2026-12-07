@@ -173,4 +173,28 @@ class ReplayCasesTest {
         // a word that came back after a space was deleted is not from keys
         assertNull(list.asked.first { it.facts.typed == "geldim" }.letters)
     }
+
+    // ---- found by the review of the branch ----------------------------------------------------------
+
+    /** The made-up recording, but after the word "geldin" only its space is deleted and then [after] follow. */
+    private fun afterOnlyTheSpaceOfGeldin(vararg after: String): Case {
+        val lines = MadeUpReplay.lines
+        val word = lines.indexOfFirst { "\"e\":\"word\"" in it && "\"typed\":\"geldin\"" in it }
+        val until = lines.indexOfFirst { "\"e\":\"word\"" in it && "\"typed\":\"geldim\"" in it }
+        assertTrue(word in 1 until until)
+        val changed = lines.subList(0, word + 2) + lines[word + 2] + after + lines.subList(until + 1, lines.size)
+        assertTrue("\"deleted\":\" \"" in lines[word + 2], lines[word + 2])
+        return ReplayCases.of(RecordingFile.read(changed.asSequence()), partners, tr).cases.first { it.sort == Sort.WHOLE && it.typed == "geldin" }
+    }
+
+    @Test
+    fun aTapAfterOnlyTheSpaceWasDeletedSaysWhatWasMeant() {
+        val pick = """{"e":"pick","t":4720,"slot":1,"w":"geldim","kind":"heliboard","open":false,"autoSpace":false}"""
+        val case = afterOnlyTheSpaceOfGeldin(pick)
+        assertEquals("geldim", case.meant)
+        assertEquals(Kind.NEIGHBOUR, case.kind)
+        // a tap on a longer form goes on with the word, and a deleted space alone changes nothing: meant as typed
+        assertEquals("geldin", afterOnlyTheSpaceOfGeldin(pick.replace("geldim", "geldinle")).meant)
+        assertEquals("geldin", afterOnlyTheSpaceOfGeldin().meant)
+    }
 }
