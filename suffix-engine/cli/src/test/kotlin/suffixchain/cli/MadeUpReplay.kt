@@ -1,6 +1,11 @@
 package suffixchain.cli
 
+import suffixchain.engine.EngineOptions
 import suffixchain.engine.KeyGrid
+import suffixchain.engine.LanguagePack
+import suffixchain.engine.PackEntry
+import suffixchain.engine.StemPack
+import suffixchain.engine.SuffixEngine
 import java.util.Locale
 
 /** The made-up recording of the replay bench (`made-up-replay.txt`): every word in it is invented. */
@@ -16,4 +21,24 @@ object MadeUpReplay {
 
     /** The grid of the made-up keyboard, digits included. */
     fun grid(list: CaseList = cases()): KeyGrid = KeyGrid.of(list.cases.first().keys, tr, withDigits = true)
+
+    // ---- a recording of 0.8.0 (`made-up-replay-0.8.txt`), every word invented as well ------------
+
+    /**
+     * One session as 0.8.0 writes it, with five words: a digit hit for the letter under it and
+     * fixed, a digit that stays, a word offered a far commoner word, letters that begin a word
+     * and are fixed under a continuation, and a word of another language with a suffix.
+     */
+    val lines08: List<String> =
+        javaClass.getResource("/made-up-replay-0.8.txt")!!.readText(Charsets.UTF_8).lines().filter { it.isNotEmpty() }
+
+    /** The small pack with the words that recording is about. */
+    fun engine08(): SuffixEngine {
+        fun word(text: String, times: Long) = PackEntry(text, emptyList(), text, times)
+        val words = listOf(word("yapıyor", 250), word("kalın", 2000), word("kalım", 100), word("geldi", 5000), word("feldispat", 20))
+        return SuffixEngine(LanguagePack.of("tr", StemPack.entries + words, StemPack.rule), EngineOptions(slots = 6))
+    }
+
+    fun replay08(lines: List<String> = lines08, otherWords: ((String) -> Boolean)? = null): Replay =
+        Replay(engine08(), RecordingFile.read(lines.asSequence()), tr, TurkishQ.partners, otherWords)
 }

@@ -43,4 +43,10 @@ class RecordingFileTest {
         val off = madeUp.toMutableList().also { it[0] = it[0].replace(""""autoCorrection":true""", """"autoCorrection":false""") }
         assertFalse(read(off)[0].autoCorrection)
     }
+
+    @Test
+    fun aSessionSaysItsVersion() {
+        assertEquals(listOf("0.7.0-recording", "0.7.1-recording"), sessions.map { it.version })
+        assertEquals(listOf("0.8.0-recording"), read(MadeUpReplay.lines08).map { it.version })
+    }
 }

@@ -342,4 +342,89 @@ class ReplayTest {
         assertFalse(replay.writesWhatThePhoneWrote(other))
         assertTrue(replay.writesWhatThePhoneWrote(word))
     }
+
+    // ---- a recording of 0.8.0 ----------------------------------------------------------------------
+
+    private val new = MadeUpReplay.replay08()
+
+    private fun case08(typed: String, from: Replay = new) = from.cases.cases.first { it.sort == Sort.WHOLE && it.typed == typed }
+
+    @Test
+    fun aSessionIsAnsweredUnderTheRuleOfItsVersion() {
+        assertEquals(listOf(FixRule.TAPS, FixRule.TAPS), replay.sessions.indices.map { replay.recordedRule(it) })
+        assertEquals(FixRule.KEYBOARD, new.recordedRule(0))
+        val proof = new.proof()
+        assertEquals(5, proof.lines)
+        assertEquals(proof.lines, proof.decidable)
+        assertEquals(proof.decidable, proof.agree)
+        // the digit fix, the offer and the fix for a start
+        assertEquals(3, proof.withFix)
+        assertEquals(3, proof.withFixAgree)
+        assertEquals(5, proof.words)
+        assertEquals(5, proof.wordsAgree)
+        // the digit fix is written, the digit that was meant stays, and the offered word is left at the space
+        assertTrue(new.writesWhatThePhoneWrote(case08("yapı5or")))
+        assertEquals("yapıyor", new.outcome(case08("yapı5or"), new.recordedRule(0)).writes)
+        assertEquals("a4", new.outcome(case08("a4"), new.recordedRule(0)).writes)
+        val offered = new.outcome(case08("kalım"), new.recordedRule(0))
+        assertEquals("kalım", offered.writes)
+        assertEquals("kalın", offered.engineFix)
+        assertNull(offered.gap)
+    }
+
+    @Test
+    fun aSessionOfTheNewVersionIsNotThePhonesUnderTheOlderRule() {
+        // under the rule of 0.7 the bench finds neither the digit fix nor the offer the phone had
+        val older = MadeUpReplay.replay08(MadeUpReplay.lines08.map { it.replace("0.8.0-recording", "0.7.1-recording") })
+        assertEquals(FixRule.TAPS, older.recordedRule(0))
+        val proof = older.proof()
+        assertTrue(proof.withFixAgree < proof.withFix)
+        assertFalse(older.writesWhatThePhoneWrote(case08("yapı5or", older)))
+    }
+
+    @Test
+    fun anOfferTheBenchDoesNotFindIsADisagreement() {
+        for (change in listOf(""""offer":"kalın"""" to """"offer":"kalıp"""", """"offer":"kalın"""" to """"offer":null""")) {
+            val other = MadeUpReplay.replay08(MadeUpReplay.lines08.map { it.replace(change.first, change.second) })
+            val proof = other.proof()
+            assertEquals(proof.withFix - 1, proof.withFixAgree, change.second)
+            assertEquals(Gap.NOT_REPRODUCED, other.outcome(case08("kalım", other), FixRule.KEYBOARD).gap)
+        }
+        // an offer is never written: a line that says the space may write it is not the bench's
+        val written = MadeUpReplay.replay08(
+            MadeUpReplay.lines08.map { if (""""typed":"kalım"""" in it && """"e":"engine"""" in it) it.replace(""""mayWrite":false""", """"mayWrite":true""") else it },
+        )
+        assertEquals(written.proof().withFix - 1, written.proof().withFixAgree)
+    }
+
+    @Test
+    fun theLanguageOfAContinuationIsReadFromTheFile() {
+        val outcome = new.outcome(case08("feldi"), FixRule.KEYBOARD)
+        assertNull(outcome.gap)
+        assertEquals("geldi", outcome.writes)
+        // as 0.7 wrote the line, the file does not say in which language the suggestion goes on
+        val flags = ""","continuedPack":true,"continuedOther":false"""
+        assertEquals(1, MadeUpReplay.lines08.count { flags in it })
+        val without = MadeUpReplay.replay08(MadeUpReplay.lines08.map { it.replace(flags, "") })
+        assertEquals(Gap.CONTINUATION_LANGUAGE, without.outcome(case08("feldi", without), FixRule.KEYBOARD).gap)
+        // a suggestion of another language holds the fix back
+        val other = MadeUpReplay.replay08(MadeUpReplay.lines08.map { it.replace(flags, ""","continuedPack":false,"continuedOther":true""") })
+        assertEquals("feldi", other.outcome(case08("feldi", other), FixRule.KEYBOARD).writes)
+    }
+
+    @Test
+    fun anAskedAnswerIsTheRecordingsOwn() {
+        // word lists that know no word: asked, they would say that "branch" is no word of another language
+        val withLists = MadeUpReplay.replay08(otherWords = DictWords.asker(listOf(emptySet())))
+        val outcome = withLists.outcome(case08("branchte", withLists), FixRule.KEYBOARD)
+        assertNull(outcome.gap)
+        assertFalse(outcome.byWordList)
+        assertEquals(0, withLists.proof().byWordList)
+        // the typed letters of the five engine lines and the strings asked besides them
+        assertEquals(11, new.answeredStrings)
+        assertEquals(10, withLists.listAgrees)
+        // without what the engine asked, the stem of that word is a question nobody answers
+        val unasked = MadeUpReplay.replay08(MadeUpReplay.lines08.map { it.replace(Regex(""""asked":\[[^\]]*]"""), """"asked":[]""") })
+        assertEquals(Gap.OTHER_LANGUAGE, unasked.outcome(case08("branchte", unasked), FixRule.KEYBOARD).gap)
+    }
 }

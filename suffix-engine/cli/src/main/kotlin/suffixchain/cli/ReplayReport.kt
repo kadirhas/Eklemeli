@@ -12,9 +12,12 @@ import java.util.Locale
  * @param spread how wide a finger scatters around the middle of a key, in key gaps
  * @param shiftAcross how far to the right of a key's middle the finger aims, in key gaps
  * @param shiftUp how far above it, in row gaps
+ * @param ofTheSession true for today's row: each session is answered under the rule of the
+ *     version that wrote it ([Replay.recordedRule]), and [rule] is not looked at
  */
 class Setting(
     val name: String, val rule: FixRule, val spread: Double = TapModel.SPREAD, val shiftAcross: Double = 0.0, val shiftUp: Double = 0.0,
+    val ofTheSession: Boolean = false,
 )
 
 /**
@@ -89,6 +92,7 @@ object ReplayReport {
     /** The bench against the phone under today's rule. */
     fun proof(proof: Proof): String = buildString {
         append("The proof: every engine line answered again under today's rule\n")
+        append("  today's rule: for each session the rule of the version that wrote it (since 0.8.0 with the digit fix and the offer for a word)\n")
         append("  of ${proof.lines} engine lines, ${proof.decidable} can be decided (the file")
         append(if (proof.byWordList > 0) ", or for ${proof.byWordList} of them a word list, answers" else " answers")
         append(" everything the engine asks)\n")
@@ -147,7 +151,10 @@ object ReplayReport {
     /** The outcomes of [cases] under every rule of [settings], the first of which is today's. */
     private class Counted(val replay: Replay, val settings: List<Setting>, val cases: List<Case>) {
         private fun outcomes(setting: Setting): IdentityHashMap<Case, Outcome> = IdentityHashMap<Case, Outcome>().also { map ->
-            for (case in cases) map[case] = replay.outcome(case, setting.rule, setting.spread, setting.shiftAcross, setting.shiftUp)
+            for (case in cases) {
+                val rule = if (setting.ofTheSession) replay.recordedRule(case.session) else setting.rule
+                map[case] = replay.outcome(case, rule, setting.spread, setting.shiftAcross, setting.shiftUp)
+            }
         }
 
         val perSetting: List<IdentityHashMap<Case, Outcome>> = settings.map(::outcomes)

@@ -154,4 +154,12 @@ class RecordingReaderTest {
         RecordingReader.print(emptyList(), none)
         assertTrue("no sessions" in none.toString(), none.toString())
     }
+
+    @Test
+    fun `a recording of 0_8_0 is summed up like an older one`() {
+        val session = read(MadeUpReplay.lines08).single()
+        assertEquals(5, session.words)
+        assertEquals(2, session.fixesWritten)
+        assertEquals("time", session.ended)
+    }
 }

@@ -11,6 +11,7 @@ import suffixchain.engine.SpaceFacts
 import suffixchain.engine.SpaceRule
 import suffixchain.engine.SuffixEngine
 import suffixchain.engine.TapModel
+import suffixchain.cli.ReplayCases.field
 import java.util.IdentityHashMap
 import java.util.Locale
 
@@ -22,7 +23,7 @@ enum class Gap {
     /** A suggestion continued the typed letters, and whether the fix is written depends on its language, which the file lacks. */
     CONTINUATION_LANGUAGE,
 
-    /** Under today's rule the bench does not get the answer the phone gave for this very word. */
+    /** Under the rule of the session's version the bench does not get the answer the phone gave for this very word. */
     NOT_REPRODUCED,
 }
 
@@ -89,8 +90,8 @@ class Outcome(
 )
 
 /**
- * The bench against the phone: every `engine` line of the recording answered again under
- * today's rule.
+ * The bench against the phone: every `engine` line of the recording answered again under the
+ * rule of the version that wrote it.
  *
  * @param lines all `engine` lines
  * @param decidable those for which the file, or a word list, answers everything the engine asked
@@ -112,6 +113,9 @@ class Proof(
  * points and keys, the recorded facts of each `engine` line, and a table of learned words that
  * starts empty and follows the recording's `table` lines.
  *
+ * A session is the phone's own under the rule its version used ([recordedRule]): the proof and
+ * "not reproduced" answer it under that rule.
+ *
  * The keyboard's own corrector does not run here: where a `bar` line says its correction would
  * be written, that word is taken from the file, under every rule.
  *
@@ -129,7 +133,11 @@ class Replay(
 ) {
     val cases: CaseList = ReplayCases.of(sessions, partners, locale)
 
-    /** The file's answers to "is this a word of another language", by the typed letters in small letters. */
+    /**
+     * The file's answers to "is this a word of another language", by the string in small letters:
+     * for the typed letters of every `engine` line and, since 0.8.0, for every string the phone's
+     * engine asked about.
+     */
     private val answered = HashMap<String, Boolean>()
 
     /** How many strings the file answered both ways at different times. */
@@ -158,9 +166,12 @@ class Replay(
                 when (line.kind) {
                     "engine" -> {
                         barSentence = line.flag("barSentence")
-                        val typed = line.text("typed").lowercase(locale)
-                        val before = answered.put(typed, line.flag("inOtherLanguage"))
-                        if (before != null && before != line.flag("inOtherLanguage")) bothWays.add(typed)
+                        fun answer(word: String, isOtherWord: Boolean) {
+                            val before = answered.put(word, isOtherWord)
+                            if (before != null && before != isOtherWord) bothWays.add(word)
+                        }
+                        answer(line.text("typed").lowercase(locale), line.flag("inOtherLanguage"))
+                        if (line.has("asked")) for (asked in line.list("asked")) answer(asked.field("w"), asked.field("other") == "true")
                     }
                     // Sessions follow each other on one clock: the table takes a word back only within a minute.
                     "table" -> tableLines.add(TableLine(line.text("what"), line.text("w"), barSentence, index * SESSION_GAP + line.t))
@@ -267,11 +278,18 @@ class Replay(
         return Said(answer, fix?.text, keeps, asking.unknown > 0, nanos, asking.fromList > 0)
     }
 
-    /** Whether the space may write a fix, if the suggestion that continues the typed letters is of the pack's language, and if it is of another. */
+    /**
+     * Whether the space may write a fix, if the suggestion that continues the typed letters is of
+     * the pack's language, and if it is of another. Where the file says the language
+     * ([RecordedFacts.continuedPack]), both are the one answer.
+     */
     private fun mayWrite(
-        typed: String, said: Said, correctionOn: Boolean, stock: Boolean, reopened: Boolean, continued: Boolean, packSentence: Boolean,
+        typed: String, said: Said, correctionOn: Boolean, stock: Boolean, reopened: Boolean, recorded: RecordedFacts?, packSentence: Boolean,
     ): Pair<Boolean, Boolean> {
         val capitals = typed.count { it.isUpperCase() }
+        val continued = recorded?.continued ?: false
+        val inPack = recorded?.continuedPack
+        val inOther = recorded?.continuedOther
         fun facts(inPackLanguage: Boolean) = SpaceFacts(
             correctionOn = correctionOn,
             stockCorrection = stock,
@@ -280,8 +298,8 @@ class Replay(
             hasDigits = typed.any { it.isDigit() },
             mostlyCapitals = capitals > 1 && capitals != typed.length,
             endsWithQuote = typed.endsWith('\''),
-            continuedInPackLanguage = continued && inPackLanguage,
-            continuedInOtherLanguage = continued && !inPackLanguage,
+            continuedInPackLanguage = inPack ?: (continued && inPackLanguage),
+            continuedInOtherLanguage = inOther ?: (continued && !inPackLanguage),
         )
         // A fix that leaves a digit in the word is never written.
         val noDigitLeft = said.fix?.none { it.isDigit() } == true
@@ -317,21 +335,25 @@ class Replay(
 
     private val reproduced = IdentityHashMap<Case, Boolean>()
 
-    /** True if under today's rule the bench answers for [case] what the phone answered on the case's own `engine` line. */
+    /** True if under the rule of its session the bench answers for [case] what the phone answered on the case's own `engine` line. */
     private fun isReproduced(case: Case): Boolean = reproduced.getOrPut(case) {
         val facts = case.facts ?: return@getOrPut true
         val said = ask(
             case.typed, case.letters, case.keptLetters, case.keys, facts.inPackDicts, facts.barSentence, facts.packSentence,
-            case.tableAt, FixRule.TAPS, DEFAULT_PICTURE,
+            case.tableAt, recordedRule(case.session), DEFAULT_PICTURE,
         )
         if (said.unknown) return@getOrPut true // nothing to compare; the case is a gap of its own kind
         agrees(facts, case.typed, said, sessions[case.session].autoCorrection, reopened = false)
     }
 
     private fun agrees(facts: RecordedFacts, typed: String, said: Said, correctionOn: Boolean, reopened: Boolean): Boolean {
+        // For typed letters that are a word the phone writes no fix: its line names the word it offered.
+        if (said.answer.typedIsWord || facts.offer != null) {
+            return said.answer.typedIsWord && same(said.fix, facts.offer) && facts.fix == null && !facts.mayWrite
+        }
         if (!same(said.fix, facts.fix)) return false
         if (said.fix == null) return !facts.mayWrite
-        val (inPack, inOther) = mayWrite(typed, said, correctionOn, facts.stockCorrection && !said.keepsAsTyped, reopened, facts.continued, facts.packSentence)
+        val (inPack, inOther) = mayWrite(typed, said, correctionOn, facts.stockCorrection && !said.keepsAsTyped, reopened, facts, facts.packSentence)
         return facts.mayWrite == inPack || facts.mayWrite == inOther
     }
 
@@ -355,7 +377,7 @@ class Replay(
         if (said.fix != null) {
             val (inPack, inOther) = mayWrite(
                 case.typed, said, sessions[case.session].autoCorrection, stock = false, reopened = false,
-                continued = facts?.continued ?: false, packSentence = case.packSentence,
+                recorded = facts, packSentence = case.packSentence,
             )
             continuedHeld = !inOther
             if (stockWord == null) {
@@ -403,12 +425,19 @@ class Replay(
 
     // ---- the proof -------------------------------------------------------------------------------
 
-    /** True if under today's rule the space writes for [case] what the phone wrote, capitals aside. */
-    fun writesWhatThePhoneWrote(case: Case): Boolean = same(outcome(case, FixRule.TAPS).writes, case.phoneWrote)
+    /**
+     * The rule the keyboard used in [session], by the version that wrote it: [FixRule.KEYBOARD]
+     * since 0.8.0, [FixRule.TAPS] before.
+     */
+    fun recordedRule(session: Int): FixRule = ruleOf(sessions[session].version)
+
+    /** True if under the rule of its session the space writes for [case] what the phone wrote, capitals aside. */
+    fun writesWhatThePhoneWrote(case: Case): Boolean = same(outcome(case, recordedRule(case.session)).writes, case.phoneWrote)
 
     /**
-     * Every `engine` line of the recording answered again under [FixRule.TAPS] and compared with
-     * what the line says; and every whole word that ended at a separator, in what the space writes.
+     * Every `engine` line of the recording answered again under the rule of its session
+     * ([recordedRule]) and compared with what the line says, the offer for a word included; and
+     * every whole word that ended at a separator, in what the space writes.
      */
     fun proof(): Proof {
         var decidable = 0
@@ -421,14 +450,14 @@ class Replay(
             val facts = asked.facts
             val said = ask(
                 facts.typed, asked.letters, asked.keptLetters, asked.keys, facts.inPackDicts, facts.barSentence, facts.packSentence,
-                asked.tableAt, FixRule.TAPS, DEFAULT_PICTURE,
+                asked.tableAt, recordedRule(asked.session), DEFAULT_PICTURE,
             )
             if (said.unknown) continue
             decidable++
             if (said.byList) byWordList++
             val agrees = agrees(facts, facts.typed, said, asked.autoCorrection, reopened = asked.letters == null)
             if (agrees) agree++
-            if (facts.fix == null && said.fix == null) continue
+            if (facts.fix == null && facts.offer == null && said.fix == null) continue
             withFix++
             if (agrees) withFixAgree++ else causes.merge(causeOf(facts, said, asked.tableAt), 1, Int::plus)
         }
@@ -437,7 +466,7 @@ class Replay(
         var wordsAgree = 0
         for (case in cases.cases) {
             if (case.sort != Sort.WHOLE || !case.wroteIsRecorded) continue
-            val gap = outcome(case, FixRule.TAPS).gap
+            val gap = outcome(case, recordedRule(case.session)).gap
             if (gap == Gap.OTHER_LANGUAGE || gap == Gap.CONTINUATION_LANGUAGE) continue
             words++
             if (writesWhatThePhoneWrote(case)) wordsAgree++
@@ -461,6 +490,17 @@ class Replay(
         const val LEARNED_BEFORE = "words learned before the recording"
         const val UNEXPLAINED = "unexplained"
         private const val SESSION_GAP = 100_000_000L
+
+        /**
+         * The rule of the keyboard that says it is [version] ("0.8.0-recording"). A version that
+         * cannot be read is taken as a newer one.
+         */
+        fun ruleOf(version: String): FixRule {
+            val numbers = version.takeWhile { it.isDigit() || it == '.' }.split('.').map { it.toIntOrNull() }
+            val major = numbers.getOrNull(0) ?: return FixRule.KEYBOARD
+            val minor = numbers.getOrNull(1) ?: return FixRule.KEYBOARD
+            return if (major > 0 || minor >= 8) FixRule.KEYBOARD else FixRule.TAPS
+        }
         private val DEFAULT_PICTURE = Picture(TapModel.SPREAD, 0.0, 0.0)
     }
 }

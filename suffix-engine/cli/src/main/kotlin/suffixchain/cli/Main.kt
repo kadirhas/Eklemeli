@@ -35,7 +35,7 @@ private val replaySettings: List<Setting> = FixRule.TAPS.let { base ->
     // one letter too many or missing
     val length = base.copy(extraSupport = 0.05, extraNearSupport = 0.2, missingSupport = 0.02, lengthChangeFrom = 5)
     listOf(
-        Setting("today", base),
+        Setting("today", base, ofTheSession = true),
         Setting("digits", base.copy(digits = true)),
         Setting("mix-up 0.05", base.copy(mixUpSupport = 0.05)),
         Setting("mix-up 0.1", base.copy(mixUpSupport = 0.1)),

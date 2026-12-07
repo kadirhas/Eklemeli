@@ -197,4 +197,26 @@ class ReplayCasesTest {
         assertEquals("geldin", afterOnlyTheSpaceOfGeldin(pick.replace("geldim", "geldinle")).meant)
         assertEquals("geldin", afterOnlyTheSpaceOfGeldin().meant)
     }
+
+    // ---- a recording of 0.8.0 ----------------------------------------------------------------------
+
+    @Test
+    fun theNewFieldsOfAnEngineLineAreRead() {
+        val asked = ReplayCases.of(RecordingFile.read(MadeUpReplay.lines08.asSequence()), partners, tr).asked
+        fun facts(typed: String) = asked.first { it.facts.typed == typed }.facts
+        assertEquals("kalın", facts("kalım").offer)
+        assertEquals(false, facts("kalım").continuedPack)
+        assertEquals(false, facts("kalım").continuedOther)
+        assertNull(facts("feldi").offer)
+        assertEquals(true, facts("feldi").continuedPack)
+        assertEquals(false, facts("feldi").continuedOther)
+        assertEquals(mapOf("branchte" to false, "brancht" to false, "branch" to true), facts("branchte").asked)
+        // a recording of 0.7 has none of them
+        for (line in list.asked) {
+            assertNull(line.facts.offer)
+            assertNull(line.facts.continuedPack)
+            assertNull(line.facts.continuedOther)
+            assertTrue(line.facts.asked.isEmpty())
+        }
+    }
 }

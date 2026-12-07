@@ -16,12 +16,21 @@ class TypedLetter(val char: Char, val x: Int, val y: Int)
  *
  * @param fixes the words the phone's engine had as candidates for a fix, best first (the first three)
  * @param stockCorrection the keyboard's own corrector had a correction, before the owner's own words were looked at
- * @param continued some suggestion continued the typed letters; the file does not say in which language
+ * @param continued some suggestion continued the typed letters
+ * @param offer the word offered on the bar for typed letters that are a word; null if there was none,
+ *     and for a recording older than 0.8.0
+ * @param continuedPack a suggestion of the pack's language continued the typed letters; null for a
+ *     recording older than 0.8.0, which does not say in which language
+ * @param continuedOther a suggestion of another language did; null like [continuedPack]
+ * @param asked the strings the phone's engine asked "is this a word of another language" about and
+ *     the answers it got, as far as the session had not written them before; empty for a recording
+ *     older than 0.8.0
  */
 class RecordedFacts(
     val typed: String, val fix: String?, val forStart: Boolean, val source: String, val inPackDicts: Boolean,
     val inOtherLanguage: Boolean, val packSentence: Boolean, val barSentence: Boolean, val mayWrite: Boolean, val continued: Boolean,
-    val stockCorrection: Boolean = false, val fixes: List<String> = emptyList(),
+    val stockCorrection: Boolean = false, val fixes: List<String> = emptyList(), val offer: String? = null,
+    val continuedPack: Boolean? = null, val continuedOther: Boolean? = null, val asked: Map<String, Boolean> = emptyMap(),
 )
 
 /** What a `bar` line says. [willWrite]: the place in [words] of the word the space would write, or -1. [stock]: that word is the keyboard's own correction. */
@@ -220,7 +229,7 @@ object ReplayCases {
     private fun textOf(letters: List<TypedLetter>): String = letters.joinToString("") { it.char.toString() }
 
     /** The text of the field [name] of an object inside a line. */
-    private fun JsonObject.field(name: String): String = (getValue(name) as JsonPrimitive).content
+    internal fun JsonObject.field(name: String): String = (getValue(name) as JsonPrimitive).content
 
     private class Walk(private val partners: Map<Char, Char>, private val locale: Locale) {
         val cases = ArrayList<Case>()
@@ -407,6 +416,11 @@ object ReplayCases {
             line.text("typed"), line.textOrNull("fix"), line.flag("forStart"), line.text("source"), line.flag("inPackDicts"),
             line.flag("inOtherLanguage"), line.flag("packSentence"), line.flag("barSentence"), line.flag("mayWrite"), line.flag("continued"),
             line.flag("stockCorrection"), line.list("fixes").map { it.field("w") },
+            // since 0.8.0
+            if (line.has("offer")) line.textOrNull("offer") else null,
+            if (line.has("continuedPack")) line.flag("continuedPack") else null,
+            if (line.has("continuedOther")) line.flag("continuedOther") else null,
+            if (line.has("asked")) line.list("asked").associate { it.field("w") to (it.field("other") == "true") } else emptyMap(),
         )
 
         private fun case(

@@ -1,0 +1,55 @@
+{"e":"session","t":0,"at":"2026-02-09T20:15:00","version":"0.8.0-recording","versionCode":13,"app":"com.example.chat","languages":["tr","en","sv"],"settings":{"autoCorrection":true,"autoSpaceShare":50,"autospaceAfterPunctuation":false,"personalised":true,"oneHanded":false,"landscape":false}}
+{"e":"keyboard","t":40,"id":"alphabet","width":1080,"height":825,"n":1,"keys":[{"c":49,"l":"1","x":0,"y":0,"w":108,"h":165},{"c":50,"l":"2","x":108,"y":0,"w":108,"h":165},{"c":51,"l":"3","x":216,"y":0,"w":108,"h":165},{"c":52,"l":"4","x":324,"y":0,"w":108,"h":165},{"c":53,"l":"5","x":432,"y":0,"w":108,"h":165},{"c":54,"l":"6","x":540,"y":0,"w":108,"h":165},{"c":55,"l":"7","x":648,"y":0,"w":108,"h":165},{"c":56,"l":"8","x":756,"y":0,"w":108,"h":165},{"c":57,"l":"9","x":864,"y":0,"w":108,"h":165},{"c":48,"l":"0","x":972,"y":0,"w":108,"h":165},{"c":113,"l":"q","x":0,"y":165,"w":90,"h":165},{"c":119,"l":"w","x":90,"y":165,"w":90,"h":165},{"c":101,"l":"e","x":180,"y":165,"w":90,"h":165},{"c":114,"l":"r","x":270,"y":165,"w":90,"h":165},{"c":116,"l":"t","x":360,"y":165,"w":90,"h":165},{"c":121,"l":"y","x":450,"y":165,"w":90,"h":165},{"c":117,"l":"u","x":540,"y":165,"w":90,"h":165},{"c":305,"l":"ı","x":630,"y":165,"w":90,"h":165},{"c":111,"l":"o","x":720,"y":165,"w":90,"h":165},{"c":112,"l":"p","x":810,"y":165,"w":90,"h":165},{"c":287,"l":"ğ","x":900,"y":165,"w":90,"h":165},{"c":252,"l":"ü","x":990,"y":165,"w":90,"h":165},{"c":97,"l":"a","x":1,"y":330,"w":98,"h":165},{"c":115,"l":"s","x":99,"y":330,"w":98,"h":165},{"c":100,"l":"d","x":197,"y":330,"w":98,"h":165},{"c":102,"l":"f","x":295,"y":330,"w":98,"h":165},{"c":103,"l":"g","x":393,"y":330,"w":98,"h":165},{"c":104,"l":"h","x":491,"y":330,"w":98,"h":165},{"c":106,"l":"j","x":589,"y":330,"w":98,"h":165},{"c":107,"l":"k","x":687,"y":330,"w":98,"h":165},{"c":108,"l":"l","x":785,"y":330,"w":98,"h":165},{"c":351,"l":"ş","x":883,"y":330,"w":98,"h":165},{"c":105,"l":"i","x":981,"y":330,"w":98,"h":165},{"c":122,"l":"z","x":135,"y":495,"w":90,"h":165},{"c":120,"l":"x","x":225,"y":495,"w":90,"h":165},{"c":99,"l":"c","x":315,"y":495,"w":90,"h":165},{"c":118,"l":"v","x":405,"y":495,"w":90,"h":165},{"c":98,"l":"b","x":495,"y":495,"w":90,"h":165},{"c":110,"l":"n","x":585,"y":495,"w":90,"h":165},{"c":109,"l":"m","x":675,"y":495,"w":90,"h":165},{"c":246,"l":"ö","x":765,"y":495,"w":90,"h":165},{"c":231,"l":"ç","x":855,"y":495,"w":90,"h":165},{"c":-1,"l":"shift","x":0,"y":495,"w":135,"h":165},{"c":-7,"l":"delete","x":945,"y":495,"w":135,"h":165},{"c":44,"l":",","x":135,"y":660,"w":90,"h":165},{"c":32,"l":" ","x":225,"y":660,"w":540,"h":165},{"c":46,"l":".","x":765,"y":660,"w":90,"h":165}]}
+{"e":"field","t":80,"kind":"text","inputType":1,"before":"","after":""}
+{"e":"key","t":120,"c":121,"out":"y","x":495,"y":247,"repeat":false,"popup":false}
+{"e":"key","t":160,"c":97,"out":"a","x":50,"y":412,"repeat":false,"popup":false}
+{"e":"key","t":200,"c":112,"out":"p","x":855,"y":247,"repeat":false,"popup":false}
+{"e":"key","t":240,"c":305,"out":"ı","x":675,"y":247,"repeat":false,"popup":false}
+{"e":"key","t":280,"c":53,"out":"5","x":490,"y":160,"repeat":false,"popup":false}
+{"e":"key","t":320,"c":111,"out":"o","x":765,"y":247,"repeat":false,"popup":false}
+{"e":"key","t":360,"c":114,"out":"r","x":315,"y":247,"repeat":false,"popup":false}
+{"e":"engine","t":400,"typed":"yapı5or","fix":"yapıyor","forStart":false,"fixes":[{"w":"yapıyor","score":57.2}],"source":"CORRECTED","inPackDicts":false,"inOtherLanguage":false,"packSentence":true,"barSentence":true,"mayWrite":true,"stockCorrection":false,"continued":false,"offer":null,"changes":["DIGIT"],"continuedPack":false,"continuedOther":false,"asked":[{"w":"yapı5or","other":false}]}
+{"e":"bar","t":440,"words":[{"w":"yapı5or","kind":"typed","own":false},{"w":"yapıyor","kind":"fix","own":false}],"of":2,"willWrite":1,"stock":false,"ms":30}
+{"e":"key","t":480,"c":32,"out":" ","x":495,"y":742,"repeat":false,"popup":false}
+{"e":"word","t":520,"typed":"yapı5or","written":"yapıyor","by":"engine","sep":" "}
+{"e":"table","t":560,"what":"learn","w":"yapıyor"}
+{"e":"key","t":600,"c":97,"out":"a","x":50,"y":412,"repeat":false,"popup":false}
+{"e":"key","t":640,"c":52,"out":"4","x":378,"y":82,"repeat":false,"popup":false}
+{"e":"engine","t":680,"typed":"a4","fix":null,"forStart":false,"fixes":[],"source":"NONE","inPackDicts":false,"inOtherLanguage":false,"packSentence":true,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[{"w":"a4","other":false}]}
+{"e":"bar","t":720,"words":[{"w":"a4","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30}
+{"e":"key","t":760,"c":32,"out":" ","x":495,"y":742,"repeat":false,"popup":false}
+{"e":"word","t":800,"typed":"a4","written":"a4","by":"typed","sep":" "}
+{"e":"key","t":840,"c":107,"out":"k","x":736,"y":412,"repeat":false,"popup":false}
+{"e":"key","t":880,"c":97,"out":"a","x":50,"y":412,"repeat":false,"popup":false}
+{"e":"key","t":920,"c":108,"out":"l","x":834,"y":412,"repeat":false,"popup":false}
+{"e":"key","t":960,"c":305,"out":"ı","x":675,"y":247,"repeat":false,"popup":false}
+{"e":"key","t":1000,"c":109,"out":"m","x":677,"y":577,"repeat":false,"popup":false}
+{"e":"engine","t":1040,"typed":"kalım","fix":null,"forStart":false,"fixes":[{"w":"kalın","score":1401.6}],"source":"NONE","inPackDicts":true,"inOtherLanguage":false,"packSentence":true,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":"kalın","changes":["NEIGHBOUR"],"continuedPack":false,"continuedOther":false,"asked":[{"w":"kalım","other":false},{"w":"kalı","other":false},{"w":"kal","other":false}]}
+{"e":"bar","t":1080,"words":[{"w":"kalım","kind":"typed","own":false},{"w":"kalın","kind":"fix","own":false}],"of":2,"willWrite":-1,"stock":false,"ms":30}
+{"e":"key","t":1120,"c":32,"out":" ","x":495,"y":742,"repeat":false,"popup":false}
+{"e":"word","t":1160,"typed":"kalım","written":"kalım","by":"typed","sep":" "}
+{"e":"table","t":1200,"what":"learn","w":"kalım"}
+{"e":"key","t":1240,"c":102,"out":"f","x":391,"y":412,"repeat":false,"popup":false}
+{"e":"key","t":1280,"c":101,"out":"e","x":225,"y":247,"repeat":false,"popup":false}
+{"e":"key","t":1320,"c":108,"out":"l","x":834,"y":412,"repeat":false,"popup":false}
+{"e":"key","t":1360,"c":100,"out":"d","x":246,"y":412,"repeat":false,"popup":false}
+{"e":"key","t":1400,"c":105,"out":"i","x":1030,"y":412,"repeat":false,"popup":false}
+{"e":"engine","t":1440,"typed":"feldi","fix":"geldi","forStart":true,"fixes":[{"w":"geldi","score":3394.9}],"source":"PACK","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":true,"stockCorrection":false,"continued":true,"offer":null,"changes":["NEIGHBOUR"],"continuedPack":true,"continuedOther":false,"asked":[{"w":"feldi","other":false},{"w":"feld","other":false},{"w":"fel","other":false}]}
+{"e":"bar","t":1480,"words":[{"w":"feldi","kind":"typed","own":false},{"w":"geldi","kind":"fix","own":false},{"w":"feldispat","kind":"continuation","own":false}],"of":3,"willWrite":1,"stock":false,"ms":30}
+{"e":"key","t":1520,"c":32,"out":" ","x":495,"y":742,"repeat":false,"popup":false}
+{"e":"word","t":1560,"typed":"feldi","written":"geldi","by":"engine","sep":" "}
+{"e":"table","t":1600,"what":"learn","w":"geldi"}
+{"e":"key","t":1640,"c":98,"out":"b","x":540,"y":577,"repeat":false,"popup":false}
+{"e":"key","t":1680,"c":114,"out":"r","x":315,"y":247,"repeat":false,"popup":false}
+{"e":"key","t":1720,"c":97,"out":"a","x":50,"y":412,"repeat":false,"popup":false}
+{"e":"key","t":1760,"c":110,"out":"n","x":630,"y":577,"repeat":false,"popup":false}
+{"e":"key","t":1800,"c":99,"out":"c","x":360,"y":577,"repeat":false,"popup":false}
+{"e":"key","t":1840,"c":104,"out":"h","x":540,"y":412,"repeat":false,"popup":false}
+{"e":"key","t":1880,"c":116,"out":"t","x":405,"y":247,"repeat":false,"popup":false}
+{"e":"key","t":1920,"c":101,"out":"e","x":225,"y":247,"repeat":false,"popup":false}
+{"e":"engine","t":1960,"typed":"branchte","fix":null,"forStart":false,"fixes":[],"source":"GUESSED_PART","inPackDicts":false,"inOtherLanguage":false,"packSentence":true,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[{"w":"branchte","other":false},{"w":"brancht","other":false},{"w":"branch","other":true}]}
+{"e":"bar","t":2000,"words":[{"w":"branchte","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30}
+{"e":"key","t":2040,"c":32,"out":" ","x":495,"y":742,"repeat":false,"popup":false}
+{"e":"word","t":2080,"typed":"branchte","written":"branchte","by":"typed","sep":" "}
+{"e":"table","t":2120,"what":"learn","w":"branchte"}
+{"e":"end","t":2160,"why":"time"}

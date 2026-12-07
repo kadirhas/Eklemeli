@@ -43,16 +43,19 @@ class RecLine(val kind: String, val t: Long, val json: JsonObject, val number: I
  * One session of a recording: from a `session` line to the line before the next one.
  *
  * @param autoCorrection the keyboard's auto-correction was switched on
+ * @param version the version of the keyboard that wrote it, as its `session` line says
  */
-class RecSession(val lines: List<RecLine>, val autoCorrection: Boolean)
+class RecSession(val lines: List<RecLine>, val autoCorrection: Boolean, val version: String)
 
 /**
  * A recording of the keyboard's recording mode (design 7.12) as sessions of lines.
  *
  * The format is one JSON object per line, written by `RecordingLines` in the keyboard app. A
  * recording of 0.7.0 (every keyboard in full and without a number, bar lines without the count
- * of all words) is read like one of 0.7.1. A real recording is the owner's private text: it is
- * read where the owner keeps it, never copied into the repository.
+ * of all words) is read like one of 0.7.1. Since 0.8.0 an `engine` line also has `offer`,
+ * `changes`, `continuedPack`, `continuedOther` and `asked`; an older line lacks them. A real
+ * recording is the owner's private text: it is read where the owner keeps it, never copied into
+ * the repository.
  */
 object RecordingFile {
     /** The fields every line of a kind must have, besides `e` and `t`. */
@@ -82,6 +85,7 @@ object RecordingFile {
         val sessions = ArrayList<RecSession>()
         var current: ArrayList<RecLine>? = null
         var autoCorrection = false
+        var version = ""
         // The numbers of the keyboards the session has written in full.
         val keyboards = HashSet<Long>()
         var number = 0
@@ -94,9 +98,10 @@ object RecordingFile {
             val fields = FIELDS[kind] ?: throw RecordingFormatException(number, "unknown kind of line \"$kind\"")
             for (field in fields) if (!line.has(field)) throw RecordingFormatException(number, "a $kind line without \"$field\"")
             if (kind == "session") {
-                current?.let { sessions.add(RecSession(it, autoCorrection)) }
+                current?.let { sessions.add(RecSession(it, autoCorrection, version)) }
                 current = ArrayList()
                 keyboards.clear()
+                version = line.text("version")
                 autoCorrection = ((json["settings"] as? JsonObject)?.get("autoCorrection") as? JsonPrimitive)?.content == "true"
             }
             val session = current ?: throw RecordingFormatException(number, "a $kind line before the first session line")
@@ -112,7 +117,7 @@ object RecordingFile {
             }
             session.add(line)
         }
-        current?.let { sessions.add(RecSession(it, autoCorrection)) }
+        current?.let { sessions.add(RecSession(it, autoCorrection, version)) }
         return sessions
     }
 
