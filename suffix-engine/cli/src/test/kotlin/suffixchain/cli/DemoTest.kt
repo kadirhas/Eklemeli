@@ -75,4 +75,33 @@ class DemoTest {
         // tapped in the middle of its key, the word gets no offer
         assertFalse("offers" in Demo.bar(PersonalEngine(engine, slots = 3), "geldin!"))
     }
+
+    private val turkish = mapOf('c' to "ç", 'g' to "ğ", 'i' to "ı", 'o' to "ö", 's' to "ş", 'u' to "ü")
+
+    @Test
+    fun theUsLayoutShowsTheRestoredWord() {
+        val line = Demo.bar(personal(), "yaptim", Layout.US, turkish)
+        assertTrue(line.startsWith("[ yaptım ]"), line)
+        assertTrue(line.endsWith("; the space writes yaptım"), line)
+        // the same letters on the Turkish layout are not restored
+        assertFalse("yaptım" in Demo.bar(personal(), "yaptim"), Demo.bar(personal(), "yaptim"))
+    }
+
+    @Test
+    fun theUsLayoutSaysWhatIsOnlyOffered() {
+        val words = listOf("oldu" to 370L, "öldü" to 60L).map { PackEntry(it.first, emptyList(), it.first, it.second) }
+        val personal = PersonalEngine(SuffixEngine(LanguagePack.of("tr", words), EngineOptions(slots = 3)), slots = 3)
+        val line = Demo.bar(personal, "oldu", Layout.US, turkish)
+        assertTrue(line.endsWith("; the space leaves it; offered: öldü"), line)
+    }
+
+    @Test
+    fun theNotationWorksOnTheUsLayout() {
+        val (letters, taps) = Demo.typed("o/pg!", Layout.US)
+        assertEquals("og", letters)
+        assertTrue(taps[0]!!.x > 8.9 && taps[0]!!.x < 9.0, "${taps[0]!!.x}")
+        assertEquals(5.0 to 1.0, taps[1]!!.x to taps[1]!!.y)
+        val error = assertFailsWith<IllegalArgumentException> { Demo.typed("ö!", Layout.US) }
+        assertTrue("US layout" in error.message!!, error.message)
+    }
 }

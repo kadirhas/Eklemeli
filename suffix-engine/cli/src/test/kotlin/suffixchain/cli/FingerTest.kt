@@ -66,4 +66,29 @@ class FingerTest {
         assertTrue(clean.all { it.wrong == 0 && it.letters == "yapacaklar" })
         assertTrue(clean.map { it.taps[0].x }.distinct().size > 1)
     }
+
+    private val turkish = mapOf('c' to "ç", 'g' to "ğ", 'i' to "ı", 'o' to "ö", 's' to "ş", 'u' to "ü")
+
+    @Test
+    fun aFingerOnTheUsLayoutAimsAtThePlainKey() {
+        val typed = Finger(0.0, layout = Layout.US, plainLetters = turkish).type("görüşürüz")!!
+        assertEquals("gorusuruz", typed.letters)
+        assertEquals(0, typed.wrong)
+        assertEquals(Layout.US.centres.getValue('o'), typed.taps[1].x to typed.taps[1].y)
+        // a wrong letter is a tap on another key than the one aimed at, not a letter that differs from the word
+        val shaky = Finger(0.6, layout = Layout.US, plainLetters = turkish).type("görüşürüz")!!
+        assertEquals("gorusuruz".indices.count { "gorusuruz"[it] != shaky.letters[it] }, shaky.wrong)
+        assertEquals(null, Finger(0.25, layout = Layout.US).type("görüşürüz")) // no plain letters named: no key for "ö"
+    }
+
+    @Test
+    fun theDefaultFingerTypesAsBefore() { // the numbers of the finger before it knew of layouts
+        val typed = Finger(0.25).type("yapacaklar")!!
+        assertEquals("yapacaklar", typed.letters)
+        assertEquals(0, typed.wrong)
+        assertEquals(5.3666823543357305, typed.taps[0].x, 1e-12)
+        assertEquals(0.12261455213160193, typed.taps[0].y, 1e-12)
+        assertEquals(3.783966822525111, typed.taps[9].x, 1e-12)
+        assertEquals(-0.02315301467819662, typed.taps[9].y, 1e-12)
+    }
 }

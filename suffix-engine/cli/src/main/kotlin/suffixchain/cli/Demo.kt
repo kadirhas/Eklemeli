@@ -10,20 +10,19 @@ import kotlin.math.ln
 
 object Demo {
     private val turkish = Locale.forLanguageTag("tr")
-    private val tapModel = TurkishQ.tapModel()
 
     /** A letter written "o/p" was tapped where the tap speaks this well for p: just short of the border. */
     const val NEAR_BORDER_SUPPORT = 0.5
 
     /**
-     * Reads the demo's way of saying where a letter was tapped, on the Turkish Q layout:
+     * Reads the demo's way of saying where a letter was tapped, on [layout]:
      * a plain letter has no touch point; "o/p" is an o tapped near the border towards p, where
      * the tap speaks half as well for p as for o; "o!"
      * is an o tapped in the middle of its key. Gives the letters and a tap for each.
      */
-    fun typed(text: String): Pair<String, List<Tap?>> {
-        fun middle(letter: Char) = TurkishQ.centres[letter.toString().lowercase(turkish).single()]
-            ?: throw IllegalArgumentException("'$letter' in '$text' is not a letter key of the Turkish Q layout")
+    fun typed(text: String, layout: Layout = Layout.TURKISH_Q): Pair<String, List<Tap?>> {
+        fun middle(letter: Char) = layout.centres[letter.toString().lowercase(turkish).single()]
+            ?: throw IllegalArgumentException("'$letter' in '$text' is not a letter key of the ${layout.name} layout")
         val letters = StringBuilder()
         val taps = ArrayList<Tap?>()
         var at = 0
@@ -44,7 +43,7 @@ object Demo {
                     // On the line between the two middles the support is exp(-(1 - 2·way) · distance² / 2),
                     // the distance counted in scatters.
                     val across = (toX - x) / TapModel.SPREAD
-                    val down = (toY - y) / (TapModel.SPREAD / TurkishQ.ROW_IN_KEY_WIDTHS)
+                    val down = (toY - y) / (TapModel.SPREAD / layout.rowInKeyWidths)
                     val way = (1 + 2 * ln(NEAR_BORDER_SUPPORT) / (across * across + down * down)) / 2
                     taps.add(Tap(x + (toX - x) * way, y + (toY - y) * way))
                     at += 3
@@ -58,35 +57,46 @@ object Demo {
         return letters.toString() to taps
     }
 
-    /** The engine's answer for [text], written in the notation of [typed], in a Turkish sentence, under the keyboard's rule. */
-    private fun ask(personal: PersonalEngine, text: String, isOtherWord: (String) -> Boolean = { false }): PersonalEngine.Answer {
-        val (letters, taps) = typed(text)
-        return personal.suggest(letters, true, isOtherWord, tapModel.reading(taps, FixRule.KEYBOARD))
+    /**
+     * The engine's answer for [text], written in the notation of [typed], in a Turkish sentence,
+     * under the rule of a keyboard with the keys of [layout]: on one that lacks letters of
+     * [plainLetters], those are restored.
+     */
+    private fun ask(
+        personal: PersonalEngine, text: String, isOtherWord: (String) -> Boolean = { false },
+        layout: Layout = Layout.TURKISH_Q, plainLetters: Map<Char, String> = emptyMap(),
+    ): PersonalEngine.Answer {
+        val (letters, taps) = typed(text, layout)
+        val partners = if (layout === Layout.TURKISH_Q) TurkishQ.partners else emptyMap()
+        val model = layout.tapModel(plainLetters = plainLetters, partners = partners)
+        return personal.suggest(letters, true, isOtherWord, model.reading(taps, layout.rule(plainLetters)))
     }
 
     /**
      * The bar for [typed], in the notation of [Demo.typed], in a Turkish sentence: the slots,
      * whether the letters were corrected, and what the space would write. For typed letters that
      * are a word the space writes nothing else: the bar offers the word the tap may have meant.
+     * On a [layout] that lacks letters of [plainLetters] the space may write the typed letters
+     * with those restored, or leave them and only offer that word.
      */
-    fun bar(personal: PersonalEngine, typed: String): String {
-        val answer = ask(personal, typed)
+    fun bar(personal: PersonalEngine, typed: String, layout: Layout = Layout.TURKISH_Q, plainLetters: Map<Char, String> = emptyMap()): String {
+        val answer = ask(personal, typed, layout = layout, plainLetters = plainLetters)
         val slots = answer.suggestions.map { it.text }
         val line = StringBuilder(if (slots.isEmpty()) "(no suggestions)" else slots.joinToString("  ") { "[ $it ]" })
         if (answer.source == PersonalEngine.Source.CORRECTED) line.append("   corrected")
         val fix = answer.clearFix()
         when {
-            fix == null -> Unit
-            answer.typedIsWord -> line.append("; the bar offers ").append(fix.text).append(", the space leaves ").append(Demo.typed(typed).first)
+            fix == null -> if (answer.restored && answer.fixes.isNotEmpty()) line.append("; the space leaves it; offered: ").append(answer.fixes[0].text)
+            answer.typedIsWord -> line.append("; the bar offers ").append(fix.text).append(", the space leaves ").append(Demo.typed(typed, layout).first)
             else -> line.append("; the space writes ").append(fix.text)
         }
         return line.toString()
     }
 
-    fun printBars(engine: SuffixEngine, words: List<String>) {
+    fun printBars(engine: SuffixEngine, words: List<String>, layout: Layout = Layout.TURKISH_Q) {
         val personal = PersonalEngine(engine, slots = 3)
         val width = words.maxOf { it.length }
-        for (word in words) println("${word.padEnd(width)}  →  ${bar(personal, word)}")
+        for (word in words) println("${word.padEnd(width)}  →  ${bar(personal, word, layout, engine.plainLetters)}")
     }
 
     /** Steps "+word" teach the personal table; every other step prints the bar for that word. */
@@ -98,14 +108,14 @@ object Demo {
                 personal.learn(step.substring(1), true) { it in otherWords }
                 println("${step.padEnd(width)}      (written by the user)")
             } else {
-                val answer = ask(personal, step) { it in otherWords }
+                val answer = ask(personal, step, { it in otherWords })
                 val bar = answer.suggestions.joinToString("  ") { "[ ${it.text} ]" }.ifEmpty { "(no suggestions)" }
                 println("${step.padEnd(width)}  →  $bar   ${answer.source.name.lowercase()}, space after it: ${"%.2f".format(personal.endShare(typed(step).first))}")
             }
         }
     }
 
-    fun interactive(engine: SuffixEngine) {
+    fun interactive(engine: SuffixEngine, layout: Layout = Layout.TURKISH_Q) {
         val personal = PersonalEngine(engine, slots = 3)
         println("Type letters and press Enter to add them. 1, 2 or 3 taps a slot.")
         println("An empty line starts a new word. q quits.")
@@ -113,13 +123,13 @@ object Demo {
         var typed = ""
         while (true) {
             val slots = try {
-                if (typed.isEmpty()) emptyList() else ask(personal, typed).suggestions.map { it.text }
+                if (typed.isEmpty()) emptyList() else ask(personal, typed, layout = layout, plainLetters = engine.plainLetters).suggestions.map { it.text }
             } catch (e: IllegalArgumentException) {
                 println(e.message)
                 typed = ""
                 emptyList()
             }
-            print(if (typed.isEmpty()) "\n> " else "\n$typed  →  ${bar(personal, typed)}\n> ")
+            print(if (typed.isEmpty()) "\n> " else "\n$typed  →  ${bar(personal, typed, layout, engine.plainLetters)}\n> ")
             System.out.flush()
             val line = readlnOrNull()?.trim() ?: return
             typed = when {

@@ -8,9 +8,10 @@ import java.util.Locale
 import kotlin.system.exitProcess
 
 private const val USAGE = """usage:
-  demo <pack> [word ...]         show the suggestion bar for each word; no words: interactive.
+  demo <pack> [--us] [word ...]  show the suggestion bar for each word; no words: interactive.
                                  A plain letter has no touch point; o/p is an o tapped near the border
-                                 towards p; o! is an o tapped in the middle of its key (Turkish Q layout)
+                                 towards p; o! is an o tapped in the middle of its key (Turkish Q layout).
+                                 --us: typed on a US layout, where the letters it lacks are restored
   eval <pack> <test.tsv>         type the held-back words with a simulated typist
   typos <pack> <test.tsv> [<freq.txt>]
                                  one wrong letter in each held-back word: what the bar and the space make of it;
@@ -93,8 +94,9 @@ private fun run(args: Array<String>) {
     when {
         args.size >= 2 && args[0] == "demo" -> {
             val engine = SuffixEngine(Eval.openPack(File(args[1])))
-            val words = args.drop(2)
-            if (words.isEmpty()) Demo.interactive(engine) else Demo.printBars(engine, words)
+            val layout = if ("--us" in args.drop(2)) Layout.US else Layout.TURKISH_Q
+            val words = args.drop(2).filter { it != "--us" }
+            if (words.isEmpty()) Demo.interactive(engine, layout) else Demo.printBars(engine, words, layout)
         }
         args.size == 3 && args[0] == "eval" -> Eval.main(File(args[1]), File(args[2]))
         args.size == 2 && args[0] == "recording" -> try {
