@@ -397,7 +397,13 @@ class PersonalEngine(
             if (wrong == mostWrong) return
             for (guess in meant.at(at, typedLetter)) {
                 // Never nothing: a word the evidence hardly speaks for is still offered in the bar.
-                with(guess.letter, at + 1, wrong + 1, support * maxOf(guess.support, LEAST_SUPPORT), kinds or (1 shl guess.change.ordinal))
+                val together = support * maxOf(guess.support, LEAST_SUPPORT)
+                val both = kinds or (1 shl guess.change.ordinal)
+                with(guess.letter, at + 1, wrong + 1, together, both)
+                // The key that was meant is also the only key for the letters it is restored to.
+                if (restores && at >= kept) {
+                    for (letter in meant.restoresOf(guess.letter)) with(letter, at + 1, wrong + 1, together, both or (1 shl Change.RESTORED.ordinal))
+                }
             }
             if (kinds and LENGTH_CHANGES != 0 || at < kept) return
             // A digit is never dropped as a letter too many: its tap speaks for a letter, or it was meant.

@@ -249,6 +249,22 @@ class PlainTypingTest {
     }
 
     @Test
+    fun aWrongKeyBesideThePlainKeyOfALetterTheKeyboardLacksIsReadAsThatLetter() {
+        val engine = packOf("yaptım" to 9000)
+        val typed = us(FixRule.PLAIN, 0, 4 to guess('i', 0.5)) // "u" touched near "i", the key for "ı" too
+        val answer = engine.ask("yaptum", typed)
+        assertEquals(PersonalEngine.Source.CORRECTED, answer.source)
+        assertEquals("yaptım", answer.clearFix()?.text)
+        assertEquals(setOf(Change.RESTORED, Change.NEIGHBOUR), answer.fixes[0].changes)
+        assertEquals(1, answer.fixes[0].changed)
+        assertEquals(0.5, answer.fixes[0].support, 1e-9)
+        // a keyboard with the letters reads the same tap as "i" and nothing else
+        assertNull(engine.ask("yaptum", meant(FixRule.KEYBOARD, 4 to guess('i', 0.5))).clearFix())
+        // and inside a tapped form no letter is restored, beside a wrong key or not
+        assertNull(engine.ask("yaptum", us(FixRule.PLAIN, 6, 4 to guess('i', 0.5))).clearFix())
+    }
+
+    @Test
     fun restoredLettersDoNotUseUpTheWrongLettersAWordMayHave() {
         val engine = packOf("görüşürüz" to 5000)
         assertEquals(1, oneWrong.mostWrong(9))
