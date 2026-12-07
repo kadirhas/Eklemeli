@@ -13,10 +13,20 @@ import kotlin.random.Random
  * occurrences: each word counts as often as it occurs. The engine runs as in a Turkish
  * sentence, with an empty personal table and no other language, and always with the picture of
  * the keys at its default scatter: the keyboard does not know how the user's finger scatters.
+ *
+ * @param layout the keyboard the engine has the picture of; the fingers type on the same
+ * @param plainLetters the letters a layout may lack, under the plain letter typed instead
+ * @param baseRule the rule of [plainReport]
  */
-class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair<String, Long>>) {
+class TapEval(
+    private val engine: SuffixEngine,
+    private val testWords: List<Pair<String, Long>>,
+    val layout: Layout = Layout.TURKISH_Q,
+    val plainLetters: Map<Char, String> = emptyMap(),
+    val baseRule: FixRule = FixRule.TAPS,
+) {
     private val personal = PersonalEngine(engine, slots = SLOTS)
-    private val model = TurkishQ.tapModel()
+    private val model = layout.tapModel(plainLetters = plainLetters, partners = if (layout === Layout.TURKISH_Q) TurkishQ.partners else emptyMap())
     private val inScope = testWords.filter { (word, _) -> word.length >= SHORTEST && engine.normalized(word) == word && engine.wordCount(word) > 0 }
 
     private fun askTaps(typed: Finger.Typed, rule: FixRule, letters: Int = typed.letters.length) =
@@ -124,6 +134,61 @@ class TapEval(private val engine: SuffixEngine, private val testWords: List<Pair
         if (middle != null) {
             line()
             ruleTable(middle, rules, unknown, every, ::line)
+        }
+        return out.toString()
+    }
+
+    /**
+     * For a layout that lacks letters of the pack's language: what the space makes of the words
+     * each of [fingers] types on it, by how many taps fell on another key than the one aimed at,
+     * under [baseRule]. A word comes out right if what stands after the space is the word with
+     * its own letters, whatever was typed for it. And the risk: of [unknownWords], correct words
+     * the pack lacks, typed with every tap on its key, how many the space changes.
+     */
+    fun plainReport(fingers: List<Finger>, unknownWords: List<Pair<String, Long>>): String {
+        val unknown = unknownWords.filter { (word, _) -> word.length >= SHORTEST && engine.normalized(word) == word && !engine.knows(word) }
+        val out = StringBuilder()
+        fun line(text: String = "") = out.append(text).append('\n')
+        /** What the space writes; a fix for typed letters that are a word is only offered. */
+        fun written(typed: Finger.Typed): String? = askTaps(typed, baseRule).let { if (it.typedIsWord) null else it.clearFix()?.text }
+        line("Unit: occurrences of the held-back test words; each word counts as often as it occurs.")
+        line("A simulated finger types every word on the ${layout.name} layout: a letter the layout lacks on the key of its")
+        line("plain letter, each tap drawn around the middle of its key, round on the glass; the key under the tap is")
+        line("the letter typed. The same every run. A word is typed once for every $PER_DRAW of its occurrences, at most $MOST_DRAWS times.")
+        line("Turkish sentence, empty personal table, no other language, the engine alone.")
+        line()
+        val scope = inScope.sumOf { it.second }
+        line("in scope: $scope occurrences (${share(scope, testWords.sumOf { it.second })} of all): words of at least $SHORTEST letters that the pack has as a complete word")
+        line("words the pack lacks, for the risk: ${unknown.size} words (${unknown.sumOf { it.second }} occurrences)")
+        line()
+        line("\"Comes out right\": after the space the word stands with its own letters. \"Another word\": the space wrote")
+        line("something else. \"Left\": the space wrote nothing and the typed letters are not the word.")
+        for (finger in fingers) {
+            val rows = Array(4) { Tally() }
+            for ((word, wordCount) in inScope) {
+                eachTyped(finger, word, wordCount) { typed, count ->
+                    // Left as typed is right too, if the typed letters are the word.
+                    rows[minOf(typed.wrong, 3)].add(written(typed) ?: typed.letters.takeIf { it == word }, word, count)
+                }
+            }
+            val typedAtAll = rows.sumOf { it.all }
+            var risked = 0L
+            var changed = 0L
+            for ((word, count) in unknown) {
+                val typed = finger.typeCleanly(word, CLEAN_TRIES) ?: continue
+                risked += count
+                if (written(typed)?.let { it != typed.letters } == true) changed += count
+            }
+            line()
+            line("Finger: ${finger.name}")
+            line()
+            line("| wrong keys | occurrences | comes out right | another word | left |")
+            line("|---|---|---|---|---|")
+            listOf("none", "one", "two", "three or more").forEachIndexed { wrong, name -> line("| $name | ${rows[wrong].all} | ${cells(rows[wrong])} |") }
+            val any = Tally().also { all -> rows.forEach(all::add) }
+            line("| any | $typedAtAll | ${cells(any)} |")
+            line()
+            line("The risk: correct words the pack lacks, typed with every tap on its key ($risked occurrences): the space changes ${share(changed, risked)}.")
         }
         return out.toString()
     }

@@ -1,5 +1,9 @@
 package suffixchain.cli
 
+import suffixchain.engine.SuffixEngine
+import suffixchain.engine.PackEntry
+import suffixchain.engine.LanguagePack
+import suffixchain.engine.EngineOptions
 import suffixchain.engine.FixRule
 import suffixchain.engine.StemPack
 import kotlin.test.Test
@@ -64,5 +68,40 @@ class TapEvalTest {
         val today = "floor 0.5, two wrong letters from 4, three from 8, starts from support 0.30, margin 3.0"
         assertEquals("0.0%", changed(today))
         assertEquals("100.0%", changed("$today, digits, a letter too many from 5"))
+    }
+
+    private val turkish = mapOf('c' to "ç", 'g' to "ğ", 'i' to "ı", 'o' to "ö", 's' to "ş", 'u' to "ü")
+
+    private fun usEval(vararg words: Pair<String, Long>) = TapEval(
+        SuffixEngine(LanguagePack.of("tr", words.map { PackEntry(it.first, emptyList(), it.first, it.second) }, null, turkish), EngineOptions(slots = 6)),
+        words.toList(), Layout.US, turkish, FixRule.PLAIN,
+    )
+
+    private fun usFinger(spread: Double) = Finger(spread, layout = Layout.US, plainLetters = turkish)
+
+    @Test
+    fun theUsFingerIsJudgedOnTheWordWithItsLetters() {
+        val report = usEval("görüşürüz" to 5000L).plainReport(listOf(usFinger(0.0)), emptyList())
+        // every tap on its key: the typed letters differ from the word, and the space writes the word
+        assertTrue("| none | 5000 | 100.0% | 0.0% | 0.0% |" in report.lines(), report)
+        assertTrue("US layout" in report, report)
+    }
+
+    @Test
+    fun aWrongKeyOnTheUsLayoutIsFixedToTheWordWithItsLetters() {
+        val report = usEval("görüşürüz" to 100_000L).plainReport(listOf(usFinger(0.30)), listOf("zzzzzz" to 2L))
+        val one = report.lines().first { it.startsWith("| one |") }.split('|').map { it.trim() }
+        assertTrue(one[2].toLong() > 0, report)
+        assertTrue(one[3] != "0.0%", report) // the only word of the pack: fixed right at least sometimes
+        assertTrue("(2 occurrences)" in report, report)
+    }
+
+    @Test
+    fun theDefaultEvalIsTheTurkishLayoutUnderTheTapsRule() {
+        val today = eval().report(listOf(Finger(0.25)), listOf(FixRule.TAPS), listOf("yaoacakmış" to 1L))
+        val spelledOut = TapEval(StemPack.engine(), words, Layout.TURKISH_Q, emptyMap(), FixRule.TAPS)
+            .report(listOf(Finger(0.25)), listOf(FixRule.TAPS), listOf("yaoacakmış" to 1L))
+        fun untimed(report: String) = report.lines().filter { "µs" !in it }
+        assertEquals(untimed(today), untimed(spelledOut))
     }
 }

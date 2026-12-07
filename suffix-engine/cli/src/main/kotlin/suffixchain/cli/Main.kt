@@ -16,9 +16,15 @@ private const val USAGE = """usage:
   typos <pack> <test.tsv> [<freq.txt>]
                                  one wrong letter in each held-back word: what the bar and the space make of it;
                                  the words of the frequency list seen fewer than 3 times measure the risk
-  taps <pack> <test.tsv> [<freq.txt>]
+  taps <pack> <test.tsv> [<freq.txt>] [--us]
                                  a simulated finger types the held-back words: what the space makes of them
-                                 with the place of each tap counted, next to the rule of package 6
+                                 with the place of each tap counted, next to the rule of package 6.
+                                 --us: the finger types on a US layout, plain; how the words come out
+  plain <pack> <test.tsv> <freq.txt> --dicts <folder>
+                                 the held-back words typed on a US layout, in the plain letters of its keys: how
+                                 often the space writes the word with its letters restored, another word, or leaves
+                                 it; which words of the keyboard's English and Turkish dictionaries (in the folder)
+                                 a restore would change; the time per answer
   learn <pack> <a,b,c> step ...  the bar with a personal table, in a sentence of the pack's language;
                                  a,b,c are words of another language; a step "+word" is the user
                                  writing that word, any other step shows the bar for it
@@ -72,6 +78,12 @@ private val replaySettings: List<Setting> = FixRule.TAPS.let { base ->
             }
         }
 }
+
+/** The language added beside the pack's for the measurement of plain typing. */
+private const val PLAIN_OTHER_LANGUAGE = "en-US"
+
+/** Plain spellings that 0.8.0 left as typed on a US layout (design 7.14): the report says by name what becomes of each. */
+private val PLAIN_TRACED = listOf("simdi", "bugun", "ogrendim", "yaptim", "soyledi", "soyleyeceklerini")
 
 fun main(args: Array<String>) {
     try {
@@ -130,6 +142,12 @@ private fun run(args: Array<String>) {
                 print(ReplayReport.of(replay, replaySettings, replayArgs.half, replayArgs.sheet))
             }
         }
+        args.size in 4..5 && args[0] == "taps" && args.last() == "--us" -> {
+            val engine = SuffixEngine(Eval.openPack(File(args[1])), EngineOptions(slots = Replay.SLOTS))
+            val fingers = listOf(0.20, 0.25, 0.30).map { Finger(it, layout = Layout.US, plainLetters = engine.plainLetters) }
+            print(TapEval(engine, Eval.readTestWords(File(args[2])), Layout.US, engine.plainLetters, FixRule.PLAIN)
+                .plainReport(fingers, rareWords(args.getOrNull(3)?.takeIf { it != "--us" })))
+        }
         args.size in 3..4 && args[0] == "taps" -> {
             // The engine's rule first, then rules that differ from it in one thing.
             val base = FixRule.TAPS
@@ -150,6 +168,20 @@ private fun run(args: Array<String>) {
             val fingers = listOf(Finger(0.20), Finger(0.25), Finger(0.30), Finger(0.25, mapOf('p' to (-0.4 to 0.0))))
             print(TapEval(SuffixEngine(Eval.openPack(File(args[1]))), Eval.readTestWords(File(args[2])))
                 .report(fingers, rules, rareWords(args.getOrNull(3))))
+        }
+        args.size == 6 && args[0] == "plain" && args[4] == "--dicts" -> {
+            // As the keyboard opens the pack and asks it, with the pack's language first and English added.
+            val pack = Eval.openPack(File(args[1]))
+            val folder = File(args[5])
+            fun words(tag: String) = DictWords.read(
+                (ReplayArgs.dictionary(folder, tag) ?: throw IllegalArgumentException("no word list for the language $tag in $folder")).readBytes(),
+            )
+            val eval = PlainEval(
+                SuffixEngine(pack, EngineOptions(slots = Replay.SLOTS)), Eval.readTestWords(File(args[2])),
+                otherWords = words(PLAIN_OTHER_LANGUAGE).mapTo(HashSet()) { it.lowercase(Locale.ROOT) }, ownList = words(pack.language),
+                locale = Locale.forLanguageTag(pack.language),
+            )
+            print(eval.report(listOf(3.0, 5.0, 10.0), rareWords(args[3]), PLAIN_TRACED))
         }
         args.size in 3..4 && args[0] == "typos" -> {
             val rare = rareWords(args.getOrNull(3))

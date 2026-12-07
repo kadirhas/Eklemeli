@@ -65,28 +65,7 @@ class Eval(private val pack: CompiledPack, private val testWords: List<Pair<Stri
         suggest: (String) -> List<String>,
         autoSpace: (String) -> Boolean,
         tapsAfterAutoSpace: Boolean,
-    ): Triple<Double, Double, Double> {
-        val bar = HashMap<String, List<String>>()
-        val auto = HashMap<String, Boolean>()
-        val typist = MixedTypist(
-            { typed -> bar.getOrPut(typed) { suggest(typed) } },
-            { form -> auto.getOrPut(form) { autoSpace(form) } },
-            tapsAfterAutoSpace,
-        )
-        var letters = 0L; var actions = 0L; var longLetters = 0L; var longActions = 0L; var deleted = 0L; var tokens = 0L
-        for ((word, count) in testWords) {
-            val cost = typist.type(word)
-            letters += count * (word.length + 1)
-            actions += count * cost.actions
-            deleted += count * cost.deletedSpaces
-            tokens += count
-            if (word.length >= 11) {
-                longLetters += count * (word.length + 1)
-                longActions += count * cost.actions
-            }
-        }
-        return Triple(100.0 * (letters - actions) / letters, 100.0 * (longLetters - longActions) / longLetters, 100.0 * deleted / tokens)
-    }
+    ): Triple<Double, Double, Double> = cheapest(testWords, suggest, autoSpace, tapsAfterAutoSpace)
 
     fun uncoveredShare(): Double {
         val all = testWords.sumOf { it.second }
@@ -117,6 +96,35 @@ class Eval(private val pack: CompiledPack, private val testWords: List<Pair<Stri
     }
 
     companion object {
+        /** [runCheapest] for any list of words and any bar: for a bar that does not come from a pack alone. */
+        fun cheapest(
+            testWords: List<Pair<String, Long>>,
+            suggest: (String) -> List<String>,
+            autoSpace: (String) -> Boolean,
+            tapsAfterAutoSpace: Boolean,
+        ): Triple<Double, Double, Double> {
+            val bar = HashMap<String, List<String>>()
+            val auto = HashMap<String, Boolean>()
+            val typist = MixedTypist(
+                { typed -> bar.getOrPut(typed) { suggest(typed) } },
+                { form -> auto.getOrPut(form) { autoSpace(form) } },
+                tapsAfterAutoSpace,
+            )
+            var letters = 0L; var actions = 0L; var longLetters = 0L; var longActions = 0L; var deleted = 0L; var tokens = 0L
+            for ((word, count) in testWords) {
+                val cost = typist.type(word)
+                letters += count * (word.length + 1)
+                actions += count * cost.actions
+                deleted += count * cost.deletedSpaces
+                tokens += count
+                if (word.length >= 11) {
+                    longLetters += count * (word.length + 1)
+                    longActions += count * cost.actions
+                }
+            }
+            return Triple(100.0 * (letters - actions) / letters, 100.0 * (longLetters - longActions) / longLetters, 100.0 * deleted / tokens)
+        }
+
         /** Memory-maps a compiled pack, the way the keyboard will. */
         fun openPack(file: File): CompiledPack =
             java.nio.channels.FileChannel.open(file.toPath()).use { channel ->
