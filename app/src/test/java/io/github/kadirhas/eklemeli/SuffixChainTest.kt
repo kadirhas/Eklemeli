@@ -333,6 +333,35 @@ class SuffixChainTest {
     }
 
     @Test
+    fun aWordAsTypedGetsItsTaps() {
+        withThePictureOfTheKeys()
+        val mock = dictionaries(main = turkish, sentence = turkish)
+        Mockito.`when`(mock.isWordOfDictionaries("kalım", turkish)).thenReturn(true) // HeliBoard's dictionary has the word too
+        SuffixChain.setDictionaries(mock)
+        val answer = SuffixChain.answer("kalım", TurkishKeys.points("kalım", 4 to 'n'))
+        assertTrue(answer.typedIsWord)
+        assertEquals("kalın", answer.clearFix()?.text)
+        // the suggestions stay those of the word as typed
+        assertEquals(SuffixChain.answer("kalım").suggestions.map { it.text }, answer.suggestions.map { it.text })
+        // touched in its middle the letter was meant
+        assertNull(SuffixChain.answer("kalım", TurkishKeys.points("kalım")).clearFix())
+        // the commoner word typed towards the rarer one is left
+        assertNull(SuffixChain.answer("kalın", TurkishKeys.points("kalın", 4 to 'm')).clearFix())
+    }
+
+    @Test
+    fun aDictionaryWordThePackLacksIsLeftAsBefore() {
+        withThePictureOfTheKeys()
+        val mock = dictionaries(main = turkish, sentence = turkish)
+        Mockito.`when`(mock.isWordOfDictionaries("yaoacak", turkish)).thenReturn(true)
+        SuffixChain.setDictionaries(mock)
+        val answer = SuffixChain.answer("yaoacak", TurkishKeys.points("yaoacak", 2 to 'p'))
+        assertFalse(answer.source == PersonalEngine.Source.CORRECTED)
+        assertTrue(answer.fixes.isEmpty())
+        assertFalse(answer.typedIsWord)
+    }
+
+    @Test
     fun aDigitHitForALetterIsFixed() {
         SuffixChain.setEngineForTest(TestPack.engine())
         SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)

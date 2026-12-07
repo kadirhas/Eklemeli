@@ -904,6 +904,27 @@ class SuggestTest {
         assert(!results.willAutoCorrect)
     }
 
+    // ------- Eklemeli: typed letters that are a word, and the far more common word they may have been meant as ---------
+
+    @Test fun `a word that may be a typo gets an offer and no correction`() {
+        typeWithTouchPoints()
+        val results = typed("kalım", 4 to 'n')
+        assert(!results.willAutoCorrect)
+        assert("kalın" in words(results).drop(1).take(3)) { words(results) } // one of the three slots; the typed word comes first
+        assert(results.suggestedWordInfoList.first { it.word == "kalın" }.sourceDict === SuffixChain.SOURCE)
+        // touched in its middle: no offer
+        assert("kalın" !in words(typed("kalım")))
+    }
+
+    @Test fun `an offer leaves HeliBoard's own correction in the centre`() {
+        typeWithTouchPoints()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("kalıp", 650000, turkish)))
+        val results = typed("kalım", 4 to 'n')
+        assert(results.willAutoCorrect)
+        assertEquals("kalıp", results.suggestedWordInfoList[1].word)
+        assert("kalın" in words(results))
+    }
+
     @Test fun `no fix for a resumed word, wherever its points lie`() {
         typeWithTouchPoints()
         val results = typed("yaoacsk", 2 to 'p', 5 to 'a', resumed = true)

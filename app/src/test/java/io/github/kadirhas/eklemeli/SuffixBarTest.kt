@@ -86,6 +86,53 @@ class SuffixBarTest {
         assertEquals(listOf("yapacak", "yapacağım", "yapay"), words(merged))
     }
 
+    // ---- the word a typed word may have been meant as --------------------------------------------
+
+    private val offer = info("kalın", SuffixChain.SOURCE)
+
+    @Test
+    fun anOfferTakesTheThirdSlot() {
+        val stock = listOf(info("kalıp", turkish), info("kalıt", turkish), info("kalımlı", turkish))
+        val engine = engine("kalımı", "kalıma")
+        val without = words(SuffixBar.merge("kalım", stock, engine, false, true))
+        val merged = words(SuffixBar.merge("kalım", stock, engine, false, true, offer = offer))
+        assertEquals(without.take(2) + "kalın" + without.drop(2), merged)
+    }
+
+    @Test
+    fun anOfferNeverTakesTheCentre() {
+        val stock = listOf(info("kalıp", turkish))
+        // HeliBoard is about to write its own correction: it keeps the centre
+        val corrected = SuffixBar.merge("kalım", stock, emptyList(), stockWillAutoCorrect = true, engineLanguagePreferred = true, offer = offer)
+        assertSame(stock[0], corrected[0])
+        assertEquals(listOf("kalıp", "kalın"), words(corrected))
+        // nothing else on the bar: the offer still does not lead a bar that has a word
+        assertEquals(listOf("kalıp", "kalın"), words(SuffixBar.merge("kalım", stock, emptyList(), false, true, offer = offer)))
+        // an empty bar shows the offer
+        assertEquals(listOf("kalın"), words(SuffixBar.merge("kalım", emptyList(), emptyList(), false, true, offer = offer)))
+    }
+
+    @Test
+    fun anOfferAlreadyShownIsNotDoubled() {
+        val stock = listOf(info("kalın", turkish), info("kalıp", turkish), info("kalıt", turkish), info("kalımlı", turkish))
+        val merged = words(SuffixBar.merge("kalım", stock, emptyList(), false, true, offer = offer))
+        assertEquals(listOf("kalın", "kalıp", "kalıt", "kalımlı"), merged)
+        // shown only in "more suggestions": it moves up into the third slot
+        val late = listOf(info("kalıp", turkish), info("kalıt", turkish), info("kalımlı", turkish), info("kalın", turkish))
+        assertEquals(listOf("kalıp", "kalıt", "kalın", "kalımlı"), words(SuffixBar.merge("kalım", late, emptyList(), false, true, offer = offer)))
+    }
+
+    @Test
+    fun theEnginesAnswerCarriesTheOffer() {
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        val answer = SuffixBar.answer("Kalım", CapsMode.MANUAL, TurkishKeys.points("kalım", 4 to 'n'))
+        assertEquals("Kalın", answer.offer?.word) // written the way the user is typing
+        assertSame(SuffixChain.SOURCE, answer.offer?.sourceDict)
+        assertEquals(null, answer.fix)
+        assertEquals(null, SuffixBar.answer("kalım", CapsMode.OFF, TurkishKeys.points("kalım")).offer)
+        assertEquals(null, SuffixBar.answer("yaoacak", CapsMode.OFF, TurkishKeys.points("yaoacak", 2 to 'p')).offer) // a fix, not an offer
+    }
+
     @Test
     fun afterAnAutomaticSpaceTwoContinuationsThenTheNextWord() {
         val continuations = engine("yapacağım", "yapacaklar", "yapacaktı")

@@ -1164,6 +1164,20 @@ class InputLogicTest {
         handBarOver()
     }
 
+    @Test fun `the space leaves a word that has an offer`() {
+        typeTurkishWithTouchPoints()
+        typeTapped("kalım", 4 to 'n')
+        press(' ')
+        assertEquals("kalım ", text)
+    }
+
+    @Test fun `a tap on the offer writes it`() {
+        typeTurkishWithTouchPoints()
+        typeTapped("kalım", 4 to 'n')
+        tapContinuation("kalın")
+        assertEquals("kalın", text.trim())
+    }
+
     @Test fun `a digit fix is written and taken back`() {
         typeTurkishWithTouchPoints()
         SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)

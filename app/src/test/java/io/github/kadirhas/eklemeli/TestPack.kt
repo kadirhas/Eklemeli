@@ -66,6 +66,10 @@ object TestPack {
         // Rare on purpose: "bie" begins "bienal" and is one key away from "bir".
         entry("bir", "bir", 40),
         entry("bienal", "bienal", 2),
+        // A word and a far more common one a neighbouring key away ("m" for "n"): typed with the
+        // tap towards the other key, the common one is offered on the bar.
+        entry("kalın", "kalın", 30),
+        entry("kalım", "kalım", 2),
         // "gek" begins this word, which is too many steps away to be offered: a start without continuations.
         entry("gekko|Prog|A1sg|Acc", "gekkolarımda", 2),
     )

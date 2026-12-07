@@ -32,7 +32,10 @@ object SuffixBar {
      * @param fix the engine's fix that the space is about to write, if any; it takes the centre
      * @param correcting true when [engine] holds corrections of a wrong letter: then any word of
      *     [stock] that continues the typed letters, in any language, comes first
-     * @return the list to show; [stock] itself when [engine] is empty and there is no [fix]
+     * @param offer for typed letters that are a word: the far more common word they may have
+     *     been meant as. It is never written by the space; it takes the third slot, beside what
+     *     the bar shows for the word as typed
+     * @return the list to show; [stock] itself when [engine] is empty and there is no [fix] and no [offer]
      */
     fun merge(
         typed: String,
@@ -42,7 +45,9 @@ object SuffixBar {
         engineLanguagePreferred: Boolean,
         fix: SuggestedWordInfo? = null,
         correcting: Boolean = false,
+        offer: SuggestedWordInfo? = null,
     ): List<SuggestedWordInfo> {
+        if (offer != null) return withOffer(merge(typed, stock, engine, stockWillAutoCorrect, engineLanguagePreferred, fix, correcting), offer)
         // A fix leads the bar even when the engine has no continuation to show with it.
         if (engine.isEmpty() && fix == null) return stock
         val packLanguage = SuffixChain.locale?.language
@@ -61,6 +66,18 @@ object SuffixBar {
             else -> others.take(SLOTS - 1) + engine.take(1)
         }
         return (head + engine + stock).distinctBy { it.word }
+    }
+
+    /**
+     * [bar] with [offer] in its third slot, or behind a shorter bar. An offer the bar already
+     * shows in its first three slots stays where it is; one further back moves up.
+     */
+    private fun withOffer(bar: List<SuggestedWordInfo>, offer: SuggestedWordInfo): List<SuggestedWordInfo> {
+        val at = bar.indexOfFirst { it.word == offer.word }
+        if (at in 0 until SLOTS) return bar
+        val rest = if (at < 0) bar else bar.filterIndexed { index, _ -> index != at }
+        val place = minOf(SLOTS - 1, rest.size)
+        return rest.subList(0, place) + offer + rest.subList(place, rest.size)
     }
 
     /** True if [word] is the typed letters with more letters after them, in any capitalisation. */
@@ -97,12 +114,15 @@ object SuffixBar {
      *     [entries]; null if there is none
      * @param fixIsForStart true if the typed letters begin a known word and are not one: then
      *     [entries] are their continuations and do not hold [fix]
+     * @param offer for typed letters that are a word: the far more common word they may have
+     *     been meant as, written like [entries]; shown on the bar, never written by the space
      */
     data class BarAnswer(
         val entries: List<SuggestedWordInfo>,
         val source: PersonalEngine.Source,
         val fix: SuggestedWordInfo?,
         val fixIsForStart: Boolean = false,
+        val offer: SuggestedWordInfo? = null,
     )
 
     /** The engine's last answer to [answer], for the recording mode (design 7.12): its candidates for a fix and their scores. */
@@ -124,10 +144,12 @@ object SuffixBar {
         val answer = SuffixChain.answer(typed, points, packSentence)
         lastEngineAnswer = answer
         val fix = if (answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown) answer.clearFix() else null
+        val offer = if (answer.typedIsWord) answer.clearFix() else null
         return BarAnswer(
             entries(answer.suggestions, capsMode, locale), answer.source,
             fix?.let { entry(it.text, capsMode, locale, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION) },
             answer.startIsKnown,
+            offer?.let { entry(it.text, capsMode, locale, SuggestedWordInfo.MAX_SCORE - 1 - answer.suggestions.size, SuggestedWordInfo.KIND_CORRECTION) },
         )
     }
 

@@ -178,8 +178,10 @@ object SuffixChain {
     /**
      * Longer forms of the word being typed, and where they come from. Typed letters that are no
      * known word are also looked up with letters changed into what they may have been meant as,
-     * judged by where each was touched, unless HeliBoard's own dictionaries of the pack's language
-     * have them as a word.
+     * judged by where each was touched. A word that HeliBoard's own dictionaries of the pack's
+     * language have is said to be one: the engine leaves it unless the pack counts it too, and
+     * then only names the far more common word it may have been meant as
+     * ([PersonalEngine.Answer.typedIsWord]).
      *
      * @param points where the letters were touched; null if that is not known
      * @param packSentence true if the words before show that the sentence is in the pack's
@@ -188,12 +190,14 @@ object SuffixChain {
     @JvmOverloads
     fun answer(typed: String, points: TouchPoints? = null, packSentence: Boolean = false): PersonalEngine.Answer {
         val current = loaded ?: return NOTHING
-        val meant = if (isWordOfDictionaries(typed, current)) null else pinnedSwaps ?: (pinnedPicture ?: keyboardPicture)?.let { picture ->
+        val inDictionary = isWordOfDictionaries(typed, current)
+        // A letter table pinned by a test has no touch points: a dictionary word gets no evidence, as before.
+        val meant = if (inDictionary && pinnedSwaps != null) null else pinnedSwaps ?: (pinnedPicture ?: keyboardPicture)?.let { picture ->
             // Distances only, never letters, and only in debug mode: to check where taps land.
             if (points != null && DebugFlags.DEBUG_ENABLED) Log.d(TAG, "tap offsets: " + picture.offsets(points, typed))
             picture.reading(points, typed)
         }
-        return current.personal.suggest(typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence)
+        return current.personal.suggest(typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence, inDictionary)
     }
 
     /**

@@ -151,7 +151,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             SuffixChain.useKeyboard(keyboard)
             // Words before that only the pack's language has show which language the sentence is in.
             val packSentence = SuffixChain.wordsBeforeShowPackLanguage(ngramContext)
-            val (continuations, source, fix, fixIsForStart) =
+            val (continuations, source, fix, fixIsForStart, offer) =
                 SuffixBar.answer(typedWordString, capsMode, TouchPoints.of(wordComposer), packSentence)
             // A stem taken by its spelling, with letters after it, may as well be an unfinished
             // word of the other language: then that language keeps two of the three slots.
@@ -198,7 +198,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             )
             if (engineFix != null) hasAutoCorrection = true
             val merged = SuffixBar.merge(typedWordString, suggestionsContainer, continuations, hasAutoCorrection && engineFix == null,
-                packLanguagePreferred, engineFix, source == PersonalEngine.Source.CORRECTED)
+                packLanguagePreferred, engineFix, source == PersonalEngine.Source.CORRECTED,
+                offer) // for a word as typed: the word it may have been meant as; shown, never written
             if (merged !== suggestionsContainer) {
                 val copy = ArrayList(merged)
                 suggestionsContainer.clear()
