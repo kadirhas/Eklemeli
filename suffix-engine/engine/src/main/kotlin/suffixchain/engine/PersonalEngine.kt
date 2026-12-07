@@ -179,6 +179,13 @@ class PersonalEngine(
 
     private class StemReading(val stem: String, val rest: String, val harmony: Int)
 
+    /** [meant] on a keyboard that lacks no letter, under its rule without restoring: for a word whose restore was taken back. */
+    private class WithoutRestores(private val meant: Meant) : Meant {
+        override fun at(index: Int, typed: Char): List<LetterGuess> = meant.at(index, typed)
+        override val rule: FixRule = meant.rule.copy(restoreMargin = Double.POSITIVE_INFINITY)
+        override val keptLetters: Int get() = meant.keptLetters
+    }
+
     private class Recent(val word: String, val normal: String, val at: Long)
 
     private val lock = Any()
@@ -228,7 +235,8 @@ class PersonalEngine(
             // On a keyboard that lacks letters of the pack's language, first of all: what the typed
             // letters are with those letters restored. A word whose restore was taken back is
             // read as it is typed.
-            if (meant != null && meant.rule.restores && !table.isLeftAlone(text)) {
+            if (meant != null && meant.rule.restores) {
+                if (table.isLeftAlone(text)) return suggest(typed, guessStems, isOtherWord, WithoutRestores(meant), packSentence, inDictionary)
                 val readings = readings(text, meant, isOtherWord)
                 if (readings.isNotEmpty()) return withReadings(plain, text, readings, meant, isOtherWord, packSentence)
             }
@@ -325,6 +333,11 @@ class PersonalEngine(
      * for its changed letters; null if no version begins anything known. A version is not read
      * as a stem of another language: correcting words of other languages is their dictionaries'
      * job. A digit in [text] is never kept: it was meant as a letter, or there is no version.
+     *
+     * Under a rule that restores, a letter the keyboard lacks may stand for its plain letter
+     * beside the changes ([Meant.restoresOf]): that is no mistake, so it costs nothing, lowers no
+     * support and is not counted among the letters that may be wrong. A version with restored
+     * letters and no other change is a reading ([readings]) and is not found here.
      */
     private fun corrected(text: String, meant: Meant, isOtherWord: (String) -> Boolean): Answer? {
         val rule = meant.rule
@@ -332,6 +345,7 @@ class PersonalEngine(
         val found = HashMap<String, Version>()
         val mostWrong = rule.mostWrong(text.length)
         val kept = meant.keptLetters
+        val restores = rule.restores
         // One letter may be dropped or added, from a length on and outside a tapped form.
         val lengthMayChange = text.length >= rule.lengthChangeFrom
         val mayDrop = lengthMayChange && (rule.extraSupport > 0.0 || rule.extraNearSupport > 0.0)
@@ -377,6 +391,9 @@ class PersonalEngine(
                 built.setLength(length)
             }
             if (!typedLetter.isDigit()) with(typedLetter, at + 1, wrong, support, kinds)
+            if (restores && at >= kept) {
+                for (letter in meant.restoresOf(typedLetter)) with(letter, at + 1, wrong, support, kinds or (1 shl Change.RESTORED.ordinal))
+            }
             if (wrong == mostWrong) return
             for (guess in meant.at(at, typedLetter)) {
                 // Never nothing: a word the evidence hardly speaks for is still offered in the bar.
@@ -702,10 +719,22 @@ class PersonalEngine(
     /**
      * True if [word] should not be "corrected" into something else: the user wrote it before,
      * or it is a stem from elsewhere with a complete suffix chain.
+     *
+     * With a [meant] whose rule restores, a word that the space would write with letters restored
+     * ([suggest], with the same [packSentence]) is not kept: neither one the user wrote before nor
+     * one read as a word of another language with a suffix chain. A word whose restore was taken
+     * back is always kept.
      */
-    fun keepsAsTyped(word: String, guessStems: Boolean, isOtherWord: (String) -> Boolean): Boolean {
+    fun keepsAsTyped(
+        word: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant? = null, packSentence: Boolean = false,
+    ): Boolean {
         val text = engine.normalized(word) ?: return false
         synchronized(lock) {
+            if (meant != null && meant.rule.restores) {
+                if (table.isLeftAlone(text)) return true
+                val answer = suggest(word, guessStems, isOtherWord, meant, packSentence)
+                if (answer.restored && answer.clearFix() != null) return false
+            }
             val written = own[text]
             if (written != null && written.count >= USES_TO_TRUST) {
                 // "ankara" may still be corrected to the "Ankara" the user writes.

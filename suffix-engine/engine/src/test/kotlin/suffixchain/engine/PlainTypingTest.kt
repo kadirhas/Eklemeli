@@ -228,4 +228,88 @@ class PlainTypingTest {
         }.sorted()
         assertTrue(times[25] < 20_000_000, "median ${times[25] / 1e6} ms")
     }
+
+    // ---- plain letters with a wrong key --------------------------------------------------------
+
+    private val oneWrong = FixRule.PLAIN.copy(twoWrongFrom = Int.MAX_VALUE, threeWrongFrom = Int.MAX_VALUE)
+
+    @Test
+    fun plainLettersAndAWrongKeyAreReadTogether() {
+        val engine = packOf("öğrendim" to 13000)
+        val typed = us(FixRule.PLAIN, 0, 3 to guess('e', 0.5)) // "w" touched near "e"
+        val answer = engine.ask("ogrwndim", typed)
+        assertEquals(PersonalEngine.Source.CORRECTED, answer.source)
+        assertFalse(answer.restored)
+        assertEquals("öğrendim", answer.clearFix()?.text)
+        assertEquals(setOf(Change.RESTORED, Change.NEIGHBOUR), answer.fixes[0].changes)
+        assertEquals(1, answer.fixes[0].changed)
+        assertEquals(0.5, answer.fixes[0].support, 1e-9)
+        // a keyboard with the letters gets no such fix from the same taps
+        assertNull(engine.ask("ogrwndim", meant(FixRule.KEYBOARD, 3 to guess('e', 0.5))).clearFix())
+    }
+
+    @Test
+    fun restoredLettersDoNotUseUpTheWrongLettersAWordMayHave() {
+        val engine = packOf("görüşürüz" to 5000)
+        assertEquals(1, oneWrong.mostWrong(9))
+        val answer = engine.ask("gorusutuz", us(oneWrong, 0, 6 to guess('r', 0.5))) // four restored letters and one wrong
+        assertEquals("görüşürüz", answer.clearFix()?.text)
+        assertEquals(1, answer.fixes[0].changed)
+    }
+
+    @Test
+    fun withoutSupportFromTheTapAWrongKeyIsNotFixedBesideRestores() {
+        val answer = packOf("görüşürüz" to 10).ask("gorusutuz", us(oneWrong, 0, 6 to guess('r', 1e-6)))
+        assertEquals("görüşürüz", answer.fixes[0].text) // offered
+        assertNull(answer.clearFix()) // the floor of 0.5
+    }
+
+    @Test
+    fun besideAWrongKeyTheLettersOfATappedFormStayToo() {
+        val engine = packOf("öldüğünü" to 900, "olduğunu" to 800)
+        val wrong = 7 to guess('ü', 0.5)
+        assertEquals("öldüğünü", engine.ask("oldugunı", us(oneWrong, 0, wrong)).clearFix()?.text)
+        assertTrue(engine.ask("oldugunı", us(oneWrong, 4, wrong)).fixes.isEmpty())
+    }
+
+    @Test
+    fun aWordWhoseRestoreWasTakenBackGetsNoRestoreBesideAWrongKeyEither() {
+        val engine = packOf("öğrendim" to 13000)
+        engine.leaveAlone("ogrwndim")
+        assertTrue(engine.ask("ogrwndim", us(FixRule.PLAIN, 0, 3 to guess('e', 0.5))).fixes.isEmpty())
+    }
+
+    @Test
+    fun aWordThatWouldBeRestoredIsNotKeptAsTyped() {
+        val engine = stemPackWith("çöpü" to 4000)
+        assertTrue(engine.keepsAsTyped("copu", true, isEnglish)) // as today
+        assertFalse(engine.keepsAsTyped("copu", true, isEnglish, us(), packSentence = true))
+        repeat(2) { engine.learn("copu", true, isEnglish) }
+        assertTrue(engine.keepsAsTyped("copu", true, isEnglish)) // as today
+        assertFalse(engine.keepsAsTyped("copu", true, isEnglish, us(), packSentence = true))
+        engine.leaveAlone("copu")
+        assertTrue(engine.keepsAsTyped("copu", true, isEnglish, us(), packSentence = true))
+        assertTrue(engine.keepsAsTyped("branchten", true, isEnglish, us())) // nothing to restore: as today
+        assertFalse(engine.keepsAsTyped("zzz", true, isEnglish, us()))
+    }
+
+    @Test
+    fun aWordThatIsOnlyOfferedARestoreIsKeptAsToday() {
+        val engine = stemPackWith("gün" to 5000, "öldü" to 60, "oldu" to 370)
+        // a word of another language at the start of a sentence, and a word the pack counts more often
+        for (word in listOf("gun", "oldu")) {
+            assertEquals(engine.keepsAsTyped(word, true, isEnglish), engine.keepsAsTyped(word, true, isEnglish, us()), word)
+        }
+        // a rule that does not restore: as today
+        engine.leaveAlone("gun")
+        assertEquals(engine.keepsAsTyped("gun", true, isEnglish), engine.keepsAsTyped("gun", true, isEnglish, us(FixRule.KEYBOARD)))
+    }
+
+    @Test
+    fun aDigitOrAQuoteBesideRestorableLetters() {
+        val engine = packOf("gün" to 5000, "öğrendim" to 900)
+        for (typed in listOf("gun2", "ogrendim'", "2gun", "o", "")) {
+            assertEquals(engine.ask(typed, meant(FixRule.KEYBOARD)).clearFix()?.text, engine.ask(typed, us()).clearFix()?.text, typed)
+        }
+    }
 }
