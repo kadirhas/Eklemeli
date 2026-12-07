@@ -14,6 +14,7 @@ import helium314.keyboard.keyboard.internal.KeyboardParams
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.CapsMode
 import helium314.keyboard.latin.InputStyle
+import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.suggestions.SuggestedWords
 import helium314.keyboard.latin.common.Constants
@@ -642,6 +643,25 @@ class RecordingTest {
         withEnglish {
             SuffixChain.keepsAsTyped("teamde")
             start()
+            assertFalse("teamde" in askedAt("branchte").map { it.first })
+        }
+    }
+
+    @Test fun `a word before the cursor is not among the questions`() {
+        start()
+        withEnglish {
+            // "yapacak" stands before the cursor, pasted perhaps: it was not typed in this recording
+            val before = NgramContext(NgramContext.WordInfo("yapacak"))
+            assertTrue(SuffixChain.wordsBeforeShowPackLanguage(before))
+            assertFalse("yapacak" in askedAt("branchte").map { it.first })
+        }
+    }
+
+    @Test fun `the facts of an engine line are not questions of the engine`() {
+        start()
+        withEnglish {
+            // the line says by itself whether its word is one of another language
+            SuffixChain.factsForRecording("teamde")
             assertFalse("teamde" in askedAt("branchte").map { it.first })
         }
     }

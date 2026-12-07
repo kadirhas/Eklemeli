@@ -223,7 +223,8 @@ object SuffixChain {
      */
     fun wordsBeforeShowPackLanguage(wordsBefore: NgramContext): Boolean {
         val current = loaded ?: return false
-        val isOtherWord = otherWords(current)
+        // Not a question for the recording: a word before the cursor need not have been typed.
+        val isOtherWord = otherWords(current, forRecording = false)
         for (n in 1..wordsBefore.prevWordCount) {
             if (wordsBefore.isNthPrevWordBeginningOfSentence(n)) return false
             val word = wordsBefore.getNthPrevWord(n)?.toString() ?: continue
@@ -257,7 +258,8 @@ object SuffixChain {
     fun factsForRecording(typed: String): Triple<Boolean, Boolean, Boolean> {
         val current = loaded ?: return Triple(false, false, false)
         return Triple(
-            isWordOfDictionaries(typed, current), otherWords(current)(typed.lowercase(current.locale)), sentenceIsInPackLanguage(current),
+            isWordOfDictionaries(typed, current), otherWords(current, forRecording = false)(typed.lowercase(current.locale)),
+            sentenceIsInPackLanguage(current),
         )
     }
 
@@ -465,14 +467,18 @@ object SuffixChain {
         return (added + facilitator.mainLocale).filter { it.language != current.locale.language }
     }
 
-    /** Says whether a word, given in small letters, is a word of another enabled language. */
-    private fun otherWords(current: Loaded): (String) -> Boolean {
+    /**
+     * Says whether a word, given in small letters, is a word of another enabled language.
+     * With [forRecording], and while a recording runs, each question and its answer is kept
+     * for [takeAsked]: only for what the engine asks about the letters that were typed.
+     */
+    private fun otherWords(current: Loaded, forRecording: Boolean = true): (String) -> Boolean {
         val facilitator = dictionaries ?: return NO_WORD
         val locales = otherLocales(current, facilitator)
         if (locales.isEmpty()) return NO_WORD
         return { word ->
             val isWord = locales.any { facilitator.isValidWord(word, it) || facilitator.isValidWord(StringUtils.capitalizeFirstCodePoint(word, it), it) }
-            if (Recording.live()) synchronized(asked) { asked[word] = isWord }
+            if (forRecording && Recording.live()) synchronized(asked) { asked[word] = isWord }
             isWord
         }
     }
