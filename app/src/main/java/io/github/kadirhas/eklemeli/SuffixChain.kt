@@ -71,6 +71,15 @@ object SuffixChain {
     @Volatile
     private var keyboardPicture: KeyboardPicture? = null
 
+    /**
+     * For the recording mode: the strings the engine asked "is this a word of another enabled
+     * language" about during the last [answer], each with the answer it got. Collected only
+     * while a recording is live; empty otherwise.
+     */
+    @Volatile
+    var lastAsked: List<Pair<String, Boolean>> = emptyList()
+        private set
+
     /** For tests: a picture that the keyboard does not replace. */
     @Volatile
     private var pinnedPicture: KeyboardPicture? = null
@@ -197,7 +206,14 @@ object SuffixChain {
             if (points != null && DebugFlags.DEBUG_ENABLED) Log.d(TAG, "tap offsets: " + picture.offsets(points, typed))
             picture.reading(points, typed)
         }
-        return current.personal.suggest(typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence, inDictionary)
+        if (!Recording.live()) {
+            return current.personal.suggest(typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence, inDictionary)
+        }
+        val asked = LinkedHashMap<String, Boolean>()
+        val isOtherWord = otherWords(current)
+        return current.personal.suggest(
+            typed, sentenceIsInPackLanguage(current), { word -> isOtherWord(word).also { asked[word] = it } }, meant, packSentence, inDictionary,
+        ).also { lastAsked = asked.toList() }
     }
 
     /**

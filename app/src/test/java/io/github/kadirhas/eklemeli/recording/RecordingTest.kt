@@ -22,6 +22,10 @@ import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import io.github.kadirhas.eklemeli.SuffixBar
 import io.github.kadirhas.eklemeli.SuffixChain
 import io.github.kadirhas.eklemeli.TestPack
+import io.github.kadirhas.eklemeli.TurkishKeys
+import helium314.keyboard.latin.DictionaryFacilitator
+import org.mockito.Mockito
+import java.util.Locale
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonArray
 import helium314.keyboard.latin.R
@@ -505,7 +509,7 @@ class RecordingTest {
 
     @Test fun `a fix taken back follows its backspace line`() {
         start()
-        Recording.engine("yaoacak", "yapacak", false, true, true, false, false)
+        Recording.engine("yaoacak", "yapacak", false, true, true, false, false, false, null)
         Recording.word("yaoacak", "yapacak", false, " ")
         assertEquals("engine", last("word").text("by"))
         lines.clear()
@@ -521,11 +525,11 @@ class RecordingTest {
 
     @Test fun `who decided a word`() {
         start()
-        Recording.engine("yaoacak", "yapacak", false, true, false, false, false) // named, but the space may not write it
+        Recording.engine("yaoacak", "yapacak", false, true, false, false, false, false, null) // named, but the space may not write it
         Recording.word("yaoacak", "yapacak", false, " ")
         assertEquals("heliboard", last("word").text("by"))
 
-        Recording.engine("yaoacak", "yapacak", false, true, true, false, false)
+        Recording.engine("yaoacak", "yapacak", false, true, true, false, false, false, null)
         Recording.word("yaoacak", "yapacak", false, " ")
         assertEquals("engine", last("word").text("by"))
 
@@ -545,7 +549,7 @@ class RecordingTest {
         SuffixChain.setEngineForTest(TestPack.engine())
         try {
             SuffixBar.answer("yap", CapsMode.OFF)
-            Recording.engine("yap", null, false, false, false, true, true)
+            Recording.engine("yap", null, false, false, false, true, true, false, null)
             val engine = last("engine")
             assertEquals("yap", engine.text("typed"))
             assertEquals(JsonNull, engine["fix"])
@@ -556,7 +560,61 @@ class RecordingTest {
             assertEquals("true", engine.text("barSentence")) // without dictionaries the sentence counts as Turkish
             assertEquals("false", engine.text("inPackDicts"))
             assertEquals("false", engine.text("inOtherLanguage"))
+            assertEquals("true", engine.text("continuedPack"))
+            assertEquals("false", engine.text("continuedOther"))
+            assertEquals(JsonNull, engine["offer"])
+            assertEquals(0, engine["changes"]!!.jsonArray.size)
         } finally {
+            SuffixChain.setEngineForTest(null)
+        }
+    }
+
+    @Test fun `the engine line carries the kinds of the fix and the offer`() {
+        start()
+        SuffixChain.setDictionaries(null)
+        SuffixChain.setEngineForTest(TestPack.engine())
+        try {
+            SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+            SuffixBar.answer("geli5or", CapsMode.OFF, TurkishKeys.points("geli5or", low = setOf(4)))
+            Recording.engine("geli5or", "geliyor", false, false, true, false, false, false, null)
+            assertEquals(listOf("DIGIT"), last("engine")["changes"]!!.jsonArray.map { it.jsonPrimitive.content })
+            val offer = SuffixBar.answer("kalım", CapsMode.OFF, TurkishKeys.points("kalım", 4 to 'n')).offer
+            Recording.engine("kalım", null, false, false, false, false, false, false, offer?.word)
+            val engine = last("engine")
+            assertEquals("kalın", engine.text("offer"))
+            assertEquals(JsonNull, engine["fix"])
+            assertEquals("false", engine.text("mayWrite"))
+            assertEquals(listOf("NEIGHBOUR"), engine["changes"]!!.jsonArray.map { it.jsonPrimitive.content })
+        } finally {
+            SuffixChain.setEngineForTest(null)
+        }
+    }
+
+    @Test fun `the engine line carries the questions asked, each once in a session`() {
+        start()
+        val english = Mockito.mock(DictionaryFacilitator::class.java)
+        Mockito.`when`(english.mainLocale).thenReturn(Locale.ENGLISH)
+        Mockito.`when`(english.currentLocale).thenReturn(Locale.forLanguageTag("tr"))
+        Mockito.`when`(english.isValidWord(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            it.arguments[0] == "branch" && (it.arguments[1] as Locale).language == "en"
+        }
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setDictionaries(english)
+        try {
+            fun asked(): List<Pair<String, Boolean>> {
+                SuffixBar.answer("branchte", CapsMode.OFF)
+                Recording.engine("branchte", null, false, false, false, false, false, false, null)
+                return last("engine")["asked"]!!.jsonArray.map { it.jsonObject }
+                    .map { it["w"]!!.jsonPrimitive.content to (it["other"]!!.jsonPrimitive.content == "true") }
+            }
+            val first = asked()
+            assertTrue("branch" to true in first, "$first")
+            assertTrue("branchte" to false in first, "$first")
+            assertEquals(first.size, first.map { it.first }.toSet().size)
+            // the same answers once more in this session: nothing is written twice
+            assertEquals(emptyList(), asked())
+        } finally {
+            SuffixChain.setDictionaries(null)
             SuffixChain.setEngineForTest(null)
         }
     }
@@ -684,7 +742,7 @@ class RecordingTest {
         fun everything() {
             Recording.key('y'.code, Event.NOT_A_KEY_CODE, 588, 70, false)
             Recording.backspace("ya", "y", null, false, false)
-            Recording.engine("ya", null, false, false, false, false, false)
+            Recording.engine("ya", null, false, false, false, false, false, false, null)
             Recording.bar(suggestions(info("ya", SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED)))
             Recording.pick(suggestions(info("ya", 0, SuffixChain.SOURCE)), info("ya", 0, SuffixChain.SOURCE), true, false)
             Recording.word("ya", "ya", false, " ")

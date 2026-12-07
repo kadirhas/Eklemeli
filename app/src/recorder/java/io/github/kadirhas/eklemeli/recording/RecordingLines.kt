@@ -19,6 +19,9 @@ class BarWord(val word: String, val kind: String, val own: Boolean)
 /** A candidate of the engine for a fix, with its score. */
 class FixScore(val word: String, val score: Double)
 
+/** A string the engine asked about, and the answer it got: [other] if it is a word of another enabled language. */
+class Asked(val word: String, val other: Boolean)
+
 /**
  * The text of each line of a recording (design 7.12): one JSON object per line, with `e` (the
  * kind) and `t` (milliseconds since the session's first line) first. The names are fixed in
@@ -105,10 +108,17 @@ object RecordingLines {
         put("repeat", repeat)
     }
 
+    /**
+     * Since 0.8.0 also: [offer], the word offered for typed letters that are a word; [changes], the
+     * kinds of change of the engine's first candidate; [continuedPack] and [continuedOther], in
+     * which language a suggestion continues the typed letters; [asked], the strings the engine asked
+     * about that this session has not written yet.
+     */
     fun engine(
         t: Long, typed: String, fix: String?, forStart: Boolean, fixes: List<FixScore>, source: String,
         inPackDicts: Boolean, inOtherLanguage: Boolean, packSentence: Boolean, barSentence: Boolean,
         mayWrite: Boolean, stockCorrection: Boolean, continued: Boolean,
+        offer: String?, changes: List<String>, continuedPack: Boolean, continuedOther: Boolean, asked: List<Asked>,
     ) = line("engine", t) {
         put("typed", typed)
         put("fix", fix?.let { JsonPrimitive(it) } ?: JsonNull)
@@ -129,6 +139,18 @@ object RecordingLines {
         put("mayWrite", mayWrite)
         put("stockCorrection", stockCorrection)
         put("continued", continued)
+        put("offer", offer?.let { JsonPrimitive(it) } ?: JsonNull)
+        putJsonArray("changes") { changes.forEach { add(it) } }
+        put("continuedPack", continuedPack)
+        put("continuedOther", continuedOther)
+        putJsonArray("asked") {
+            asked.forEach { question ->
+                add(buildJsonObject {
+                    put("w", question.word)
+                    put("other", question.other)
+                })
+            }
+        }
     }
 
     /** [willWrite]: the index of the word the space would write, or -1. [stock]: that word is HeliBoard's own correction. */

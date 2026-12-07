@@ -53,6 +53,7 @@ class RecordingLinesTest {
             1105, "ya", null, forStart = false, fixes = emptyList(), source = "PACK",
             inPackDicts = false, inOtherLanguage = false, packSentence = false, barSentence = true,
             mayWrite = false, stockCorrection = false, continued = true,
+            offer = null, changes = emptyList(), continuedPack = true, continuedOther = false, asked = listOf(Asked("ya", false)),
         ),
         "bar" to RecordingLines.bar(
             1121,
@@ -107,6 +108,7 @@ class RecordingLinesTest {
             fixes = listOf(FixScore("yapacak", 0.25), FixScore("yatacak", 0.001)), source = "PACK",
             inPackDicts = false, inOtherLanguage = false, packSentence = true, barSentence = true,
             mayWrite = true, stockCorrection = false, continued = false,
+            offer = null, changes = listOf("NEIGHBOUR"), continuedPack = false, continuedOther = false, asked = emptyList(),
         )
         val engine = parse(line)
         assertEquals("yapacak", engine["fix"]!!.jsonPrimitive.content)
@@ -114,6 +116,28 @@ class RecordingLinesTest {
         assertEquals(listOf("yapacak", "yatacak"), fixes.map { it["w"]!!.jsonPrimitive.content })
         assertEquals(listOf("0.25", "0.001"), fixes.map { it["score"]!!.jsonPrimitive.content })
         assertEquals(setOf("w", "score"), fixes[0].keys)
+    }
+
+    @Test fun `an engine line says the offer, the kinds of the fix and what the engine was told`() {
+        fun line(fix: String?, offer: String?, changes: List<String>, asked: List<Asked>) = parse(RecordingLines.engine(
+            5, "geli5or", fix, forStart = false, fixes = emptyList(), source = "CORRECTED",
+            inPackDicts = false, inOtherLanguage = false, packSentence = true, barSentence = true,
+            mayWrite = fix != null, stockCorrection = false, continued = true,
+            offer = offer, changes = changes, continuedPack = true, continuedOther = false, asked = asked,
+        ))
+        val fixed = line("geliyor", null, listOf("DIGIT"), listOf(Asked("geli", false), Asked("gel", true)))
+        assertEquals(kotlinx.serialization.json.JsonNull, fixed["offer"])
+        assertEquals(listOf("DIGIT"), fixed["changes"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertTrue(fixed["continuedPack"]!!.jsonPrimitive.boolean)
+        assertFalse(fixed["continuedOther"]!!.jsonPrimitive.boolean)
+        assertTrue(fixed["continued"]!!.jsonPrimitive.boolean)
+        val asked = fixed["asked"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf("geli" to false, "gel" to true), asked.map { it["w"]!!.jsonPrimitive.content to it["other"]!!.jsonPrimitive.boolean })
+        assertEquals(setOf("w", "other"), asked[0].keys)
+        val offered = line(null, "kalın", listOf("NEIGHBOUR"), emptyList())
+        assertEquals("kalın", offered["offer"]!!.jsonPrimitive.content)
+        assertEquals(kotlinx.serialization.json.JsonNull, offered["fix"])
+        assertEquals(0, offered["asked"]!!.jsonArray.size)
     }
 
     @Test fun `a slide is written with its word and a paste without`() {
