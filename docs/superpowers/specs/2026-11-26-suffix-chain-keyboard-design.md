@@ -616,6 +616,133 @@ Further:
 
 **Left to the builder.** The names of commands, switches and fields. Every number: the fixed evidence for a letter mix-up, a dropped and an added letter; the two numbers of situation 3; the scatter and shift; from which length a changed number of letters is tried. The exact rules that read "what was meant" from the lines after a case. How the search stays fast with added and dropped letters, and its time limit. How the table of learned words stores "left alone after an undo". Whether word lists of the other languages are added to the bench. How sessions are split in two. Whether the time between two key presses (the recording has it, HeliBoard keeps it per letter) is worth adding as evidence for a doubled letter. Test strategy beyond the lists above.
 
+### 7.14 Turkish letters from plain typing (owner's decision, 2026-12-07)
+
+**Intent.** Many people write Turkish on a keyboard that has no keys for `ç ğ ı ö ş ü`: they type `ogrendim` and leave the letters to the keyboard's correction. The owner knows two such people, both on the ordinary US layout; one of them tests this keyboard every day and believes it already does this. For everyday words it does, through HeliBoard's own corrector. But that is HeliBoard's work on whole words of its list, and the part that makes this keyboard what it is, the suffix bar, gets nothing from plain letters; long words, which this keyboard exists for, are where the correction breaks. The owner types the Turkish letters on a Turkish layout and wants this for those two people: it must change nothing in the owner's own typing.
+
+**What 0.8.0 does today.** Measured on the emulator on 2026-12-07: Turkish as the keyboard's language with the layout `qwerty`, English added, an empty table of learned words; 49 made-up words typed in plain letters, each followed by a space.
+
+- Of 39 words that need letters restored and have one reading:
+
+  | At the space | Words | Examples |
+  |---|---|---|
+  | Written right | 30 | `gorusuruz` → `görüşürüz`, `dusunuyorum` → `düşünüyorum`, `gittigimizde` → `gittiğimizde` |
+  | Left as typed | 6 | `simdi`, `bugun`, `ogrendim`, `yaptim`, `soyledi`, `soyleyeceklerini` |
+  | Split into two words | 3 | `yapacaklarindan` → `yapacaklar insan`, `gorustugumuzde` → `görüştüğümüz de`, `ogrenemediklerimizden` → `öğrenemez illerimizden` |
+
+- The text collection has the Turkish spelling of 8 of those 9 (all but `öğrenemediklerimizden`), so the pack can be expected to know them.
+- Of 5 words with two readings, `oldu`, `on`, `isi` and `aci` stayed and `kis` became `kış`. Five words without Turkish letters stayed.
+- The bar while typing shows HeliBoard's whole-word guesses: `ogr` gives `Ogr · Öğr · Öğretim`; `ogrendim` gives `Öğrendik · Öğrendim · Öğrencim`, and the space still leaves the word. `simdi` gives `Simdim · Simdir · Simdin`: suffix steps on `simdi` itself.
+- Not tested: English as the keyboard's language with Turkish added.
+- In the terminal the engine alone answers nothing for `ogr`, `ogrendim`, `yaptim` and `yapacaklarindan`, and `cokey` for `cok`.
+
+A count on the raw word list of the text collection (words seen three times or more, by how often each is written, nothing else): 38% of the words of running text contain at least one of the six letters, and 12% contain two or more. "The reading written most often wins if it is written three times as often as the next" restores 95.7% of them, writes another word for 0.3% and leaves 4.0%; of the words without such letters it changes 0.5%. That list also holds plain-typed spellings from the collection, so the last figure is too high. The measurement of the first half replaces these numbers.
+
+**Goals.**
+
+1. **The suffix bar works from plain letters.** `ogr` offers forms that begin with `öğr`, a tap on one goes on with the chain as for any word, and plain letters typed after a tapped form are read the same way (`öğrendi` tapped, `gimiz` typed).
+2. **The space writes the word with its letters restored** when that is clear, also for the long forms that are split or left today (`yapacaklarindan` → `yapacaklarından`).
+3. **The keyboard no longer stands in the way of a restore.** `simdi` is not kept as typed because `sim` is an English word that could carry `-di`.
+4. **A word with two readings** is written as the one that is far more common (`isi` → `işi`); otherwise it stays as typed and the bar offers the other (`oldu` stays, `öldü` is offered).
+5. **Words of the other enabled languages stay** unless the words before show a Turkish sentence (`sure`, `gun`).
+6. **Plain letters and a wrong neighbouring key in one word** are read together (`ogrwndim` → `öğrendim`).
+7. **The engine stays free of Turkish and of layouts.** Which letters a plain keyboard lacks for which key comes from the pack; which of them the keyboard on screen lacks comes from the keyboard.
+
+**Non-goals.**
+
+- Any change on a keyboard that shows keys for all of a language's letters, such as the Turkish layouts.
+- A setting that restores letters although the keys are there (someone who has the Turkish layout and types plain anyway).
+- Letters of other languages (Swedish `å ä ö` on a US layout): there is no pack for them.
+- Words that neither the pack nor the table of learned words knows: names (`Gokhan`), rare long forms. HeliBoard's corrector decides those as today, its splits into two words included.
+- The circumflex letters `â î û`.
+- A sentence model. Which of two readings is meant is decided by how often each is written, not by the words around it.
+- A hardware keyboard, words written by sliding, a word reopened by moving the cursor into it.
+- The red underline of the spell checker under a plain-typed word that was left standing.
+- A recording from the two people this is for. The recording APK would allow it; it is their text and the owner's decision, and the package does not depend on it.
+
+**Anti-goals.**
+
+- **Anything changes on a keyboard that has the keys.** With every letter of the pack's pairs on screen, the engine must be given exactly what 0.8.0 gives it. The replay of the owner's recording and the simulated typing of 7.11 must print the same reports as before.
+- **A word that 0.8.0 writes right comes out wrong**, without being counted and explained (the emulator list below).
+- A word of another language is changed outside a Turkish sentence.
+- Noticeable lag: the search now runs on every key of every word, not only when the typed letters begin nothing.
+- The engine learns Turkish, or a layout.
+
+**Constraints, found in the code.**
+
+- The engine looks the typed letters up as they are (`PersonalEngine.plain`, `SuffixEngine.suggest`). Letters are changed only when the typed ones begin nothing known (`corrected`), or one letter on the evidence of its tap (`withStartFixes`, `withWordFixes`).
+- Package 8 left a kind of change "a letter for its partner" in the engine (`Change.MIX_UP`, `FixRule.mixUpSupport`, the `partners` of `TapModel` and `KeyGrid.of`): one fixed number as evidence, counted as one of the wrong letters the length allows, never written over a word that is a word as typed, and switched off (`mixUpSupport` 0). It was made for a Turkish layout, where the other key was hit on purpose. Only the terminal tools pass partners (`TurkishQ.partners`); the app passes none.
+- `PersonalEngine.keepsAsTyped` protects a word that reads as a word of another language followed by a suffix chain, by its spelling alone, when the pack has no form through those letters; `Suggest.kt` then drops HeliBoard's own correction (`hasAutoCorrection`). `simdi` (`sim` and `-di`) and `bugun` (`bug` and `-un`) fit that; the cases themselves were not traced, and why `ogrendim`, `yaptim` and `soyledi` are left is not known.
+- Whether the space writes the engine's fix is `SpaceRule.mayWrite`: never when HeliBoard has a correction of its own, and for unknown letters never when a suggestion continues them.
+- What the keyboard tells the engine comes from the keys on screen (`KeyboardLetters.pictureOf`, `KeyGrid.of`), so which letters have a key is known there. The engine is on whenever the pack's language is the keyboard's language or one added to it (`SuffixChain.isActiveFor`).
+- HeliBoard lets a language be typed on another layout; the US layout is `qwerty`. With Turkish as the language its letter keys offer the Turkish letters on a long press (`locale_key_texts/tr.txt`); a long-press letter has no touch point.
+- With Turkish as the language the `i` key writes `İ` as a capital, and package 4 decides per word between `I` and `İ` (`CapitalLetter.kt`). The engine reads capitals with the pack's rules.
+- The pack carries its language and the stem rule as text in its header (`CompiledPack`, format 3; `PackIO`). The model builder writes them.
+- The terminal tools type on one fixed layout (`TurkishQ`, `Finger`). They can read the keyboard's own dictionaries (`DictWords`: `main_tr.dict`, `main_en-US.dict`), so "a word of English" and "a word of HeliBoard's Turkish list" can be asked on the PC. HeliBoard's corrector itself cannot run there (7.13).
+- The engine can mark a word as "left alone" after a fix was taken back (`PersonalEngine.leaveAlone`, since 0.8.0); the app does not call it yet.
+
+**Approaches considered (2026-12-07).** Who writes the word at the space.
+
+| | A. HeliBoard first, as for wrong letters | B. The engine first for restoring (chosen) | C. The bar only |
+|---|---|---|---|
+| How | HeliBoard's correction is written wherever it has one; the engine restores only where HeliBoard is silent | When restoring letters alone gives a word the engine knows, and it is clear, the engine writes it; HeliBoard decides the rest | The engine shows restored forms and suffix steps on the bar; the space stays HeliBoard's |
+| Gain | Least change at the space | The broken long forms are fixed; for every word the engine knows, the terminal's answer is what the phone writes | Smallest |
+| Cost | Where HeliBoard is wrong it has a correction, so the splits stay; what the phone writes depends on a corrector that cannot run on the PC | Where both have an answer and differ, the engine wins: needs a before-and-after check against 0.8.0 | Long words stay broken |
+| The 39 test words, estimated | about 36 right | about 38 right | about 32 right |
+
+The owner chose B.
+
+**The owner's decisions (2026-12-07).**
+
+- This package is for people who write Turkish on a US layout and rely on the correction. The one who tests daily writes Turkish first and mixes English words into Turkish sentences; for English he uses another keyboard.
+- It applies only where the keyboard lacks the letters, and must not disturb typing on a Turkish layout.
+- The engine decides first for restoring (B).
+- Version 0.9.0.
+
+**How it works (builder's calls).** The owner saw these as a list together with the approaches: the keyboard on screen decides, the margin for two readings, taking back, words of English, plain letters with a wrong key, the existing search as the base, and how it is judged. The owner chose B and objected to none; the rest is the builder's.
+
+- **Which letters, and when.** The pack names, for a plain letter, the letters of its language that a plain keyboard lacks: for Turkish `c ç`, `g ğ`, `i ı`, `o ö`, `s ş`, `u ü`, one way only. The keyboard hands the engine, for a typed letter, the letter of its pair only if the keyboard on screen has no key for that letter. A long press does not count as a key. On a Turkish layout no pair is left, and nothing below happens.
+- **A change of its own kind.** A restored letter is not a mistake: the typist had no other key. It gets a kind of its own beside those of 7.13, with these differences from "a letter for its partner", which stays as it is and off: it needs no evidence, it does not count as one of the wrong letters the length allows, and any number of letters of a word may be restored.
+- **Readings.** For every word, not only for letters that begin nothing: the typed letters as they are, and every version with some of its restorable letters restored, as far as something known begins that way (the pack, the user's own words, learned stems, as in 7.10). The search goes letter by letter and gives a start up as soon as nothing known begins with it, as the search of 7.11 does. The letters of a tapped form are never changed.
+- **The bar.** The continuations of all readings together, ranked as today: the user's own forms first (package 5), then by how often a form is written. So `gor` shows forms of `gör…`, and `ol` shows forms of `ol…` and `öl…` by how common they are. When the space will write a restored word, the bar shows it as it shows a fix today, with the typed word beside it to keep.
+- **At the space.** The candidates are the complete words among the readings, the typed letters included if they are a word. The one written most often is written if it is at least three times as common as the next (the margin of 7.10; the measurement shows 3, 5 and 10 side by side). If the typed letters are that word, or no reading is that far ahead, the word stays as typed and the best other reading takes the third place of the bar, like the offer of 7.13. This departs from 7.13 on purpose: there a word that is a word as typed is never written over, because on a Turkish layout the other key was hit on purpose. On a plain keyboard `isi` is all that someone who means `işi` can type.
+- **What holds a restore back.**
+  - The typed letters are a word of another enabled language, and the words before do not show a sentence of the pack's language (`wordsBeforeShowPackLanguage` of 7.11). At the start of a sentence such a word stays.
+  - The user wrote the typed word twice, or it is a form of a stem the user taught, or the user took a restore of it back once.
+  - HeliBoard's conditions for any correction: the setting, the field, a word reopened by the cursor, mostly capitals, a quote mark at the end.
+  - Not: a correction of HeliBoard's own, or a suggestion that continues the typed letters in whatever language. The typist ended the word, and the engine knows a word for these letters.
+  - Not: a reading of the typed letters as a word of another language with a suffix chain by spelling alone (`simdi`). Such a reading yields to a restored word of the pack, at the space and in `keepsAsTyped`. A stem the user has taught does not yield.
+  - A word that HeliBoard's dictionaries of the pack's language have as typed and the pack does not count (a name) is left, as in 7.10.
+- **Plain letters with a wrong key.** The search of 7.11 and 7.13 runs on, now with restores allowed beside its other changes: a version may have restored letters and up to as many wrong letters as its length allows. A fix with any change other than restores follows today's rules without exception: the taps, the floor, the margin, and HeliBoard's correction first where it has one.
+- **Taking back and learning.** One backspace right after the space puts the typed letters back, as for any fix. The typed word is then left alone from then on (the "left alone" mark of 7.13, now called by the app); removing the word from the bar by a long press forgets that. A restored word that stays is learned like any written word. A plain word that no reading explains is learned as today, on its second use.
+- **Capitals.** A restored word keeps the capitals of the typed one, letter by letter, in the pack's language: a capital `i` key restored to `ı` is written `I`. Where package 4 would re-decide the first capital, it decides on the restored word.
+- **Speed.** The search for readings runs on every key. The first half measures the time per answer on long words with many restorable letters, next to today's; the keyboard half measures the time per key on the emulator against 0.8.0. If it cannot be made fast enough on the pack as it is, the pack gets a second index by plain spelling; that is the fallback, not the plan.
+- **Proof that a full keyboard is untouched.** With no pair handed over, the engine's path is the one of 0.8.0. Tests hold this, and at the end of each half `replay.sh` on the owner's recording and `taps.sh` must print what they print on `main` today.
+
+**Measurement (first half, in the terminal).** A new command of the terminal tool, with a US layout beside `TurkishQ`. Everything is counted by occurrences in the held-back text.
+
+1. **The space, no typos.** Every word typed in the plain letters of its keys. Of the words that need a letter restored: written right, written as another word, left. Of the words that need none: changed. Both for margins 3, 5 and 10, by the number of restored letters, and for words of 11 letters or more.
+2. **The bar.** The simulated typist of 7.4 on the US layout: typing actions saved, in all and for words of 11 letters or more, next to the same typist on the Turkish layout (39.5% and 48.0% in `docs/wp1-results.md`).
+3. **Words the pack lacks,** typed plain (the list of 7.10: words of the full list seen fewer than three times): how many the space changes.
+4. **English words.** Every word of the keyboard's English dictionary that a restore would turn into a word of the pack, with how common that word is: the count, and the list sorted by it. Inside a Turkish sentence these are changed, outside they stay; the list is for the owner to read at the stop.
+5. **HeliBoard's Turkish list.** How many plain spellings are themselves entries of `main_tr.dict`, and what the rule above does with them. And the cause, by name, for each of the six words 0.8.0 left as typed.
+6. **With a finger.** The simulated finger of 7.11 on the US layout, typing plain: fixed right, fixed wrong, left, for no, one and two wrong keys, next to the Turkish layout's numbers.
+7. **Time per answer,** and the two reports that must not change (above).
+
+**The stop between the halves.** The owner gets one table from 1 to 3 and 6, and the list of 4, and decides what the numbers leave open: the margin if 3 is not clearly the best, and whether a word of another language at the start of a sentence stays (the plan) or is restored when it is common enough.
+
+**The keyboard half.**
+
+- `KeyboardLetters` hands over the pack's pairs that the keyboard on screen lacks. `Suggest.kt` and `SpaceRule` get the new case: a fix made of restores alone is written although HeliBoard has a correction or a suggestion continues the letters. `keepsAsTyped` yields as above. The revert of a restore marks the word as left alone.
+- The recording APK writes the new kind on its `engine` line; the reader and the bench read 0.9.0 and answer a session under the rule of its version.
+- **Tests** in the style of `InputLogicTest` on a US layout: a restore written and taken back and then left alone; a word with two readings that stays, with the other on the bar; a tapped form followed by plain letters; a word of English inside and outside a Turkish sentence; plain letters with a wrong key; a capital; and the same words on a Turkish layout, where nothing may happen.
+- **On the emulator.** A list of a few hundred made-up words and short sentences, kept in the repository, typed in plain letters into 0.8.0 and into the new build: Turkish first with English added (the larger part), and English first with Turkish added. For both builds: right, another word, left; and every word that 0.8.0 wrote right and the new build does not, by name and with its cause. Beside the list: the bar for `ogr`, a tap and plain letters after it, `sure` and `gun` inside and outside a Turkish sentence, an undo, a few words on the Turkish layout, and the time per key on a long word against 0.8.0.
+- Version 0.9.0 (version code 14), notes in `docs/wp9-notes.md`.
+
+**Built in two halves with a stop between,** as packages 6 to 8 were: the engine with the terminal measurement, then the keyboard.
+
+**Left to the builder.** The names of the kind, the command and the fields. How the pack stores its pairs (a pack built for 0.8.0 has none) and how the model builder is told them. The margin's default before the measurement. Whether a restored word of the pack needs a least count, if measurement 3 shows rare words changed. How the readings and the typo search share one walk, and its time limit. How the bar orders a restored word among the typed word's own continuations when both begin known words. How the emulator list is typed and compared, and whether that helper lives in the repository. Whether the US layout of the terminal tool is a second fixed layout or read from a file. Test strategy beyond the lists above.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -698,9 +825,9 @@ Each is a stopping point. The detailed plan is written separately.
 | 7 | Where the finger landed, and several wrong letters (7.11; owner's decision, 2026-12-01). Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | A word with two wrong letters is fixed at the space; in a rare word, a wrong letter typed near the border of its key is fixed and the same letter typed in the middle of the key is left |
 | R | Recording mode (7.12; owner's decision, 2026-12-01), before package 8 | Switch recording on in a chat, see the red dot, share the file, and get a summary of the session from the PC |
 | 8 | The corrections the keyboard missed, and a bench that replays a recording (7.13; owner's decision, 2026-12-06, in place of "learning the owner's tapping habits", which the first recording measured as no gain). Built in two halves with a stop between: the bench and the engine on the PC, then the keyboard | A digit hit for a letter is fixed at the space (`yapı5or` → `yapıyor`); a table that says, per kind of mistake, how many of the recorded misses are now fixed and how many right words are broken |
-| 9 | Restoring Turkish letters from plain typing (section 12), on the lookup of package 6 (owner's order: after wrong letters and learning, because the owner does not use it and HeliBoard already fixes whole words) | `ogrendim` on a UK or US layout offers `öğrendim` and its continuations |
+| 9 | Turkish letters from plain typing (7.14; owner's decision, 2026-12-07), for people who write Turkish on a US layout. Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | `ogr` on a US layout offers `öğrendim` and its continuations, and the space writes `yapacaklarindan` as `yapacaklarından`; a Turkish layout behaves as before |
 
-**State on 2026-12-07:** packages 1 to 8 and R are built. Package 8 is version 0.8.0; its next step is the owner's second recording, made with 0.8.0, which the bench compares with the first.
+**State on 2026-12-07:** packages 1 to 8 and R are built. Package 8 is version 0.8.0; its next step is the owner's second recording, made with 0.8.0, which the bench compares with the first. Package 9 is designed (7.14) and not built.
 
 **Order: engine first (builder's call).** The engine is the only part that might not work well, it needs no Android tooling, and the owner can judge the suggestions in a terminal before any effort goes into the phone side.
 
@@ -715,7 +842,7 @@ Each is a stopping point. The detailed plan is written separately.
 
 ## 12. Later
 
-- Restoring Turkish letters from plain typing, for people who write Turkish on a UK or US layout (`ogrendim` → `öğrendim`). HeliBoard's own lookup already ignores the marks for whole words in its list (its letter table maps `ö` to `o`, `ğ` to `g`, `ş` to `s`, `ı` to `i`), but the suffix bar gets nothing. Unlike a wrong letter, several letters per word may need restoring, and the lookup must run on every word, not only when the typed letters begin nothing (`cok` → `çok`; `isi` may be `işi`, `ısı` or `isi`). Builds on the lookup of 7.10.
+- Now package 9 (7.14): restoring Turkish letters from plain typing, for people who write Turkish on a UK or US layout (`ogrendim` → `öğrendim`). HeliBoard's own lookup already ignores the marks for whole words in its list (its letter table maps `ö` to `o`, `ğ` to `g`, `ş` to `s`, `ı` to `i`), but the suffix bar gets nothing. Unlike a wrong letter, several letters per word may need restoring, and the lookup must run on every word, not only when the typed letters begin nothing (`cok` → `çok`; `isi` may be `işi`, `ısı` or `isi`). Builds on the lookup of 7.10.
 - Language packs for Finnish, Hungarian, Estonian.
 - F-Droid listing.
 - Proper nouns with an apostrophe before the suffix (`Ankara'ya`).
