@@ -46,6 +46,12 @@ class PersonalEngine(
          * suggestions are for the changed letters.
          */
         CORRECTED,
+
+        /**
+         * The typed letters begin nothing of the pack as they are, but with letters the keyboard
+         * lacks restored they do; the suggestions are for the restored letters.
+         */
+        RESTORED,
     }
 
     /**
@@ -78,6 +84,11 @@ class PersonalEngine(
      *     words, written many times more often, that it may have been meant as instead;
      *     [suggestions] and [source] are for the word as typed
      * @param typedCount with [typedIsWord]: how often the pack has the typed word
+     * @param restored true if [fixes] are the complete words the typed letters become when only
+     *     letters the keyboard lacks are restored ([Meant.restoresOf]), most written first;
+     *     [typedCount] is then how often the pack has the typed letters themselves (0 if it does
+     *     not), and [suggestions] continue the typed letters and every such reading of them
+     * @param offerOnly with [restored]: the space must not write a reading, they are only offered
      */
     class Answer(
         val suggestions: List<Suggestion>,
@@ -88,6 +99,8 @@ class PersonalEngine(
         val startIsKnown: Boolean = false,
         val typedIsWord: Boolean = false,
         val typedCount: Long = 0,
+        val restored: Boolean = false,
+        val offerOnly: Boolean = false,
     ) {
         /**
          * The word the space may write instead of the typed letters: the first of [fixes] if its
@@ -101,9 +114,19 @@ class PersonalEngine(
          * word must be written [FixRule.wordTimes] as often as the typed one, and it must be
          * ahead by the margin. A letter's partner is never written over a word: the other key was
          * hit on purpose, so the rarer of the two words would be changed whenever it is meant.
+         *
+         * With [restored] nothing above counts: no letter is taken for a mistake. The first of
+         * [fixes] is written if it is written at least [FixRule.restoreMargin] times as often as
+         * the next reading, the typed letters themselves included if they are a word of the
+         * pack; never with [offerOnly].
          */
         fun clearFix(rule: FixRule = this.rule): Suggestion? {
             val first = fixes.firstOrNull() ?: return null
+            if (restored) {
+                if (offerOnly) return null
+                val next = maxOf(fixes.getOrNull(1)?.count ?: 0L, typedCount)
+                return if (restoreIsClear(first.count, next, rule)) Suggestion(first.text, first.count, 0) else null
+            }
             if (typedIsWord) {
                 if (Change.MIX_UP in first.changes) return null
                 if (first.support < rule.wordSupport || first.count < rule.wordTimes * typedCount) return null
@@ -202,6 +225,13 @@ class PersonalEngine(
             ?: return (if (inDictionary) null else withDigits(typed, guessStems, isOtherWord, meant)) ?: Answer(emptyList(), Source.NONE)
         synchronized(lock) {
             val plain = plain(text, guessStems, isOtherWord)
+            // On a keyboard that lacks letters of the pack's language, first of all: what the typed
+            // letters are with those letters restored. A word whose restore was taken back is
+            // read as it is typed.
+            if (meant != null && meant.rule.restores && !table.isLeftAlone(text)) {
+                val readings = readings(text, meant, isOtherWord)
+                if (readings.isNotEmpty()) return withReadings(plain, text, readings, meant, isOtherWord, packSentence)
+            }
             if (meant == null || text.length < meant.rule.shortest) return plain
             val rule = meant.rule
             if (!guessStems && !rule.otherSentences) return plain
@@ -386,6 +416,114 @@ class PersonalEngine(
             all.filter { engine.normalized(it.text) != text }.distinctBy { it.text }.take(slots), Source.CORRECTED, fixes,
             unknownTail = text.length - engine.knownStart(text), rule = rule,
         )
+    }
+
+    /**
+     * [text] with letters the keyboard lacks restored ([Meant.restoresOf]): every way of reading
+     * a typed letter as itself or as such a letter that is a word or begins something known, at
+     * least one letter restored. The letters of a tapped form stay. A start with which nothing
+     * known begins is given up at once, so a long word costs little. No letter is taken for a
+     * mistake here: that is [corrected]'s part. Called under [lock].
+     *
+     * @param wordsOnly true to leave out the readings that are no complete word, and the answers
+     */
+    private fun readings(text: String, meant: Meant, isOtherWord: (String) -> Boolean, wordsOnly: Boolean = false): List<Version> {
+        val kept = maxOf(meant.keptLetters, 0)
+        if ((kept until text.length).none { meant.restoresOf(text[it]).isNotEmpty() }) return emptyList()
+        val found = ArrayList<Version>()
+        val built = StringBuilder(text.length)
+        fun walk(at: Int, restored: Int) {
+            if (at == text.length) {
+                if (restored == 0) return
+                val version = built.toString()
+                val wordWeight = wordWeightOf(version)
+                if (wordsOnly && wordWeight == 0L) return
+                val answer = if (wordsOnly) NOTHING else plain(version, false, isOtherWord)
+                if (answer.source != Source.NONE || wordWeight > 0) {
+                    found.add(Version(version, spelled(version), wordWeight, answer, 1.0, 0, RESTORED_ONLY))
+                }
+                return
+            }
+            val typedLetter = text[at]
+            val length = built.length
+            fun with(letter: Char, restored: Int) {
+                built.append(letter)
+                if (mayBegin(built.toString())) walk(at + 1, restored)
+                built.setLength(length)
+            }
+            with(typedLetter, restored)
+            if (at >= kept) for (letter in meant.restoresOf(typedLetter)) with(letter, restored + 1)
+        }
+        walk(0, 0)
+        return found
+    }
+
+    /**
+     * The answer for typed letters that have [readings]. The bar continues the typed letters and
+     * every reading, each list in its own order and the lists by score, a reading that is a word
+     * leading its list; the user's own words come first, as in [plain]. The fixes are the readings
+     * that are complete words, most written first ([Answer.restored]).
+     *
+     * What the user's table holds for the plain letters does not speak against a reading: until
+     * letters were restored every such word was learned as it was typed. So the table's count of
+     * the typed word is left out, and an own form of the typed letters that the space would
+     * itself restore is not offered.
+     */
+    private fun withReadings(
+        plain: Answer, text: String, readings: List<Version>, meant: Meant, isOtherWord: (String) -> Boolean, packSentence: Boolean,
+    ): Answer {
+        val fixes = readings.filter { it.isWord }
+            .map { Fix(it.shown, it.wordWeight, 1.0, engine.wordCount(it.text) > 0, changed = 0, changes = RESTORED_ONLY) }
+            .sortedWith(compareByDescending<Fix> { it.count }.thenBy { it.text })
+        // Only what the pack does not count can have been learned from plain typing.
+        fun learnedPlain(suggestion: Suggestion): Boolean {
+            val word = engine.normalized(suggestion.text) ?: return false
+            return engine.wordCount(word) == 0L && spaceRestores(word, meant, isOtherWord, packSentence)
+        }
+        val mine = ArrayList<Suggestion>()
+        val typedOwn = ownCandidates(text)
+        typedOwn.filterNotTo(mine, ::learnedPlain)
+        val lists = ArrayList<List<Suggestion>>(readings.size + 1)
+        val typedOwnTexts = typedOwn.mapTo(HashSet()) { it.text }
+        lists.add(plain.suggestions.filter { it.text !in typedOwnTexts && !learnedPlain(it) })
+        for (reading in readings) {
+            val own = ownCandidates(reading.text)
+            mine.addAll(own)
+            val ownTexts = own.mapTo(HashSet()) { it.text }
+            val list = ArrayList<Suggestion>(reading.answer.suggestions.size + 1)
+            if (reading.isWord) list.add(Suggestion(reading.shown, reading.wordWeight, 0))
+            reading.answer.suggestions.filterTo(list) { it.text !in ownTexts }
+            lists.add(list)
+        }
+        mine.sortByDescending { it.score }
+        val all = ArrayList<Suggestion>(mine.distinctBy { it.text }.take(OWN_SLOTS))
+        // Each list keeps its order; of the lists' next entries the one with the highest score goes first.
+        val next = IntArray(lists.size)
+        while (all.size < 2 * slots + OWN_SLOTS) {
+            var best = -1
+            for (i in lists.indices) {
+                val head = lists[i].getOrNull(next[i]) ?: continue
+                if (best < 0 || head.score > lists[best][next[best]].score) best = i
+            }
+            if (best < 0) break
+            all.add(lists[best][next[best]++])
+        }
+        return Answer(
+            all.filter { engine.normalized(it.text) != text }.distinctBy { it.text }.take(slots),
+            // A word of the pack with nothing longer to offer still begins something of the pack: itself.
+            if (plain.source == Source.PACK || engine.begins(text)) Source.PACK else Source.RESTORED,
+            fixes, rule = meant.rule, typedCount = engine.wordCount(text), restored = true,
+            offerOnly = !packSentence && isOtherWord(text),
+        )
+    }
+
+    /** True if the space would write [text], already normalised, with letters restored: as [Answer.clearFix] decides for [withReadings]. */
+    private fun spaceRestores(text: String, meant: Meant, isOtherWord: (String) -> Boolean, packSentence: Boolean): Boolean {
+        if (table.isLeftAlone(text)) return false
+        val counts = readings(text, meant, isOtherWord, wordsOnly = true).map { it.wordWeight }.sortedDescending()
+        val first = counts.firstOrNull() ?: return false
+        if (!packSentence && isOtherWord(text)) return false
+        return restoreIsClear(first, maxOf(counts.getOrNull(1) ?: 0L, engine.wordCount(text)), meant.rule)
     }
 
     /**
@@ -905,6 +1043,15 @@ class PersonalEngine(
     }
 
     private companion object {
+        private val NOTHING = Answer(emptyList(), Source.NONE)
+        private val RESTORED_ONLY: Set<Change> = setOf(Change.RESTORED)
+
+        /**
+         * True if a word with letters restored that is written [first] times is far enough ahead of
+         * the [next] reading, which may be the typed letters themselves, for the space to write it.
+         */
+        fun restoreIsClear(first: Long, next: Long, rule: FixRule): Boolean = rule.restores && first >= rule.restoreMargin * next
+
         /** The pack's end share counts like this many observations of the user. */
         const val PRIOR_WEIGHT = 6
 
