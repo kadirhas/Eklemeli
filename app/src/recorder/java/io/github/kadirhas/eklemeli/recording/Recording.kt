@@ -277,7 +277,8 @@ object Recording {
         fieldLineOwed = true
         lastKeyAt = -1
         engineFix = null
-        askedWritten.clear()
+        synchronized(askedWritten) { askedWritten.clear() }
+        SuffixChain.takeAsked() // what was asked before this session is not its own
         lastWritten = null
         lastSeparator = ""
         openView = null
@@ -412,14 +413,14 @@ object Recording {
             answer?.fixes.orEmpty().take(FIXES_KEPT).map { FixScore(it.text, it.score) }, (answer?.source ?: PersonalEngine.Source.NONE).name,
             inPackDicts, inOtherLanguage, packSentence, barSentence, mayWrite, stockCorrection, continuedPack || continuedOther,
             offer, answer?.fixes?.firstOrNull()?.changes.orEmpty().map { it.name }.sorted(), continuedPack, continuedOther,
-            newlyAsked(SuffixChain.lastAsked),
+            newlyAsked(SuffixChain.takeAsked()),
         ))
     }
 
     /** Of [asked], what this session has not written yet, or wrote with another answer. */
-    @Synchronized
-    private fun newlyAsked(asked: List<Pair<String, Boolean>>): List<Asked> =
+    private fun newlyAsked(asked: List<Pair<String, Boolean>>): List<Asked> = synchronized(askedWritten) {
         asked.filter { (word, other) -> askedWritten.put(word, other) != other }.map { (word, other) -> Asked(word, other) }
+    }
 
     /** The bar was given [words] to show. */
     @JvmStatic

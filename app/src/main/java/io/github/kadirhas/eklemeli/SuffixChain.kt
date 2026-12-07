@@ -73,12 +73,16 @@ object SuffixChain {
 
     /**
      * For the recording mode: the strings the engine asked "is this a word of another enabled
-     * language" about during the last [answer], each with the answer it got. Collected only
-     * while a recording is live; empty otherwise.
+     * language" about, each with the answer it got, since [takeAsked] was last called. Filled
+     * only while a recording is live, by whoever asks: the answer for the bar, the question
+     * whether the space keeps a word, a word being learned.
      */
-    @Volatile
-    var lastAsked: List<Pair<String, Boolean>> = emptyList()
-        private set
+    private val asked = LinkedHashMap<String, Boolean>()
+
+    /** The questions asked since the last call, with their answers; they are handed over once. */
+    fun takeAsked(): List<Pair<String, Boolean>> = synchronized(asked) {
+        asked.toList().also { asked.clear() }
+    }
 
     /** For tests: a picture that the keyboard does not replace. */
     @Volatile
@@ -206,14 +210,7 @@ object SuffixChain {
             if (points != null && DebugFlags.DEBUG_ENABLED) Log.d(TAG, "tap offsets: " + picture.offsets(points, typed))
             picture.reading(points, typed)
         }
-        if (!Recording.live()) {
-            return current.personal.suggest(typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence, inDictionary)
-        }
-        val asked = LinkedHashMap<String, Boolean>()
-        val isOtherWord = otherWords(current)
-        return current.personal.suggest(
-            typed, sentenceIsInPackLanguage(current), { word -> isOtherWord(word).also { asked[word] = it } }, meant, packSentence, inDictionary,
-        ).also { lastAsked = asked.toList() }
+        return current.personal.suggest(typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence, inDictionary)
     }
 
     /**
@@ -474,7 +471,9 @@ object SuffixChain {
         val locales = otherLocales(current, facilitator)
         if (locales.isEmpty()) return NO_WORD
         return { word ->
-            locales.any { facilitator.isValidWord(word, it) || facilitator.isValidWord(StringUtils.capitalizeFirstCodePoint(word, it), it) }
+            val isWord = locales.any { facilitator.isValidWord(word, it) || facilitator.isValidWord(StringUtils.capitalizeFirstCodePoint(word, it), it) }
+            if (Recording.live()) synchronized(asked) { asked[word] = isWord }
+            isWord
         }
     }
 

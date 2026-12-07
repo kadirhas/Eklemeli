@@ -590,8 +590,8 @@ class RecordingTest {
         }
     }
 
-    @Test fun `the engine line carries the questions asked, each once in a session`() {
-        start()
+    /** Runs [block] with a keyboard that has English as another language, whose only word is "branch". */
+    private fun withEnglish(block: () -> Unit) {
         val english = Mockito.mock(DictionaryFacilitator::class.java)
         Mockito.`when`(english.mainLocale).thenReturn(Locale.ENGLISH)
         Mockito.`when`(english.currentLocale).thenReturn(Locale.forLanguageTag("tr"))
@@ -601,21 +601,48 @@ class RecordingTest {
         SuffixChain.setEngineForTest(TestPack.engine())
         SuffixChain.setDictionaries(english)
         try {
-            fun asked(): List<Pair<String, Boolean>> {
-                SuffixBar.answer("branchte", CapsMode.OFF)
-                Recording.engine("branchte", null, false, false, false, false, false, false, null)
-                return last("engine")["asked"]!!.jsonArray.map { it.jsonObject }
-                    .map { it["w"]!!.jsonPrimitive.content to (it["other"]!!.jsonPrimitive.content == "true") }
-            }
-            val first = asked()
+            block()
+        } finally {
+            SuffixChain.setDictionaries(null)
+            SuffixChain.setEngineForTest(null)
+        }
+    }
+
+    /** The questions the engine line for [typed] carries. */
+    private fun askedAt(typed: String): List<Pair<String, Boolean>> {
+        SuffixBar.answer(typed, CapsMode.OFF)
+        Recording.engine(typed, null, false, false, false, false, false, false, null)
+        return last("engine")["asked"]!!.jsonArray.map { it.jsonObject }
+            .map { it["w"]!!.jsonPrimitive.content to (it["other"]!!.jsonPrimitive.content == "true") }
+    }
+
+    @Test fun `the engine line carries the questions asked, each once in a session`() {
+        start()
+        withEnglish {
+            val first = askedAt("branchte")
             assertTrue("branch" to true in first, "$first")
             assertTrue("branchte" to false in first, "$first")
             assertEquals(first.size, first.map { it.first }.toSet().size)
             // the same answers once more in this session: nothing is written twice
-            assertEquals(emptyList(), asked())
-        } finally {
-            SuffixChain.setDictionaries(null)
-            SuffixChain.setEngineForTest(null)
+            assertEquals(emptyList(), askedAt("branchte"))
+        }
+    }
+
+    @Test fun `a question asked outside an answer is on the next engine line`() {
+        start()
+        withEnglish {
+            // whether the space keeps a word is asked apart from the answer for the bar
+            SuffixChain.keepsAsTyped("teamde")
+            val asked = askedAt("branchte")
+            assertTrue("teamde" to false in asked, "$asked")
+        }
+    }
+
+    @Test fun `a question asked before a recording is not written`() {
+        withEnglish {
+            SuffixChain.keepsAsTyped("teamde")
+            start()
+            assertFalse("teamde" in askedAt("branchte").map { it.first })
         }
     }
 
