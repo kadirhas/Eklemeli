@@ -97,4 +97,21 @@ class PackIOTest {
         }
         assertTrue("line 1" in error.message!!, error.message)
     }
+
+    @Test
+    fun thePlainLettersLineSurvives() {
+        val turkish = mapOf('c' to "ç", 'g' to "ğ", 'i' to "ı", 'o' to "ö", 's' to "ş", 'u' to "ü")
+        val with = ByteArrayOutputStream()
+        PackWriter.write("tr", TinyPack.entries.asSequence(), with, null, turkish)
+        val read = PackReader.read(ByteArrayInputStream(with.toByteArray()))
+        assertEquals(turkish, read.plainLetters)
+        assertEquals(TinyPack.entries, read.entries)
+        assertEquals(turkish, LanguagePack.load(ByteArrayInputStream(with.toByteArray())).plainLetters)
+
+        val without = ByteArrayOutputStream()
+        PackWriter.write("tr", TinyPack.entries.asSequence(), without)
+        assertEquals(emptyMap(), PackReader.read(ByteArrayInputStream(without.toByteArray())).plainLetters)
+        val text = java.util.zip.GZIPInputStream(ByteArrayInputStream(without.toByteArray())).bufferedReader(Charsets.UTF_8).readText()
+        assertTrue("#plain-letters" !in text)
+    }
 }

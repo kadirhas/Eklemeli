@@ -42,6 +42,14 @@ class ZemberekSegmenterTest {
         assertNull(segmenter.segment("ankara"))
     }
 
+    @Test
+    fun theTurkishSegmenterNamesItsPlainLetters() {
+        assertEquals(
+            mapOf('c' to "ç", 'g' to "ğ", 'i' to "ı", 'o' to "ö", 's' to "ş", 'u' to "ü"),
+            segmenter.plainLetters,
+        )
+    }
+
     companion object {
         // Loading Zemberek takes a few seconds, so all tests share one instance.
         private val segmenter by lazy { ZemberekSegmenter() }

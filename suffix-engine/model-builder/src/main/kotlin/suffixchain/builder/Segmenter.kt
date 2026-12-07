@@ -20,6 +20,12 @@ interface Segmenter {
     /** How stems outside the pack find their suffixes; null if the pack should not offer that. */
     val stemClasses: StemClasses? get() = null
 
+    /**
+     * The letters of the language that a keyboard may have no key for, each under the plain
+     * letter that is typed instead ("ö" under "o"); empty if the language has none.
+     */
+    val plainLetters: Map<Char, String> get() = emptyMap()
+
     /** Returns null when the word is unknown or should not be in the pack. */
     fun segment(word: String): Segmentation?
 }

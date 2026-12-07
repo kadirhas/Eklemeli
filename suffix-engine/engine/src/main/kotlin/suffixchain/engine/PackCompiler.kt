@@ -16,17 +16,22 @@ object PackCompiler {
      * forms gets its answer computed here, once, for an engine running with [options], so
      * that the phone never has to rank thousands of forms for a one-letter prefix.
      */
-    fun compile(pack: LanguagePack, options: EngineOptions, out: OutputStream, busyPrefixThreshold: Int = 1000) {
+    fun compile(pack: LanguagePack, options: EngineOptions, out: OutputStream, busyPrefixThreshold: Int = 1000) =
+        compile(pack, options, out, busyPrefixThreshold, CompiledPack.FORMAT_VERSION)
+
+    /** As above, in the layout of an older [formatVersion]: for the test that such a pack still opens. */
+    internal fun compile(pack: LanguagePack, options: EngineOptions, out: OutputStream, busyPrefixThreshold: Int, formatVersion: Int) {
+        require(formatVersion in CompiledPack.OLDEST_FORMAT_VERSION..CompiledPack.FORMAT_VERSION) { "no format version $formatVersion" }
         val flat = Flat(pack)
         // The answers are computed by a real engine running on the pack without answers.
         val answersPerPrefix = if (options.preferDistinct) options.slots else maxOf(options.slots, MINIMUM_ANSWERS)
         val plain = ByteArrayOutputStream()
-        write(flat, options, answersPerPrefix, emptyList(), plain)
+        write(flat, options, answersPerPrefix, emptyList(), plain, formatVersion)
         val engine = SuffixEngine(CompiledPack.open(ByteBuffer.wrap(plain.toByteArray())), options.copy(slots = answersPerPrefix))
         val answers = busyPrefixes(flat.surfaces, busyPrefixThreshold).map { prefix ->
             Answered(prefix, engine.rankExact(prefix).map { Triple(flat.surfaceIds.getValue(it.text), it.score, it.steps) })
         }
-        write(flat, options, answersPerPrefix, answers, out)
+        write(flat, options, answersPerPrefix, answers, out, formatVersion)
     }
 
     fun compileToBuffer(pack: LanguagePack, options: EngineOptions, busyPrefixThreshold: Int = 1000): ByteBuffer {
@@ -41,6 +46,7 @@ object PackCompiler {
     private class Flat(pack: LanguagePack) {
         val language = pack.language
         val rule = pack.stemRule?.encode() ?: ""
+        val plainLetters = PlainLetters.encode(pack.plainLetters)
         val nodes = ArrayList<Node>()
         val parent = ArrayList<Int>()
         val subtreeEnd: IntArray
@@ -89,7 +95,15 @@ object PackCompiler {
         return busy.toList()
     }
 
-    private fun write(flat: Flat, options: EngineOptions, answersPerPrefix: Int, answers: List<Answered>, out: OutputStream) {
+    private fun write(
+        flat: Flat,
+        options: EngineOptions,
+        answersPerPrefix: Int,
+        answers: List<Answered>,
+        out: OutputStream,
+        formatVersion: Int,
+    ) {
+        val withPlainLetters = formatVersion >= CompiledPack.FIRST_VERSION_WITH_PLAIN_LETTERS
         val body = ByteArrayOutputStream()
         val data = DataOutputStream(body)
         fun pad() { while (data.size() % 4 != 0) data.writeByte(0) }
@@ -98,6 +112,7 @@ object PackCompiler {
 
         chars(flat.language); pad()
         chars(flat.rule); pad()
+        if (withPlainLetters) { chars(flat.plainLetters); pad() }
         ints(flat.parent)
         ints(flat.subtreeEnd.asIterable())
         ints(flat.nodes.map { count(it.endCount) })
@@ -126,11 +141,11 @@ object PackCompiler {
         }
         data.flush()
 
-        val total = CompiledPack.HEADER_SIZE.toLong() + body.size()
+        val total = CompiledPack.headerSize(formatVersion).toLong() + body.size()
         require(total <= Int.MAX_VALUE) { "the pack would be larger than 2 GB" }
         val header = DataOutputStream(out)
         header.writeInt(CompiledPack.MAGIC)
-        header.writeInt(CompiledPack.FORMAT_VERSION)
+        header.writeInt(formatVersion)
         header.writeInt(total.toInt())
         header.writeInt(flat.nodes.size)
         header.writeInt(flat.surfaces.size)
@@ -143,6 +158,7 @@ object PackCompiler {
         header.writeInt(if (options.preferDistinct) 1 else 0)
         header.writeInt(flat.language.length)
         header.writeInt(flat.rule.length)
+        if (withPlainLetters) header.writeInt(flat.plainLetters.length)
         header.flush()
         body.writeTo(out)
         out.flush()

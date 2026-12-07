@@ -65,11 +65,11 @@ fun main(args: Array<String>) {
     val stemClasses = segmenter.stemClasses
     val classChains = stemClasses?.let { ClassChains.build(words, it, minLemmas = (options["class-min-lemmas"] ?: "3").toInt()) } ?: emptyList()
     val entries = words + classChains
-    out.outputStream().use { PackWriter.write(segmenter.language, entries.asSequence(), it, stemClasses?.rule) }
+    out.outputStream().use { PackWriter.write(segmenter.language, entries.asSequence(), it, stemClasses?.rule, segmenter.plainLetters) }
     val compiledOut = options["compiled-out"]?.let(::File)
     if (compiledOut != null) {
         compiledOut.outputStream().buffered().use {
-            PackCompiler.compile(LanguagePack.of(segmenter.language, entries, stemClasses?.rule), EngineOptions(), it)
+            PackCompiler.compile(LanguagePack.of(segmenter.language, entries, stemClasses?.rule, segmenter.plainLetters), EngineOptions(), it)
         }
     }
 
@@ -99,6 +99,7 @@ private fun parseOptions(args: Array<String>): Map<String, String>? {
 private class CachingSegmenter(private val delegate: Segmenter) : Segmenter {
     override val language = delegate.language
     override val stemClasses get() = delegate.stemClasses
+    override val plainLetters get() = delegate.plainLetters
     private val cache = HashMap<String, Segmentation?>()
     override fun segment(word: String): Segmentation? =
         if (word in cache) cache[word] else delegate.segment(word).also { cache[word] = it }

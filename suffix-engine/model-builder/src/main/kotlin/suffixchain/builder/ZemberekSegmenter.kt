@@ -10,6 +10,9 @@ import java.util.Locale
 class ZemberekSegmenter : Segmenter {
     override val language = "tr"
 
+    /** The six letters a keyboard without Turkish keys lacks: typed as the plain letter beside them. */
+    override val plainLetters = mapOf('c' to "ç", 'g' to "ğ", 'i' to "ı", 'o' to "ö", 's' to "ş", 'u' to "ü")
+
     /**
      * Turkish suffixes follow the stem's last vowel (four groups) and its last sound: a vowel, a
      * voiceless consonant, or anything else. A word from another language may be pronounced

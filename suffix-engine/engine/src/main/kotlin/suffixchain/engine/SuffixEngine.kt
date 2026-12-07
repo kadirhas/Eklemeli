@@ -143,6 +143,9 @@ class SuffixEngine(
     /** How stems outside the pack find their suffixes; null if this pack cannot continue them. */
     val stemRule: StemRule? get() = pack.stemRule
 
+    /** The letters a keyboard may lack, under the plain letter typed instead; empty if the pack names none. */
+    val plainLetters: Map<Char, String> get() = pack.plainLetters
+
     /** Longer forms of a stem from outside the pack, as whole words, best first. */
     class StemSteps(val nouns: List<Suggestion>, val verbs: List<Suggestion>) {
         fun isEmpty(): Boolean = nouns.isEmpty() && verbs.isEmpty()

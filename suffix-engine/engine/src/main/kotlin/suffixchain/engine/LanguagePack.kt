@@ -16,6 +16,8 @@ class LanguagePack private constructor(
     internal val roots: List<Node>,
     /** How stems that are not in the pack find their class chains; null if the pack has none. */
     val stemRule: StemRule?,
+    /** The letters a keyboard may lack, under the plain letter typed instead; see [PlainLetters]. */
+    val plainLetters: Map<Char, String>,
 ) {
     class Node internal constructor(val parent: Node?, val depth: Int) {
         /** How this form is written when the word ends here; null if it was never seen as a word. */
@@ -73,10 +75,15 @@ class LanguagePack private constructor(
     companion object {
         fun load(input: InputStream): LanguagePack {
             val text = PackReader.read(input)
-            return of(text.language, text.entries, text.stemRule)
+            return of(text.language, text.entries, text.stemRule, text.plainLetters)
         }
 
-        fun of(language: String, entries: List<PackEntry>, stemRule: StemRule? = null): LanguagePack {
+        fun of(
+            language: String,
+            entries: List<PackEntry>,
+            stemRule: StemRule? = null,
+            plainLetters: Map<Char, String> = emptyMap(),
+        ): LanguagePack {
             val lemmas = HashMap<String, Node>()
             val allNodes = ArrayList<Node>()
             fun register(node: Node, isNew: Boolean) {
@@ -109,7 +116,7 @@ class LanguagePack private constructor(
             val surfaces = bySurface.keys.toTypedArray().also { it.sort() }
             val nodesBySurface = Array<List<Node>>(surfaces.size) { bySurface.getValue(surfaces[it]) }
             val roots = lemmas.entries.sortedBy { it.key }.map { it.value }
-            return LanguagePack(language, surfaces, nodesBySurface, roots, stemRule)
+            return LanguagePack(language, surfaces, nodesBySurface, roots, stemRule, plainLetters)
         }
     }
 }

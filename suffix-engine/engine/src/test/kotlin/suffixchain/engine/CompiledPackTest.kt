@@ -99,4 +99,37 @@ class CompiledPackTest {
         assertTrue(!engine.knows("yap2"))
         assertTrue(!engine.knows(""))
     }
+
+    private val turkish = mapOf('c' to "ç", 'g' to "ğ", 'i' to "ı", 'o' to "ö", 's' to "ş", 'u' to "ü")
+
+    @Test
+    fun plainLettersSurviveCompiling() {
+        val withLetters = LanguagePack.of("tr", TinyPack.entries, null, turkish)
+        val pack = CompiledPack.open(PackCompiler.compileToBuffer(withLetters, EngineOptions()))
+        assertEquals(turkish, pack.plainLetters)
+        assertEquals(turkish, SuffixEngine(pack).plainLetters)
+        assertEquals(emptyMap(), CompiledPack.open(ByteBuffer.wrap(compiled())).plainLetters)
+    }
+
+    @Test
+    fun aPackOfTheOlderFormatOpensWithoutPlainLetters() {
+        val withLetters = LanguagePack.of("tr", TinyPack.entries, null, turkish)
+        val bytes = ByteArrayOutputStream()
+        PackCompiler.compile(withLetters, EngineOptions(), bytes, 0, formatVersion = 3)
+        val old = CompiledPack.open(ByteBuffer.wrap(bytes.toByteArray()))
+        assertEquals(emptyMap(), old.plainLetters)
+        assertEquals("tr", old.language)
+        val new = CompiledPack.open(PackCompiler.compileToBuffer(withLetters, EngineOptions(), 0))
+        for (prefix in allPrefixes()) {
+            assertEquals(SuffixEngine(new).suggest(prefix), SuffixEngine(old).suggest(prefix), "prefix '$prefix'")
+        }
+        assertTrue(SuffixEngine(old).suggest("yap").isNotEmpty())
+    }
+
+    @Test
+    fun anUnknownFormatIsRefused() {
+        val unknown = compiled().also { it[7] = 5 }
+        val error = assertFailsWith<IllegalArgumentException> { CompiledPack.open(ByteBuffer.wrap(unknown)) }
+        assertTrue("3" in error.message!! && "4" in error.message!!, error.message)
+    }
 }
