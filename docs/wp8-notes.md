@@ -258,3 +258,10 @@ The ranges are the slowest answer in three runs (all sessions and each half). An
 2. A letter too many is the kind with the most known misses (28 rebuilt words) and cannot be had with the evidence the engine gets today. Giving the engine the time between two touches is a change of the design.
 3. How a fix for a typo that is a word is shown. The recording has two such cases, one fixed and one broken whatever the numbers, so it does not decide this.
 4. "A reading by spelling alone yields" is one fix short of the line: 4 known misses fixed, no right word changed. Its risk is a foreign word with a Turkish ending, typed right and changed into a Turkish word; simulated typing has no such words, and the 674 right words of the recording were not counted for how many are of that sort. Proposal: off for now, counted again on the next recording.
+
+**Decided by the owner on 2026-12-07:**
+
+1. Into the keyboard goes a digit for a letter, and nothing else.
+2. A letter too many stays off.
+3. A fix for a typo that is a word is offered on the bar and not written at the space.
+4. "A reading by spelling alone yields" stays off until there is more recording.
