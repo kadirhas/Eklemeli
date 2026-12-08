@@ -8,7 +8,11 @@ import io.github.kadirhas.eklemeli.KeyboardPicture
 import io.github.kadirhas.eklemeli.TestKeys
 import io.github.kadirhas.eklemeli.TurkishKeys
 import io.github.kadirhas.eklemeli.UsKeys
+import suffixchain.engine.EngineOptions
+import suffixchain.engine.LanguagePack
 import suffixchain.engine.LetterSwaps
+import suffixchain.engine.PackEntry
+import suffixchain.engine.SuffixEngine
 import io.github.kadirhas.eklemeli.TestPack
 import android.os.Handler
 import android.os.Message
@@ -60,9 +64,12 @@ import org.robolectric.shadows.ShadowLog
 import java.util.*
 import kotlin.math.min
 import kotlin.streams.asSequence
+import io.github.kadirhas.eklemeli.recording.KeyRect
 import io.github.kadirhas.eklemeli.recording.Recording
+import io.github.kadirhas.eklemeli.recording.RecordingLines
 import io.github.kadirhas.eklemeli.recording.StopReason
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -1091,9 +1098,14 @@ class InputLogicTest {
         params.GRID_HEIGHT = 1
         params.GRID_WIDTH = 1
         params.mId = KeyboardLayoutSet.getFakeKeyboardId(KeyboardElement.ALPHABET)
-        inputLogic.setSuggestedWords(inputLogic.mSuggest.getSuggestedWords(composer.copy(), null, NgramContext.EMPTY_PREV_WORDS_INFO,
-            Keyboard(params), settingsValues.mSettingsValuesForSuggestion, settingsValues.mAutoCorrectEnabled, InputStyle.TYPING, 0))
+        val words = inputLogic.mSuggest.getSuggestedWords(composer.copy(), null, NgramContext.EMPTY_PREV_WORDS_INFO,
+            Keyboard(params), settingsValues.mSettingsValuesForSuggestion, settingsValues.mAutoCorrectEnabled, InputStyle.TYPING, 0)
+        inputLogic.setSuggestedWords(words)
+        if (barIsRecorded) Recording.bar(words)
     }
+
+    /** True if [handBarOver] also hands the bar to the recorder, as `LatinIME` does when it shows it. */
+    private var barIsRecorded = false
 
     @Test fun `a word with one wrong letter is fixed at the space`() {
         typeTurkishWithWrongLetters()
@@ -1728,6 +1740,87 @@ class InputLogicTest {
         // learned from it; taking the fix back first takes back what was learned
         assertEquals(listOf("key", "engine", "key", "word", "table", "table", "backspace", "undo"), kinds().takeLast(8))
         assertEquals(listOf("learn" to "yapacak", "unlearn" to "yapacak"), recorded("table").map { it.string("what") to it.string("w") })
+    }
+
+    @Test fun `a restore and taking it back are recorded`() {
+        typePlainTurkish()
+        startRecording()
+        assertEquals("yaptım ", typePlain("yaptim"))
+        val engine = recorded("engine").last()
+        assertEquals(listOf("yaptim", "yaptım", "true", "true", "false"), listOf("typed", "fix", "mayWrite", "restore", "forStart").map { engine.string(it) })
+        assertEquals(listOf("RESTORED"), engine["changes"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(listOf("yaptim", "yaptım", "engine"), listOf("typed", "written", "by").map { recorded("word").single().string(it) })
+
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("yaptim", text)
+        // the word is left alone before what was learned from the restored word is taken back
+        assertEquals(
+            listOf("learn" to "yaptım", "leaveAlone" to "yaptim", "unlearn" to "yaptım"),
+            recorded("table").map { it.string("what") to it.string("w") },
+        )
+    }
+
+    @Test fun `a fix that is no restore is recorded as none`() {
+        typePlainTurkish()
+        startRecording()
+        assertEquals("yaptım ", typePlain("yaptom", 4 to 'i')) // a wrong key beside plain letters
+        val wrongKey = recorded("engine").last()
+        assertEquals(listOf("yaptom", "yaptım", "true", "false"), listOf("typed", "fix", "mayWrite", "restore").map { wrongKey.string(it) })
+        assertEquals("oldu ", typePlain("oldu")) // two readings: the other is offered, nothing is written
+        val offered = recorded("engine").last()
+        assertEquals(listOf("oldu", "false", "false", "öldü"), listOf("typed", "mayWrite", "restore", "offer").map { offered.string(it) })
+        assertEquals(JsonNull, offered["fix"])
+    }
+
+    /**
+     * The made-up recording of 0.9.0 that the bench on the PC replays (`MadeUpReplay` in
+     * `suffix-engine/cli`): a session on a US layout, typed here and written by the recorder. The
+     * test service shows no keyboard, so the keyboard's line is made here from the keys typed on,
+     * with what the bridge says about them; the bar is handed to the recorder as `LatinIME` does.
+     */
+    @Test fun `the made-up recording for the bench is what the keyboard writes`() {
+        val resources = java.io.File("../suffix-engine/cli/src/test/resources")
+        val words = java.io.File(resources, "made-up-words-0.9.tsv").readLines().filter { it.isNotEmpty() }.map { line ->
+            val (key, surface, count) = line.split('\t')
+            PackEntry(key.substringBefore('|'), key.split('|').drop(1), surface, count.toLong())
+        }
+        typePlainTurkish(withEnglish = true)
+        wordsByLanguage = mapOf("en" to setOf("gun", "super"))
+        SuffixChain.setEngineForTest(SuffixEngine(LanguagePack.of("tr", words, null, TestPack.plainLetters), EngineOptions(slots = 6)))
+        SuffixChain.setPictureForTest(UsKeys.picture)
+        var clock = 0L
+        Recording.startForTest(recordedLines, { clock.also { clock += 40 } }, { true }, timer = false)
+        latinIME.prefs().edit { putBoolean(Recording.PREF_MODE, true) }
+        Recording.toggle(EditorInfo().apply { packageName = "com.example.chat"; inputType = InputType.TYPE_CLASS_TEXT })
+        barIsRecorded = true
+
+        typePlain("super") // a word of English where no sentence is known: stays, "süper" is offered
+        typePlain("gun") // also one, but the Turkish word is counted 10,000 times or more
+        typePlain("yaptim")
+        functionalKeyPress(KeyCode.DELETE) // the restore is taken back ...
+        press(' ')
+        typePlain("yapacagim")
+        typePlain("oldu") // two readings, neither three times the other
+        typePlain("gub", 2 to 'n') // a wrong key beside a plain letter
+        typePlain("yaptim") // ... and not made again
+        assertEquals("super gün yaptim yapacağım oldu gün yaptim ", text)
+        Recording.stop(StopReason.KEY)
+
+        val (lacks, ownLanguage) = SuffixChain.keyboardForRecording(Keyboard(KeyboardParams().apply {
+            GRID_HEIGHT = 1
+            GRID_WIDTH = 1
+            mId = KeyboardLayoutSet.getFakeKeyboardId(KeyboardElement.ALPHABET)
+        }))
+        assertEquals("c:ç g:ğ i:ı o:ö s:ş u:ü" to true, lacks to ownLanguage)
+        val keyboard = RecordingLines.keyboard(
+            0, "alphabet", 1080, 495, 1,
+            UsKeys.keys.map { KeyRect(it.code, it.code.toChar().toString(), it.centreX - 54, it.centreY - 82, 108, 164) }, lacks, ownLanguage,
+        )
+        val written = recordedLines.toList().toMutableList().also { it.add(1, keyboard) }
+        // What differs from run to run or from version to version is made up as well.
+        written[0] = written[0].replace(Regex(""""at":"[^"]*","version":"[^"]*","versionCode":\d+"""), """"at":"2026-03-09T20:15:00","version":"0.9.0-recording","versionCode":14""")
+        java.io.File("build/made-up-recording-0.9.txt").writeText(written.joinToString("\n", postfix = "\n"))
+        assertEquals(java.io.File(resources, "made-up-recording-0.9.txt").readLines().filter { it.isNotEmpty() }, written)
     }
 
     @Test fun `a tapped form with its automatic space, and the space deleted, are recorded`() {

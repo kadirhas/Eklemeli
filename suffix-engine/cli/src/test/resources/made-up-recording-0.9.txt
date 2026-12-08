@@ -1,0 +1,81 @@
+{"e":"session","t":40,"at":"2026-03-09T20:15:00","version":"0.9.0-recording","versionCode":14,"app":"com.example.chat","languages":["tr","en"],"settings":{"autoCorrection":true,"autoSpaceShare":50,"autospaceAfterPunctuation":false,"personalised":true,"oneHanded":false,"landscape":false}}
+{"e":"keyboard","t":0,"id":"alphabet","width":1080,"height":495,"n":1,"lacks":"c:ç g:ğ i:ı o:ö s:ş u:ü","ownLanguage":true,"keys":[{"c":113,"l":"q","x":0,"y":1603,"w":108,"h":164},{"c":119,"l":"w","x":108,"y":1603,"w":108,"h":164},{"c":101,"l":"e","x":216,"y":1603,"w":108,"h":164},{"c":114,"l":"r","x":324,"y":1603,"w":108,"h":164},{"c":116,"l":"t","x":432,"y":1603,"w":108,"h":164},{"c":121,"l":"y","x":540,"y":1603,"w":108,"h":164},{"c":117,"l":"u","x":648,"y":1603,"w":108,"h":164},{"c":105,"l":"i","x":756,"y":1603,"w":108,"h":164},{"c":111,"l":"o","x":864,"y":1603,"w":108,"h":164},{"c":112,"l":"p","x":972,"y":1603,"w":108,"h":164},{"c":97,"l":"a","x":54,"y":1768,"w":108,"h":164},{"c":115,"l":"s","x":162,"y":1768,"w":108,"h":164},{"c":100,"l":"d","x":270,"y":1768,"w":108,"h":164},{"c":102,"l":"f","x":378,"y":1768,"w":108,"h":164},{"c":103,"l":"g","x":486,"y":1768,"w":108,"h":164},{"c":104,"l":"h","x":594,"y":1768,"w":108,"h":164},{"c":106,"l":"j","x":702,"y":1768,"w":108,"h":164},{"c":107,"l":"k","x":810,"y":1768,"w":108,"h":164},{"c":108,"l":"l","x":918,"y":1768,"w":108,"h":164},{"c":122,"l":"z","x":162,"y":1933,"w":108,"h":164},{"c":120,"l":"x","x":270,"y":1933,"w":108,"h":164},{"c":99,"l":"c","x":378,"y":1933,"w":108,"h":164},{"c":118,"l":"v","x":486,"y":1933,"w":108,"h":164},{"c":98,"l":"b","x":594,"y":1933,"w":108,"h":164},{"c":110,"l":"n","x":702,"y":1933,"w":108,"h":164},{"c":109,"l":"m","x":810,"y":1933,"w":108,"h":164}]}
+{"e":"key","t":200,"c":115,"out":"s","x":216,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":360,"c":117,"out":"u","x":702,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":520,"c":112,"out":"p","x":1026,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":680,"c":101,"out":"e","x":270,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":840,"c":114,"out":"r","x":378,"y":1685,"repeat":false,"popup":false}
+{"e":"engine","t":1000,"typed":"super","fix":null,"forStart":false,"fixes":[{"w":"süper","score":2000.0}],"source":"RESTORED","inPackDicts":false,"inOtherLanguage":true,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":"süper","changes":["RESTORED"],"continuedPack":false,"continuedOther":false,"asked":[{"w":"super","other":true}],"restore":false}
+{"e":"bar","t":1120,"words":[{"w":"super","kind":"typed","own":false},{"w":"süper","kind":"continuation","own":false}],"of":2,"willWrite":-1,"stock":false,"ms":280}
+{"e":"key","t":1280,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":1400,"typed":"super","written":"super","by":"typed","sep":" "}
+{"e":"table","t":1480,"what":"learn","w":"super"}
+{"e":"key","t":1640,"c":103,"out":"g","x":540,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":1800,"c":117,"out":"u","x":702,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":1960,"c":110,"out":"n","x":756,"y":2015,"repeat":false,"popup":false}
+{"e":"engine","t":2120,"typed":"gun","fix":"gün","forStart":false,"fixes":[{"w":"gün","score":20000.0}],"source":"RESTORED","inPackDicts":false,"inOtherLanguage":true,"packSentence":false,"barSentence":true,"mayWrite":true,"stockCorrection":false,"continued":false,"offer":null,"changes":["RESTORED"],"continuedPack":false,"continuedOther":false,"asked":[{"w":"gun","other":true}],"restore":true}
+{"e":"bar","t":2240,"words":[{"w":"gun","kind":"typed","own":false},{"w":"gün","kind":"fix","own":false},{"w":"gun","kind":"typed","own":false}],"of":3,"willWrite":1,"stock":false,"ms":280}
+{"e":"key","t":2400,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":2520,"typed":"gun","written":"gün","by":"engine","sep":" "}
+{"e":"table","t":2600,"what":"learn","w":"gün"}
+{"e":"key","t":2760,"c":121,"out":"y","x":594,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":2920,"c":97,"out":"a","x":108,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":3080,"c":112,"out":"p","x":1026,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":3240,"c":116,"out":"t","x":486,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":3400,"c":105,"out":"i","x":810,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":3560,"c":109,"out":"m","x":864,"y":2015,"repeat":false,"popup":false}
+{"e":"engine","t":3720,"typed":"yaptim","fix":"yaptım","forStart":false,"fixes":[{"w":"yaptım","score":350.0}],"source":"RESTORED","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":true,"stockCorrection":false,"continued":false,"offer":null,"changes":["RESTORED"],"continuedPack":false,"continuedOther":false,"asked":[{"w":"yaptim","other":false}],"restore":true}
+{"e":"bar","t":3840,"words":[{"w":"yaptim","kind":"typed","own":false},{"w":"yaptım","kind":"fix","own":false},{"w":"yaptim","kind":"typed","own":false}],"of":3,"willWrite":1,"stock":false,"ms":280}
+{"e":"key","t":4000,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":4120,"typed":"yaptim","written":"yaptım","by":"engine","sep":" "}
+{"e":"table","t":4200,"what":"learn","w":"yaptım"}
+{"e":"table","t":4440,"what":"leaveAlone","w":"yaptim"}
+{"e":"table","t":4520,"what":"unlearn","w":"yaptım"}
+{"e":"backspace","t":4600,"deleted":"yaptım ","what":"word","repeat":false}
+{"e":"undo","t":4360,"what":"fix","back":"yaptim"}
+{"e":"key","t":4800,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":4920,"typed":"yaptim","written":"yaptim","by":"typed","sep":" "}
+{"e":"table","t":5000,"what":"learn","w":"yaptim"}
+{"e":"key","t":5160,"c":121,"out":"y","x":594,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":5320,"c":97,"out":"a","x":108,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":5480,"c":112,"out":"p","x":1026,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":5640,"c":97,"out":"a","x":108,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":5800,"c":99,"out":"c","x":432,"y":2015,"repeat":false,"popup":false}
+{"e":"key","t":5960,"c":97,"out":"a","x":108,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":6120,"c":103,"out":"g","x":540,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":6280,"c":105,"out":"i","x":810,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":6440,"c":109,"out":"m","x":864,"y":2015,"repeat":false,"popup":false}
+{"e":"engine","t":6600,"typed":"yapacagim","fix":"yapacağım","forStart":false,"fixes":[{"w":"yapacağım","score":120.0}],"source":"RESTORED","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":true,"stockCorrection":false,"continued":false,"offer":null,"changes":["RESTORED"],"continuedPack":false,"continuedOther":false,"asked":[{"w":"yapacagim","other":false}],"restore":true}
+{"e":"bar","t":6720,"words":[{"w":"yapacagim","kind":"typed","own":false},{"w":"yapacağım","kind":"fix","own":false},{"w":"yapacagim","kind":"typed","own":false}],"of":3,"willWrite":1,"stock":false,"ms":280}
+{"e":"key","t":6880,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":7000,"typed":"yapacagim","written":"yapacağım","by":"engine","sep":" "}
+{"e":"table","t":7080,"what":"learn","w":"yapacağım"}
+{"e":"key","t":7240,"c":111,"out":"o","x":918,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":7400,"c":108,"out":"l","x":972,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":7560,"c":100,"out":"d","x":324,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":7720,"c":117,"out":"u","x":702,"y":1685,"repeat":false,"popup":false}
+{"e":"engine","t":7880,"typed":"oldu","fix":null,"forStart":false,"fixes":[{"w":"öldü","score":3000.0}],"source":"PACK","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":"öldü","changes":["RESTORED"],"continuedPack":false,"continuedOther":false,"asked":[{"w":"oldu","other":false}],"restore":false}
+{"e":"bar","t":8000,"words":[{"w":"oldu","kind":"typed","own":false},{"w":"öldü","kind":"continuation","own":false}],"of":2,"willWrite":-1,"stock":false,"ms":280}
+{"e":"key","t":8160,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":8280,"typed":"oldu","written":"oldu","by":"typed","sep":" "}
+{"e":"table","t":8360,"what":"learn","w":"oldu"}
+{"e":"key","t":8520,"c":103,"out":"g","x":540,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":8680,"c":117,"out":"u","x":702,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":8840,"c":98,"out":"b","x":697,"y":2015,"repeat":false,"popup":false}
+{"e":"engine","t":9040,"typed":"gub","fix":"gün","forStart":true,"fixes":[{"w":"gün","score":9535.212573379333}],"source":"RESTORED","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":true,"stockCorrection":false,"continued":false,"offer":null,"changes":["NEIGHBOUR","RESTORED"],"continuedPack":false,"continuedOther":false,"asked":[{"w":"gub","other":false}],"restore":false}
+{"e":"bar","t":9160,"words":[{"w":"gub","kind":"typed","own":false},{"w":"gün","kind":"fix","own":false},{"w":"gub","kind":"typed","own":false},{"w":"gübre","kind":"continuation","own":false}],"of":4,"willWrite":1,"stock":false,"ms":320}
+{"e":"key","t":9320,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":9440,"typed":"gub","written":"gün","by":"engine","sep":" "}
+{"e":"table","t":9520,"what":"learn","w":"gün"}
+{"e":"key","t":9680,"c":121,"out":"y","x":594,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":9840,"c":97,"out":"a","x":108,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":10000,"c":112,"out":"p","x":1026,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":10160,"c":116,"out":"t","x":486,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":10320,"c":105,"out":"i","x":810,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":10480,"c":109,"out":"m","x":864,"y":2015,"repeat":false,"popup":false}
+{"e":"engine","t":10640,"typed":"yaptim","fix":null,"forStart":false,"fixes":[],"source":"NONE","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false}
+{"e":"bar","t":10760,"words":[{"w":"yaptim","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":280}
+{"e":"key","t":10920,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":11040,"typed":"yaptim","written":"yaptim","by":"typed","sep":" "}
+{"e":"table","t":11120,"what":"learn","w":"yaptim"}
+{"e":"end","t":11160,"why":"key"}

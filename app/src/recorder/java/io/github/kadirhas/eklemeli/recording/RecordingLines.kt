@@ -61,12 +61,20 @@ object RecordingLines {
     /**
      * [n]: the number of this keyboard in its session, from 1. [keys]: null for a keyboard that
      * the session has written before; the line then only says that this keyboard is back.
+     * Since 0.9.0 also: [lacks], the letters of the pack's language the keyboard has no key for,
+     * each under the plain letter typed instead (as `PlainLetters.encode` writes them, "" if it
+     * lacks none); [ownLanguage], whether the keyboard's own language is the pack's. Every line
+     * says both: the same keys under another language are the same keyboard by number.
      */
-    fun keyboard(t: Long, id: String, width: Int, height: Int, n: Int, keys: List<KeyRect>?) = line("keyboard", t) {
+    fun keyboard(
+        t: Long, id: String, width: Int, height: Int, n: Int, keys: List<KeyRect>?, lacks: String, ownLanguage: Boolean,
+    ) = line("keyboard", t) {
         put("id", id)
         put("width", width)
         put("height", height)
         put("n", n)
+        put("lacks", lacks)
+        put("ownLanguage", ownLanguage)
         if (keys != null) putJsonArray("keys") {
             keys.forEach { key ->
                 add(buildJsonObject {
@@ -112,13 +120,15 @@ object RecordingLines {
      * Since 0.8.0 also: [offer], the word offered for typed letters that are a word; [changes], the
      * kinds of change of the engine's first candidate; [continuedPack] and [continuedOther], in
      * which language a suggestion continues the typed letters; [asked], the strings the engine asked
-     * about that this session has not written yet.
+     * about that this session has not written yet. Since 0.9.0 also: [restore], the fix is the
+     * typed letters with letters restored that the keyboard has no key for, and nothing else.
      */
     fun engine(
         t: Long, typed: String, fix: String?, forStart: Boolean, fixes: List<FixScore>, source: String,
         inPackDicts: Boolean, inOtherLanguage: Boolean, packSentence: Boolean, barSentence: Boolean,
         mayWrite: Boolean, stockCorrection: Boolean, continued: Boolean,
         offer: String?, changes: List<String>, continuedPack: Boolean, continuedOther: Boolean, asked: List<Asked>,
+        restore: Boolean,
     ) = line("engine", t) {
         put("typed", typed)
         put("fix", fix?.let { JsonPrimitive(it) } ?: JsonNull)
@@ -151,6 +161,7 @@ object RecordingLines {
                 })
             }
         }
+        put("restore", restore)
     }
 
     /** [willWrite]: the index of the word the space would write, or -1. [stock]: that word is HeliBoard's own correction. */

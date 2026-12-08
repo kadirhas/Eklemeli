@@ -265,6 +265,18 @@ object SuffixChain {
         )
     }
 
+    /**
+     * For the recording: what [keyboard] lacks of the letters the pack names, as
+     * [PlainLetters.encode] writes them ("" if nothing, and without a pack), and whether the
+     * keyboard's own language is the pack's. As the engine is told for a word typed on it.
+     */
+    @JvmStatic
+    fun keyboardForRecording(keyboard: Keyboard): Pair<String, Boolean> {
+        val current = loaded ?: return "" to true
+        val picture = pinnedPicture ?: KeyboardLetters.pictureOf(keyboard, current.locale, current.engine.plainLetters)
+        return PlainLetters.encode(picture.lacking) to picture.ownLanguage
+    }
+
     /** True if [word] is a complete word of the pack's language, in any capitalisation. */
     @JvmStatic
     fun knows(word: String): Boolean = loaded?.personal?.knows(word) ?: false

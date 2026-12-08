@@ -35,7 +35,7 @@ class TouchPoints(val xs: IntArray, val ys: IntArray, val keptLetters: Int) {
  * against them. The reading itself is the engine module's [KeyGrid], which the replay bench
  * uses too.
  */
-class KeyboardPicture internal constructor(private val grid: KeyGrid, ownLanguage: Boolean = true) {
+class KeyboardPicture internal constructor(private val grid: KeyGrid, internal val ownLanguage: Boolean = true) {
     /**
      * The letters of the pack's language that this keyboard has no key for, each under the plain
      * letter typed instead; empty on a keyboard that has them all, such as a Turkish layout.

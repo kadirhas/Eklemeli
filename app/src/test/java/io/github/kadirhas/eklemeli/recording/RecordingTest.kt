@@ -24,6 +24,7 @@ import io.github.kadirhas.eklemeli.SuffixBar
 import io.github.kadirhas.eklemeli.SuffixChain
 import io.github.kadirhas.eklemeli.TestPack
 import io.github.kadirhas.eklemeli.TurkishKeys
+import io.github.kadirhas.eklemeli.UsKeys
 import helium314.keyboard.latin.DictionaryFacilitator
 import org.mockito.Mockito
 import java.util.Locale
@@ -417,6 +418,31 @@ class RecordingTest {
         assertEquals(listOf("keyboard", "key", "key", "keyboard", "key"), kinds())
     }
 
+    @Test fun `the keyboard line says what the keyboard lacks and whether its language is the pack's`() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        try {
+            start()
+            // The same keys three times, as the engine is told about them: every line says both, also the short ones.
+            for (picture in listOf(UsKeys.picture, UsKeys.pictureOfAnotherLanguage, TurkishKeys.picture)) {
+                SuffixChain.setPictureForTest(picture)
+                typeOn(emptyKeyboard())
+            }
+            val keyboards = keyboardLines()
+            assertEquals(listOf("c:ç g:ğ i:ı o:ö s:ş u:ü", "c:ç g:ğ i:ı o:ö s:ş u:ü", ""), keyboards.map { it.text("lacks") })
+            assertEquals(listOf("true", "false", "true"), keyboards.map { it.text("ownLanguage") })
+            assertEquals(listOf(true, false, false), keyboards.map { "keys" in it })
+        } finally {
+            SuffixChain.setEngineForTest(null)
+        }
+    }
+
+    @Test fun `without a pack a keyboard lacks nothing`() {
+        SuffixChain.setEngineForTest(null)
+        start()
+        typeOn(emptyKeyboard())
+        assertEquals("" to "true", keyboardLines().single().let { it.text("lacks") to it.text("ownLanguage") })
+    }
+
     @Test fun `a keyboard that comes back is named by its number, without its keys`() {
         start()
         typeOn(emptyKeyboard())
@@ -510,7 +536,7 @@ class RecordingTest {
 
     @Test fun `a fix taken back follows its backspace line`() {
         start()
-        Recording.engine("yaoacak", "yapacak", false, true, true, false, false, false, null)
+        Recording.engine("yaoacak", "yapacak", false, true, true, false, false, false, null, false)
         Recording.word("yaoacak", "yapacak", false, " ")
         assertEquals("engine", last("word").text("by"))
         lines.clear()
@@ -526,11 +552,11 @@ class RecordingTest {
 
     @Test fun `who decided a word`() {
         start()
-        Recording.engine("yaoacak", "yapacak", false, true, false, false, false, false, null) // named, but the space may not write it
+        Recording.engine("yaoacak", "yapacak", false, true, false, false, false, false, null, false) // named, but the space may not write it
         Recording.word("yaoacak", "yapacak", false, " ")
         assertEquals("heliboard", last("word").text("by"))
 
-        Recording.engine("yaoacak", "yapacak", false, true, true, false, false, false, null)
+        Recording.engine("yaoacak", "yapacak", false, true, true, false, false, false, null, false)
         Recording.word("yaoacak", "yapacak", false, " ")
         assertEquals("engine", last("word").text("by"))
 
@@ -550,7 +576,7 @@ class RecordingTest {
         SuffixChain.setEngineForTest(TestPack.engine())
         try {
             SuffixBar.answer("yap", CapsMode.OFF)
-            Recording.engine("yap", null, false, false, false, true, true, false, null)
+            Recording.engine("yap", null, false, false, false, true, true, false, null, false)
             val engine = last("engine")
             assertEquals("yap", engine.text("typed"))
             assertEquals(JsonNull, engine["fix"])
@@ -577,10 +603,10 @@ class RecordingTest {
         try {
             SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
             SuffixBar.answer("geli5or", CapsMode.OFF, TurkishKeys.points("geli5or", low = setOf(4)))
-            Recording.engine("geli5or", "geliyor", false, false, true, false, false, false, null)
+            Recording.engine("geli5or", "geliyor", false, false, true, false, false, false, null, false)
             assertEquals(listOf("DIGIT"), last("engine")["changes"]!!.jsonArray.map { it.jsonPrimitive.content })
             val offer = SuffixBar.answer("kalım", CapsMode.OFF, TurkishKeys.points("kalım", 4 to 'n')).offer
-            Recording.engine("kalım", null, false, false, false, false, false, false, offer?.word)
+            Recording.engine("kalım", null, false, false, false, false, false, false, offer?.word, false)
             val engine = last("engine")
             assertEquals("kalın", engine.text("offer"))
             assertEquals(JsonNull, engine["fix"])
@@ -612,7 +638,7 @@ class RecordingTest {
     /** The questions the engine line for [typed] carries. */
     private fun askedAt(typed: String): List<Pair<String, Boolean>> {
         SuffixBar.answer(typed, CapsMode.OFF)
-        Recording.engine(typed, null, false, false, false, false, false, false, null)
+        Recording.engine(typed, null, false, false, false, false, false, false, null, false)
         return last("engine")["asked"]!!.jsonArray.map { it.jsonObject }
             .map { it["w"]!!.jsonPrimitive.content to (it["other"]!!.jsonPrimitive.content == "true") }
     }
@@ -789,7 +815,7 @@ class RecordingTest {
         fun everything() {
             Recording.key('y'.code, Event.NOT_A_KEY_CODE, 588, 70, false)
             Recording.backspace("ya", "y", null, false, false)
-            Recording.engine("ya", null, false, false, false, false, false, false, null)
+            Recording.engine("ya", null, false, false, false, false, false, false, null, false)
             Recording.bar(suggestions(info("ya", SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED)))
             Recording.pick(suggestions(info("ya", 0, SuffixChain.SOURCE)), info("ya", 0, SuffixChain.SOURCE), true, false)
             Recording.word("ya", "ya", false, " ")

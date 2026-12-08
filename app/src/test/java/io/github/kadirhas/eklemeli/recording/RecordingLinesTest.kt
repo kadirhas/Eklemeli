@@ -44,7 +44,7 @@ class RecordingLinesTest {
         ),
         "keyboard" to RecordingLines.keyboard(
             0, "letters", 1080, 760, 1,
-            listOf(KeyRect(121, "y", 540, 0, 98, 150), KeyRect(97, "a", 0, 150, 98, 150)),
+            listOf(KeyRect(121, "y", 540, 0, 98, 150), KeyRect(97, "a", 0, 150, 98, 150)), lacks = "", ownLanguage = true,
         ),
         "field" to RecordingLines.field(1, "text", 1, "", ""),
         "key" to RecordingLines.key(900, 121, "y", 588, 70, repeat = false),
@@ -54,6 +54,7 @@ class RecordingLinesTest {
             inPackDicts = false, inOtherLanguage = false, packSentence = false, barSentence = true,
             mayWrite = false, stockCorrection = false, continued = true,
             offer = null, changes = emptyList(), continuedPack = true, continuedOther = false, asked = listOf(Asked("ya", false)),
+            restore = false,
         ),
         "bar" to RecordingLines.bar(
             1121,
@@ -88,9 +89,32 @@ class RecordingLinesTest {
 
     @Test fun `a keyboard that was written before is a short line with its number`() {
         assertEquals(
-            """{"e":"keyboard","t":5,"id":"letters","width":1080,"height":760,"n":1}""",
-            RecordingLines.keyboard(5, "letters", 1080, 760, 1, null),
+            """{"e":"keyboard","t":5,"id":"letters","width":1080,"height":760,"n":1,"lacks":"","ownLanguage":true}""",
+            RecordingLines.keyboard(5, "letters", 1080, 760, 1, null, lacks = "", ownLanguage = true),
         )
+    }
+
+    @Test fun `a keyboard line says which letters the keyboard lacks and whether its language is the pack's`() {
+        // The same keys under another language are the same keyboard by number: every line says both.
+        assertEquals(
+            """{"e":"keyboard","t":5,"id":"letters","width":1080,"height":760,"n":1,"lacks":"c:ç g:ğ i:ı o:ö s:ş u:ü","ownLanguage":false}""",
+            RecordingLines.keyboard(5, "letters", 1080, 760, 1, null, lacks = "c:ç g:ğ i:ı o:ö s:ş u:ü", ownLanguage = false),
+        )
+        val full = parse(RecordingLines.keyboard(5, "letters", 1080, 760, 1, listOf(KeyRect(121, "y", 540, 0, 98, 150)), lacks = "i:ı", ownLanguage = true))
+        assertEquals("i:ı", full["lacks"]!!.jsonPrimitive.content)
+        assertTrue(full["ownLanguage"]!!.jsonPrimitive.boolean)
+    }
+
+    @Test fun `an engine line says that its fix is a restore`() {
+        val line = RecordingLines.engine(
+            5, "yaptim", "yaptım", forStart = false, fixes = listOf(FixScore("yaptım", 350.0)), source = "PACK",
+            inPackDicts = false, inOtherLanguage = false, packSentence = true, barSentence = true,
+            mayWrite = true, stockCorrection = false, continued = false,
+            offer = null, changes = listOf("RESTORED"), continuedPack = false, continuedOther = false, asked = emptyList(),
+            restore = true,
+        )
+        assertTrue(parse(line)["restore"]!!.jsonPrimitive.boolean)
+        assertEquals(""""asked":[],"restore":true}""", line.takeLast(26))
     }
 
     @Test fun `a key without a touch point has no place and is marked as a popup letter`() {
@@ -109,6 +133,7 @@ class RecordingLinesTest {
             inPackDicts = false, inOtherLanguage = false, packSentence = true, barSentence = true,
             mayWrite = true, stockCorrection = false, continued = false,
             offer = null, changes = listOf("NEIGHBOUR"), continuedPack = false, continuedOther = false, asked = emptyList(),
+            restore = false,
         )
         val engine = parse(line)
         assertEquals("yapacak", engine["fix"]!!.jsonPrimitive.content)
@@ -123,7 +148,7 @@ class RecordingLinesTest {
             5, "geli5or", fix, forStart = false, fixes = emptyList(), source = "CORRECTED",
             inPackDicts = false, inOtherLanguage = false, packSentence = true, barSentence = true,
             mayWrite = fix != null, stockCorrection = false, continued = true,
-            offer = offer, changes = changes, continuedPack = true, continuedOther = false, asked = asked,
+            offer = offer, changes = changes, continuedPack = true, continuedOther = false, asked = asked, restore = false,
         ))
         val fixed = line("geliyor", null, listOf("DIGIT"), listOf(Asked("geli", false), Asked("gel", true)))
         assertEquals(kotlinx.serialization.json.JsonNull, fixed["offer"])

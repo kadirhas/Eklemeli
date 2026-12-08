@@ -32,7 +32,7 @@ object Recording {
     @JvmStatic fun backspace(before: CharSequence?, after: CharSequence?, selection: CharSequence?, word: Boolean, repeat: Boolean) = Unit
     @JvmStatic fun engine(
         typed: String, fix: String?, forStart: Boolean, packSentence: Boolean, mayWrite: Boolean,
-        stockCorrection: Boolean, continuedPack: Boolean, continuedOther: Boolean, offer: String?,
+        stockCorrection: Boolean, continuedPack: Boolean, continuedOther: Boolean, offer: String?, restore: Boolean,
     ) = Unit
     @JvmStatic fun bar(words: SuggestedWords) = Unit
     @JvmStatic fun pick(words: SuggestedWords, picked: SuggestedWordInfo, open: Boolean, autoSpace: Boolean) = Unit

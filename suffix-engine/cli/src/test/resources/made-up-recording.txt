@@ -1,9 +1,9 @@
 {"e":"session","t":0,"at":"2026-01-05T20:15:00","version":"0.7.0","versionCode":11,"app":"com.example.chat","languages":["tr","en","sv"],"settings":{"autoCorrection":true,"autoSpaceShare":50,"autospaceAfterPunctuation":false,"personalised":true,"oneHanded":false,"landscape":false}}
-{"e":"keyboard","t":0,"id":"letters","width":1080,"height":760,"n":1,"keys":[{"c":121,"l":"y","x":540,"y":0,"w":98,"h":150},{"c":97,"l":"a","x":0,"y":150,"w":98,"h":150}]}
+{"e":"keyboard","t":0,"id":"letters","width":1080,"height":760,"n":1,"lacks":"","ownLanguage":true,"keys":[{"c":121,"l":"y","x":540,"y":0,"w":98,"h":150},{"c":97,"l":"a","x":0,"y":150,"w":98,"h":150}]}
 {"e":"field","t":1,"kind":"text","inputType":1,"before":"","after":""}
 {"e":"key","t":900,"c":121,"out":"y","x":588,"y":70,"repeat":false,"popup":false}
 {"e":"key","t":1100,"c":97,"out":"a","x":50,"y":220,"repeat":false,"popup":false}
-{"e":"engine","t":1105,"typed":"ya","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":true,"offer":null,"changes":[],"continuedPack":true,"continuedOther":false,"asked":[{"w":"ya","other":false}]}
+{"e":"engine","t":1105,"typed":"ya","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":true,"offer":null,"changes":[],"continuedPack":true,"continuedOther":false,"asked":[{"w":"ya","other":false}],"restore":false}
 {"e":"bar","t":1121,"words":[{"w":"ya","kind":"typed","own":false},{"w":"yap","kind":"continuation","own":false},{"w":"yapıyorum","kind":"continuation","own":true}],"of":3,"willWrite":-1,"stock":false,"ms":21}
 {"e":"pick","t":2000,"slot":2,"w":"yapıyorum","kind":"continuation","open":true,"autoSpace":true}
 {"e":"backspace","t":2600,"deleted":" ","what":"letter","repeat":false}

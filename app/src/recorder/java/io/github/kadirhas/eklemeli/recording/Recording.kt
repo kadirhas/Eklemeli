@@ -344,7 +344,10 @@ object Recording {
         val layout = listOf(id, keyboard.mOccupiedWidth, keyboard.mOccupiedHeight, keys)
         val known = writtenLayouts[layout]
         val n = known ?: (writtenLayouts.size + 1).also { writtenLayouts[layout] = it }
-        write(RecordingLines.keyboard(sinceStart(), id, keyboard.mOccupiedWidth, keyboard.mOccupiedHeight, n, keys.takeIf { known == null }))
+        val (lacks, ownLanguage) = SuffixChain.keyboardForRecording(keyboard)
+        write(RecordingLines.keyboard(
+            sinceStart(), id, keyboard.mOccupiedWidth, keyboard.mOccupiedHeight, n, keys.takeIf { known == null }, lacks, ownLanguage,
+        ))
     }
 
     /**
@@ -397,12 +400,13 @@ object Recording {
      * The engine answered for [typed] (`Suggest.kt`). [mayWrite]: the space will write [fix].
      * [continuedPack], [continuedOther]: a suggestion of a dictionary of the pack's language, of
      * another dictionary, continues the typed letters. [offer]: the word offered for typed letters
-     * that are a word. Comes from the thread that looks up suggestions.
+     * that are a word. [restore]: [fix] is the typed letters with letters restored that the keyboard
+     * has no key for. Comes from the thread that looks up suggestions.
      */
     @JvmStatic
     fun engine(
         typed: String, fix: String?, forStart: Boolean, packSentence: Boolean, mayWrite: Boolean,
-        stockCorrection: Boolean, continuedPack: Boolean, continuedOther: Boolean, offer: String?,
+        stockCorrection: Boolean, continuedPack: Boolean, continuedOther: Boolean, offer: String?, restore: Boolean,
     ) {
         if (!live()) return
         engineFix = fix.takeIf { mayWrite }
@@ -413,7 +417,7 @@ object Recording {
             answer?.fixes.orEmpty().take(FIXES_KEPT).map { FixScore(it.text, it.score) }, (answer?.source ?: PersonalEngine.Source.NONE).name,
             inPackDicts, inOtherLanguage, packSentence, barSentence, mayWrite, stockCorrection, continuedPack || continuedOther,
             offer, answer?.fixes?.firstOrNull()?.changes.orEmpty().map { it.name }.sorted(), continuedPack, continuedOther,
-            newlyAsked(SuffixChain.takeAsked()),
+            newlyAsked(SuffixChain.takeAsked()), restore,
         ))
     }
 
