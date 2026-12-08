@@ -883,6 +883,18 @@ The owner chose A on 2026-12-08 ("go with a"). For how it is built the builder w
 
 **Left to the builder.** The name and shape of the class. How the state is kept and when it ends. How the correction's separator is stored so that goal 6 holds. The fields of the recording. Whether a mark behind a word written by sliding needs a case of its own.
 
+**Found while planning (builder's calls, 2026-12-08).** Read off the code and HeliBoard's tests; the plan is `docs/superpowers/plans/2026-12-08-wp10-punctuation.md`.
+
+- **A slash takes the place of the keyboard's space,** like a closing bracket. Without this `http://` typed by hand in a message would come out as `http: //`, which 0.9.0 does not do.
+- **A new space is written only where HeliBoard would write its remembered one** (not in text that looks like a web or e-mail address: `mail@example.com` stays whole). Where it refuses, the remembered space stays as today.
+- **HeliBoard's setting "shift removes autospace":** where it is on, shift pressed right behind the keyboard's space deletes that space, as it drops the remembered space today.
+- **A mark tapped from the bar.** After HeliBoard's swap the cursor counts as right behind the keyboard's space, so goal 4 holds there too. Tapped behind a word without a space, the mark gets its space like a typed one.
+- **A space that already stood behind the word** when the cursor was put there counts as typed: a dot takes its place, and one backspace puts it back.
+- **After a correction is taken back** (goal 6) the space is still the keyboard's: a typed space is not added to it.
+- **A word written by sliding** needs no case of its own.
+- **The state** is a sixth space state next to HeliBoard's five, so that it ends wherever those end: at a letter, a backspace, a moved cursor, a tapped word, a new field.
+- **The recording** gets one new line, `space`, that says `written`, `moved`, `taken` or `kept`.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
