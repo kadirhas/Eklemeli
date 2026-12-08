@@ -37,6 +37,11 @@ public class SpaceState {
     // Phantom spaces happen when a user chooses a word from the suggestion strip. In this state,
     // non-separators insert a space before they get inserted.
     public static final int PHANTOM = 4;
+    // Eklemeli: the space before the cursor was written by the keyboard behind a mark (design 7.15).
+    // The next key may take it back: more dots move in front of it, a closing bracket takes its
+    // place, a typed space is not added to it. A backspace deletes it as any character. Everything
+    // that ends the other states ends this one.
+    public static final int AFTER_MARK = 5;
 
     private SpaceState() {
         // This class is not publicly instantiable.

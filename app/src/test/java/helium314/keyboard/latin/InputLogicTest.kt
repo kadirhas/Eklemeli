@@ -17,6 +17,7 @@ import io.github.kadirhas.eklemeli.TestPack
 import android.os.Handler
 import android.os.Message
 import android.text.InputType
+import android.text.TextUtils
 import android.view.inputmethod.*
 import androidx.core.content.edit
 import helium314.keyboard.ShadowInputMethodManager2
@@ -1959,6 +1960,143 @@ class InputLogicTest {
         assertTrue(recordedLines.isEmpty())
     }
 
+    // ---- package 10: a space next to a mark (design 7.15) -----------------------------------------
+
+    private fun markSpaceOn() = latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, true) }
+
+    @Test fun `with the setting off every row is as before`() {
+        for ((typed, held) in listOf(
+            "hello,you" to "hello,you", "hello.you" to "hello.you", "hello ,you" to "hello ,you", "hello .you" to "hello .you",
+            "hello..." to "hello...", "ne?!" to "ne?!", "(geldim.)" to "(geldim.)", "geldim.:)" to "geldim.:)", "3,5" to "3,5",
+        )) {
+            reset()
+            chainInput(typed)
+            assertEquals(held, text, typed)
+        }
+        reset()
+        pickSuggestion("hello")
+        chainInput(",you")
+        assertEquals("hello, you", text) // HeliBoard's remembered space after a tapped word, as before
+    }
+
+    @Test fun `a mark behind a typed word gets its space at once`() {
+        for (mark in ".,!?;:") {
+            reset(); markSpaceOn()
+            chainInput("hello$mark")
+            assertEquals("hello$mark ", text)
+            assertEquals(SpaceState.AFTER_MARK, spaceState)
+            chainInput("you")
+            assertEquals("hello$mark you", text)
+        }
+    }
+
+    @Test fun `a picked word and a mark get one space`() {
+        markSpaceOn()
+        pickSuggestion("hello")
+        input(',')
+        assertEquals("hello, ", text)
+        chainInput("you")
+        assertEquals("hello, you", text)
+    }
+
+    @Test fun `a mark behind a tapped form with its automatic space gets the space`() {
+        markSpaceOn()
+        chainInput("yap")
+        pickContinuation("yapacak")
+        assertEquals("yapacak ", text)
+        input(',')
+        assertEquals("yapacak, ", text)
+        assertEquals(SpaceState.AFTER_MARK, spaceState) // the user typed no space: a backspace deletes it plainly
+        chainInput("sonra")
+        assertEquals("yapacak, sonra", text)
+    }
+
+    @Test fun `a slid word and a mark get one space`() {
+        markSpaceOn()
+        glideTypingInput("hello")
+        input(',')
+        chainInput("you")
+        assertEquals("hello, you", text)
+    }
+
+    @Test fun `no space where one follows the cursor`() {
+        markSpaceOn()
+        setText("hello there"); setCursorPosition(5)
+        input(',')
+        assertEquals("hello, there", text)
+        assertEquals("hello,", textBeforeCursor)
+    }
+
+    @Test fun `a space is written in front of a letter behind the cursor`() {
+        markSpaceOn()
+        setText("hellothere"); setCursorPosition(5)
+        input(',')
+        assertEquals("hello, there", text)
+    }
+
+    @Test fun `a mark behind a digit or a sign is left to HeliBoard`() {
+        for ((typed, held) in listOf("3,5" to "3,5", "10.30" to "10.30", "(hello).you" to "(hello). you")) {
+            reset(); markSpaceOn()
+            chainInput(typed)
+            assertEquals(held, text, typed)
+        }
+    }
+
+    @Test fun `a mark takes the place of a typed space`() {
+        for (mark in ".,!?") {
+            reset(); markSpaceOn()
+            chainInput("hello $mark")
+            assertEquals("hello$mark ", text)
+            assertEquals(SpaceState.SWAP_PUNCTUATION, spaceState)
+            chainInput("you")
+            assertEquals("hello$mark you", text)
+        }
+        reset(); markSpaceOn()
+        setText("hello ")
+        input('.')
+        assertEquals("hello. ", text) // a space that stood there counts as typed
+    }
+
+    @Test fun `a colon or semicolon after a typed space stays behind it`() {
+        for (typed in listOf("geldim :)", "geldim ;)")) {
+            reset(); markSpaceOn()
+            chainInput(typed)
+            assertEquals(typed, text)
+        }
+        reset(); markSpaceOn()
+        setText("hello  ") // two spaces: neither is taken
+        input('.')
+        assertEquals("hello  .", text)
+    }
+
+    @Test fun `the next word starts with a capital after a dot and not after a comma`() {
+        markSpaceOn()
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        chainInput("tamam.")
+        assertEquals(TextUtils.CAP_MODE_SENTENCES, latinIME.mInputLogic.getCurrentAutoCapsState(settingsValues))
+        reset(); markSpaceOn()
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        chainInput("tamam,")
+        assertEquals(0, latinIME.mInputLogic.getCurrentAutoCapsState(settingsValues))
+    }
+
+    private fun wordsOnTheBar() = latinIME.mInputLogic.mSuggestedWords.let { words -> (0 until words.size).map { words.getWord(it) } }
+
+    @Test fun `the bar after a mark is the bar after a typed space`() {
+        chainInput("hello, "); handleMessages() // setting off: the space is typed
+        val afterTypedSpace = wordsOnTheBar()
+        reset(); markSpaceOn()
+        chainInput("hello,"); handleMessages()
+        assertEquals(afterTypedSpace, wordsOnTheBar())
+    }
+
+    @Test fun `no space behind a mark in a password field`() {
+        markSpaceOn()
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        chainInput("hello,you")
+        assertEquals("hello,you", text)
+    }
+
     @BeforeTest
     fun reset() {
         // reset input connection & facilitator
@@ -1998,7 +2136,9 @@ class InputLogicTest {
             && !(codePoint == Constants.CODE_SPACE && oldBefore.lastOrNull() == ' ') // check fails when 2 spaces are converted into a period
             && !latinIME.mInputLogic.mSuggestedWords.willAutoCorrect // autocorrect obviously creates inconsistencies
             ) {
-            if (phantomSpaceToInsert.isEmpty())
+            if (settingsValues.mAutospaceAfterPunctuation && textBeforeCursor in withASpaceNextToTheMark(oldBefore, insert)) {
+                // Eklemeli: with the setting on a mark may write a space behind it, or move or take the one in front (design 7.15)
+            } else if (phantomSpaceToInsert.isEmpty())
                 assertEquals(oldBefore + insert, textBeforeCursor)
             else // in some cases autospace might be suppressed
                 assert(oldBefore + phantomSpaceToInsert + insert == textBeforeCursor || oldBefore + insert == textBeforeCursor)
@@ -2008,6 +2148,13 @@ class InputLogicTest {
         if (composer.isComposingWord) // if we're not composing any more cursor is always at the end
             assertEquals(oldIsAtEnd, !composer.isCursorFrontOrMiddleOfComposingWord)
         checkConnectionConsistency()
+    }
+
+    // Eklemeli: what the rules for a space next to a mark may make of a key, besides writing it
+    private fun withASpaceNextToTheMark(oldBefore: String, insert: String): List<String> {
+        val withoutSpace = oldBefore.removeSuffix(" ")
+        return if (oldBefore.endsWith(" ")) listOf("$withoutSpace$insert ", "$withoutSpace$insert", oldBefore.takeIf { insert == " " } ?: "$oldBefore$insert")
+        else listOf("$oldBefore$insert ")
     }
 
     private fun functionalKeyPress(keyCode: Int) {

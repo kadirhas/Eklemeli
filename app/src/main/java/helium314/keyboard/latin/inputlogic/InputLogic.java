@@ -77,6 +77,7 @@ import helium314.keyboard.latin.utils.TimestampKt;
 
 import io.github.kadirhas.eklemeli.CapitalLetter;
 import io.github.kadirhas.eklemeli.SuffixBar;
+import io.github.kadirhas.eklemeli.MarkSpace;
 import io.github.kadirhas.eklemeli.SuffixChain;
 import io.github.kadirhas.eklemeli.recording.Recording;
 
@@ -895,6 +896,11 @@ public final class InputLogic {
                 inputTransaction.setRequiresUpdateSuggestions();
                 if (mSpaceState == SpaceState.PHANTOM && sv.mShiftRemovesAutospace)
                     mSpaceState = SpaceState.NONE;
+                // Eklemeli: the space behind a mark is in the text (design 7.15), so it is deleted
+                if (mSpaceState == SpaceState.AFTER_MARK && sv.mShiftRemovesAutospace) {
+                    mConnection.removeTrailingSpace();
+                    mSpaceState = SpaceState.NONE;
+                }
                 break;
             }
             case KeyCode.CAPS_LOCK: {
@@ -1345,7 +1351,23 @@ public final class InputLogic {
             }
         }
 
-        final boolean swapWeakSpace = tryStripSpaceAndReturnWhetherShouldSwapInstead(event, inputTransaction);
+        // Eklemeli: what the key does to a space next to a mark (design 7.15). Nothing, unless
+        // "Autospace after punctuation" is on.
+        final MarkSpace.Step markSpace = markSpaceStep(event, inputTransaction);
+        if (!markSpace.getWritesKey()) {
+            // A typed space behind the space the keyboard wrote: it is there already, and from
+            // here on it is the user's. Not the first of two spaces that make a dot.
+            mSpaceState = SpaceState.WEAK;
+            inputTransaction.setRequiresUpdateSuggestions();
+            return;
+        }
+        if (markSpace.getTakesSpace()) {
+            mConnection.removeTrailingSpace();
+        }
+
+        // Eklemeli: a key the rules above handle is not swapped or stripped a second time
+        final boolean swapWeakSpace = MarkSpace.NOTHING.equals(markSpace)
+                && tryStripSpaceAndReturnWhetherShouldSwapInstead(event, inputTransaction);
 
         final boolean isInsideDoubleQuoteOrAfterDigit = Constants.CODE_DOUBLE_QUOTE == codePoint
                 && mConnection.isInsideDoubleQuoteOrAfterDigit();
@@ -1431,7 +1453,52 @@ public final class InputLogic {
             }
         }
 
+        if (!MarkSpace.NOTHING.equals(markSpace) && !isInlineEmojiSearchAction()) {
+            finishMarkSpaceStep(markSpace, settingsValues, inputTransaction);
+        }
+
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
+    }
+
+    /**
+     * Eklemeli: what a separator key does to a space next to a mark (design 7.15). Asked after a
+     * word that was being typed is written, so that the text before the cursor ends with it.
+     */
+    private MarkSpace.Step markSpaceStep(final Event event, final InputTransaction inputTransaction) {
+        final SettingsValues settingsValues = inputTransaction.getSettingsValues();
+        if (!settingsValues.mAutospaceAfterPunctuation
+                || !settingsValues.shouldInsertSpacesAutomatically()
+                || !settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
+                || mConnection.hasSelection()) {
+            return MarkSpace.NOTHING;
+        }
+        final CharSequence before = mConnection.getTextBeforeCursor(4, 0);
+        final CharSequence after = mConnection.getTextAfterCursor(1, 0);
+        final int spaceState = inputTransaction.getSpaceState();
+        return MarkSpace.step(event.getCodePoint(),
+                before == null ? "" : before,
+                TextUtils.isEmpty(after) ? MarkSpace.END : Character.codePointAt(after, 0),
+                SpaceState.AFTER_MARK == spaceState || SpaceState.SWAP_PUNCTUATION == spaceState,
+                mConnection.isInsideDoubleQuoteOrAfterDigit(),
+                settingsValues::isUsuallyFollowedBySpace, settingsValues::isUsuallyPrecededBySpace);
+    }
+
+    /**
+     * Eklemeli: the part of a step that comes after the key is written. A new space is written
+     * only where HeliBoard would write the one it remembers; where it would not, what it
+     * remembers stays. A space that is only moved needs no such check.
+     */
+    private void finishMarkSpaceStep(final MarkSpace.Step step, final SettingsValues settingsValues,
+            final InputTransaction inputTransaction) {
+        if (step.getWritesSpace() && (step.getTakesSpace() || automaticSpaceAllowed(settingsValues))) {
+            mConnection.commitCodePoint(Constants.CODE_SPACE);
+            mSpaceState = step.getLeaves() == MarkSpace.Leaves.MOVED_TYPED_SPACE
+                    ? SpaceState.SWAP_PUNCTUATION : SpaceState.AFTER_MARK;
+            // the bar shows what it shows after a typed space
+            inputTransaction.setRequiresUpdateSuggestions();
+        } else if (step.getLeaves() == MarkSpace.Leaves.OWED_SPACE) {
+            mSpaceState = SpaceState.PHANTOM;
+        }
     }
 
     /**
@@ -2480,15 +2547,19 @@ public final class InputLogic {
      * @param settingsValues the current values of the settings.
      */
     private void insertAutomaticSpaceIfOptionsAndTextAllow(final SettingsValues settingsValues) {
-        if (settingsValues.shouldInsertSpacesAutomatically()
-                && settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
-                && !textBeforeCursorMayBeUrlOrSimilar(settingsValues, true)
-                && !mConnection.textBeforeCursorLooksLikeURL() // adding this check to textBeforeCursorMayBeUrlOrSimilar might not be wanted for word continuation (see effect on unit tests)
-                && !(mConnection.getCodePointBeforeCursor() == Constants.CODE_PERIOD && mConnection.wordBeforeCursorMayBeEmail())
-        ) {
+        if (automaticSpaceAllowed(settingsValues)) {
             mConnection.commitCodePoint(Constants.CODE_SPACE);
             // todo: why not remove phantom space state?
         }
+    }
+
+    // Eklemeli: taken out of insertAutomaticSpaceIfOptionsAndTextAllow unchanged, for the space behind a mark (design 7.15)
+    private boolean automaticSpaceAllowed(final SettingsValues settingsValues) {
+        return settingsValues.shouldInsertSpacesAutomatically()
+                && settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
+                && !textBeforeCursorMayBeUrlOrSimilar(settingsValues, true)
+                && !mConnection.textBeforeCursorLooksLikeURL() // adding this check to textBeforeCursorMayBeUrlOrSimilar might not be wanted for word continuation (see effect on unit tests)
+                && !(mConnection.getCodePointBeforeCursor() == Constants.CODE_PERIOD && mConnection.wordBeforeCursorMayBeEmail());
     }
 
     private boolean textBeforeCursorMayBeUrlOrSimilar(final SettingsValues settingsValues, final Boolean forAutoSpace) {
