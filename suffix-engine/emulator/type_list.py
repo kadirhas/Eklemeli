@@ -86,10 +86,11 @@ def read_list(path):
 
 
 def batches(entries):
-    """Lines of one group typed into one field: words several together, a sentence alone."""
+    """Lines of one group typed into one field: words several together; a sentence alone, and so
+    every word of a group whose name ends in "each alone" (a word that must start a sentence)."""
     out = []
     for group, line in entries:
-        alone = " " in line
+        alone = " " in line or group.endswith("each alone")
         last = out[-1] if out else None
         if alone or last is None or last[0] != group or last[2] or len(last[1]) >= WORDS_PER_FIELD:
             out.append((group, [line], alone))

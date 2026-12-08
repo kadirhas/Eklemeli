@@ -4,6 +4,8 @@
 # The words are ordinary words of the public word list the pack is tested with, spread over how
 # common they are; the sentences are made up. Lines starting with # are comments; "## part:"
 # and "## group:" name what follows. Words are typed several to a field, a sentence alone.
+# A word of a group named "each alone" gets a field of its own too: after a Turkish word in
+# the same field it would count as a word inside a Turkish sentence.
 #
 # "two readings": the plain letters are a word and so are the letters restored. Under "plain
 # meant" the plain word is wanted, under "other meant" the restored one.
@@ -327,7 +329,7 @@ burada
 sonra
 buraya
 sabah
-## group: words of English
+## group: words of English, each alone
 sure
 once
 super

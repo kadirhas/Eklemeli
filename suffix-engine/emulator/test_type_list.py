@@ -57,6 +57,16 @@ class TypeListTest(unittest.TestCase):
             type_list.batches(entries),
         )
 
+    def test_a_word_of_a_group_named_each_alone_has_its_own_field(self):
+        # A word of English counts as one only at the start of a sentence: after a Turkish word it is read as Turkish.
+        entries = [("words", "a"), ("words", "b"), ("words of English, each alone", "sure"), ("words of English, each alone", "once")]
+        self.assertEqual(
+            [("words", ["a", "b"]), ("words of English, each alone", ["sure"]), ("words of English, each alone", ["once"])],
+            type_list.batches(entries),
+        )
+        parts = type_list.read_list(os.path.join(os.path.dirname(__file__), "plain-list.txt"))
+        self.assertEqual(20, [group for group, _ in parts["english first"]].count("words of English, each alone"))
+
     def test_a_field_is_split_only_if_its_words_can_be_told_apart(self):
         self.assertEqual(["Şimdi", "gün"], type_list.split_field("Şimdi gün ", ["şimdi", "gün"]))
         self.assertIsNone(type_list.split_field("Şimdi g ün ", ["şimdi", "gün"]))
