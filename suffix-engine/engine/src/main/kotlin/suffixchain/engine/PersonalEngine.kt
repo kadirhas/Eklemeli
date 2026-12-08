@@ -499,7 +499,8 @@ class PersonalEngine(
     /**
      * The answer for typed letters that have [readings]. The bar continues the typed letters and
      * every reading, each list in its own order and the lists by score, a reading that is a word
-     * leading its list; the user's own words come first, as in [plain]. The fixes are the readings
+     * leading its list; the user's own words come first, as in [plain], and steps that are only
+     * guessed for the typed letters by their spelling come last. The fixes are the readings
      * that are complete words, and with them [wrongKey], the words with one wrong key
      * ([oneWrongKey]), best score first ([Answer.restored]).
      *
@@ -527,7 +528,11 @@ class PersonalEngine(
         typedOwn.filterNotTo(mine, ::learnedPlain)
         val lists = ArrayList<List<Suggestion>>(readings.size + 1)
         val typedOwnTexts = typedOwn.mapTo(HashSet()) { it.text }
-        lists.add(plain.suggestions.filter { it.text !in typedOwnTexts && !learnedPlain(it) })
+        val ofTyped = plain.suggestions.filter { it.text !in typedOwnTexts && !learnedPlain(it) }
+        // Steps guessed for a stem by its spelling are scored by how often a step is taken at all,
+        // not by how often a word is written: they come after every form of a reading.
+        val guessed = plain.source == Source.GUESSED_WHOLE || plain.source == Source.GUESSED_PART
+        if (!guessed) lists.add(ofTyped)
         for (reading in readings) {
             val own = ownCandidates(reading.text)
             mine.addAll(own)
@@ -550,6 +555,7 @@ class PersonalEngine(
             if (best < 0) break
             all.add(lists[best][next[best]++])
         }
+        if (guessed) all.addAll(ofTyped)
         return Answer(
             all.filter { engine.normalized(it.text) != text }.distinctBy { it.text }.take(slots),
             // A word of the pack with nothing longer to offer still begins something of the pack: itself.

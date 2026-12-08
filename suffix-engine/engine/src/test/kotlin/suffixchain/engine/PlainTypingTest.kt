@@ -123,6 +123,20 @@ class PlainTypingTest {
     }
 
     @Test
+    fun aGuessBySpellingAloneComesAfterTheFormsOfAReading() { // "cop" is English and could carry "-u"
+        // The steps guessed for "cop" are scored by how often a step is taken at all, the forms of
+        // "çöp" by how often each is written: the two numbers do not compare, and a word nobody
+        // wrote must not take a place from one the pack counts.
+        val engine = stemPackWith("çöp" to 50, "çöpü" to 40, "çöpe" to 30, "çöpler" to 10)
+        val guessed = engine.suggest("cop", true, isEnglish, meant(FixRule.KEYBOARD)).suggestions.map { it.text }
+        assertTrue(guessed.isNotEmpty() && guessed.all { it.startsWith("cop") }, guessed.toString()) // as today
+        val bar = engine.suggest("cop", true, isEnglish, us(), packSentence = true).suggestions.map { it.text }
+        assertEquals(listOf("çöp", "çöpü", "çöpe", "çöpler"), bar.take(4))
+        assertTrue(bar.drop(4).all { it in guessed }, bar.toString())
+        assertTrue(bar.size > 4, bar.toString()) // the guessed steps still fill what is left
+    }
+
+    @Test
     fun aReadingBySpellingAloneYields() { // "cop" is English and could carry "-u"
         val engine = stemPackWith("çöpü" to 4000)
         assertTrue(engine.keepsAsTyped("copu", true, isEnglish)) // as today: read as "cop" with a suffix
