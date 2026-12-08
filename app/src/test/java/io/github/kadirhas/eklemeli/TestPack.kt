@@ -22,6 +22,9 @@ import suffixchain.engine.SuffixEngine
  * ten, ler) and after u (u, a), and verbs in "-la" after a and u, in "-le" after e.
  */
 object TestPack {
+    /** The letters a plain keyboard lacks, under the plain letter typed instead, as the Turkish pack names them. */
+    val plainLetters = mapOf('c' to "ç", 'g' to "ğ", 'i' to "ı", 'o' to "ö", 's' to "ş", 'u' to "ü")
+
     val rule = StemRule(
         harmony = "aı".associateWith { 0 } + "ei".associateWith { 1 } + "ou".associateWith { 2 } + "öü".associateWith { 3 },
         alternate = listOf(1, 0, 3, 2),
@@ -74,7 +77,25 @@ object TestPack {
         entry("gekko|Prog|A1sg|Acc", "gekkolarımda", 2),
     )
 
-    fun engine(): SuffixEngine = SuffixEngine(LanguagePack.of("tr", entries, rule), EngineOptions(slots = 6))
+    /**
+     * More words, for typing without the Turkish letters: "gun" and "super" are English, the
+     * first restored word is counted 10,000 times or more and the second is not; "bug" is
+     * English and "bugun" reads as it with a suffix; "oldu" has two readings, neither three times
+     * the other. They are far more common than the words above, so they have a pack of their own.
+     */
+    private val plainEntries = listOf(
+        entry("gün", "gün", 20_000),
+        entry("bugün", "bugün", 8_000),
+        entry("süper", "süper", 2_000),
+        entry("ol|Past", "oldu", 5_000),
+        entry("öl|Past", "öldü", 3_000),
+        entry("yap|Fut|A3pl|Acc", "yapacakları", 40),
+    )
+
+    fun engine(): SuffixEngine = SuffixEngine(LanguagePack.of("tr", entries, rule, plainLetters), EngineOptions(slots = 6))
+
+    /** [engine] with the words for typing without the Turkish letters. */
+    fun engineForPlainTyping(): SuffixEngine = SuffixEngine(LanguagePack.of("tr", entries + plainEntries, rule, plainLetters), EngineOptions(slots = 6))
 
     private fun entry(key: String, surface: String, count: Long): PackEntry {
         val parts = key.split('|')

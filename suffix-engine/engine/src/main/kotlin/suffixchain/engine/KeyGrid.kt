@@ -23,6 +23,11 @@ class KeyGrid private constructor(
     val down: Double,
     private val locale: Locale,
     private val model: TapModel,
+    /**
+     * Of the letters a keyboard may lack ([Companion.of], `plainLetters`), those without a key
+     * here, under their plain letter; empty on a keyboard that has a key for each of them.
+     */
+    val lacking: Map<Char, String> = emptyMap(),
 ) {
     private val around: LetterSwaps = LetterSwaps.fromKeyCentres(centres)
 
@@ -140,7 +145,7 @@ class KeyGrid private constructor(
                 at.mapValues { (_, middle) -> KeyPicture(middle.first + shiftAcross, middle.second - shiftUp, spread, spreadDown) }
             val restores = PlainLetters.lacking(plainLetters.filterKeys { it in centres }, centres.keys)
             val model = TapModel(pictures(centres), digits = pictures(digits), partners = partners, restores = restores)
-            return KeyGrid(centres, digits, across, down, locale, model)
+            return KeyGrid(centres, digits, across, down, locale, model, restores)
         }
 
         /** The middle value of [gaps], or 1 if there are none, so that a single key or row still works. */

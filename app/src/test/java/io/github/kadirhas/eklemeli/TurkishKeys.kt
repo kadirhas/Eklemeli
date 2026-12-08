@@ -5,34 +5,31 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * The letter keys of the Turkish Q layout for tests, at their pixel centres on a screen 1080
- * pixels wide, the number row over them, and touch points on them.
+ * The letter keys of a layout for tests, at their pixel centres on a screen 1080 pixels wide,
+ * the number row over them, and touch points on them. The pack's language is Turkish.
+ *
+ * @param rows the letters of the three rows
+ * @param plainLetters the letters a keyboard may lack, as the pack names them; the picture keeps
+ *     those these keys do not have
  */
-internal object TurkishKeys {
-    private val turkish = Locale.forLanguageTag("tr")
-    val rows = listOf("qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç")
+internal abstract class TestKeys(val rows: List<String>, private val plainLetters: Map<Char, String>) {
+    protected val turkish: Locale = Locale.forLanguageTag("tr")
     val rowY = listOf(1685, 1850, 2015)
 
     /** Pixel x of the n-th key of a row. */
-    fun x(row: Int, n: Int) = when (row) {
-        0 -> 45 + 90 * n
-        1 -> 50 + 98 * n
-        else -> 180 + 90 * n
-    }
+    abstract fun x(row: Int, n: Int): Int
 
     /** The keys with the letters of [letterRows] on them, row by row. */
     fun keys(letterRows: List<String>): List<LetterKey> = letterRows.flatMapIndexed { row, letters ->
         letters.mapIndexed { n, letter -> LetterKey(letter.code, x(row, n), rowY[row]) }
     }
 
-    val keys: List<LetterKey> = keys(rows)
-    val picture: KeyboardPicture = KeyboardLetters.pictureOf(keys, turkish)
+    val keys: List<LetterKey> by lazy { keys(rows) }
+    val picture: KeyboardPicture by lazy { KeyboardLetters.pictureOf(keys, turkish, plainLetters) }
 
-    /** The number row: ten keys over the twelve of the top letter row, so "5" lies over "y" and "8" over "o" and "p". */
-    const val DIGITS = "1234567890"
-    const val NUMBER_ROW_Y = 1520
+    /** The number row: ten keys over the top letter row; on the Turkish layout "5" lies over "y" and "8" over "o" and "p". */
     val numberRow: List<LetterKey> = DIGITS.mapIndexed { n, digit -> LetterKey(digit.code, 54 + 108 * n, NUMBER_ROW_Y) }
-    val pictureWithNumberRow: KeyboardPicture = KeyboardLetters.pictureOf(keys + numberRow, turkish)
+    val pictureWithNumberRow: KeyboardPicture by lazy { KeyboardLetters.pictureOf(keys + numberRow, turkish, plainLetters) }
 
     /** A point on the key of [digit] at its lower edge, 48% of the way to the letter row: there the tap speaks for the letter under it. */
     fun lowOn(digit: Char): Pair<Int, Int> = centre(digit).let { (x, y) -> x to (y + 0.48 * (rowY[0] - NUMBER_ROW_Y)).roundToInt() }
@@ -63,5 +60,19 @@ internal object TurkishKeys {
         for ((index, other) in towards) at[index] = towards(word[index], other)
         for (index in low) at[index] = lowOn(word[index])
         return TouchPoints(IntArray(at.size) { at[it].first }, IntArray(at.size) { at[it].second }, keptLetters)
+    }
+
+    companion object {
+        const val DIGITS = "1234567890"
+        const val NUMBER_ROW_Y = 1520
+    }
+}
+
+/** The Turkish Q layout: a key for every letter, so the pack's pairs change nothing on it. */
+internal object TurkishKeys : TestKeys(listOf("qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç"), TestPack.plainLetters) {
+    override fun x(row: Int, n: Int) = when (row) {
+        0 -> 45 + 90 * n
+        1 -> 50 + 98 * n
+        else -> 180 + 90 * n
     }
 }

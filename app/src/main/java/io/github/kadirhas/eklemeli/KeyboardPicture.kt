@@ -35,13 +35,31 @@ class TouchPoints(val xs: IntArray, val ys: IntArray, val keptLetters: Int) {
  * against them. The reading itself is the engine module's [KeyGrid], which the replay bench
  * uses too.
  */
-class KeyboardPicture internal constructor(private val grid: KeyGrid) {
+class KeyboardPicture internal constructor(private val grid: KeyGrid, ownLanguage: Boolean = true) {
     /**
-     * What the letters of [typed] may have been meant as, from where each was touched, with the
-     * rule the keyboard uses ([FixRule.KEYBOARD]). Without [points] no letter has a touch point.
+     * The letters of the pack's language that this keyboard has no key for, each under the plain
+     * letter typed instead; empty on a keyboard that has them all, such as a Turkish layout.
+     */
+    val lacking: Map<Char, String> get() = grid.lacking
+
+    /**
+     * The rule this keyboard asks under. With a key for every letter it is [FixRule.KEYBOARD],
+     * as before letters were restored. Without, [FixRule.PLAIN]; and if the keyboard's own
+     * language is not the pack's, a word of another language always stays outside a sentence of
+     * the pack's language: whoever sets English first writes English sentences.
+     */
+    val rule: FixRule = when {
+        grid.lacking.isEmpty() -> FixRule.KEYBOARD
+        ownLanguage -> FixRule.PLAIN
+        else -> FixRule.PLAIN.copy(restoreOtherFrom = Long.MAX_VALUE)
+    }
+
+    /**
+     * What the letters of [typed] may have been meant as, from where each was touched, under
+     * this keyboard's [rule]. Without [points] no letter has a touch point.
      */
     fun reading(points: TouchPoints?, typed: String): Meant =
-        grid.reading(points?.xs, points?.ys, points?.keptLetters ?: 0, typed, FixRule.KEYBOARD)
+        grid.reading(points?.xs, points?.ys, points?.keptLetters ?: 0, typed, rule)
 
     /**
      * For every letter of [typed] how far it was touched from the middle of its own key, across

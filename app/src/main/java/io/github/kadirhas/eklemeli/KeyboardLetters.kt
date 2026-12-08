@@ -15,23 +15,36 @@ internal typealias LetterKey = DrawnKey
  * for the suffix engine: where the middle of each key lies, in the keyboard's own units.
  */
 object KeyboardLetters {
-    private class Cached(val keyboard: WeakReference<Keyboard>, val locale: Locale, val picture: KeyboardPicture)
+    private class Cached(
+        val keyboard: WeakReference<Keyboard>, val locale: Locale, val plainLetters: Map<Char, String>, val picture: KeyboardPicture,
+    )
 
     @Volatile
     private var cached: Cached? = null
 
-    /** The picture of the letter keys of [keyboard]; capital keys count as their small letters in [locale]. */
-    fun pictureOf(keyboard: Keyboard, locale: Locale): KeyboardPicture {
-        cached?.let { if (it.keyboard.get() === keyboard && it.locale == locale) return it.picture }
+    /**
+     * The picture of the letter keys of [keyboard]; capital keys count as their small letters in [locale].
+     *
+     * @param locale the language of the pack
+     * @param plainLetters the letters of that language a keyboard may lack, under the plain letter
+     *     typed instead, as the pack names them; the picture keeps those [keyboard] has no key for
+     */
+    fun pictureOf(keyboard: Keyboard, locale: Locale, plainLetters: Map<Char, String>): KeyboardPicture {
+        cached?.let { if (it.keyboard.get() === keyboard && it.locale == locale && it.plainLetters == plainLetters) return it.picture }
         val keys = keyboard.sortedKeys.map { LetterKey(it.code, it.x + it.width / 2, it.y + it.height / 2) }
-        return pictureOf(keys, locale).also { cached = Cached(WeakReference(keyboard), locale, it) }
+        val ownLanguage = keyboard.mId.locale.language == locale.language
+        return pictureOf(keys, locale, plainLetters, ownLanguage).also { cached = Cached(WeakReference(keyboard), locale, plainLetters, it) }
     }
 
     /**
      * The picture of [keys]: every key's middle is its drawn centre, in the keyboard's own units.
      * Digit keys join it, so that a digit touched at its lower edge can be read as the letter
      * under it; the units come from the letter keys alone.
+     *
+     * @param plainLetters as for a keyboard, above
+     * @param ownLanguage true if the keyboard's own language is the pack's
      */
-    internal fun pictureOf(keys: List<LetterKey>, locale: Locale): KeyboardPicture =
-        KeyboardPicture(KeyGrid.of(keys, locale, withDigits = true))
+    internal fun pictureOf(
+        keys: List<LetterKey>, locale: Locale, plainLetters: Map<Char, String> = emptyMap(), ownLanguage: Boolean = true,
+    ): KeyboardPicture = KeyboardPicture(KeyGrid.of(keys, locale, withDigits = true, plainLetters = plainLetters), ownLanguage)
 }

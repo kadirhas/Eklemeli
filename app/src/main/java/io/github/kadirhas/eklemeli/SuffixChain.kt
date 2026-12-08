@@ -184,8 +184,9 @@ object SuffixChain {
     @JvmStatic
     fun useKeyboard(keyboard: Keyboard) {
         if (pinnedPicture != null) return
-        val locale = loaded?.locale ?: return
-        keyboardPicture = KeyboardLetters.pictureOf(keyboard, locale)
+        val current = loaded ?: return
+        // The pack names the letters a keyboard may lack; the picture keeps those this one has no key for.
+        keyboardPicture = KeyboardLetters.pictureOf(keyboard, current.locale, current.engine.plainLetters)
     }
 
     /**

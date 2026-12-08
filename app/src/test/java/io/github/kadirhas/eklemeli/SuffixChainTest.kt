@@ -436,4 +436,18 @@ class SuffixChainTest {
         SuffixChain.setLetterSwapsForTest(oToP)
         assertEquals("yapacak", SuffixChain.answer("yaoacak", TurkishKeys.points("yaoacak")).clearFix()?.text)
     }
+
+    @Test
+    fun plainLettersGetTheBarOfTheirWord() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        val before = SuffixChain.answer("yapt").suggestions.map { it.text }
+        assertNull(SuffixChain.answer("yaptim").clearFix())
+        // Without the Turkish letters "yapt" still begins the same forms, and "yaptim" is "yaptım".
+        SuffixChain.setPictureForTest(UsKeys.picture)
+        assertEquals(before, SuffixChain.answer("yapt").suggestions.map { it.text })
+        assertTrue(before.containsAll(listOf("yaptı", "yaptım")), before.toString())
+        assertEquals("yaptım", SuffixChain.answer("yaptim").clearFix()?.text)
+        assertTrue("yapacağım" in SuffixChain.answer("yapacag").suggestions.map { it.text })
+    }
 }

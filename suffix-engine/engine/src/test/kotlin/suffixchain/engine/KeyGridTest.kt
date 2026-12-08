@@ -161,6 +161,15 @@ class KeyGridTest {
     }
 
     @Test
+    fun aGridSaysWhichLettersItLacks() {
+        val us = rows("qwertyuiop", "asdfghjkl", "zxcvbnm")
+        assertEquals(turkish, KeyGrid.of(us, tr, plainLetters = turkish).lacking)
+        assertEquals(emptyMap(), KeyGrid.of(rows("qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç"), tr, plainLetters = turkish).lacking)
+        assertEquals(emptyMap(), KeyGrid.of(us, tr).lacking)
+        assertEquals(emptyMap(), KeyGrid.of(emptyList(), tr, plainLetters = turkish).lacking)
+    }
+
+    @Test
     fun aCapitalKeyCountsAsItsSmallLetter() { // the keyboard draws the capital of "i" as "İ" in Turkish
         assertEquals(turkish, restores(rows("QWERTYUİOP", "ASDFGHJKL", "ZXCVBNM")))
     }

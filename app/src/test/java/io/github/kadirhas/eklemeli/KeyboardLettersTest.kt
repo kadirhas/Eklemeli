@@ -7,6 +7,7 @@ import helium314.keyboard.latin.common.CoordinateUtils
 import helium314.keyboard.latin.common.StringUtils
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import suffixchain.engine.FixRule
 import suffixchain.engine.LetterGuess
 import suffixchain.engine.Tap
 import suffixchain.engine.TapModel
@@ -47,6 +48,36 @@ class KeyboardLettersTest {
     }
 
     @Test fun `the Turkish layout in pixels gives the terminal's picture`() = assertTerminalPicture(TurkishKeys.picture)
+
+    @Test fun aKeyboardWithoutTheLettersRestoresThem() {
+        assertEquals(FixRule.PLAIN, UsKeys.picture.rule)
+        assertEquals(TestPack.plainLetters, UsKeys.picture.lacking)
+        val reading = UsKeys.picture.reading(null, "yaptim")
+        assertEquals("ı", reading.restoresOf('i'))
+        assertEquals("", reading.restoresOf('y'))
+        assertEquals(FixRule.PLAIN, reading.rule)
+    }
+
+    @Test fun aKeyboardWithEveryLetterAsksAsBefore() {
+        // The pack's pairs are handed over, and a Turkish layout has a key for each of their letters.
+        val picture = KeyboardLetters.pictureOf(TurkishKeys.keys, turkish, TestPack.plainLetters)
+        assertEquals(FixRule.KEYBOARD, picture.rule)
+        assertEquals(emptyMap(), picture.lacking)
+        val reading = picture.reading(null, "yaptim")
+        assertEquals(FixRule.KEYBOARD, reading.rule)
+        assertEquals("", reading.restoresOf('i'))
+        // And a keyboard that was told of no pairs, as with a pack built before them.
+        assertEquals(FixRule.KEYBOARD, KeyboardLetters.pictureOf(UsKeys.keys, turkish).rule)
+    }
+
+    @Test fun aKeyboardOfAnotherLanguageKeepsThatLanguagesWords() {
+        val rule = UsKeys.pictureOfAnotherLanguage.rule
+        assertEquals(Long.MAX_VALUE, rule.restoreOtherFrom)
+        assertEquals(3.0, rule.restoreMargin)
+        assertEquals(FixRule.PLAIN, rule.copy(restoreOtherFrom = FixRule.PLAIN.restoreOtherFrom))
+        // With every key it is the old rule, whatever the keyboard's language.
+        assertEquals(FixRule.KEYBOARD, KeyboardLetters.pictureOf(TurkishKeys.keys, turkish, TestPack.plainLetters, ownLanguage = false).rule)
+    }
 
     @Test fun `capital keys give the picture of their small letters`() =
         assertTerminalPicture(KeyboardLetters.pictureOf(TurkishKeys.keys(listOf("QWERTYUIOPĞÜ", "ASDFGHJKLŞİ", "ZXCVBNMÖÇ")), turkish))
