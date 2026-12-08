@@ -316,13 +316,25 @@ object SuffixChain {
         return current.personal.continues(form, picked, sentenceIsInPackLanguage(current), otherWords(current))
     }
 
+    /** True if the keyboard on screen has no key for some letter of the pack's language, so that plain letters are read as those letters. */
+    @JvmStatic
+    fun keyboardLacksLetters(): Boolean = pinnedSwaps == null && (pinnedPicture ?: keyboardPicture)?.rule?.restores == true
+
     /**
      * True if [typed] must not be auto-corrected: the user wrote it before, or it is a word of
-     * another language with suffixes of the pack's language ("branchten").
+     * another language with suffixes of the pack's language ("branchten"). On a keyboard that
+     * lacks letters of the pack's language, a word the space will write with those letters
+     * restored is not kept, and a word whose restore was taken back always is.
+     *
+     * @param points where the letters were touched; null if that is not known
+     * @param packSentence true if the words before show that the sentence is in the pack's language
      */
-    fun keepsAsTyped(typed: String): Boolean {
+    @JvmOverloads
+    fun keepsAsTyped(typed: String, points: TouchPoints? = null, packSentence: Boolean = false): Boolean {
         val current = loaded ?: return false
-        return current.personal.keepsAsTyped(typed, sentenceIsInPackLanguage(current), otherWords(current))
+        // Only a keyboard that lacks letters asks with its reading: any other is answered as before.
+        val meant = if (keyboardLacksLetters()) (pinnedPicture ?: keyboardPicture)?.reading(points, typed) else null
+        return current.personal.keepsAsTyped(typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence)
     }
 
     /**

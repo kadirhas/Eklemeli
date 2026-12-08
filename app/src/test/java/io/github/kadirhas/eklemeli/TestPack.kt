@@ -80,16 +80,22 @@ object TestPack {
     /**
      * More words, for typing without the Turkish letters: "gun" and "super" are English, the
      * first restored word is counted 10,000 times or more and the second is not; "bug" is
-     * English and "bugun" reads as it with a suffix; "oldu" has two readings, neither three times
-     * the other. They are far more common than the words above, so they have a pack of their own.
+     * English; "kus" stands for a word of English that "kusu" reads as with a suffix; "oldu" has two
+     * readings, neither three times the other. They are far more common than the words above, so they have a pack of their own.
      */
     private val plainEntries = listOf(
         entry("gün", "gün", 20_000),
         entry("bugün", "bugün", 8_000),
+        entry("kuş", "kuş", 500),
+        entry("kuş|Acc", "kuşu", 300),
         entry("süper", "süper", 2_000),
         entry("ol|Past", "oldu", 5_000),
         entry("öl|Past", "öldü", 3_000),
         entry("yap|Fut|A3pl|Acc", "yapacakları", 40),
+        // Built on "geliyor", which stays open after a tap: plain letters typed after a tapped form.
+        entry("gel|Prog|Evid", "geliyormuş", 60),
+        // "gub" begins this once its "u" is restored, and is one key away from "gun".
+        entry("gübre", "gübre", 300),
     )
 
     fun engine(): SuffixEngine = SuffixEngine(LanguagePack.of("tr", entries, rule, plainLetters), EngineOptions(slots = 6))

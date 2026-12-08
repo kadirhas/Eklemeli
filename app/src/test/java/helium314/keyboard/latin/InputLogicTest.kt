@@ -4,7 +4,10 @@ package helium314.keyboard.latin
 import java.util.Locale
 import io.github.kadirhas.eklemeli.LanguageOnly
 import io.github.kadirhas.eklemeli.SuffixChain
+import io.github.kadirhas.eklemeli.KeyboardPicture
+import io.github.kadirhas.eklemeli.TestKeys
 import io.github.kadirhas.eklemeli.TurkishKeys
+import io.github.kadirhas.eklemeli.UsKeys
 import suffixchain.engine.LetterSwaps
 import io.github.kadirhas.eklemeli.TestPack
 import android.os.Handler
@@ -1157,11 +1160,102 @@ class InputLogicTest {
         val other = towards.toMap()
         word.forEachIndexed { index, letter ->
             tap(letter, when {
-                index in low -> TurkishKeys.lowOn(letter)
-                else -> other[index]?.let { TurkishKeys.towards(letter, it) } ?: TurkishKeys.centre(letter)
+                index in low -> keys.lowOn(letter)
+                else -> other[index]?.let { keys.towards(letter, it) } ?: keys.centre(letter)
             })
         }
         handBarOver()
+    }
+
+    /** The keys that [typeTapped] types on. */
+    private var keys: TestKeys = TurkishKeys
+
+    // ------- Eklemeli: Turkish typed without the Turkish letters (TestPack's words for plain typing, a US layout) ---------
+
+    private fun typePlainTurkish(picture: KeyboardPicture = UsKeys.picture, withEnglish: Boolean = false) {
+        if (withEnglish) {
+            typeTwoLanguages("tr", "en")
+            setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        } else {
+            setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+            typeTurkish()
+        }
+        SuffixChain.setEngineForTest(TestPack.engineForPlainTyping())
+        SuffixChain.setPictureForTest(picture)
+        keys = UsKeys
+    }
+
+    private fun typePlain(word: String, vararg towards: Pair<Int, Char>): String {
+        val before = text
+        typeTapped(word, *towards)
+        press(' ')
+        return text.removePrefix(before)
+    }
+
+    @Test fun `a plain word is written with its letters`() {
+        typePlainTurkish()
+        assertEquals("yaptım ", typePlain("yaptim"))
+    }
+
+    @Test fun `a long plain form is written with its letters`() {
+        typePlainTurkish()
+        assertEquals("yapacağım ", typePlain("yapacagim"))
+    }
+
+    @Test fun `a word with two readings stays`() {
+        typePlainTurkish()
+        assertEquals("oldu ", typePlain("oldu"))
+    }
+
+    @Test fun `plain letters after a tapped form are read too`() {
+        typePlainTurkish()
+        typeTapped("geli")
+        tapContinuation("geliyor")
+        assertEquals("geliyor", text) // stays open: more is built on it
+        typePlain("mus")
+        assertEquals("geliyormuş ", text)
+    }
+
+    @Test fun `a word of English at the start of a sentence`() {
+        typePlainTurkish(withEnglish = true)
+        wordsByLanguage = mapOf("en" to setOf("gun", "super", "bug"))
+        assertEquals("gün ", typePlain("gun")) // the Turkish word is counted 10,000 times or more
+        assertEquals("super ", typePlain("super")) // this one is not
+    }
+
+    @Test fun `with English first a word of English stays at the start of a sentence`() {
+        typePlainTurkish(UsKeys.pictureOfAnotherLanguage, withEnglish = true)
+        wordsByLanguage = mapOf("en" to setOf("gun", "super", "bug"))
+        assertEquals("gun ", typePlain("gun"))
+        assertEquals("yaptım ", typePlain("yaptim")) // no word of English: restored as with Turkish first
+    }
+
+    @Test fun `plain letters with a wrong key are fixed`() {
+        typePlainTurkish()
+        assertEquals("yaptım ", typePlain("yaptom", 4 to 'i'))
+    }
+
+    @Test fun `a capital is kept`() {
+        typePlainTurkish()
+        assertEquals("Yaptım ", typePlain("Yaptim"))
+    }
+
+    @Test fun `plain letters on a Turkish layout stay`() {
+        typePlainTurkish(TurkishKeys.picture)
+        keys = TurkishKeys
+        assertEquals("yaptim ", typePlain("yaptim"))
+        assertEquals("yapacagim ", typePlain("yapacagim"))
+        assertEquals("gun ", typePlain("gun"))
+    }
+
+    @Test fun `a plain word learned before is still restored`() {
+        typePlainTurkish(withEnglish = true)
+        wordsByLanguage = mapOf("en" to setOf("kus")) // stands for a word of English
+        // What 0.8.0 left behind: the plain word with two uses, and "kus" taught as a stem by it.
+        repeat(2) { SuffixChain.learn("kusu", false) }
+        assertEquals("kusa", chainSuggestions("kus").firstOrNull { it == "kusa" }) // the stem was taught
+        assert("kusu" !in chainSuggestions("kus")) { chainSuggestions("kus") }
+        assertEquals("kuşu ", typePlain("kusu"))
     }
 
     @Test fun `the space leaves a word that has an offer`() {

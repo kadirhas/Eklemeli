@@ -42,6 +42,8 @@ class SpaceRuleTest {
             "a quote mark at the end" to facts(endsWithQuote = true),
         )
         for ((what, facts) in held) for (fixFor in FixFor.values()) for (packSentence in listOf(false, true)) {
+            // A restore is the one fix that HeliBoard's own correction does not hold back (below).
+            if (fixFor == FixFor.RESTORED && facts.stockCorrection) continue
             assertFalse(SpaceRule.mayWrite(facts, fixFor, packSentence, fixReplacesEveryDigit = true), "$what, $fixFor")
         }
     }
@@ -76,5 +78,29 @@ class SpaceRuleTest {
         assertFalse(SpaceRule.mayWrite(ok.with(digits = true), FixFor.UNKNOWN_LETTERS, false))
         assertTrue(SpaceRule.mayWrite(ok.with(digits = true), FixFor.UNKNOWN_LETTERS, false, fixReplacesEveryDigit = true))
         assertTrue(SpaceRule.mayWrite(ok, FixFor.UNKNOWN_LETTERS, false, fixReplacesEveryDigit = true))
+    }
+
+    // ---- a word with letters restored that the keyboard has no key for -------------------------
+
+    @Test
+    fun aRestoreIsWrittenAlthoughTheKeyboardHasACorrectionOrAContinuation() {
+        val facts = facts(stockCorrection = true, pack = true, other = true)
+        for (packSentence in listOf(false, true)) assertTrue(SpaceRule.mayWrite(facts, FixFor.RESTORED, packSentence))
+        assertTrue(SpaceRule.mayWrite(ok, FixFor.RESTORED, false))
+        // The other kinds are held back by the same facts, as before.
+        for (fixFor in listOf(FixFor.UNKNOWN_LETTERS, FixFor.START_OF_A_WORD, FixFor.A_WORD)) assertFalse(SpaceRule.mayWrite(facts, fixFor, true), "$fixFor")
+    }
+
+    @Test
+    fun aRestoreNeedsTheKeyboardsConditionsForACorrection() {
+        val held = mapOf(
+            "the correction is off" to facts(correctionOn = false),
+            "no word is being typed" to facts(composing = false),
+            "the word was reopened" to facts(reopened = true),
+            "mostly capitals" to facts(mostlyCapitals = true),
+            "a quote mark at the end" to facts(endsWithQuote = true),
+            "a digit in the word" to facts(digits = true),
+        )
+        for ((why, facts) in held) assertFalse(SpaceRule.mayWrite(facts, FixFor.RESTORED, true), why)
     }
 }

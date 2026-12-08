@@ -115,7 +115,11 @@ object SuffixBar {
      * @param fixIsForStart true if the typed letters begin a known word and are not one: then
      *     [entries] are their continuations and do not hold [fix]
      * @param offer for typed letters that are a word: the far more common word they may have
-     *     been meant as, written like [entries]; shown on the bar, never written by the space
+     *     been meant as, written like [entries]; shown on the bar, never written by the space.
+     *     On a keyboard that lacks letters also the most written reading of the typed letters
+     *     with such letters restored, when the space will not write it
+     * @param fixIsRestore true if [fix] is the typed letters with letters restored that the
+     *     keyboard has no key for, and nothing else changed
      */
     data class BarAnswer(
         val entries: List<SuggestedWordInfo>,
@@ -123,6 +127,7 @@ object SuffixBar {
         val fix: SuggestedWordInfo?,
         val fixIsForStart: Boolean = false,
         val offer: SuggestedWordInfo? = null,
+        val fixIsRestore: Boolean = false,
     )
 
     /** The engine's last answer to [answer], for the recording mode (design 7.12): its candidates for a fix and their scores. */
@@ -143,13 +148,24 @@ object SuffixBar {
         val locale = SuffixChain.locale ?: return BarAnswer(emptyList(), PersonalEngine.Source.NONE, null)
         val answer = SuffixChain.answer(typed, points, packSentence)
         lastEngineAnswer = answer
-        val fix = if (answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown) answer.clearFix() else null
-        val offer = if (answer.typedIsWord) answer.clearFix() else null
+        val clear = answer.clearFix()
+        val fix = if (answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown || answer.restored) clear else null
+        // Plain letters read as the letters the keyboard lacks: the first of the fixes is the word [clearFix] names.
+        val fixIsRestore = answer.restored && fix != null && answer.fixes[0].isRestore
+        // Beside plain letters a wrong key is fixed as for letters that begin a word.
+        val fixIsForStart = answer.startIsKnown || (answer.restored && fix != null && !fixIsRestore)
+        val offer = when {
+            answer.typedIsWord -> clear?.text
+            // No reading is written: the most written one is shown, for a tap.
+            answer.restored && fix == null -> answer.fixes.firstOrNull { it.isRestore }?.text
+            else -> null
+        }
         return BarAnswer(
             entries(answer.suggestions, capsMode, locale), answer.source,
             fix?.let { entry(it.text, capsMode, locale, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION) },
-            answer.startIsKnown,
-            offer?.let { entry(it.text, capsMode, locale, SuggestedWordInfo.MAX_SCORE - 1 - answer.suggestions.size, SuggestedWordInfo.KIND_CORRECTION) },
+            fixIsForStart,
+            offer?.let { entry(it, capsMode, locale, SuggestedWordInfo.MAX_SCORE - 1 - answer.suggestions.size, SuggestedWordInfo.KIND_CORRECTION) },
+            fixIsRestore,
         )
     }
 

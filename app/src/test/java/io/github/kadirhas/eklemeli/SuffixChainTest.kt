@@ -450,4 +450,36 @@ class SuffixChainTest {
         assertEquals("yaptım", SuffixChain.answer("yaptim").clearFix()?.text)
         assertTrue("yapacağım" in SuffixChain.answer("yapacag").suggestions.map { it.text })
     }
+
+    @Test
+    fun aWordOfEnglishInsideAndOutsideATurkishSentence() {
+        SuffixChain.setEngineForTest(TestPack.engineForPlainTyping())
+        SuffixChain.setDictionaries(dictionaries(main = Locale.ENGLISH, sentence = turkish, "gun", "super"))
+        // Turkish first: "gün" is counted 10,000 times or more and is written anywhere, "süper" only in a Turkish sentence.
+        SuffixChain.setPictureForTest(UsKeys.picture)
+        assertEquals("gün", SuffixChain.answer("gun").clearFix()?.text)
+        assertNull(SuffixChain.answer("super").clearFix())
+        assertEquals("süper", SuffixChain.answer("super").fixes.first().text)
+        assertEquals("süper", SuffixChain.answer("super", null, packSentence = true).clearFix()?.text)
+        // English first: both stay outside a Turkish sentence.
+        SuffixChain.setPictureForTest(UsKeys.pictureOfAnotherLanguage)
+        assertNull(SuffixChain.answer("gun").clearFix())
+        assertNull(SuffixChain.answer("super").clearFix())
+        assertEquals("gün", SuffixChain.answer("gun", null, packSentence = true).clearFix()?.text)
+        assertEquals("süper", SuffixChain.answer("super", null, packSentence = true).clearFix()?.text)
+    }
+
+    @Test
+    fun aWordTheSpaceWouldRestoreIsNotKeptAsTyped() {
+        SuffixChain.setEngineForTest(TestPack.engineForPlainTyping())
+        SuffixChain.setDictionaries(dictionaries(main = Locale.ENGLISH, sentence = turkish, "kus"))
+        // "kus" stands for a word of English, and "kusu" reads as it with a suffix: kept from the keyboard's own correction, as in 0.8.0 ...
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        assertTrue(SuffixChain.keepsAsTyped("kusu", null, true))
+        assertTrue(SuffixChain.keepsAsTyped("kusu"))
+        // ... but not where the space will write "kuşu".
+        SuffixChain.setPictureForTest(UsKeys.picture)
+        assertFalse(SuffixChain.keepsAsTyped("kusu", null, true))
+        assertFalse(SuffixChain.keepsAsTyped("kusu", UsKeys.points("kusu"), true))
+    }
 }

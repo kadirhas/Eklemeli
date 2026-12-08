@@ -35,6 +35,9 @@ enum class FixFor {
 
     /** They are a word. */
     A_WORD,
+
+    /** They are the plain letters of a word: only letters the keyboard has no key for were restored. */
+    RESTORED,
 }
 
 /** Whether the space writes the engine's fix: one function for the keyboard and for a replay on the PC. */
@@ -50,17 +53,24 @@ object SpaceRule {
      * a word is never written: it is offered on the bar, and the space leaves the word (the
      * owner's decision of 2026-12-07).
      *
+     * A word with letters restored that the keyboard has no key for is no guess about a
+     * mistake: the typist had no other key, ended the word, and the engine knows a word for
+     * these letters. Neither the keyboard's own correction nor a continuation holds it back,
+     * only the keyboard's conditions for any correction (design 7.14).
+     *
      * @param packSentence the words before show a sentence of the pack's language
      * @param fixReplacesEveryDigit the fix has no digit left; without it a word with a digit is never changed
      */
     fun mayWrite(facts: SpaceFacts, fixFor: FixFor, packSentence: Boolean, fixReplacesEveryDigit: Boolean = false): Boolean {
-        if (!facts.correctionOn || facts.stockCorrection || !facts.composing || facts.reopened) return false
+        if (!facts.correctionOn || !facts.composing || facts.reopened) return false
         if (facts.mostlyCapitals || facts.endsWithQuote) return false
         if (facts.hasDigits && !fixReplacesEveryDigit) return false
+        if (fixFor == FixFor.RESTORED) return true
+        if (facts.stockCorrection) return false
         return when (fixFor) {
             FixFor.UNKNOWN_LETTERS -> !facts.continuedInPackLanguage && !facts.continuedInOtherLanguage
             FixFor.START_OF_A_WORD -> packSentence || !facts.continuedInOtherLanguage
-            FixFor.A_WORD -> false
+            FixFor.A_WORD, FixFor.RESTORED -> false
         }
     }
 }

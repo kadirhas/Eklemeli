@@ -3,14 +3,17 @@ package io.github.kadirhas.eklemeli
 
 import helium314.keyboard.latin.CapsMode
 import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.DictionaryFacilitator
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import org.junit.runner.RunWith
+import org.mockito.Mockito
 import org.robolectric.RobolectricTestRunner
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -30,6 +33,17 @@ class SuffixBarTest {
     fun setUp() {
         SuffixChain.setDictionaries(null)
         SuffixChain.setEngineForTest(TestPack.engine())
+    }
+
+    /** Dictionaries of a keyboard with English first and Turkish added, in a Turkish sentence; [words] are English. */
+    private fun englishWords(vararg words: String): DictionaryFacilitator {
+        val mock = Mockito.mock(DictionaryFacilitator::class.java)
+        Mockito.`when`(mock.mainLocale).thenReturn(Locale.ENGLISH)
+        Mockito.`when`(mock.currentLocale).thenReturn(Locale.forLanguageTag("tr"))
+        Mockito.`when`(mock.isValidWord(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            it.arguments[0] in words && (it.arguments[1] as Locale).language == "en"
+        }
+        return mock
     }
 
     @AfterTest
@@ -205,5 +219,80 @@ class SuffixBarTest {
     fun withoutAPackNothingIsFilled() {
         SuffixChain.setEngineForTest(null)
         assertTrue(SuffixBar.fill(emptyList(), CapsMode.OFF, null).isEmpty())
+    }
+
+    // ---- Turkish typed without the Turkish letters (a US layout) ---------------------------------
+
+    private fun typePlain(picture: KeyboardPicture = UsKeys.picture) {
+        SuffixChain.setEngineForTest(TestPack.engineForPlainTyping())
+        SuffixChain.setPictureForTest(picture)
+    }
+
+    private fun plain(typed: String, capsMode: CapsMode = CapsMode.OFF, vararg towards: Pair<Int, Char>) =
+        SuffixBar.answer(typed, capsMode, UsKeys.points(typed, *towards))
+
+    @Test
+    fun aRestoreIsTheBarsFix() {
+        typePlain()
+        val answer = plain("yaptim")
+        assertEquals("yaptım", answer.fix?.word)
+        assertTrue(answer.fixIsRestore)
+        assertFalse(answer.fixIsForStart)
+        assertEquals(null, answer.offer)
+        // On a Turkish layout the same letters get no fix, and the answer is not called a restore.
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        val onTurkishKeys = SuffixBar.answer("yaptim", CapsMode.OFF, TurkishKeys.points("yaptim"))
+        assertEquals(null, onTurkishKeys.fix)
+        assertFalse(onTurkishKeys.fixIsRestore)
+    }
+
+    @Test
+    fun aRestoreKeepsTheCapitals() {
+        typePlain()
+        assertEquals("Yaptım", plain("Yaptim", CapsMode.MANUAL).fix?.word)
+        assertEquals("YAPTIM", plain("YAPTİM", CapsMode.MANUAL_LOCKED).fix?.word) // the "i" key writes "İ" in Turkish
+        assertEquals("Gün", plain("Gun", CapsMode.AUTO).fix?.word)
+    }
+
+    @Test
+    fun theOtherReadingIsOffered() {
+        typePlain()
+        val answer = plain("oldu")
+        assertEquals(null, answer.fix)
+        assertFalse(answer.fixIsRestore)
+        assertEquals("öldü", answer.offer?.word)
+        val bar = words(SuffixBar.merge("oldu", emptyList(), answer.entries, false, true, answer.fix, false, answer.offer))
+        assertTrue("öldü" in bar.take(3), bar.toString())
+        assertEquals(1, bar.count { it == "öldü" })
+    }
+
+    @Test
+    fun aWordThatIsOnlyOfferedARestoreShowsIt() {
+        // English first: "gun" stays at the start of a sentence, and "gün" is on the bar.
+        typePlain(UsKeys.pictureOfAnotherLanguage)
+        SuffixChain.setDictionaries(englishWords("gun"))
+        val answer = plain("gun")
+        assertEquals(null, answer.fix)
+        assertEquals("gün", answer.offer?.word)
+    }
+
+    @Test
+    fun theRestoredWordIsShownOnce() {
+        typePlain()
+        val answer = plain("yaptim")
+        val bar = words(SuffixBar.merge("yaptim", listOf(info("yaptık", turkish)), answer.entries, false, true, answer.fix, false, answer.offer))
+        assertEquals("yaptım", bar[0])
+        assertEquals(1, bar.count { it == "yaptım" })
+    }
+
+    @Test
+    fun aWrongKeyBesidePlainLettersIsAFixForTheStartOfAWord() {
+        typePlain()
+        val answer = plain("gub", CapsMode.OFF, 2 to 'n')
+        assertEquals("gün", answer.fix?.word)
+        assertFalse(answer.fixIsRestore)
+        assertTrue(answer.fixIsForStart)
+        // touched in the middle of the key, "güb" only begins a word
+        assertEquals(null, plain("gub").fix)
     }
 }

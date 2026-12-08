@@ -5,6 +5,7 @@ import io.github.kadirhas.eklemeli.SuffixChain
 import io.github.kadirhas.eklemeli.TestPack
 import io.github.kadirhas.eklemeli.TouchPoints
 import io.github.kadirhas.eklemeli.TurkishKeys
+import io.github.kadirhas.eklemeli.UsKeys
 import androidx.core.content.edit
 import helium314.keyboard.ShadowBinaryDictionaryUtils
 import helium314.keyboard.ShadowInputMethodManager2
@@ -913,6 +914,83 @@ class SuggestTest {
         tapTypingSuggestions = suggestionResults(listOf(suggestion("gelin", 650000, turkish)))
         val results = typed("geli5") // touched in its middle: the engine has no fix, HeliBoard would have one
         assert(!results.willAutoCorrect)
+    }
+
+    // ------- Eklemeli: Turkish typed without the Turkish letters (TestPack's words for plain typing, a US layout) ---------
+
+    private fun typePlain() {
+        SuffixChain.setEngineForTest(TestPack.engineForPlainTyping())
+        SuffixChain.setPictureForTest(UsKeys.picture)
+        currentTypingLocale = turkish
+        enableAutocorrect(confidenceVeryAggressive)
+    }
+
+    private fun typedPlain(word: String, vararg towards: Pair<Int, Char>, before: String? = null) =
+        getSuggestedWords(false, word, CapsMode.OFF, false, UsKeys.points(word, *towards),
+            if (before == null) NgramContext.EMPTY_PREV_WORDS_INFO else NgramContext(NgramContext.WordInfo(before)))
+
+    @Test fun `plain letters are written with the letters the keyboard lacks`() {
+        typePlain()
+        val results = typedPlain("yaptim")
+        assert(results.willAutoCorrect)
+        // the typed word, the restored word, the typed word again to keep it
+        assertEquals(listOf("yaptim", "yaptım", "yaptim"), words(results).take(3))
+        assert(results.suggestedWordInfoList[1].sourceDict === SuffixChain.SOURCE)
+    }
+
+    @Test fun `a restore is written although the keyboard has a correction of its own`() {
+        typePlain()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("yaptık", 650000, turkish)))
+        val results = typedPlain("yaptim")
+        assert(results.willAutoCorrect)
+        assertEquals("yaptım", results.suggestedWordInfoList[1].word)
+        assert(results.suggestedWordInfoList[1].sourceDict === SuffixChain.SOURCE)
+        assert("yaptık" in words(results)) { words(results) } // still on the bar
+    }
+
+    @Test fun `a restore is written although a suggestion continues the letters`() {
+        typePlain()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("yaptimx", 1000, Locale.ENGLISH), suggestion("yaptimy", 1000, turkish)))
+        val results = typedPlain("yaptim")
+        assert(results.willAutoCorrect)
+        assertEquals("yaptım", results.suggestedWordInfoList[1].word)
+    }
+
+    @Test fun `a word with two readings is left and the other is on the bar`() {
+        typePlain()
+        val results = typedPlain("oldu")
+        assert(!results.willAutoCorrect)
+        assert("öldü" in words(results).drop(1).take(3)) { words(results) }
+    }
+
+    @Test fun `a wrong key beside plain letters yields to the keyboard's own correction`() {
+        typePlain()
+        val alone = typedPlain("gub", 2 to 'n')
+        assert(alone.willAutoCorrect)
+        assertEquals("gün", alone.suggestedWordInfoList[1].word)
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("gup", 650000, turkish)))
+        val results = typedPlain("gub", 2 to 'n')
+        assert(results.willAutoCorrect)
+        assertEquals("gup", results.suggestedWordInfoList[1].word)
+        assert(results.suggestedWordInfoList[1].sourceDict !== SuffixChain.SOURCE)
+    }
+
+    @Test fun `no restore with auto-correction off`() {
+        typePlain()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTO_CORRECTION, false) }
+        val results = typedPlain("yaptim")
+        assert(!results.willAutoCorrect)
+        assert("yaptım" in words(results).drop(1).take(3)) { words(results) } // still offered
+    }
+
+    @Test fun `plain letters on a Turkish layout get no restore`() {
+        typeWithTouchPoints()
+        SuffixChain.setEngineForTest(TestPack.engineForPlainTyping())
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        for (word in listOf("yaptim", "yapacagim", "gun", "bugun")) {
+            val results = typed(word)
+            assert(!results.willAutoCorrect) { word }
+        }
     }
 
     // ------- Eklemeli: typed letters that are a word, and the far more common word they may have been meant as ---------

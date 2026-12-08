@@ -146,13 +146,20 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val chainActive = SuffixChain.isActiveFor(settingsValues.mSecondaryLocales + mDictionaryFacilitator.mainLocale, settingsValues.mSuffixSuggestionsEnabled)
         // Eklemeli: a word the user wrote before, or a word of another language with suffixes of
         // the pack's language ("branchten"), is not corrected into something else.
-        var hasAutoCorrection = stockHasAutoCorrection && !(chainActive && SuffixChain.keepsAsTyped(typedWordString))
+        // Eklemeli: on a keyboard without keys for some letters of the pack's language, a word that the
+        // space will write with those letters restored is not kept: the keyboard and the words before say which.
+        // A keyboard with a key for every letter is asked as before.
+        if (chainActive) SuffixChain.useKeyboard(keyboard)
+        // Words before that only the pack's language has show which language the sentence is in.
+        val packSentenceOnce = lazy(LazyThreadSafetyMode.NONE) { SuffixChain.wordsBeforeShowPackLanguage(ngramContext) }
+        val touchPointsOnce = lazy(LazyThreadSafetyMode.NONE) { TouchPoints.of(wordComposer) }
+        var hasAutoCorrection = stockHasAutoCorrection && !(chainActive &&
+            if (SuffixChain.keyboardLacksLetters()) SuffixChain.keepsAsTyped(typedWordString, touchPointsOnce.value, packSentenceOnce.value)
+            else SuffixChain.keepsAsTyped(typedWordString))
         if (chainActive && !resultsArePredictions && !wordComposer.isCursorFrontOrMiddleOfComposingWord) {
-            SuffixChain.useKeyboard(keyboard)
-            // Words before that only the pack's language has show which language the sentence is in.
-            val packSentence = SuffixChain.wordsBeforeShowPackLanguage(ngramContext)
-            val (continuations, source, fix, fixIsForStart, offer) =
-                SuffixBar.answer(typedWordString, capsMode, TouchPoints.of(wordComposer), packSentence)
+            val packSentence = packSentenceOnce.value
+            val (continuations, source, fix, fixIsForStart, offer, fixIsRestore) =
+                SuffixBar.answer(typedWordString, capsMode, touchPointsOnce.value, packSentence)
             // A stem taken by its spelling, with letters after it, may as well be an unfinished
             // word of the other language: then that language keeps two of the three slots.
             val packLanguagePreferred = mDictionaryFacilitator.currentLocale.language == SuffixChain.locale?.language
@@ -167,6 +174,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             // continuation in another language holds the fix back, and not even that once the
             // words before show the sentence to be in the pack's language. Such a fix is shown
             // only when the space will write it; otherwise the bar keeps its continuations.
+            // A word with letters restored that the keyboard has no key for is written also where
+            // HeliBoard has a correction or a suggestion continues the letters: the typist had no
+            // other key for them (design 7.14).
             // Eklemeli: the conditions themselves are SpaceRule's, which a replay on the PC uses too.
             val packLanguage = SuffixChain.locale?.language
             var continuedInPackLanguage = false
@@ -188,9 +198,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             )
             // A digit of the number row hit for the letter under it: the engine's fix may be written
             // when it leaves no digit in the word. HeliBoard's own correction never changes such a word.
+            val fixFor = if (fixIsRestore) FixFor.RESTORED else if (fixIsForStart) FixFor.START_OF_A_WORD else FixFor.UNKNOWN_LETTERS
             val engineFix = fix?.takeIf {
-                SpaceRule.mayWrite(spaceFacts, if (fixIsForStart) FixFor.START_OF_A_WORD else FixFor.UNKNOWN_LETTERS, packSentence,
-                    fixReplacesEveryDigit = it.word.none(Char::isDigit))
+                SpaceRule.mayWrite(spaceFacts, fixFor, packSentence, fixReplacesEveryDigit = it.word.none(Char::isDigit))
             }
             if (Recording.live()) Recording.engine( // Eklemeli: the recording mode
                 typedWordString, fix?.word, fixIsForStart, packSentence, engineFix != null, stockHasAutoCorrection,
