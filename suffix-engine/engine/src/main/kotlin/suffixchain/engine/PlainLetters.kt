@@ -36,4 +36,20 @@ object PlainLetters {
     /** [pairs] without every letter that is in [keys]; a plain letter with nothing left is dropped. */
     fun lacking(pairs: Map<Char, String>, keys: Set<Char>): Map<Char, String> =
         pairs.mapValues { (_, others) -> others.filter { it !in keys } }.filterValues { it.isNotEmpty() }
+
+    /**
+     * True if [written] is [typed] with letters restored and nothing else changed: the same
+     * length, at least one letter differs, and every letter that differs is one that [pairs]
+     * names under the letter typed there. Both in small letters, as the engine reads them.
+     */
+    fun isRestoreOf(typed: String, written: String, pairs: Map<Char, String>): Boolean {
+        if (typed.length != written.length) return false
+        var restored = false
+        for (at in typed.indices) {
+            if (typed[at] == written[at]) continue
+            if (pairs[typed[at]]?.contains(written[at]) != true) return false
+            restored = true
+        }
+        return restored
+    }
 }

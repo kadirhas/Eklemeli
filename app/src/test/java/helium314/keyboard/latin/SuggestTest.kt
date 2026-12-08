@@ -983,6 +983,16 @@ class SuggestTest {
         assert("yaptım" in words(results).drop(1).take(3)) { words(results) } // still offered
     }
 
+    @Test fun `a word left alone is kept against the keyboard's own correction`() {
+        typePlain()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("yaptık", 650000, turkish)))
+        assert(typedPlain("yaptim").willAutoCorrect)
+        SuffixChain.restoreTakenBack("yaptim", "yaptım")
+        val results = typedPlain("yaptim")
+        assert(!results.willAutoCorrect) { words(results) }
+        assert("yaptık" in words(results)) { words(results) } // still on the bar
+    }
+
     @Test fun `plain letters on a Turkish layout get no restore`() {
         typeWithTouchPoints()
         SuffixChain.setEngineForTest(TestPack.engineForPlainTyping())

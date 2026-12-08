@@ -19,6 +19,7 @@ import suffixchain.engine.EngineOptions
 import suffixchain.engine.LetterSwaps
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.PersonalTable
+import suffixchain.engine.PlainLetters
 import suffixchain.engine.Suggestion
 import suffixchain.engine.SuffixEngine
 import java.io.File
@@ -384,6 +385,30 @@ object SuffixChain {
         }
         if (current.personal.changes != before) {
             Recording.table("unlearn", word)
+            saveSoon(current)
+        }
+    }
+
+    /**
+     * The user took back what the space wrote for [typed]: [written]. If that only restored
+     * letters the keyboard on screen has no key for, the word is kept as typed from now on,
+     * until it is removed from the bar ([forget]). A fix for a wrong key marks nothing: that
+     * one is trusted once the word was kept twice, as on every keyboard. Where nothing is
+     * learned (personalised suggestions off; the caller leaves incognito mode out), no mark is
+     * kept either: it is a word the user typed.
+     */
+    @JvmStatic
+    fun restoreTakenBack(typed: String, written: String) {
+        val current = loaded ?: return
+        if (!keyboardLacksLetters() || !learningAllowed()) return
+        val lacking = (pinnedPicture ?: keyboardPicture)?.lacking ?: return
+        val plain = current.engine.normalized(typed) ?: return
+        val restored = current.engine.normalized(written) ?: return
+        if (!PlainLetters.isRestoreOf(plain, restored, lacking)) return
+        val before = current.personal.changes
+        current.personal.leaveAlone(plain)
+        if (current.personal.changes != before) {
+            Recording.table("leaveAlone", plain)
             saveSoon(current)
         }
     }

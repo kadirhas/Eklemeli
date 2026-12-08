@@ -1248,6 +1248,46 @@ class InputLogicTest {
         assertEquals("gun ", typePlain("gun"))
     }
 
+    @Test fun `a restore taken back is left alone from then on`() {
+        typePlainTurkish()
+        assertEquals("yaptım ", typePlain("yaptim"))
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("yaptim", text)
+        press(' ')
+        assertEquals("yaptim ", typePlain("yaptim"))
+        assertEquals("yaptim yaptim ", text)
+        assertEquals("yapacağım ", typePlain("yapacagim")) // only that word
+    }
+
+    @Test fun `a restore taken back in incognito mode leaves no mark`() {
+        typePlainTurkish()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }
+        assertEquals("yaptım ", typePlain("yaptim"))
+        functionalKeyPress(KeyCode.DELETE)
+        press(' ')
+        assertEquals("yaptım ", typePlain("yaptim")) // nothing of what is typed there is kept, the word neither
+    }
+
+    @Test fun `a restore taken back with personalised suggestions off leaves no mark`() {
+        typePlainTurkish()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, false) }
+        assertEquals("yaptım ", typePlain("yaptim"))
+        functionalKeyPress(KeyCode.DELETE)
+        press(' ')
+        assertEquals("yaptım ", typePlain("yaptim"))
+    }
+
+    @Test fun `a typo fix taken back is not left alone`() {
+        typeTurkishWithWrongLetters()
+        typeWord("yaoacak")
+        press(' ')
+        functionalKeyPress(KeyCode.DELETE)
+        press(' ')
+        typeWord("yaoacak")
+        press(' ')
+        assertEquals("yaoacak yapacak ", text) // fixed again, as in 0.8.0: only the second time it is kept counts
+    }
+
     @Test fun `a plain word learned before is still restored`() {
         typePlainTurkish(withEnglish = true)
         wordsByLanguage = mapOf("en" to setOf("kus")) // stands for a word of English

@@ -482,4 +482,57 @@ class SuffixChainTest {
         assertFalse(SuffixChain.keepsAsTyped("kusu", null, true))
         assertFalse(SuffixChain.keepsAsTyped("kusu", UsKeys.points("kusu"), true))
     }
+
+    // ---- a restore that was taken back -----------------------------------------------------------
+
+    @Test
+    fun takingBackARestoreLeavesTheWordAlone() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(UsKeys.picture)
+        assertEquals("yaptım", SuffixChain.answer("yaptim").clearFix()?.text)
+        assertFalse(SuffixChain.keepsAsTyped("yaptim", null, false))
+
+        SuffixChain.restoreTakenBack("Yaptim", "Yaptım") // the capital that started the sentence changes nothing
+        assertNull(SuffixChain.answer("yaptim").clearFix())
+        assertTrue(SuffixChain.keepsAsTyped("yaptim", null, false))
+        // Only this word: another form of the stem is restored as before.
+        assertEquals("yapacağım", SuffixChain.answer("yapacagim").clearFix()?.text)
+
+        SuffixChain.forget("yaptim")
+        assertEquals("yaptım", SuffixChain.answer("yaptim").clearFix()?.text)
+    }
+
+    @Test
+    fun takingBackAFixThatIsNoRestoreMarksNothing() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(UsKeys.picture)
+        // A wrong key beside the plain letter: the fix changes more than the letters the keyboard lacks.
+        val wrongKey = UsKeys.points("yaptom", 4 to 'i')
+        assertEquals("yaptım", SuffixChain.answer("yaptom", wrongKey).clearFix()?.text)
+        SuffixChain.restoreTakenBack("yaptom", "yaptım")
+        assertEquals("yaptım", SuffixChain.answer("yaptom", wrongKey).clearFix()?.text)
+
+        // A keyboard with every letter restores nothing, so nothing it takes back is a restore.
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        SuffixChain.restoreTakenBack("yaptim", "yaptım")
+        SuffixChain.setPictureForTest(UsKeys.picture)
+        assertEquals("yaptım", SuffixChain.answer("yaptim").clearFix()?.text)
+    }
+
+    @Test
+    fun theMarkOutlivesTheTablesFile() {
+        val file = File.createTempFile("personal", ".tsv").also { it.delete() }
+        try {
+            SuffixChain.setEngineForTest(TestPack.engine(), "tr", file)
+            SuffixChain.setPictureForTest(UsKeys.picture)
+            SuffixChain.restoreTakenBack("yaptim", "yaptım")
+            SuffixChain.saveNowForTest()
+            SuffixChain.setEngineForTest(TestPack.engine(), "tr", file)
+            SuffixChain.setPictureForTest(UsKeys.picture)
+            assertNull(SuffixChain.answer("yaptim").clearFix())
+            assertTrue(SuffixChain.keepsAsTyped("yaptim", null, false))
+        } finally {
+            file.delete()
+        }
+    }
 }

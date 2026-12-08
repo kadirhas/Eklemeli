@@ -2160,6 +2160,9 @@ public final class InputLogic {
         }
         mConnection.deleteTextBeforeCursor(deleteLength);
         if (!TextUtils.isEmpty(committedWord)) {
+            if (!inputTransaction.getSettingsValues().mIncognitoModeEnabled) { // Eklemeli: nothing typed there is kept
+                SuffixChain.restoreTakenBack(originallyTypedWord.toString(), committedWordString);
+            }
             unlearnWord(committedWordString, inputTransaction.getSettingsValues(), DictionaryFacilitator.UnlearnEvent.REVERT);
         }
         final String stringToCommit = originallyTypedWord +
