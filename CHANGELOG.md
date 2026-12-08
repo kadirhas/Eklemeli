@@ -2,6 +2,20 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.9.0
+
+- **Turkish letters from plain typing, on a keyboard that has no keys for them.** This is for writing Turkish on the English layout (Turkish as the language, `QWERTY` as its layout), where `ç ğ ı ö ş ü` are left to the correction. The space now writes `yaptim` as `yaptım`, `simdi` as `şimdi`, `bugun` as `bugün` and `yapacaklarindan` as `yapacaklarından`; 0.8.0 left the first three as typed, and a long form like the last was left too or split into two words. One backspace right after the space puts your letters back. This needs auto-correction to be on.
+- **Nothing changes on a layout that has the keys.** On the Turkish layouts `yaptim` stays `yaptim`, as before.
+- **The suffix bar works from plain letters.** `ogre` shows `öğret`, `öğren` and `öğrenci`, and `ogrend` shows `öğrendi` and `öğrendik`. A tap on one goes on with the chain, and plain letters typed after a tapped form are read the same way: `öğrendi` tapped, `gimiz` typed.
+- **A word with two readings.** The space writes the one that is far more common (at least three times): `isi` becomes `işi`. Where neither is that far ahead your letters stay, and the other reading is among the first three words of the bar: `oldu` stays, `öldü` is offered.
+- **A restore taken back is not made again.** After a backspace has put your `sure` back, `sure` is left as typed from then on, also where the keyboard's own correction would change it. Removing the word from the bar by a long press forgets that. In incognito mode and with personalised suggestions off, nothing is remembered.
+- **A wrong key beside plain letters is read together with them:** `ogrwndim` becomes `öğrendim`, and `gub` with the `b` hit near the `n` becomes `gün`.
+- **Words of English.** With Turkish as the keyboard's language and English added, a word of English is restored after a Turkish word (`bugun sure` gives `bugün süre`). At the start of a sentence the keyboard's own correction decides as it did (0.8.0 already wrote `One` as `Öne` there); new is that a very common Turkish word is restored there too: `Sure`, `Super` and `Ask` at the start of an English sentence become `Süre`, `Süper` and `Aşk`. One backspace puts the word back, and it is then left alone. With English as the keyboard's language and Turkish added, no word of English is restored at the start of a sentence.
+- **An English keyboard with Turkish added now knows its English words.** The keyboard took Turkish for the main language of such a keyboard, so the suffix engine was never told which words are English. That is fixed; it changes nothing for a Turkish keyboard with English added.
+- **Words learned by 0.8.0 do not stand in the way.** 0.8.0 learned `bugun` as one of your words when you typed it; 0.9.0 restores it all the same. Nothing is deleted from what the keyboard learned.
+- **Not done.** A name the pack does not know (`Gokhan`) and a word with an apostrophe are left to HeliBoard's correction, as before. With English as the keyboard's language, a capital `I` that stands for `ı` or `İ` is not handled. Words written by sliding are not restored.
+- **The `-recording` file says more:** whether a fix restored letters, which letters the keyboard on screen lacks, and whether the keyboard's own language is Turkish. The reader and the replay on the PC read recordings of 0.7.0 to 0.9.0.
+
 ## 0.8.0
 
 - **A digit hit instead of the letter under it is fixed.** With the number row shown, a finger that aims at `y` and lands on the lower edge of the `5` writes `yapı5or`. The bar now shows `yapıyor`, and the space writes it. One backspace right after the space puts `yapı5or` back. This needs auto-correction to be on.

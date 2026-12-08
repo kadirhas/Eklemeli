@@ -1,8 +1,8 @@
 # Work package 9 notes: Turkish letters from plain typing
 
-Date: 2026-12-08. Design: section 7.14 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md`. Plan of the engine half: `docs/superpowers/plans/2026-12-07-wp9-plain-letters-engine.md`.
+Date: 2026-12-08. Design: section 7.14 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md`. Plans: `docs/superpowers/plans/2026-12-07-wp9-plain-letters-engine.md` and `docs/superpowers/plans/2026-12-08-wp9-plain-letters-keyboard.md`.
 
-Package 9 is built in two halves. This is the first: the engine, tried and measured in a terminal. Nothing in the app has changed: the phone still runs 0.8.0 as it was, and the pack the app ships is not rebuilt. The keyboard half gets its own plan after the owner's answers at the end of these notes.
+Package 9 was built in two halves. The first is the engine, tried and measured in a terminal; these notes start with it, as they were written at the stop between the halves, when nothing in the app had changed. The owner's answers follow ("Decided by the owner"), then what they changed in the engine ("After the owner's decisions"), then the second half: the keyboard, version 0.9.0, typed on the emulator against 0.8.0 ("The keyboard half", which has its own summary).
 
 ## In short
 
@@ -288,6 +288,16 @@ The two builds cannot be told apart: the runs of one build differ more than the 
 
 Plan: `docs/superpowers/plans/2026-12-08-wp9-plain-letters-keyboard.md`. Version 0.9.0, version code 14.
 
+### In short
+
+- **On a US layout the keyboard now writes Turkish from plain letters.** Typed on the emulator, Turkish first: 334 of 343 words of a made-up list come out right, against 262 with 0.8.0. All 150 single words that need a letter are right (0.8.0: 112), and all 30 of them with 11 letters or more (0.8.0: 15).
+- **What 0.8.0 learned from plain typing does not stand in the way:** installed over a table that 0.8.0 filled from the same list, 0.9.0 writes the same 334.
+- **One word got worse:** the name `Gülşen`, whose plain letters are also the far more common word `gülsen`. No rule for names was the owner's decision 4.
+- **A Turkish layout is untouched.** Both builds write the same on HeliBoard's Turkish layout, and the replay of the owner's recording and the simulated typing on the Turkish layout print what they printed before the package.
+- **English first, Turkish added:** 118 of 123 words right against 106, and no word of English changed that 0.8.0 left. Getting there took a fix in HeliBoard's own code: such a keyboard took Turkish for its main language.
+- **The emulator found two faults that no test and no terminal measurement had shown,** both fixed with a test: that one, and a guessed word in the bar before the real forms.
+- **Nobody has typed with it on a phone.** The emulator's taps land in the middle of the keys.
+
 ### What the keyboard does now
 
 - **The keyboard on screen decides.** The app hands the engine the pack's six pairs; those whose letter has no key are what the keyboard lacks. A Turkish layout lacks none and is asked as in 0.8.0. A US layout lacks all six and is asked under the rule that restores; with Turkish as the keyboard's own language that rule includes the owner's decision 2 (a common Turkish word is restored although it is a word of English), with English first and Turkish added it does not.
@@ -300,7 +310,8 @@ Plan: `docs/superpowers/plans/2026-12-08-wp9-plain-letters-keyboard.md`. Version
 ### Tests
 
 - Engine 299, bench and terminal tool 174, model builder 23: all pass.
-- App: `InputLogicTest` 164 with the one failure of HeliBoard's own that every version has (`insertLetterIntoWordHangulFails`), the recording tests 102, `SuggestTest` 73, `SuffixChainTest` 37, `SuffixBarTest` 24, `KeyboardLettersTest` 15, `MainLanguageTest` 3, `UpdateKeepsSettingsTest` 2.
+- App, every test class run one at a time on the final code. This project's own: `InputLogicTest` 164 with the one failure of HeliBoard's own that every version has (`insertLetterIntoWordHangulFails`), the recording tests 102, `SuggestTest` 73, `SuffixChainTest` 37, `SuffixBarTest` 24, `KeyboardLettersTest` 15, `CapitalLetterTest` 13, `MainLanguageTest` 3, `StudyIsOffTest` 3, `UpdateKeepsSettingsTest` 2: all pass.
+- HeliBoard's other test classes (14, with 100 tests): all pass except the six that the notes of packages 4 and 5 already list as failing: `detectEmojiAtStartFails`, `firstGraphemeFails`, `lastGraphemeFails`, and three of `XLinkTest`, which fetch web pages.
 - `InputLogicTest` types on a US layout with the app's own code from the key to the text field: a plain word and a long form restored, a word with two readings left, plain letters after a tapped form, a word of English at the start of a sentence with Turkish first and with English first, a wrong key beside plain letters, a capital, a plain word that the table of 0.8.0 holds, a restore taken back and typed again, and the same words on a Turkish layout, where they stay.
 - A made-up recording of 0.9.0 is written by the app's recorder in a test and replayed by the bench in another: the bench answers every line as the keyboard did.
 
@@ -373,3 +384,25 @@ The shipped pack (`app/src/main/assets/suffixchain/tr.pack`) was built again wit
 **Time per key.** The debug build logs how long each update of the bar takes. `degerlendirilemeyeceklerinden` (29 letters) typed twice on each build after a first pass: in the middle 109 and 136 ms for 0.8.0, 90 and 86 ms for 0.9.0; the slowest key after the first two 218 and 285 ms against 196 and 146 ms. The emulator is several times slower than a phone and the spread between two passes is as large as the difference, so this says only that 0.9.0 is not slower. The word itself is written as two words by both builds: the pack does not have it, and HeliBoard decides.
 
 **Not looked at:** a phone. The emulator's taps land on the middle of each key, so nothing here says how the search for a wrong key behaves under a real finger; that is measurement 6 above, in the terminal.
+
+### The reports, at the end
+
+Run on the final code, after the two fixes the emulator led to, with the pack the app ships for the replay:
+
+- **`replay.sh` on the owner's recording:** against the report from before the package, 537 lines each, every differing line is a line with times (36 of them).
+- **`taps.sh`, the simulated finger on the Turkish layout:** against the report from before the package, 186 lines each, three lines differ, all three the mean time and the slowest word.
+- **`taps.sh --us` and `plain.sh`:** against the reports the first half's numbers above were taken from, no line differs in the first, and in the second only the four lines with times. The bar's 37.3% is unchanged by the fix for guessed steps: that measurement asks without the English list, which is also why it never showed the fault.
+- **The APKs build:** debug, `-recording` and `-release`.
+
+### Not built
+
+- **A word with an apostrophe inside** (`Ankara'yi`): the engine has never read such text, on any layout. HeliBoard decides it, as before. On a plain keyboard that is every name with a suffix.
+- **A name the pack does not have** (`Tuğçe`, `Muğla`, `Eskişehir`): left to HeliBoard. 11 of the list's 15 names come out right in both builds. A name the user wrote with its letters twice is restored from then on.
+- **A capital `I` on a keyboard with English first.** There the `i` key writes `I` as its capital, which the pack's language reads as a capital `ı`; the shifted keyboard then counts as having that letter. Not handled; with Turkish first the key writes `İ` and the question does not arise.
+- **The letters `â î û`**, words written by sliding, a hardware keyboard: non-goals of the design.
+- **A rule for a word of English at the start of a sentence that HeliBoard itself turns Turkish** (`Bag` → `Bağ`, `One` → `Öne`, with Turkish first, in 0.8.0 as in 0.9.0). The engine holds its own restore back there; HeliBoard's correction is not the engine's to stop, and stopping it would also stop the corrections that are wanted.
+- **A setting.** The keyboard on screen decides; there is nothing to switch on.
+
+### What a recording could show
+
+Everything above was typed by a script in the middle of the keys, or simulated. A recording made with `0.9.0-recording` on a US layout would show what neither can: how often a restore is taken back, how the search for a wrong key beside plain letters behaves under a real finger (measurement 6 gave 2.3% of words with a wrong key written as another word), and how often a word with two readings is left where the other was meant. The recording says for each fix whether it restored letters, and the bench replays it under the plain rule. Whether such a recording is made is for the owner and the people who type that way to decide; the package does not depend on it.
