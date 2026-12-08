@@ -77,6 +77,7 @@ object RecordingFile {
         "pick" to listOf("slot", "w", "kind", "open", "autoSpace"),
         "word" to listOf("typed", "written", "by", "sep"),
         "undo" to listOf("what", "back"),
+        "space" to listOf("what"), // since 0.10.0: a space next to a mark that the keyboard wrote, moved, took or kept
         "cursor" to listOf("from", "to", "selEnd", "before", "after"),
         "other" to listOf("kind"), // len only if known, w only for a slide and for text
         "view" to listOf("which", "open"),

@@ -496,6 +496,19 @@ object Recording {
         } else write(line)
     }
 
+    /**
+     * The keyboard wrote, moved, took or kept a space next to a mark ([what], design 7.15).
+     * [endsWord]: the mark ended the word of the last `word` line and got a new space behind it;
+     * a fix that is taken back then deletes the word with the mark and that space.
+     */
+    @JvmStatic
+    fun space(what: String, endsWord: Boolean) {
+        if (!live()) return
+        writeHeldUndo()
+        write(RecordingLines.space(sinceStart(), what))
+        if (endsWord && what == "written") lastSeparator += " "
+    }
+
     /** The cursor was moved or text was selected, not by typing. */
     @JvmStatic
     fun cursor(from: Int, to: Int, selEnd: Int, before: CharSequence?, after: CharSequence?) {

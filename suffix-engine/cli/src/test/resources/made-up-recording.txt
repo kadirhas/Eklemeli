@@ -14,6 +14,7 @@
 {"e":"word","t":4000,"typed":"yaoacak","written":"yapacak","by":"engine","sep":" "}
 {"e":"undo","t":4500,"what":"fix","back":"yaoacak"}
 {"e":"word","t":5000,"typed":"yaoacak","written":"yaoacak","by":"typed","sep":" "}
+{"e":"space","t":5200,"what":"written"}
 {"e":"cursor","t":6000,"from":18,"to":3,"selEnd":3,"before":"yap","after":"ıyorumd yaoacak "}
 {"e":"other","t":7000,"kind":"paste","len":12}
 {"e":"view","t":8000,"which":"emoji","open":true}

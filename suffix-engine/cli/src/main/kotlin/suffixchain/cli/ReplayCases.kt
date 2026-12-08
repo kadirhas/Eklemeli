@@ -136,7 +136,7 @@ object ReplayCases {
     const val LETTERS_DIFFER = "its letters are not the keys that were seen"
 
     /** Lines that come between two things the owner did and say nothing about what the owner did. */
-    private val BETWEEN = setOf("engine", "bar", "table", "keyboard")
+    private val BETWEEN = setOf("engine", "bar", "table", "keyboard", "space")
 
     fun of(sessions: List<RecSession>, partners: Map<Char, Char>, locale: Locale): CaseList {
         val walk = Walk(partners, locale)
@@ -486,7 +486,13 @@ object ReplayCases {
          */
         private fun meantAfter(lines: List<RecLine>, at: Int, typed: String, written: String, separator: String, keys: List<DrawnKey>): String? {
             var next = at + 1
-            while (next < lines.size && lines[next].kind in BETWEEN) next++
+            // Since 0.10.0 the keyboard may write a space behind the mark that ended the word: it
+            // belongs to what stands between this word and the next, like a typed space.
+            var separatorLength = separator.length
+            while (next < lines.size && lines[next].kind in BETWEEN) {
+                if (lines[next].kind == "space" && lines[next].text("what") == "written") separatorLength++
+                next++
+            }
             if (next >= lines.size || lines[next].kind != "backspace") return written
             var deleted = 0
             while (next < lines.size && (lines[next].kind in BETWEEN || lines[next].kind == "backspace" || lines[next].kind == "undo")) {
@@ -495,7 +501,7 @@ object ReplayCases {
                 if (line.kind == "backspace") deleted += line.text("deleted").length
                 next++
             }
-            if (deleted <= separator.length) {
+            if (deleted <= separatorLength) {
                 // Only the separator went, and the word is open again. A tap on the bar that changes it
                 // by one of the kinds says what was meant; a tap on a longer form goes on with the word.
                 val line = lines.getOrNull(next)?.takeIf { deleted > 0 && it.kind == "pick" } ?: return written

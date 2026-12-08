@@ -2245,6 +2245,50 @@ class InputLogicTest {
         assertEquals("hullo,", text)
     }
 
+    @Test fun `the recording says what happened to the space next to a mark`() {
+        for ((typed, lines) in listOf(
+            "hello," to listOf("written"), "hello ." to listOf("moved"), "tamam.." to listOf("written", "moved"),
+            "(geldim.)" to listOf("written", "taken"), "geldim.:" to listOf("written"), "3,5" to emptyList(),
+        )) {
+            reset(); markSpaceOn(); startRecording()
+            chainInput(typed)
+            assertEquals(lines, recorded("space").map { it.string("what") }, typed)
+        }
+        reset(); markSpaceOn(); startRecording()
+        chainInput("tamam,"); press(' ')
+        assertEquals(listOf("written", "kept"), recorded("space").map { it.string("what") })
+        assertEquals(listOf("word", "space"), kinds().filter { it == "word" || it == "space" }.take(2)) // behind the word's line
+    }
+
+    @Test fun `a tapped form's automatic space that a mark moves is recorded as moved`() {
+        markSpaceOn(); startRecording()
+        chainInput("yap")
+        pickContinuation("yapacak")
+        input(',')
+        assertEquals(listOf("moved"), recorded("space").map { it.string("what") })
+    }
+
+    @Test fun `a correction taken back behind a mark is recorded with all that went`() {
+        markSpaceOn()
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        startRecording() // after the field is set: a new field is a new session
+        chainInput("hullo")
+        autocorrectedBy("hello", "hullo", ',')
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("hullo, ", text)
+        assertEquals(listOf("word", "space", "backspace", "undo"), kinds().filter { it in setOf("word", "space", "backspace", "undo") })
+        assertEquals("hello, ", recorded("backspace").single().string("deleted"))
+        assertEquals("fix", recorded("undo").single().string("what"))
+    }
+
+    @Test fun `with the setting off no space line is recorded`() {
+        for (typed in listOf("hello,you", "hello .", "tamam...", "(geldim.)")) {
+            reset(); startRecording()
+            chainInput(typed)
+            assertEquals(emptyList(), recorded("space"), typed)
+        }
+    }
+
     @BeforeTest
     fun reset() {
         // reset input connection & facilitator

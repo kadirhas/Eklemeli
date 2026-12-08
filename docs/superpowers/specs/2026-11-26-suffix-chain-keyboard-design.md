@@ -409,6 +409,7 @@ Decided before that, as one way with no real alternative: the recorder is the ke
 | Slot tapped | which slot, the word, its kind; whether the word stayed open; whether an automatic space was added |
 | Word written | the letters typed, the word written into the field, and who decided it: as typed, the engine's fix, HeliBoard's correction, a tapped slot, the capital-letter rule of package 4 |
 | Taken back | a fix or an automatic space undone with backspace, and what was put back |
+| A space next to a mark (since 0.10.0, section 7.15) | that the keyboard wrote a space behind a mark, moved the space in front of the cursor behind it, took that space away, or wrote nothing for a typed space because its own was there |
 | Cursor moved | when the owner moves the cursor or selects text: the old and new place, and the text around the new place (100 before, 40 after) |
 | Text not from keys | a paste, a clipboard suggestion, a slide over the keys: the kind and the length; for a slide also the word. The pasted text itself is not recorded: it was not typed, and the clipboard may hold something that matters. Voice input belongs to another app: only the press of the voice key is noted |
 | View opened or closed | the emoji or clipboard view, during which nothing is recorded |

@@ -38,6 +38,7 @@ object Recording {
     @JvmStatic fun pick(words: SuggestedWords, picked: SuggestedWordInfo, open: Boolean, autoSpace: Boolean) = Unit
     @JvmStatic fun word(typed: String, written: String, picked: Boolean, separator: String) = Unit
     @JvmStatic fun undo(what: String, back: CharSequence) = Unit
+    @JvmStatic fun space(what: String, endsWord: Boolean) = Unit
     @JvmStatic fun cursor(from: Int, to: Int, selEnd: Int, before: CharSequence?, after: CharSequence?) = Unit
     @JvmStatic fun other(kind: String, length: Int, word: String?) = Unit
     @JvmStatic fun view(which: String, open: Boolean) = Unit

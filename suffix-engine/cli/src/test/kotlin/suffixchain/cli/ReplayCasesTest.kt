@@ -187,6 +187,33 @@ class ReplayCasesTest {
         return ReplayCases.of(RecordingFile.read(changed.asSequence()), partners, tr).cases.first { it.sort == Sort.WHOLE && it.typed == "geldin" }
     }
 
+    /**
+     * The made-up recording, but the word "geldin" is ended by a comma that gets its space from the
+     * keyboard (0.10.0, design 7.15); the space and the comma are deleted, and then [after] follow.
+     */
+    private fun afterTheCommaAndItsSpaceOfGeldin(after: List<String>, keepTheRest: Boolean = false): Case {
+        val lines = MadeUpReplay.lines
+        val word = lines.indexOfFirst { "\"e\":\"word\"" in it && "\"typed\":\"geldin\"" in it }
+        val until = lines.indexOfFirst { "\"e\":\"word\"" in it && "\"typed\":\"geldim\"" in it }
+        assertTrue("\"sep\":\" \"" in lines[word] && "\"deleted\":\" \"" in lines[word + 2], lines[word])
+        val changed = lines.subList(0, word) + lines[word].replace("\"sep\":\" \"", "\"sep\":\",\"") + lines[word + 1] +
+            """{"e":"space","t":4650,"what":"written"}""" + lines[word + 2] +
+            """{"e":"backspace","t":4700,"deleted":",","what":"letter","repeat":false}""" + after +
+            lines.subList(if (keepTheRest) word + 3 else until + 1, lines.size)
+        return ReplayCases.of(RecordingFile.read(changed.asSequence()), partners, tr).cases.first { it.sort == Sort.WHOLE && it.typed == "geldin" }
+    }
+
+    @Test
+    fun aWordEndedByAMarkWithItsSpaceIsReadAsOneEndedByASpace() {
+        val pick = """{"e":"pick","t":4720,"slot":1,"w":"geldim","kind":"heliboard","open":false,"autoSpace":false}"""
+        // only the mark and its space went: the word is open again, and a tap says what was meant
+        assertEquals("geldim", afterTheCommaAndItsSpaceOfGeldin(listOf(pick)).meant)
+        assertEquals("geldin", afterTheCommaAndItsSpaceOfGeldin(emptyList()).meant)
+        // a letter went too: changed by hand, as the made-up recording has it with a space
+        assertEquals(case("geldin").meant, afterTheCommaAndItsSpaceOfGeldin(emptyList(), keepTheRest = true).meant)
+        assertEquals("geldim", case("geldin").meant)
+    }
+
     @Test
     fun aTapAfterOnlyTheSpaceWasDeletedSaysWhatWasMeant() {
         val pick = """{"e":"pick","t":4720,"slot":1,"w":"geldim","kind":"heliboard","open":false,"autoSpace":false}"""

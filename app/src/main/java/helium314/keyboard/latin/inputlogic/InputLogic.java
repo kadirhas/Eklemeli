@@ -898,7 +898,10 @@ public final class InputLogic {
                     mSpaceState = SpaceState.NONE;
                 // Eklemeli: the space behind a mark is in the text (design 7.15), so it is deleted
                 if (mSpaceState == SpaceState.AFTER_MARK && sv.mShiftRemovesAutospace) {
-                    mConnection.removeTrailingSpace();
+                    if (mConnection.getCodePointBeforeCursor() == Constants.CODE_SPACE) {
+                        mConnection.removeTrailingSpace();
+                        Recording.space("taken", false);
+                    }
                     mSpaceState = SpaceState.NONE;
                 }
                 break;
@@ -1315,6 +1318,7 @@ public final class InputLogic {
         mChainFormReopened = null; // Eklemeli: the word ends here after all
         // Eklemeli: right after an automatic space, a typed space is already there, and
         // punctuation belongs directly behind the word.
+        boolean tookChainSpace = false; // for the recording (design 7.15)
         if (isRightAfterAutomaticChainSpace()) {
             mChainFormBeforeSpace = null;
             if (Constants.CODE_SPACE == codePoint) {
@@ -1323,6 +1327,7 @@ public final class InputLogic {
             }
             if (Constants.CODE_ENTER == codePoint || !settingsValues.isUsuallyPrecededBySpace(codePoint)) {
                 mConnection.removeTrailingSpace();
+                tookChainSpace = true;
             }
         }
         final boolean wasComposingWord = mWordComposer.isComposingWord();
@@ -1360,6 +1365,7 @@ public final class InputLogic {
             // here on it is the user's. Not the first of two spaces that make a dot.
             mSpaceState = SpaceState.WEAK;
             inputTransaction.setRequiresUpdateSuggestions();
+            Recording.space("kept", false);
             return;
         }
         if (markSpace.getTakesSpace()) {
@@ -1455,7 +1461,13 @@ public final class InputLogic {
         }
 
         if (!MarkSpace.NOTHING.equals(markSpace) && !isInlineEmojiSearchAction()) {
-            finishMarkSpaceStep(markSpace, settingsValues, inputTransaction, endsWord);
+            final boolean wroteSpace = finishMarkSpaceStep(markSpace, settingsValues, inputTransaction, endsWord);
+            if (wroteSpace) {
+                final boolean moved = markSpace.getTakesSpace() || tookChainSpace;
+                Recording.space(moved ? "moved" : "written", !moved && endsWord);
+            } else if (markSpace.getTakesSpace()) {
+                Recording.space("taken", false);
+            }
         }
 
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
@@ -1489,7 +1501,7 @@ public final class InputLogic {
      * only where HeliBoard would write the one it remembers; where it would not, what it
      * remembers stays. A space that is only moved needs no such check.
      */
-    private void finishMarkSpaceStep(final MarkSpace.Step step, final SettingsValues settingsValues,
+    private boolean finishMarkSpaceStep(final MarkSpace.Step step, final SettingsValues settingsValues,
             final InputTransaction inputTransaction, final boolean endsWord) {
         if (step.getWritesSpace() && (step.getTakesSpace() || automaticSpaceAllowed(settingsValues))) {
             mConnection.commitCodePoint(Constants.CODE_SPACE);
@@ -1500,9 +1512,12 @@ public final class InputLogic {
                     ? SpaceState.SWAP_PUNCTUATION : SpaceState.AFTER_MARK;
             // the bar shows what it shows after a typed space
             inputTransaction.setRequiresUpdateSuggestions();
-        } else if (step.getLeaves() == MarkSpace.Leaves.OWED_SPACE) {
+            return true;
+        }
+        if (step.getLeaves() == MarkSpace.Leaves.OWED_SPACE) {
             mSpaceState = SpaceState.PHANTOM;
         }
+        return false;
     }
 
     /**

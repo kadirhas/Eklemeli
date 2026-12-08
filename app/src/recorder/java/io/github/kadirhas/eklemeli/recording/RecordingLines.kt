@@ -204,6 +204,16 @@ object RecordingLines {
         put("back", back)
     }
 
+    /**
+     * What the keyboard did with a space next to a mark, behind the line of the key (design 7.15).
+     * [what]: written (a space behind the mark), moved (the space in front of the cursor now stands
+     * behind the key's mark), taken (the space in front of the cursor is gone), kept (a typed space
+     * wrote nothing: the keyboard's space was there).
+     */
+    fun space(t: Long, what: String) = line("space", t) {
+        put("what", what)
+    }
+
     fun cursor(t: Long, from: Int, to: Int, selEnd: Int, before: String, after: String) = line("cursor", t) {
         put("from", from)
         put("to", to)

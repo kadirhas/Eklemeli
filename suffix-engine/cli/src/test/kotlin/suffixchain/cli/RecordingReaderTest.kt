@@ -22,7 +22,7 @@ class RecordingReaderTest {
 
     @Test
     fun `the made-up recording`() {
-        assertEquals(21, madeUp.size)
+        assertEquals(22, madeUp.size) // with the line for a space next to a mark (0.10.0)
         val session = read(madeUp).single()
         assertEquals("2026-01-05T20:15:00", session.at)
         assertEquals("com.example.chat", session.app)

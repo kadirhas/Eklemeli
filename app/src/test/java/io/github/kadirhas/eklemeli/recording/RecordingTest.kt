@@ -534,6 +534,27 @@ class RecordingTest {
         assertEquals("😀" to "letter", deleted("a😀", "a"))
     }
 
+    @Test fun `a fix taken back behind a mark with its space deletes all of it`() {
+        start()
+        Recording.word("gelirkem", "gelirken", false, ",")
+        Recording.space("written", true) // the keyboard wrote a space behind the comma that ended the word (design 7.15)
+        assertEquals("written", last("space").text("what"))
+        Recording.undo("fix", "gelirkem")
+        Recording.backspace("gelirken, ", "gelirkem, ", null, false, false)
+        assertEquals(listOf("word", "space", "backspace", "undo"), kinds())
+        assertEquals("gelirken, ", last("backspace").text("deleted"))
+        assertEquals("word", last("backspace").text("what"))
+    }
+
+    @Test fun `a space that was moved or taken is no part of the word's separator`() {
+        start()
+        Recording.word("gelirkem", "gelirken", false, ",")
+        Recording.space("moved", false)
+        Recording.undo("fix", "gelirkem")
+        Recording.backspace("gelirken,", "gelirkem,", null, false, false)
+        assertEquals("gelirken,", last("backspace").text("deleted"))
+    }
+
     @Test fun `a fix taken back follows its backspace line`() {
         start()
         Recording.engine("yaoacak", "yapacak", false, true, true, false, false, false, null, false)

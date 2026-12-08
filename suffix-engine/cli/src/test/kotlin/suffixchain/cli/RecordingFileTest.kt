@@ -29,6 +29,14 @@ class RecordingFileTest {
     fun aBrokenLineIsRefusedWithItsNumber() = assertEquals(3, assertFailsWith<RecordingFormatException> { read(madeUp.take(2) + "{") }.lineNumber)
 
     @Test
+    fun aSpaceNextToAMarkIsALineOfItsOwn() { // since 0.10.0 (design 7.15)
+        val withSpace = madeUp + """{"e":"space","t":999000,"what":"written"}"""
+        assertEquals("written", read(withSpace).last().lines.last().text("what"))
+        val broken = madeUp + """{"e":"space","t":999000}"""
+        assertEquals(broken.size, assertFailsWith<RecordingFormatException> { read(broken) }.lineNumber)
+    }
+
+    @Test
     fun aLineGivesItsFields() {
         val key = sessions[0].lines.first { it.kind == "key" }
         assertEquals("y", key.text("out"))

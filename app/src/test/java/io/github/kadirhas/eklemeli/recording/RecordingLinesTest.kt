@@ -68,6 +68,7 @@ class RecordingLinesTest {
         "pick" to RecordingLines.pick(2000, 2, "yapıyorum", "continuation", open = true, autoSpace = true),
         "word" to RecordingLines.word(4000, "yaoacak", "yapacak", "engine", " "),
         "undo" to RecordingLines.undo(2600, "autospace", "yapıyorum"),
+        "space" to RecordingLines.space(5200, "written"),
         "cursor" to RecordingLines.cursor(6000, 18, 3, 3, "yap", "ıyorumd yaoacak "),
         "other" to RecordingLines.other(7000, "paste", 12, null),
         "view" to RecordingLines.view(8000, "emoji", open = true),
