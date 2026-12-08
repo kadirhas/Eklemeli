@@ -46,7 +46,14 @@ jobs:
           EKLEMELI_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          EKLEMELI_KEYSTORE_FILE="$RUNNER_TEMP/eklemeli-release.jks" ./gradlew :app:assembleRelease :app:assembleRecording
+          set -o pipefail
+          if ! EKLEMELI_KEYSTORE_FILE="$RUNNER_TEMP/eklemeli-release.jks" ./gradlew :app:assembleRelease :app:assembleRecording 2>&1 | tee "$RUNNER_TEMP/build.log"; then
+            # The log of a run can only be read after signing in. What failed is also written as
+            # annotations of the run, which anyone can read: the failed tasks and Gradle's reason.
+            grep -E "^> Task .* FAILED|^e: |OutOfMemoryError|Could not resolve|Could not GET|daemon disappeared" "$RUNNER_TEMP/build.log" | head -8 | cut -c1-600 | sed 's/^/::error::/' || true
+            sed -n '/What went wrong/,/^\* Try:/p' "$RUNNER_TEMP/build.log" | grep -v '^\* Try:' | head -30 | cut -c1-400 | sed 's/%/%25/g' | paste -sd '|' | sed 's/|/%0A/g; s/^/::error::/' || true
+            exit 1
+          fi
 
       - name: Check the signatures, and that only the recording APK carries the recorder
         run: |
