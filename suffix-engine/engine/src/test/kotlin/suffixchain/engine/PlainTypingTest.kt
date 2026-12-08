@@ -390,4 +390,118 @@ class PlainTypingTest {
         repeat(3) { engine.learn("gün", true, isEnglish) }
         assertTrue(engine.suggest("gun", true, isEnglish, us(), packSentence = false).offerOnly)
     }
+
+    private val birVir get() = packOf("vır" to 50, "bir" to 100_000)
+
+    @Test
+    fun aRestoredWordStandsAgainstAWrongKey() {
+        val answer = birVir.suggest("vir", true, isEnglish, us(FixRule.PLAIN, 0, 0 to guess('b', 0.5)))
+        assertTrue(answer.restored)
+        assertEquals("bir", answer.clearFix()?.text)
+        assertFalse(answer.fixes[0].isRestore)
+        assertEquals(setOf(Change.NEIGHBOUR), answer.fixes[0].changes)
+        assertTrue(answer.fixes.any { it.text == "vır" && it.isRestore })
+    }
+
+    @Test
+    fun aCleanTapKeepsTheRestore() {
+        assertEquals("vır", birVir.suggest("vir", true, isEnglish, us()).clearFix()?.text)
+        // Below what the search looks at (0.2): as if the tap were clean.
+        val faint = birVir.suggest("vir", true, isEnglish, us(FixRule.PLAIN, 0, 0 to guess('b', 0.19)))
+        assertEquals("vır", faint.clearFix()?.text)
+        assertEquals(1, faint.fixes.size)
+    }
+
+    @Test
+    fun neitherIsWrittenWhenNeitherLeads() {
+        // 200 × 0.5 = 100 against 50: ahead, not three times.
+        val answer = packOf("vır" to 50, "bir" to 200).suggest("vir", true, isEnglish, us(FixRule.PLAIN, 0, 0 to guess('b', 0.5)))
+        assertNull(answer.clearFix())
+    }
+
+    @Test
+    fun aRestoreThatLeadsTheWrongKeyIsWritten() {
+        val answer = packOf("kış" to 30_000, "kuş" to 1_000).suggest("kis", true, isEnglish, us(FixRule.PLAIN, 0, 1 to guess('u', 0.5)))
+        assertEquals("kış", answer.clearFix()?.text)
+        assertTrue(answer.fixes[0].isRestore)
+        assertEquals(listOf("kış", "kuş"), answer.fixes.map { it.text })
+    }
+
+    @Test
+    fun aWrongKeyThatLeadsNeedsWhatAStartNeeds() {
+        // Ahead by score, but the tap says less than a fix for the start of a word needs (0.3).
+        val answer = birVir.suggest("vir", true, isEnglish, us(FixRule.PLAIN, 0, 0 to guess('b', 0.25)))
+        assertEquals("bir", answer.fixes[0].text)
+        assertNull(answer.clearFix())
+    }
+
+    @Test
+    fun aTypoThatBeginsAWordOnceRestoredIsFixed() {
+        val engine = packOf("gün" to 5_000, "gübre" to 300)
+        val answer = engine.suggest("gub", true, isEnglish, us(FixRule.PLAIN, 0, 2 to guess('n', 0.5)))
+        assertEquals("gün", answer.clearFix()?.text)
+        assertEquals(setOf(Change.NEIGHBOUR, Change.RESTORED), answer.fixes[0].changes)
+        assertNull(engine.suggest("gub", true, isEnglish, us()).clearFix())
+    }
+
+    @Test
+    fun theKeyBesideAPlainKeyIsReadAsTheLetterItStandsFor() {
+        val engine = packOf("değil" to 9_000, "defile" to 40)
+        val answer = engine.suggest("defil", true, isEnglish, us(FixRule.PLAIN, 0, 2 to guess('g', 0.5)))
+        assertTrue(answer.startIsKnown)
+        assertEquals("değil", answer.clearFix()?.text)
+        // On a keyboard that lacks nothing the same tap finds no word, as today.
+        assertNull(engine.suggest("defil", true, isEnglish, us(FixRule.KEYBOARD, 0, 2 to guess('g', 0.5))).clearFix())
+    }
+
+    @Test
+    fun aWrongKeyIsNotLookedForInATappedForm() {
+        val answer = birVir.suggest("vir", true, isEnglish, us(FixRule.PLAIN, 1, 0 to guess('b', 0.5)))
+        assertEquals(listOf("vır"), answer.fixes.map { it.text })
+    }
+
+    @Test
+    fun aWrongKeyIsLookedForOnlyWhereATypoFixIsToday() {
+        val tap = us(FixRule.PLAIN, 0, 0 to guess('b', 0.5))
+        // The sentence is not taken to be in the pack's language.
+        assertEquals("vır", birVir.suggest("vir", false, isEnglish, tap).clearFix()?.text)
+        // The keyboard's own list has the typed letters.
+        assertEquals("vır", birVir.suggest("vir", true, isEnglish, tap, inDictionary = true).clearFix()?.text)
+        // The user wrote the typed letters twice.
+        val own = birVir.also { engine -> repeat(2) { engine.learn("vir", true, isEnglish) } }
+        assertEquals("vır", own.suggest("vir", true, isEnglish, tap).clearFix()?.text)
+        // A word of another language outside a sentence of the pack's language.
+        val english = packOf("gün" to 20_000, "gül" to 900_000).suggest("gun", true, isEnglish, us(FixRule.PLAIN, 0, 2 to guess('l', 0.9)))
+        assertEquals("gün", english.clearFix()?.text)
+        assertEquals(listOf("gün"), english.fixes.map { it.text })
+    }
+
+    @Test
+    fun aWordOfThePackWithAReadingIsNotLookedAtForAWrongKey() {
+        val answer = packOf("kil" to 500, "kıl" to 100, "kul" to 900_000).suggest("kil", true, isEnglish, us(FixRule.PLAIN, 0, 1 to guess('u', 0.9)))
+        assertEquals(listOf("kıl"), answer.fixes.map { it.text })
+        assertNull(answer.clearFix())
+    }
+
+    @Test
+    fun aWordIsGivenUpOnlyForARestore() {
+        // "cop" is English and could carry "-u": "copu" is kept from the keyboard's own correction, as
+        // on a keyboard with every key. A fix for a wrong key beside plain letters does not change that.
+        val engine = stemPackWith("çöpük" to 5, "copy" to 9_000)
+        val tap = us(FixRule.PLAIN, 0, 3 to guess('y', 0.5))
+        val answer = engine.suggest("copu", true, isEnglish, tap)
+        assertTrue(answer.restored)
+        assertEquals("copy", answer.clearFix()?.text)
+        assertTrue(engine.keepsAsTyped("copu", true, isEnglish, tap))
+    }
+
+    @Test
+    fun aWordTheUserWroteWithItsLettersIsRestoredFromThenOn() {
+        // Whoever writes a name with its letters twice has said how it is spelled; what plain
+        // typing taught before says nothing against it.
+        val engine = packOf("gel" to 100)
+        repeat(5) { engine.learn("gokhan", true, isEnglish) }
+        repeat(2) { engine.learn("gökhan", true, isEnglish) }
+        assertEquals("gökhan", engine.suggest("gokhan", true, isEnglish, us()).clearFix()?.text)
+    }
 }

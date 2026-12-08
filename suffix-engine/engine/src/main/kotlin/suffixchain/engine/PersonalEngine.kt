@@ -69,6 +69,9 @@ class PersonalEngine(
         val changes: Set<Change> = setOf(Change.NEIGHBOUR),
     ) {
         val score: Double get() = count * support
+
+        /** True if only letters the keyboard lacks were restored: no letter is taken for a mistake. */
+        val isRestore: Boolean get() = changes.size == 1 && Change.RESTORED in changes
     }
 
     /**
@@ -84,9 +87,11 @@ class PersonalEngine(
      *     words, written many times more often, that it may have been meant as instead;
      *     [suggestions] and [source] are for the word as typed
      * @param typedCount with [typedIsWord]: how often the pack has the typed word
-     * @param restored true if [fixes] are the complete words the typed letters become when only
-     *     letters the keyboard lacks are restored ([Meant.restoresOf]), most written first;
-     *     [typedCount] is then how often the pack has the typed letters themselves (0 if it does
+     * @param restored true if the typed letters have a reading with letters the keyboard lacks
+     *     restored ([Meant.restoresOf]). [fixes] are then the complete words among those readings
+     *     ([Fix.isRestore]) and, where a typo fix is looked for, the words the letters become
+     *     with one wrong key beside restored letters, best score first; there may be none.
+     *     [typedCount] is how often the pack has the typed letters themselves (0 if it does
      *     not), and [suggestions] continue the typed letters and every such reading of them
      * @param offerOnly with [restored]: the space must not write a reading, they are only offered:
      *     the typed letters are a word of another language outside a sentence of the pack's
@@ -118,16 +123,18 @@ class PersonalEngine(
          * ahead by the margin. A letter's partner is never written over a word: the other key was
          * hit on purpose, so the rarer of the two words would be changed whenever it is meant.
          *
-         * With [restored] nothing above counts: no letter is taken for a mistake. The first of
-         * [fixes] is written if it is written at least [FixRule.restoreMargin] times as often as
-         * the next reading, the typed letters themselves included if they are a word of the
-         * pack; never with [offerOnly].
+         * With [restored] and a restored word first ([Fix.isRestore]) nothing above counts: no
+         * letter is taken for a mistake. It is written if it is written at least
+         * [FixRule.restoreMargin] times as often as the next of [fixes] scores, the typed letters
+         * themselves included if they are a word of the pack; never with [offerOnly]. With a
+         * word with a wrong key first, that word is written as for [startIsKnown]: the changed
+         * letter needs [FixRule.startSupport], and it must be ahead of the next by the margin.
          */
         fun clearFix(rule: FixRule = this.rule): Suggestion? {
             val first = fixes.firstOrNull() ?: return null
-            if (restored) {
+            if (restored && first.isRestore) {
                 if (offerOnly) return null
-                val next = maxOf(fixes.getOrNull(1)?.count ?: 0L, typedCount)
+                val next = maxOf(fixes.getOrNull(1)?.score ?: 0.0, typedCount.toDouble())
                 return if (restoreIsClear(first.count, next, rule)) Suggestion(first.text, first.count, 0) else null
             }
             if (typedIsWord) {
@@ -137,7 +144,7 @@ class PersonalEngine(
                 if (next != null && first.score < rule.margin * next.score) return null
                 return Suggestion(first.text, first.count, 0)
             }
-            if (startIsKnown) {
+            if (startIsKnown || restored) {
                 if (first.support < rule.startSupport) return null
             } else if (unknownTail <= rule.tail) {
                 return null
@@ -241,7 +248,12 @@ class PersonalEngine(
             if (meant != null && meant.rule.restores) {
                 if (table.isLeftAlone(text)) return suggest(typed, guessStems, isOtherWord, WithoutRestores(meant), packSentence, inDictionary)
                 val readings = readings(text, meant, isOtherWord)
-                if (readings.isNotEmpty()) return withReadings(plain, text, readings, meant, isOtherWord, packSentence)
+                if (readings.isNotEmpty()) {
+                    // Where a typo fix is looked for today, a restored word has to stand against one wrong key.
+                    val looksForTypos = text.length >= meant.rule.shortest && (guessStems || meant.rule.otherSentences) && !inDictionary
+                    val wrongKey = if (looksForTypos && engine.wordCount(text) == 0L) oneWrongKey(text, meant, isOtherWord, packSentence) else emptyList()
+                    return withReadings(plain, text, readings, wrongKey, meant, isOtherWord, packSentence)
+                }
             }
             if (meant == null || text.length < meant.rule.shortest) return plain
             val rule = meant.rule
@@ -488,7 +500,8 @@ class PersonalEngine(
      * The answer for typed letters that have [readings]. The bar continues the typed letters and
      * every reading, each list in its own order and the lists by score, a reading that is a word
      * leading its list; the user's own words come first, as in [plain]. The fixes are the readings
-     * that are complete words, most written first ([Answer.restored]).
+     * that are complete words, and with them [wrongKey], the words with one wrong key
+     * ([oneWrongKey]), best score first ([Answer.restored]).
      *
      * What the user's table holds for the plain letters does not speak against a reading: until
      * letters were restored every such word was learned as it was typed. So the table's count of
@@ -496,11 +509,14 @@ class PersonalEngine(
      * itself restore is not offered.
      */
     private fun withReadings(
-        plain: Answer, text: String, readings: List<Version>, meant: Meant, isOtherWord: (String) -> Boolean, packSentence: Boolean,
+        plain: Answer, text: String, readings: List<Version>, wrongKey: List<Fix>, meant: Meant, isOtherWord: (String) -> Boolean,
+        packSentence: Boolean,
     ): Answer {
-        val fixes = readings.filter { it.isWord }
+        val restores = readings.filter { it.isWord }
             .map { Fix(it.shown, it.wordWeight, 1.0, engine.wordCount(it.text) > 0, changed = 0, changes = RESTORED_ONLY) }
             .sortedWith(compareByDescending<Fix> { it.count }.thenBy { it.text })
+        // A restored word counts by how often it is written, a word with a wrong key by that times what its tap says.
+        val fixes = if (wrongKey.isEmpty()) restores else (restores + wrongKey).sortedWith(compareByDescending<Fix> { it.score }.thenBy { it.text })
         // Only what the pack does not count can have been learned from plain typing.
         fun learnedPlain(suggestion: Suggestion): Boolean {
             val word = engine.normalized(suggestion.text) ?: return false
@@ -539,7 +555,7 @@ class PersonalEngine(
             // A word of the pack with nothing longer to offer still begins something of the pack: itself.
             if (plain.source == Source.PACK || engine.begins(text)) Source.PACK else Source.RESTORED,
             fixes, rule = meant.rule, typedCount = engine.wordCount(text), restored = true,
-            offerOnly = staysAsOtherWord(text, fixes.firstOrNull()?.text, meant.rule, isOtherWord, packSentence),
+            offerOnly = staysAsOtherWord(text, restores.firstOrNull()?.text, meant.rule, isOtherWord, packSentence),
         )
     }
 
@@ -573,6 +589,11 @@ class PersonalEngine(
     private fun withStartFixes(plain: Answer, text: String, meant: Meant, isOtherWord: (String) -> Boolean, packSentence: Boolean): Answer {
         val rule = meant.rule
         if (rule.startSupport == Double.POSITIVE_INFINITY) return plain
+        if (rule.restores) {
+            // On a keyboard that lacks letters the changed key may also stand for a letter it is restored to.
+            val found = oneWrongKey(text, meant, isOtherWord, packSentence)
+            return if (found.isEmpty()) plain else Answer(plain.suggestions, plain.source, found, rule = rule, startIsKnown = true)
+        }
         var fixes: ArrayList<Fix>? = null
         val letters = text.toCharArray()
         for (at in letters.indices) {
@@ -601,6 +622,67 @@ class PersonalEngine(
         if (isKnownAsTyped(text, isOtherWord, bySpellingToo = false, otherWordToo = !packSentence)) return plain
         found.sortWith(compareByDescending<Fix> { it.score }.thenBy { it.text })
         return Answer(plain.suggestions, plain.source, found, rule = rule, startIsKnown = true)
+    }
+
+    /**
+     * On a keyboard that lacks letters: the complete words [text] becomes when exactly one letter
+     * is read as the neighbouring key its tap speaks for ([START_SEARCH_SUPPORT], as in
+     * [withStartFixes]), that key's letter as it is or as a letter it is restored to
+     * ([Meant.restoresOf]), and every other letter as typed or restored; best score first. The
+     * letters of a tapped form stay. A start with which nothing known begins is given up at
+     * once. Empty if no tap speaks for another key, or if the typed letters are known as typed,
+     * as [withStartFixes] has it. Called under [lock].
+     */
+    private fun oneWrongKey(text: String, meant: Meant, isOtherWord: (String) -> Boolean, packSentence: Boolean): List<Fix> {
+        val kept = maxOf(meant.keptLetters, 0)
+        var speaks = false
+        val guesses = Array(text.length) { at ->
+            if (at < kept) {
+                emptyList()
+            } else {
+                meant.at(at, text[at]).filter { it.change == Change.NEIGHBOUR && it.support >= START_SEARCH_SUPPORT }.also { if (it.isNotEmpty()) speaks = true }
+            }
+        }
+        if (!speaks) return emptyList()
+        // By their letters: two keys may lead to the same word.
+        val found = HashMap<String, Fix>()
+        val built = StringBuilder(text.length)
+        // [support]: what the tap says for the one wrong key so far; below 0 if no key was changed yet.
+        fun walk(at: Int, support: Double, restored: Boolean) {
+            if (at == text.length) {
+                if (support < 0) return
+                val version = built.toString()
+                val wordWeight = wordWeightOf(version)
+                if (wordWeight == 0L) return
+                val before = found[version]
+                if (before != null && before.support >= support) return
+                found[version] = Fix(
+                    spelled(version), wordWeight, support, engine.wordCount(version) > 0,
+                    changes = if (restored) WRONG_KEY_AND_RESTORED else WRONG_KEY_ONLY,
+                )
+                return
+            }
+            val typedLetter = text[at]
+            val length = built.length
+            fun with(letter: Char, support: Double, restored: Boolean) {
+                built.append(letter)
+                if (mayBegin(built.toString())) walk(at + 1, support, restored)
+                built.setLength(length)
+            }
+            with(typedLetter, support, restored)
+            if (at < kept) return
+            for (letter in meant.restoresOf(typedLetter)) with(letter, support, true)
+            if (support >= 0) return
+            for (guess in guesses[at]) {
+                with(guess.letter, guess.support, restored)
+                for (letter in meant.restoresOf(guess.letter)) with(letter, guess.support, true)
+            }
+        }
+        walk(0, -1.0, false)
+        if (found.isEmpty()) return emptyList()
+        // Asked last, as in [withStartFixes]: it costs lookups in other dictionaries.
+        if (isKnownAsTyped(text, isOtherWord, bySpellingToo = false, otherWordToo = !packSentence)) return emptyList()
+        return found.values.sortedWith(compareByDescending<Fix> { it.score }.thenBy { it.text })
     }
 
     /**
@@ -756,7 +838,8 @@ class PersonalEngine(
                 // Only a word the keyboard could restore: for any other, the mark says what it says today.
                 if (table.isLeftAlone(text) && (meant.keptLetters.coerceAtLeast(0) until text.length).any { meant.restoresOf(text[it]).isNotEmpty() }) return true
                 val answer = suggest(word, guessStems, isOtherWord, meant, packSentence)
-                if (answer.restored && answer.clearFix() != null) return false
+                // Only for a restore: a fix for a wrong key leaves the word to what is said below, as on any keyboard.
+                if (answer.restored && answer.clearFix() != null && answer.fixes[0].isRestore) return false
             }
             val written = own[text]
             if (written != null && written.count >= USES_TO_TRUST) {
@@ -1097,12 +1180,17 @@ class PersonalEngine(
     private companion object {
         private val NOTHING = Answer(emptyList(), Source.NONE)
         private val RESTORED_ONLY: Set<Change> = setOf(Change.RESTORED)
+        private val WRONG_KEY_ONLY: Set<Change> = setOf(Change.NEIGHBOUR)
+        private val WRONG_KEY_AND_RESTORED: Set<Change> = EnumSet.of(Change.NEIGHBOUR, Change.RESTORED)
 
         /**
          * True if a word with letters restored that is written [first] times is far enough ahead of
          * the [next] reading, which may be the typed letters themselves, for the space to write it.
          */
-        fun restoreIsClear(first: Long, next: Long, rule: FixRule): Boolean = rule.restores && first >= rule.restoreMargin * next
+        fun restoreIsClear(first: Long, next: Long, rule: FixRule): Boolean = restoreIsClear(first, next.toDouble(), rule)
+
+        /** The same against a score: how often a word is written, times what the tap says for its wrong key. */
+        fun restoreIsClear(first: Long, next: Double, rule: FixRule): Boolean = rule.restores && first >= rule.restoreMargin * next
 
         /** The pack's end share counts like this many observations of the user. */
         const val PRIOR_WEIGHT = 6
