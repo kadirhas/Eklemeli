@@ -1,0 +1,372 @@
+# Plain typing on the emulator (package 9): the text as it should come out, one word or one
+# short sentence a line. `type_list.py` types each line with the plain letters of a keyboard
+# without the Turkish letters (c g i o s u for ç ğ ı ö ş ü) and compares what the field holds.
+# The words are ordinary words of the public word list the pack is tested with, spread over how
+# common they are; the sentences are made up. Lines starting with # are comments; "## part:"
+# and "## group:" name what follows. Words are typed several to a field, a sentence alone.
+#
+# "two readings": the plain letters are a word and so are the letters restored. Under "plain
+# meant" the plain word is wanted, under "other meant" the restored one.
+
+## part: turkish first
+## group: needs letters
+hayır
+nasıl
+öyle
+önce
+güzel
+böyle
+lütfen
+çünkü
+eğer
+gerçekten
+başka
+doğru
+büyük
+sanırım
+tüm
+şeyler
+bütün
+üzgünüm
+teşekkür
+yüzden
+onları
+kız
+göre
+aslında
+lazım
+gerçek
+yapıyorsun
+çocuk
+bırak
+kaç
+burası
+hazır
+kadın
+sağ
+yanlış
+tatlım
+geç
+dışarı
+gördüm
+yaptım
+olması
+gördün
+oldukça
+vardır
+aldım
+olmadığını
+onların
+yardımcı
+zamanı
+düşündüm
+hızlı
+oğlum
+olduğuna
+olacağım
+yaptığını
+kapıyı
+rahatsız
+parayı
+bırakın
+arkadaş
+önünde
+buradayım
+gelmiş
+yaptığı
+görüyor
+arkadaşı
+yürü
+tanıyor
+yazık
+hoşuma
+konuş
+gücü
+çalıştım
+üzgün
+sağlam
+yazıyor
+öğle
+söylemedin
+bölge
+nasılsınız
+şeylerin
+doğrusu
+tadını
+gören
+günlerde
+almayı
+ağzını
+gözü
+olayın
+duyduğum
+anladınız
+yaptığına
+söylemesi
+aklımdan
+anladığım
+uzmanı
+imkansız
+çal
+anlatır
+vazgeç
+küçücük
+çalıştık
+güçsüz
+alınca
+yaklaşan
+satılık
+kalkmış
+ülkeden
+sıklıkla
+açıkladı
+bileceğiz
+olayında
+kucağına
+arkadaştık
+gönderip
+ketçap
+kıymetini
+sanıyorduk
+uzaklaştır
+uyanıyor
+## group: needs letters, 11 or more
+düşünüyorsun
+düşünüyorum
+çalışıyorum
+anlamıyorum
+söylüyorsun
+çalışıyorsun
+düşünmüştüm
+söylemiştin
+endişelenme
+hatırlamıyorum
+vermeyeceğim
+göremiyorum
+düşünmüyorum
+yapabileceğim
+katılıyorum
+inanamıyorum
+başkalarının
+konuşmalıyız
+yaptığınızı
+duyamıyorum
+göndereceğim
+sonuçlarını
+çağıracağım
+haftalardır
+görüşeceğim
+deneyeceğiz
+davranıyorsunuz
+arkadaşımdan
+değiştiremem
+taşındığını
+## group: needs none
+bunu
+sadece
+burada
+sonra
+olarak
+olan
+buraya
+bunun
+orada
+gerek
+buna
+selam
+yoksa
+olmaz
+onunla
+saat
+gerekiyor
+gidip
+onlara
+gereken
+sabah
+neyse
+yoktu
+buldum
+konuda
+olay
+yolunda
+hasta
+insanlar
+benziyor
+sonsuza
+demektir
+gelmiyor
+sayesinde
+bulunan
+nedenini
+komutan
+girdim
+gereksiz
+telefonun
+## group: two readings, plain meant
+oldu
+olur
+oluyor
+kes
+onu
+koy
+can
+cam
+olup
+buyur
+## group: two readings, other meant
+dön
+baş
+tür
+asıl
+müdür
+hayatı
+yaş
+köy
+sınırlı
+şunu
+## group: names
+Çağrı
+Gökhan
+Özgür
+Şükrü
+Gülşen
+Ümit
+Işıl
+Büşra
+Tuğçe
+Çiğdem
+Muğla
+Çanakkale
+Eskişehir
+Kütahya
+Diyarbakır
+## group: sentences
+bugün hava çok güzel
+yarın sabah erken kalkacağım
+çocuklar okuldan döndü
+akşam yemeği hazır
+şimdi çıkıyorum
+kitabı masaya bıraktım
+hafta sonu görüşürüz
+çay içmek ister misin
+bu akşam geç çıktım
+müziği biraz kıs
+kapıyı açık bıraktın
+yağmur yağıyor
+dışarı çıkmak istiyorum
+söylediğin doğru
+küçük bir dükkan açtık
+otobüs gecikti
+öğleden sonra buluşalım
+anahtarı bulamıyorum
+çok teşekkür ederim
+seni özledim
+## group: sentences, English inside
+bugün meeting var
+yarın deadline bitiyor
+yeni release çıktı
+bu feature çok güzel
+toplantı için link gönder
+akşam online olacağım
+dosyayı upload ettim
+kodu review ettim
+şu bug düzeldi
+haftaya sprint başlıyor
+## group: sentences, first word also English
+süre doldu
+önce eve gidelim
+süper bir gündü
+gün bitti
+hiç gelmedi
+böyle olmaz
+eğer gelirsen ararım
+tüm gün çalıştım
+şans bizden yana
+aşk başka bir şey
+
+# For a keyboard with English first and Turkish added.
+## part: english first
+## group: words
+hayır
+nasıl
+önce
+güzel
+lütfen
+çünkü
+gerçekten
+doğru
+büyük
+teşekkür
+aslında
+çocuk
+dışarı
+gördüm
+yaptım
+olacağım
+kapıyı
+arkadaş
+görüyor
+çalıştım
+yazıyor
+söylemedin
+günlerde
+anladınız
+küçücük
+açıkladı
+gönderip
+düşünüyorum
+çalışıyorum
+anlamıyorum
+hatırlamıyorum
+göndereceğim
+görüşeceğim
+konuşmalıyız
+bunu
+sadece
+burada
+sonra
+buraya
+sabah
+## group: words of English
+sure
+once
+super
+gun
+sir
+ask
+pic
+sag
+bug
+sans
+hello
+thanks
+tomorrow
+because
+meeting
+window
+people
+coming
+should
+great
+## group: sentences
+bugün hava çok güzel
+yarın sabah erken kalkacağım
+şimdi çıkıyorum
+hafta sonu görüşürüz
+dışarı çıkmak istiyorum
+öğleden sonra buluşalım
+çok teşekkür ederim
+seni özledim
+süre doldu
+önce eve gidelim
+gün bitti
+hiç gelmedi
+bugün meeting var
+## group: sentences of English
+sure we will come
+once upon a time
+that was super fun
+ask him tomorrow
+see you tomorrow
+thanks for the link
+we are on the way
