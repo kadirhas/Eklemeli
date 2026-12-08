@@ -682,7 +682,10 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                         locales.addAll(getSecondaryLocales(it.extraValue))
                 }
             }
-            return locales
+            // Eklemeli: the main locale first. The first dictionary group is taken as the main
+            // language (getMainLocale), and a hash set lists an English keyboard with Turkish
+            // added as Turkish, English. The others keep the order they had.
+            return listOf(mainLocale) + (locales - mainLocale)
         }
 
         /** Include at least two non-emoji, non-typed word results if possible, so that the first two shown suggestions can be non-emoji */
