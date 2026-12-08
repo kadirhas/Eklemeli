@@ -787,6 +787,102 @@ The owner chose B.
 - **On the emulator, against 0.8.0,** on a US layout: 334 of 343 words of the list right with Turkish first (0.8.0: 262), the same with the table 0.8.0 leaves; 118 of 123 with English first (0.8.0: 106). One word 0.8.0 wrote right comes out wrong: the name `Gülşen`, whose plain letters are also the far more common `gülsen`.
 - **Not built:** a word with an apostrophe inside (`Ankara'yi`), the letters `â î û`, and a capital `I` typed on a keyboard with English first (the engine reads it as `ı`, as in 0.8.0).
 
+### 7.15 A comma or a dot sits behind the word, and a space follows it (owner's decision, 2026-12-08)
+
+**Intent.** The owner types on this keyboard every day and comes from SwiftKey. There a comma or a dot always ends up directly behind the word, with a space behind it that is on the screen at once. Here the result depends on how the word was written, and the owner cannot see what the next letter will do. In the owner's words: "in swift key even if the word ends with a space, if I press a dot it will remove the space first. and if I place a comma and space is automatic, the screen also shows that, in eklemeli the space is there but you don't see it on screen but when you type either you get gelirken, alirsin or you end up gelirken,alirsin". The owner has HeliBoard's setting "Autospace after punctuation" switched on.
+
+**What 0.9.0 does today.** Typed on the emulator on 2026-12-08: Turkish layout, English added, "Autospace after punctuation" on, a message field. The left column is what is done, the right what the field holds after the next word's letters.
+
+| What is done | What the field holds |
+|---|---|
+| word typed, comma, word | `Gelirken,` and only with the next letter `Gelirken, alirsin` |
+| word typed, dot, word | `Gelirken.` and then `Gelirken. Alirsin` |
+| word typed, space, comma, word | `Gelirken ,alirsin` |
+| word typed, space, dot, word | `Gelirken .alirsin`, no capital |
+| word tapped from the bar, comma, word | `Geldi,alirsin` |
+| word tapped from the bar, dot, word | `Gelirken.alirsin`, no capital |
+| a next-word guess tapped, comma, word | `Gelirken bir,alirsin` |
+| word typed, space, backspace, comma, word | `Gelirken, alirsin` |
+| word typed, comma, space typed, word | `Gelirken, alirsin` (one space) |
+
+Why, read in `InputLogic.handleSeparatorEvent`:
+
+- HeliBoard's setting writes nothing when the mark is typed. It remembers to write a space before the next letter, and only if the mark ended a word that was still being typed. Other events drop what it remembers.
+- A space that was typed is taken away, or swapped with the mark, only for a mark tapped from the suggestion bar, never for a mark from a key.
+- After a word tapped from the bar this keyboard writes a space by itself (design goal 1). Its own code, since version 0.2.0, takes that space away when a mark follows, and remembers nothing for the space behind the mark. The owner's `gelirken,alirsin` is this.
+
+**Goals.** All with the setting on, in a field for ordinary text. "A word" below is text that ends with a letter, however it was written: typed, corrected by the space, tapped from the bar, written by sliding.
+
+1. **The mark sits directly behind the word.** A comma, dot, exclamation mark or question mark that follows a word and one space takes the space's place: `Gelirken ` and `,` give `Gelirken,`. It does not matter whether the space was typed or written by the keyboard.
+2. **A space follows the mark, and it is written at once.** After a comma, dot, exclamation mark, question mark, semicolon or colon behind a word, the field holds the mark and a space before the next key is pressed: `Gelirken, `. The owner's choice (A, below). Where a space already follows the cursor, none is written: a comma put behind `hello` in `hello there` gives `hello, there`.
+3. **The next word starts as after a typed space:** with a capital after a dot, an exclamation mark or a question mark where automatic capitals are on, and with the bar's guesses for the next word.
+4. **The space is taken back when the next key shows it is not wanted:**
+   - a dot, comma, exclamation mark or question mark moves in front of it: `Tamam. ` and two more dots give `Tamam... `, `Ne? ` and `!` give `Ne?! `. A colon or semicolon does not: it is written behind the space, so that `Geldim. ` and `:)` give `Geldim. :)`;
+   - a closing bracket or a closing quote takes its place: `(geldim. ` and `)` give `(geldim.)`, and the next word gets its space as it does today after a bracket;
+   - enter takes it away, so that no line ends with a space;
+   - a typed space is not added to it: the field holds one space.
+5. **One backspace deletes that space, the next one the mark.** After a backspace nothing writes the space again.
+   **If the mark took the place of a space the user had typed** (goal 1), the first backspace puts back what was typed instead: `add ` and `.` give `add. `, one backspace gives `add .`, and the keyboard leaves that alone. This is how a mark after a space is typed on purpose, and it is what HeliBoard does for a mark tapped from the bar.
+6. **One backspace right after a correction still puts the typed letters back.** When the mark made the keyboard correct or restore the word (`gelirkem,` written as `gelirken, `), the first backspace gives `gelirkem, `: the typed letters with the mark and its space, as it gives the typed letters and the mark today.
+7. **The recording follows.** A space the keyboard writes behind a mark, and a space it takes away, are in the recording as such, so that the text can still be followed key by key and the bench reads a recording of this version.
+
+**Non-goals.**
+
+- A mark behind a digit or behind a sign (`3,5`, `10.30`, `"hello",`, `(geldim).`): this section writes no space there. Whatever HeliBoard does there today, with its remembered space, stays; its tests for a comma behind a quote and for a colon in a JSON editor keep passing.
+- The dot that two typed spaces make (HeliBoard's own rule, with its own way back by one backspace): it stays as it is, and its space does not count as one this section wrote.
+- A semicolon or colon after a typed space: the space stays (`geldim :)`). Only goal 2 holds for these two marks.
+- Web addresses, file names and abbreviations in a field for ordinary text: `google.com` comes out as `google. Com` and `a.m.` as `a. M. `, as they do today with the setting on. One backspace after the dot deletes the space, and the letters then follow the dot directly.
+- Marks that a language writes with a space in front (French `?` and `!`): HeliBoard's own rules for that language decide, as today.
+- Brackets, quotes, the ampersand and currency signs: as today.
+- Fields in which HeliBoard writes no automatic spaces (passwords, web and e-mail addresses): as today.
+- A new setting, or another default for the existing one.
+
+**Anti-goals.**
+
+- Anything changes with the setting off. It is off unless the user switched it on, and then every case of the table above must come out as 0.9.0 writes it.
+- A space is written twice, or a mark is left with a space in front that the user did not type on purpose.
+- The first backspace after a correction no longer puts the typed letters back.
+- A message's text changes in a way the user cannot see and undo with backspaces.
+
+**Constraints, found in the code.**
+
+- The space behind a mark has to be real text in the field. What HeliBoard remembers instead is lost when an app reports the cursor in a way it does not expect, and it is never visible.
+- `InputLogic.handleSeparatorEvent` already has three cases for a space next to a mark: HeliBoard's swap for marks from the bar, its remembered space, and this keyboard's automatic space after a tapped form (`isRightAfterAutomaticChainSpace`). The new rule must name which of them it replaces when the setting is on, and leave all three as they are when it is off.
+- Putting typed letters back after a correction compares the text before the cursor with the word and the separator that were written (`revertCommit`). A space behind the mark has to be part of what it compares.
+- Two typed spaces become a dot and a space (HeliBoard's double-space period). A typed space that is swallowed because the keyboard's space is already there must not count as the first of two.
+- Which marks a language writes with a space behind or in front is in HeliBoard's per-language lists (`symbols_followed_by_space`, `symbols_preceded_by_space`).
+
+**Approaches considered (2026-12-08).** How the space behind the mark arrives.
+
+- **A. Written at once, taken back when the next key shows it was wrong.** What the owner describes from SwiftKey. The screen always shows what the field holds. Cost: a message that ends with `Tamam.` is sent with a space at its end, and there are more cases in which the keyboard edits text it wrote itself.
+- **B. Remembered and written with the next letter, as today,** with the faults of the table fixed. Nothing is ever written that has to be taken back. Cost: the space stays invisible, and it still depends on the app whether it arrives.
+- **C. Only the fault after a tapped word fixed.** The smallest change; it leaves a typed space in front of a mark and the invisible space as they are.
+
+The owner chose A on 2026-12-08 ("go with a"). For how it is built the builder weighed two ways: more cases inside `handleSeparatorEvent`, or the decision in a class of its own that is asked with the text before the cursor, the key and the settings, and answers what to delete and what to write. The builder's call is the second: the rules can then be tested as a table without a keyboard around, and HeliBoard's file gets a few calls instead of a fourth set of cases.
+
+**How it works (builder's calls).**
+
+- **The setting** is HeliBoard's "Autospace after punctuation". On: the rules of this section. Where they write a space (a mark behind a letter), HeliBoard's remembered space is not armed as well; everywhere else it works as today. Off: 0.9.0.
+- **Which marks.** Goal 2: `. , ! ? ; :`, as far as the keyboard's language lists the mark as followed by a space and not as preceded by one. Goal 1: `. , ! ?` only, because `:` and `;` after a space begin `:)` and `;)`.
+- **Behind what.** The character before the mark, after a space was taken away, is a letter. A digit, another sign or the start of the field get no space from this rule.
+- **In front of what.** The space is written when the cursor is at the end of the text or of a line, or in front of a letter or a digit. In front of a space or a sign it is not. This needs the one character behind the cursor.
+- **"Right behind the keyboard's space"** is a state like the one after a tapped form: it holds while the cursor has not moved and the text before it still ends with the mark and the space. Goals 4 and 5 apply only in that state. A space the user typed is never taken away by goal 4; by goal 1 it is. A typed space that is swallowed (goal 4) ends the state: from then on the space counts as typed.
+- **After a tapped form** the automatic space is taken away in front of the mark as today, and the mark then gets its space by goal 2.
+- **A mark tapped from the bar** keeps HeliBoard's swap, which already ends with the mark and a space; it must not get a second space.
+
+**How it is judged.**
+
+- The table above, typed again with the setting on, and every row of the goals as a test that goes from the key to the text field (`InputLogicTest`).
+- The same rows with the setting off: the field holds what 0.9.0 writes.
+- On the emulator, 0.9.0 and the new build side by side on a list of about 40 short lines typed by a script (the nine rows above, the cases of goals 4 to 6, digits, `...`, `?!`, brackets, a tapped form, a next-word guess, two typed spaces, a message field and a search field).
+- A recording made on the emulator with the new build is read by the bench.
+
+**Built in one piece,** version 0.10.0. There is no engine work and nothing to measure in the terminal.
+
+**Asked by a reader before the plan, and answered above (builder's calls, 2026-12-08):** what happens behind a quote or bracket; text behind the cursor; a mark after a space on purpose; a colon behind the keyboard's space; the dot of two typed spaces.
+
+**Left to the builder.** The name and shape of the class. How the state is kept and when it ends. How the correction's separator is stored so that goal 6 holds. The fields of the recording. Whether a mark behind a word written by sliding needs a case of its own.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -870,8 +966,9 @@ Each is a stopping point. The detailed plan is written separately.
 | R | Recording mode (7.12; owner's decision, 2026-12-01), before package 8 | Switch recording on in a chat, see the red dot, share the file, and get a summary of the session from the PC |
 | 8 | The corrections the keyboard missed, and a bench that replays a recording (7.13; owner's decision, 2026-12-06, in place of "learning the owner's tapping habits", which the first recording measured as no gain). Built in two halves with a stop between: the bench and the engine on the PC, then the keyboard | A digit hit for a letter is fixed at the space (`yapı5or` → `yapıyor`); a table that says, per kind of mistake, how many of the recorded misses are now fixed and how many right words are broken |
 | 9 | Turkish letters from plain typing (7.14; owner's decision, 2026-12-07), for people who write Turkish on a US layout. Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | `ogre` on a US layout offers `öğret`, `öğren` and `öğrenci`, and the space writes `yapacaklarindan` as `yapacaklarından`; a Turkish layout behaves as before |
+| 10 | A comma or a dot sits behind the word, and a space follows it (7.15; owner's decision, 2026-12-08). Built in one piece | `Gelirken ` and a comma give `Gelirken, ` on the screen at once, also after a word tapped from the bar; with HeliBoard's setting off nothing changes |
 
-**State on 2026-12-08:** packages 1 to 9 and R are built. Package 8 is version 0.8.0; its next step is the owner's second recording, which the bench compares with the first. Package 9 (7.14) is version 0.9.0, both halves: the engine, measured in the terminal, and the keyboard, typed on the emulator against 0.8.0 (`docs/wp9-notes.md`). Not released yet: a release waits for the owner's word. Nobody has typed with it on a phone.
+**State on 2026-12-08:** packages 1 to 9 and R are built and released. Package 8 is version 0.8.0; its next step is the owner's second recording, which the bench compares with the first. Package 9 (7.14) is version 0.9.0, released on 2026-12-08: the engine, measured in the terminal, and the keyboard, typed on the emulator against 0.8.0 (`docs/wp9-notes.md`); nobody has typed with it on a phone. Package 10 (7.15) is designed and not built.
 
 **Order: engine first (builder's call).** The engine is the only part that might not work well, it needs no Android tooling, and the owner can judge the suggestions in a terminal before any effort goes into the phone side.
 
