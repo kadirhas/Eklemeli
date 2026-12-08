@@ -12,7 +12,7 @@ Package 9 is built in two halves. This is the first: the engine, tried and measu
 - **With a wrong key in the word, the US layout fixes nearly as many words as the Turkish one** (85.0% against 88.5% at the middle finger), **but writes another word for about 4% of them**, against 0.3%. The cause is known and not built: point 5 for the owner.
 - **A Turkish word whose plain spelling is in the keyboard's English list is left at the start of a sentence, as designed**; that costs 4.2 points there, nearly all of it in a handful of very common words (`hiç`, `önce`, `böyle`, `eğer`, `tüm`): point 2 for the owner.
 - **A keyboard with the Turkish keys gets the answers it got before.** The replay of the owner's recording and the simulated typing on the Turkish layout print the same reports as before the package.
-- **Time per answer stays where it was** on the PC: 0.012 ms in the middle against 0.008 ms, and 2.7 ms at the slowest while a long word is typed against 2.3 ms.
+- **Time per answer stays in today's range** on the PC, typed without a wrong key: 0.012 ms in the middle against 0.008 ms, and 2.7 ms at the slowest while a long word is typed against 2.3 ms. With a wrong key the search takes about twice as long as on the Turkish layout (0.11 against 0.06 ms on average).
 
 ## What the engine does now
 
@@ -159,11 +159,13 @@ On the PC, the 2,000 longest held-back words that need a letter restored, each a
 | typed plain on the US layout | 0.012 ms | 0.22 ms | 0.010 ms | 2.7 ms |
 | typed with their own letters on the Turkish layout | 0.008 ms | 0.17 ms | 0.006 ms | 2.3 ms |
 
-Three runs gave 0.011 to 0.020 ms for the middle of the first row and 0.07 to 0.22 ms for its slowest answer; the machine was busy during the one with 0.020. The plan's limits were twice today's middle and 20 ms for the slowest answer, so the search was left as it is. A unit test holds a word of 40 restorable letters under 20 ms. The phone is slower; the keyboard half measures the time per key there.
+Three runs gave 0.011 to 0.020 ms for the middle of the first row and 0.07 to 0.22 ms for its slowest answer; the machine was busy during the one with 0.020. The plan's limits were twice today's middle and 20 ms for the slowest answer, so the search was left as it is. A unit test holds a word of 40 restorable letters under 20 ms.
+
+These figures are for typing without a wrong key. The review timed the rest: the search for a typo, on words with a wrong key, takes 0.110 ms on average on the US layout against 0.060 ms on the Turkish one (slowest 6.5 against 5.9 ms); every start of the 30,000 most frequent words has its middle at 0.0098 against 0.0048 ms, which is at the plan's limit of twice today's; strings of nothing but restorable letters, up to five long, take 3.7 ms at the slowest. Nothing grows out of bounds. The phone is slower; the keyboard half measures the time per key there.
 
 ### The two reports that must not change
 
-Both were made before the first change with a frozen copy of the tool and the pack, kept outside the project, and again with the code as it is now.
+Both were made before the first change with a frozen copy of the tool and the pack, kept outside the project, and again at the last commit of this half (`11af7f31`).
 
 - `replay.sh` on the owner's recording: the same report line by line, apart from the times and the width of their column.
 - `taps.sh` (the simulated typing on the Turkish layout, 186 lines): the same but for three lines, each a mean time with the slowest answer.
@@ -185,6 +187,10 @@ Seen on the way, for the keyboard half:
 - A capital `I` typed on a US layout is a small `ı` in Turkish. With Turkish as the language the `i` key writes `İ`, so this matters only if English is the first language.
 - A word with `â`, `î` or `û` cannot be typed plain on either layout and is not restored (a non-goal of the design).
 - If the bar shows the word the space will write in its own place, the engine's list need not lead with it, which would give a slot back (section 2).
+- A word with an apostrophe inside gets no restore (`Ankara'yi`): the engine has never read such text, on any layout. HeliBoard decides it as today. On a plain keyboard this is every name with a suffix.
+- An answer can say "restored" and name no word to write, when a reading only begins a word (`gub`). The app must ask for the word and not go by that mark alone.
+- A restore to one of the owner's own words that the pack lacks is weighed against the pack's count of the typed letters only, as for a word of the pack. The design lifts the table's protection only against a restore to a word of the pack. The keyboard half's test with a table as 0.8.0 leaves it should have such a case.
+- The keyboard half chooses the rule. A keyboard with every letter must be asked under `FixRule.KEYBOARD`; since the review, a word left alone is safe under `FixRule.PLAIN` too (see below).
 
 ## For the owner to decide
 
@@ -193,3 +199,17 @@ Seen on the way, for the keyboard half:
 3. **Typed letters that are no word and have no clear reading** (`olmus`): left to HeliBoard as planned, or written as the reading written most often. The second would be right for 0.2% and wrong for 0.1% of the words that need a letter. The builder's recommendation: leave them to HeliBoard; one wrong for two right is a worse trade than any other fix makes.
 4. **Names in HeliBoard's Turkish list** (section 5). About 35 names of that list would be restored into a Turkish word: `Kore` → `Köre`, `Atina` → `Atına`, `Soner` → `Söner`, `Yasin` → `Yaşın`. The builder's recommendation: no rule of their own for now. Each costs one backspace once, and a rule that trusts the list would bring back the entries that kept `simdi` from being restored. If names turn out to be changed often in daily use, a rule for a word typed with a capital in the middle of a sentence is the next step.
 5. **A typo beside plain letters** (section 6; not one of the plan's four points, the finger brought it up). With a wrong key in the word, about 4% come out as another word, against 0.3% on the Turkish layout, and 0.8.0 probably gets some of these right through HeliBoard (`vir` → `bir`). The builder's recommendation: one more task in the engine before any work in the app, at the start of the keyboard half's plan: for typed letters that are no word, a restored word has to stand against the fixes for a wrong key, each weighed as today by how often the word is written and what the tap says, and a typo that begins a word once letters are restored gets the fix it gets on the Turkish layout. Judged by the table of section 6.
+
+## What the review found
+
+One reviewer with a fresh context read the whole branch after the notes were written. It found nothing critical and no path on which a keyboard with the Turkish keys, or the app as it is, gets another answer. Besides reading the code it compared the tool from before the package with the new one on 16,960 inputs of the terminal demo on the Turkish layout and on 80,000 made-up cases with a table of learned words, under four rules and both pack formats: every answer was the same. On the US layout 59,871 made-up cases threw nothing, restored no letter of a tapped form, and wrote no word that was only to be offered or had been left alone.
+
+Three findings were acted on:
+
+- **A word left alone, asked under the rule that restores on a keyboard that lacks nothing.** `keepsAsTyped` kept every such word, where 0.8.0 does not. Nothing reaches this today, but the keyboard half will mark words as left alone and choose the rule. Now such a word is kept only if it has a letter the keyboard could restore; test `aWordLeftAloneThatHasNothingToRestoreIsKeptAsToday` failed first.
+- **The replay had not been recorded as run on the last code.** It had been run with the fix of section 6 built in, before that fix was committed, and nothing recorded it. Both reports were made again at the last commit, after the review's fix; the result is the one above.
+- **A test that compared nothing with nothing.** `aDigitOrAQuoteBesideRestorableLetters` asks without taps, so no digit can be read as a letter there. A digit touched for a letter beside restored letters (`sarhos5u` → `sarhoştu`) worked and had no test; it has one now (`aDigitTouchedForALetterIsFixedBesideRestoredLetters`), checked by switching the restore off and seeing it fail.
+
+And the time figures now say what they cover (section 7).
+
+Left as they are, small: an answer for a word left alone is worked out twice; the comment on `Answer.restored` reads as if a word to write always exists; section 5 may count two entries that differ only in capitals twice; section 3 does not leave out a word the pack holds after all, where the finger's count does.
