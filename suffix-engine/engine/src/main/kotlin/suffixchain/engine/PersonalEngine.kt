@@ -729,7 +729,8 @@ class PersonalEngine(
      * With a [meant] whose rule restores, a word that the space would write with letters restored
      * ([suggest], with the same [packSentence]) is not kept: neither one the user wrote before nor
      * one read as a word of another language with a suffix chain. A word whose restore was taken
-     * back is always kept.
+     * back is always kept; a word that was left alone and has no letter to restore is kept or not
+     * as without a [meant].
      */
     fun keepsAsTyped(
         word: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant? = null, packSentence: Boolean = false,
@@ -737,7 +738,8 @@ class PersonalEngine(
         val text = engine.normalized(word) ?: return false
         synchronized(lock) {
             if (meant != null && meant.rule.restores) {
-                if (table.isLeftAlone(text)) return true
+                // Only a word the keyboard could restore: for any other, the mark says what it says today.
+                if (table.isLeftAlone(text) && (meant.keptLetters.coerceAtLeast(0) until text.length).any { meant.restoresOf(text[it]).isNotEmpty() }) return true
                 val answer = suggest(word, guessStems, isOtherWord, meant, packSentence)
                 if (answer.restored && answer.clearFix() != null) return false
             }

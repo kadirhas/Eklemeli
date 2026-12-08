@@ -328,4 +328,36 @@ class PlainTypingTest {
             assertEquals(engine.ask(typed, meant(FixRule.KEYBOARD)).clearFix()?.text, engine.ask(typed, us()).clearFix()?.text, typed)
         }
     }
+
+    @Test
+    fun aDigitTouchedForALetterIsFixedBesideRestoredLetters() {
+        val engine = packOf("sarhoştu" to 4000)
+        fun five(support: Double) = 6 to listOf(LetterGuess('t', support, Change.DIGIT))
+        // the "5" touched at its lower edge, over the "t"
+        val answer = engine.ask("sarhos5u", us(FixRule.PLAIN, 0, five(0.5)))
+        assertEquals("sarhoştu", answer.clearFix()?.text)
+        assertEquals(setOf(Change.RESTORED, Change.DIGIT), answer.fixes[0].changes)
+        assertEquals(1, answer.fixes[0].changed)
+        // a keyboard with the letters has no word for these letters, whatever the tap says
+        assertNull(engine.ask("sarhos5u", meant(FixRule.KEYBOARD, five(0.5))).clearFix())
+        // and a "5" that no tap speaks against stays a digit
+        assertNull(engine.ask("sarhos5u", us()).clearFix())
+    }
+
+    @Test
+    fun aWordLeftAloneThatHasNothingToRestoreIsKeptAsToday() {
+        val engine = packOf("yalan" to 5000, "işi" to 900)
+        engine.leaveAlone("yalam")
+        engine.leaveAlone("isi")
+        val today = engine.keepsAsTyped("yalam", true, isEnglish)
+        assertFalse(today)
+        // a keyboard that has every letter, asked under the rule that restores: nothing is handed over
+        assertEquals(today, engine.keepsAsTyped("yalam", true, isEnglish, meant(FixRule.PLAIN)))
+        // a plain keyboard, and a word with no letter it could restore
+        assertEquals(today, engine.keepsAsTyped("yalam", true, isEnglish, us()))
+        // letters of a tapped form are not restored either
+        assertEquals(engine.keepsAsTyped("isi", true, isEnglish), engine.keepsAsTyped("isi", true, isEnglish, us(FixRule.PLAIN, 3)))
+        // a word whose restore was taken back is kept
+        assertTrue(engine.keepsAsTyped("isi", true, isEnglish, us()))
+    }
 }
