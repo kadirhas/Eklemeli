@@ -181,11 +181,19 @@ object SuffixChain {
         return current.personal.knows(info.word)
     }
 
-    /** The keyboard on screen is [keyboard]: its letter keys say what a touch may have been meant as. */
+    /**
+     * The keyboard on screen is [keyboard]: its letter keys say what a touch may have been meant as.
+     * A page without letters (symbols, digits) shown over a keyboard that lacks letters of the
+     * pack's language leaves that keyboard's picture in place: a word that ends with a space
+     * pressed on that page was typed on the letters, and so was a restore taken back there.
+     * Over a keyboard with every letter such a page takes the picture's place, as before
+     * letters were restored.
+     */
     @JvmStatic
     fun useKeyboard(keyboard: Keyboard) {
         if (pinnedPicture != null) return
         val current = loaded ?: return
+        if (!keyboard.mId.element.isAlphabet && keyboardPicture?.rule?.restores == true) return
         // The pack names the letters a keyboard may lack; the picture keeps those this one has no key for.
         keyboardPicture = KeyboardLetters.pictureOf(keyboard, current.locale, current.engine.plainLetters)
     }
