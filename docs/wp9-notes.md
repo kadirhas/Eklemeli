@@ -213,3 +213,15 @@ Three findings were acted on:
 And the time figures now say what they cover (section 7).
 
 Left as they are, small: an answer for a word left alone is worked out twice; the comment on `Answer.restored` reads as if a word to write always exists; section 5 may count two entries that differ only in capitals twice; section 3 does not leave out a word the pack holds after all, where the finger's count does.
+
+## Decided by the owner on 2026-12-08
+
+The owner took all five recommendations.
+
+1. **The margin is 3.**
+2. **A word of another language outside a Turkish sentence is restored when the Turkish word is common:** counted 10,000 times or more in the pack. A rarer one stays, as before. An English sentence that starts with `Once`, `Sure`, `Super`, `Ask` or `Gun` pays for it; one backspace takes the restore back, and the word is then left alone. The builder's call on top: this holds on a keyboard whose own language is the pack's (Turkish with the US layout). On a keyboard of another language with Turkish added, such a word stays outside a Turkish sentence, as first planned: the reason for the decision is people who write Turkish first, and whoever sets English first writes English sentences.
+3. **Typed letters that are no word and have no clear reading are left to HeliBoard.**
+4. **No rule of their own for names of HeliBoard's Turkish list.**
+5. **A typo beside plain letters gets one more task in the engine, before any work in the app.** For typed letters that are no word, a restored word has to stand against the fix for a wrong key, each weighed by how often the word is written and what the tap says; and a typo that begins a word once letters are restored gets the fix it gets on the Turkish layout. Judged by the table of section 6.
+
+How 2 and 5 are built is in section 7.14 of the design ("The owner's decisions after the engine half") and in the plan of the keyboard half, `docs/superpowers/plans/2026-12-08-wp9-plain-letters-keyboard.md`.
