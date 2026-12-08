@@ -1968,6 +1968,7 @@ class InputLogicTest {
         for ((typed, held) in listOf(
             "hello,you" to "hello,you", "hello.you" to "hello.you", "hello ,you" to "hello ,you", "hello .you" to "hello .you",
             "hello..." to "hello...", "ne?!" to "ne?!", "(geldim.)" to "(geldim.)", "geldim.:)" to "geldim.:)", "3,5" to "3,5",
+            "http://" to "http://", "tamam:)" to "tamam:)", "tamam,  " to "tamam,  ",
         )) {
             reset()
             chainInput(typed)
@@ -2095,6 +2096,119 @@ class InputLogicTest {
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         chainInput("hello,you")
         assertEquals("hello,you", text)
+    }
+
+    // a mark tapped on the bar of marks, as LatinIME hands it on
+    private fun tapMarkOnBar(mark: Char) {
+        latinIME.onEvent(Event.createPunctuationSuggestionPickedEvent(SuggestedWordInfo(mark.toString(), "", 0, 0, dict, 0, 0)))
+        handleMessages()
+        checkConnectionConsistency()
+    }
+
+    @Test fun `a mark typed behind the keyboard's space moves in front of it`() {
+        for ((typed, held) in listOf("tamam..." to "tamam... ", "ne?!" to "ne?! ", "ne ?!" to "ne?! ", "tamam.," to "tamam., ")) {
+            reset(); markSpaceOn()
+            chainInput(typed)
+            assertEquals(held, text, typed)
+            assertEquals(SpaceState.AFTER_MARK, spaceState, typed)
+        }
+    }
+
+    @Test fun `a colon behind the keyboard's space is written behind it`() {
+        markSpaceOn()
+        chainInput("geldim.:)")
+        assertEquals("geldim. :)", text)
+    }
+
+    @Test fun `a closing bracket or quote takes the place of the keyboard's space`() {
+        for ((typed, held) in listOf("(geldim.)sonra" to "(geldim.) sonra", "\"geldim.\"sonra" to "\"geldim.\" sonra", "tamam:)" to "tamam:)")) {
+            reset(); markSpaceOn()
+            chainInput(typed)
+            assertEquals(held, text, typed)
+        }
+    }
+
+    @Test fun `a slash takes the place of the keyboard's space`() {
+        markSpaceOn()
+        chainInput("http://")
+        assertEquals("http://", text)
+    }
+
+    @Test fun `enter takes the keyboard's space away`() {
+        markSpaceOn()
+        chainInput("tamam.")
+        // the test's field has an action for enter; shift and enter write the new line the same way
+        functionalKeyPress(KeyCode.SHIFT_ENTER)
+        assertEquals("tamam.\n", text)
+    }
+
+    @Test fun `a typed space behind the keyboard's space is not added`() {
+        markSpaceOn()
+        chainInput("tamam,")
+        press(' ')
+        assertEquals("tamam, ", text)
+        assertEquals(SpaceState.WEAK, spaceState)
+        input(' ') // from here on the space counts as typed
+        assertEquals("tamam,  ", text)
+    }
+
+    @Test fun `one backspace deletes the keyboard's space and the next the mark`() {
+        markSpaceOn()
+        chainInput("tamam,")
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("tamam,", text)
+        chainInput("x")
+        assertEquals("tamam,x", text) // nothing writes the space again
+        reset(); markSpaceOn()
+        chainInput("tamam,")
+        functionalKeyPress(KeyCode.DELETE); functionalKeyPress(KeyCode.DELETE)
+        assertEquals("tamam", text)
+    }
+
+    @Test fun `a backspace after a mark took a typed space's place puts the space back`() {
+        markSpaceOn()
+        chainInput("add .")
+        assertEquals("add. ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("add .", text)
+        chainInput("x")
+        assertEquals("add .x", text)
+    }
+
+    @Test fun `a mark tapped from the bar gets one space`() {
+        markSpaceOn()
+        chainInput("hello ")
+        tapMarkOnBar('.')
+        assertEquals("hello. ", text)
+        chainInput("you")
+        assertEquals("hello. you", text)
+        reset(); markSpaceOn()
+        chainInput("hello")
+        tapMarkOnBar(',')
+        assertEquals("hello, ", text)
+    }
+
+    @Test fun `after the cursor moved the space is the user's`() {
+        markSpaceOn()
+        chainInput("tamam.")
+        setCursorPosition(0); setCursorPosition(7)
+        input(' ')
+        assertEquals("tamam.  ", text)
+        reset(); markSpaceOn()
+        chainInput("tamam.")
+        setCursorPosition(0); setCursorPosition(7)
+        input('.')
+        assertEquals("tamam. .", text)
+    }
+
+    @Test fun `the dot of two typed spaces stays HeliBoard's`() {
+        markSpaceOn()
+        chainInput("hello")
+        input(' '); input(' ')
+        assertEquals("hello. ", text)
+        assertEquals(SpaceState.DOUBLE, spaceState)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("hello ", text) // as `double space results in period and space, and delete removes the period`
     }
 
     @BeforeTest
