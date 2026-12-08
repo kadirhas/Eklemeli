@@ -360,4 +360,34 @@ class PlainTypingTest {
         // a word whose restore was taken back is kept
         assertTrue(engine.keepsAsTyped("isi", true, isEnglish, us()))
     }
+
+    @Test
+    fun aCommonWordIsRestoredAlthoughItIsAWordOfAnotherLanguage() {
+        val answer = packOf("gün" to 10_000).suggest("gun", true, isEnglish, us(), packSentence = false)
+        assertFalse(answer.offerOnly)
+        assertEquals("gün", answer.clearFix()?.text)
+    }
+
+    @Test
+    fun aRarerWordOfAnotherLanguageStaysOutsideASentenceOfThePack() {
+        val engine = packOf("gün" to 9_999)
+        assertNull(engine.suggest("gun", true, isEnglish, us(), packSentence = false).clearFix())
+        assertEquals("gün", engine.suggest("gun", true, isEnglish, us(), packSentence = true).clearFix()?.text)
+    }
+
+    @Test
+    fun withoutTheNumberAWordOfAnotherLanguageAlwaysStays() {
+        val rule = FixRule.PLAIN.copy(restoreOtherFrom = Long.MAX_VALUE)
+        val answer = packOf("gün" to 1_000_000).suggest("gun", true, isEnglish, us(rule), packSentence = false)
+        assertTrue(answer.offerOnly)
+        assertNull(answer.clearFix())
+    }
+
+    @Test
+    fun onlyThePacksCountMakesAWordCommon() {
+        // One of the user's own words, written often, is no word of the pack: the other language's word stays.
+        val engine = packOf("gel" to 100)
+        repeat(3) { engine.learn("gün", true, isEnglish) }
+        assertTrue(engine.suggest("gun", true, isEnglish, us(), packSentence = false).offerOnly)
+    }
 }

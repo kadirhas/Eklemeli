@@ -319,11 +319,21 @@ class PlainEval(
     private fun otherLanguageSection(out: StringBuilder, margin: Double) {
         val words = otherWords.filter { it.length >= 3 && layout.typed(it, emptyMap()) == it }
         val collisions = words.mapNotNull { restoredTo(it, it, margin) }
+        // Outside a Turkish sentence the rule writes only the common ones ([FixRule.restoreOtherFrom]).
+        val anywhere = collisions.filter { written(keyboard.ask(it.typed, false), margin) != null }
+            .sortedWith(compareByDescending<Collision> { it.count }.thenBy { it.typed })
+        val staying = collisions.size - anywhere.size
         out.appendLine("## 4. Words of the other language that a restore changes")
         out.appendLine()
         out.appendLine("Of the ${words.size} words of at least three letters in the keyboard's dictionary of the other language that this")
         out.appendLine("layout types as they are: ${collisions.size} are written as a word of the pack when the words before show a")
-        out.appendLine("Turkish sentence (margin ${number(margin)}). Where they do not, as at the start of a sentence, every one of them stays.")
+        out.appendLine("Turkish sentence (margin ${number(margin)}). Where they do not, as at the start of a sentence, ${anywhere.size} of them ${if (anywhere.size == 1) "is" else "are"} written all the same,")
+        out.appendLine("because the written word is counted ${keyboard.rule.restoreOtherFrom} times or more in the pack; the other $staying ${if (staying == 1) "stays" else "stay"}.")
+        if (anywhere.isNotEmpty()) {
+            out.appendLine()
+            out.appendLine("Written outside a Turkish sentence too: ${anywhere.joinToString(", ")}")
+            out.appendLine()
+        }
         out.appendList(collisions)
         out.appendLine()
     }

@@ -175,7 +175,9 @@ class TapModelTest {
         for (rule in listOf(FixRule.ONE_LETTER, FixRule.TAPS, FixRule.MISSED, FixRule.KEYBOARD)) assertEquals(false, rule.restores)
         assertEquals(true, FixRule.PLAIN.restores)
         assertEquals(3.0, FixRule.PLAIN.restoreMargin)
-        assertEquals(FixRule.KEYBOARD, FixRule.PLAIN.copy(restoreMargin = Double.POSITIVE_INFINITY))
+        assertEquals(10_000L, FixRule.PLAIN.restoreOtherFrom)
+        // Apart from its two numbers for restoring it is the keyboard's rule.
+        assertEquals(FixRule.KEYBOARD, FixRule.PLAIN.copy(restoreMargin = Double.POSITIVE_INFINITY, restoreOtherFrom = Long.MAX_VALUE))
         assertEquals(5, Change.RESTORED.ordinal) // appended last: the bits of the others stay
     }
 }

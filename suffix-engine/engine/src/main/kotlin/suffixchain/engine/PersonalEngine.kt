@@ -88,7 +88,10 @@ class PersonalEngine(
      *     letters the keyboard lacks are restored ([Meant.restoresOf]), most written first;
      *     [typedCount] is then how often the pack has the typed letters themselves (0 if it does
      *     not), and [suggestions] continue the typed letters and every such reading of them
-     * @param offerOnly with [restored]: the space must not write a reading, they are only offered
+     * @param offerOnly with [restored]: the space must not write a reading, they are only offered:
+     *     the typed letters are a word of another language outside a sentence of the pack's
+     *     language, and the reading is not common enough to be written all the same
+     *     ([FixRule.restoreOtherFrom])
      */
     class Answer(
         val suggestions: List<Suggestion>,
@@ -536,17 +539,29 @@ class PersonalEngine(
             // A word of the pack with nothing longer to offer still begins something of the pack: itself.
             if (plain.source == Source.PACK || engine.begins(text)) Source.PACK else Source.RESTORED,
             fixes, rule = meant.rule, typedCount = engine.wordCount(text), restored = true,
-            offerOnly = !packSentence && isOtherWord(text),
+            offerOnly = staysAsOtherWord(text, fixes.firstOrNull()?.text, meant.rule, isOtherWord, packSentence),
         )
+    }
+
+    /**
+     * True if [text] is a word of another language that keeps the space from restoring it:
+     * outside a sentence of the pack's language, unless [best], the most written reading, is
+     * counted [FixRule.restoreOtherFrom] times in the pack. The user's own count of a word says
+     * nothing here: it is the pack that knows how common a word is.
+     */
+    private fun staysAsOtherWord(text: String, best: String?, rule: FixRule, isOtherWord: (String) -> Boolean, packSentence: Boolean): Boolean {
+        if (packSentence || !isOtherWord(text)) return false
+        val normal = best?.let(engine::normalized) ?: return true
+        return engine.wordCount(normal) < rule.restoreOtherFrom
     }
 
     /** True if the space would write [text], already normalised, with letters restored: as [Answer.clearFix] decides for [withReadings]. */
     private fun spaceRestores(text: String, meant: Meant, isOtherWord: (String) -> Boolean, packSentence: Boolean): Boolean {
         if (table.isLeftAlone(text)) return false
-        val counts = readings(text, meant, isOtherWord, wordsOnly = true).map { it.wordWeight }.sortedDescending()
-        val first = counts.firstOrNull() ?: return false
-        if (!packSentence && isOtherWord(text)) return false
-        return restoreIsClear(first, maxOf(counts.getOrNull(1) ?: 0L, engine.wordCount(text)), meant.rule)
+        val words = readings(text, meant, isOtherWord, wordsOnly = true).sortedWith(compareByDescending<Version> { it.wordWeight }.thenBy { it.shown })
+        val first = words.firstOrNull() ?: return false
+        if (staysAsOtherWord(text, first.text, meant.rule, isOtherWord, packSentence)) return false
+        return restoreIsClear(first.wordWeight, maxOf(words.getOrNull(1)?.wordWeight ?: 0L, engine.wordCount(text)), meant.rule)
     }
 
     /**

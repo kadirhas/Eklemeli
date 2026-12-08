@@ -114,6 +114,19 @@ class PlainEvalTest {
     }
 
     @Test
+    fun theCollisionsSayWhichAreWrittenOutsideASentenceToo() {
+        // "gün" is counted 10,000 times or more, "süre" is not.
+        val common = PlainEval(engineOf("gün" to 20_000, "süre" to 5_000, "yaptım" to 350), emptyList(), setOf("gun", "sure", "yap"), emptySet())
+        val fourth = section(common.report(listOf(3.0), emptyList(), emptyList()), 4)
+        val text = fourth.joinToString("\n")
+        assertTrue(fourth.any { "2 are written as a word of the pack" in it }, text)
+        assertTrue(fourth.any { "1 of them is written all the same" in it }, text)
+        assertTrue(fourth.any { "counted 10000 times or more in the pack; the other 1 stays." in it }, text)
+        assertTrue("Written outside a Turkish sentence too: gun → gün (20000)" in fourth, text)
+        assertTrue("sure → süre (5000)" in fourth, text)
+    }
+
+    @Test
     fun aNameOfTheListThatARestoreWouldChangeIsListed() {
         val withSuna = PlainEval(engineOf("şuna" to 700, "isi" to 10, "işi" to 900), emptyList(), emptySet(), setOf("isi", "Suna", "Şule"))
         val fifth = section(withSuna.report(listOf(3.0), emptyList(), emptyList()), 5)

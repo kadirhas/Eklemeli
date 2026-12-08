@@ -70,6 +70,9 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  * @param restoreMargin a word with letters restored (letters the keyboard has no key for, read
  *     from their plain letters) is written if it is written at least this many times as often
  *     as the next reading; infinite if letters are never restored
+ * @param restoreOtherFrom typed letters that are a word of another language, outside a sentence
+ *     of the pack's language, are restored all the same when the restored word is counted at
+ *     least this often in the pack; never by default
  */
 data class FixRule(
     val margin: Double = 3.0,
@@ -91,6 +94,7 @@ data class FixRule(
     val spellingYields: Boolean = false,
     val shortest: Int = 3,
     val restoreMargin: Double = Double.POSITIVE_INFINITY,
+    val restoreOtherFrom: Long = Long.MAX_VALUE,
 ) {
     /** True if plain letters are read as the letters the keyboard lacks ([Meant.restoresOf]). */
     val restores: Boolean get() = restoreMargin != Double.POSITIVE_INFINITY
@@ -128,9 +132,12 @@ data class FixRule(
 
         /**
          * [KEYBOARD] with restoring: the rule for a keyboard without keys for some letters of the
-         * pack's language, where they are typed as their plain letters. No keyboard uses it yet.
+         * pack's language, where they are typed as their plain letters. A word of another
+         * language is restored outside a sentence of the pack's language too when the restored
+         * word is counted 10,000 times: the owner's decision of 2026-12-08, with the counts in
+         * docs/wp9-notes.md. It is for a keyboard whose own language is the pack's.
          */
-        val PLAIN = KEYBOARD.copy(restoreMargin = 3.0)
+        val PLAIN = KEYBOARD.copy(restoreMargin = 3.0, restoreOtherFrom = 10_000)
     }
 }
 
