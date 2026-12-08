@@ -297,7 +297,8 @@ object ReplayReport {
             append(ruleTable("Rules, in all", all.map { it.all }, withTypedRight = true))
             for (kind in Kind.values().map { it as Kind? } + null) {
                 val rows = all.map { it.byKind[kind] ?: Row() }
-                if (kind == null && all.none { kind in it.byKind }) continue
+                // A restore only exists on a keyboard that lacks letters: a recording without one gets no table for it.
+                if ((kind == null || kind == Kind.RESTORE) && all.none { kind in it.byKind }) continue
                 append(ruleTable("Rules, ${label(kind)}", rows, withTypedRight = false))
                 if (kind != Kind.DIGIT) continue
                 for (place in listOf(BETWEEN_LETTERS, AFTER_LAST_LETTER)) {

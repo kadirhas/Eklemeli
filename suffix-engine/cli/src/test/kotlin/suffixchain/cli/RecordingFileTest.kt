@@ -49,4 +49,24 @@ class RecordingFileTest {
         assertEquals(listOf("0.7.0-recording", "0.7.1-recording"), sessions.map { it.version })
         assertEquals(listOf("0.8.0-recording"), read(MadeUpReplay.lines08).map { it.version })
     }
+
+    @Test
+    fun aRecordingOf09SaysWhatItsKeyboardLacksAndWhichFixIsARestore() {
+        val session = read(MadeUpReplay.lines09).single()
+        assertEquals("0.9.0-recording", session.version)
+        val keyboard = session.lines.single { it.kind == "keyboard" }
+        assertEquals("c:ç g:ğ i:ı o:ö s:ş u:ü", keyboard.text("lacks"))
+        assertTrue(keyboard.flag("ownLanguage"))
+        val engine = session.lines.filter { it.kind == "engine" }
+        assertTrue(engine.all { it.has("restore") })
+        assertEquals(listOf("gun", "yaptim", "yapacagim"), engine.filter { it.flag("restore") }.map { it.text("typed") })
+        // an older recording has neither field, and is read as before
+        assertTrue(read(MadeUpReplay.lines08).single().lines.none { it.has("lacks") || it.has("restore") })
+    }
+
+    @Test
+    fun lettersAKeyboardCannotLackAreRefusedWithTheirLine() {
+        val broken = MadeUpReplay.lines09.map { it.replace(""""lacks":"c:ç g:ğ i:ı o:ö s:ş u:ü"""", """"lacks":"c"""") }
+        assertEquals(2, assertFailsWith<RecordingFormatException> { read(broken) }.lineNumber)
+    }
 }

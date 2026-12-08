@@ -116,6 +116,11 @@ class Proof(
  * A session is the phone's own under the rule its version used ([recordedRule]): the proof and
  * "not reproduced" answer it under that rule.
  *
+ * A word typed on a keyboard that lacks letters of the pack's language (a `keyboard` line of
+ * 0.9.0 with `lacks`) is answered as that keyboard answers it: with a grid that knows which
+ * letters its keys stand for, under [FixRule.PLAIN], whatever rule is asked for. No other rule
+ * was made for such a keyboard.
+ *
  * The keyboard's own corrector does not run here: where a `bar` line says its correction would
  * be written, that word is taken from the file, under every rule.
  *
@@ -222,6 +227,7 @@ class Replay(
             }
             "forget" -> for (word in listOf(line.word, line.word.lowercase(locale), line.word.lowercase(Locale.ROOT)).distinct()) personal.forget(word)
             "spaceWrong" -> personal.spaceWasWrong(line.word)
+            "leaveAlone" -> personal.leaveAlone(line.word) // since 0.9.0: a restore was taken back
         }
         tableAskedUnknown += asking.unknown
     }
@@ -230,10 +236,18 @@ class Replay(
 
     private data class Picture(val spread: Double, val shiftAcross: Double, val shiftUp: Double)
 
-    private val grids = IdentityHashMap<List<DrawnKey>, HashMap<Picture, KeyGrid>>()
+    private val grids = IdentityHashMap<List<DrawnKey>, HashMap<Pair<Picture, Map<Char, String>>, KeyGrid>>()
 
-    private fun grid(keys: List<DrawnKey>, picture: Picture): KeyGrid = grids.getOrPut(keys) { HashMap() }.getOrPut(picture) {
-        KeyGrid.of(keys, locale, picture.spread, picture.shiftAcross, picture.shiftUp, withDigits = true, partners = partners)
+    private fun grid(keys: List<DrawnKey>, picture: Picture, lacks: Map<Char, String>): KeyGrid =
+        grids.getOrPut(keys) { HashMap() }.getOrPut(picture to lacks) {
+            KeyGrid.of(keys, locale, picture.spread, picture.shiftAcross, picture.shiftUp, withDigits = true, partners = partners, plainLetters = lacks)
+        }
+
+    /** The rule a keyboard with [grid] answers under when [rule] is asked for, as `KeyboardPicture.rule` chooses it. */
+    private fun ruleOn(grid: KeyGrid, ownLanguage: Boolean, rule: FixRule): FixRule = when {
+        grid.lacking.isEmpty() -> rule
+        ownLanguage -> FixRule.PLAIN
+        else -> FixRule.PLAIN.copy(restoreOtherFrom = Long.MAX_VALUE)
     }
 
     /** What the engine said, and whether it had to ask something nobody could answer. */
@@ -241,8 +255,17 @@ class Replay(
         val answer: PersonalEngine.Answer, val fix: String?, val keepsAsTyped: Boolean, val unknown: Boolean, val nanos: Long,
         val byList: Boolean,
     ) {
+        /** The fix is the typed letters with letters restored, and nothing else (`SuffixBar.answer`). */
+        val isRestore: Boolean get() = answer.restored && fix != null && answer.fixes[0].isRestore
+
+        /** For letters with a reading that the space does not write: the reading shown for a tap. */
+        val restoreOffered: String? get() = if (answer.restored && fix == null) answer.fixes.firstOrNull { it.isRestore }?.text else null
+
         val fixFor: FixFor
             get() = when {
+                isRestore -> FixFor.RESTORED
+                // beside plain letters a wrong key is fixed as for letters that begin a word
+                answer.restored && fix != null -> FixFor.START_OF_A_WORD
                 answer.typedIsWord -> FixFor.A_WORD
                 answer.startIsKnown -> FixFor.START_OF_A_WORD
                 else -> FixFor.UNKNOWN_LETTERS
@@ -258,8 +281,11 @@ class Replay(
      */
     private fun ask(
         typed: String, letters: List<TypedLetter>?, keptLetters: Int, keys: List<DrawnKey>, inDictionary: Boolean,
-        barSentence: Boolean, packSentence: Boolean, tableAt: Int, rule: FixRule, picture: Picture,
+        barSentence: Boolean, packSentence: Boolean, tableAt: Int, asked: FixRule, picture: Picture,
+        lacks: Map<Char, String> = emptyMap(), ownLanguage: Boolean = true,
     ): Said {
+        val grid = grid(keys, picture, lacks)
+        val rule = ruleOn(grid, ownLanguage, asked)
         val withTaps = !inDictionary || rule.wordSupport != Double.POSITIVE_INFINITY
         val table = personalAt(tableAt)
         val asking = Asking()
@@ -268,13 +294,15 @@ class Replay(
         } else {
             val xs = letters?.let { all -> IntArray(all.size) { all[it].x } }
             val ys = letters?.let { all -> IntArray(all.size) { all[it].y } }
-            grid(keys, picture).reading(xs, ys, keptLetters, typed, rule)
+            grid.reading(xs, ys, keptLetters, typed, rule)
         }
         val started = System.nanoTime()
         val answer = table.suggest(typed, barSentence, asking, meant, packSentence, inDictionary)
-        val fix = if (answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown || answer.typedIsWord) answer.clearFix() else null
+        val mayHaveFix = answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown || answer.typedIsWord || answer.restored
+        val fix = if (mayHaveFix) answer.clearFix() else null
         val nanos = System.nanoTime() - started
-        val keeps = table.keepsAsTyped(typed, barSentence, asking)
+        // As `Suggest.kt` asks: on a keyboard that lacks letters with the reading of the letters, so that a word the space restores is not kept.
+        val keeps = if (meant != null && rule.restores) table.keepsAsTyped(typed, barSentence, asking, meant, packSentence) else table.keepsAsTyped(typed, barSentence, asking)
         return Said(answer, fix?.text, keeps, asking.unknown > 0, nanos, asking.fromList > 0)
     }
 
@@ -340,15 +368,18 @@ class Replay(
         val facts = case.facts ?: return@getOrPut true
         val said = ask(
             case.typed, case.letters, case.keptLetters, case.keys, facts.inPackDicts, facts.barSentence, facts.packSentence,
-            case.tableAt, recordedRule(case.session), DEFAULT_PICTURE,
+            case.tableAt, recordedRule(case.session), DEFAULT_PICTURE, case.lacks, case.ownLanguage,
         )
         if (said.unknown) return@getOrPut true // nothing to compare; the case is a gap of its own kind
         agrees(facts, case.typed, said, sessions[case.session].autoCorrection, reopened = false)
     }
 
     private fun agrees(facts: RecordedFacts, typed: String, said: Said, correctionOn: Boolean, reopened: Boolean): Boolean {
-        // For typed letters that are a word the phone writes no fix: its line names the word it offered.
-        if (said.answer.typedIsWord || facts.offer != null) {
+        if (said.answer.restored) {
+            // Letters with a reading: the line says whether the fix is a restore, and names the reading it offered if none is written.
+            if (!same(said.restoreOffered, facts.offer) || (facts.restore ?: said.isRestore) != said.isRestore) return false
+        } else if (said.answer.typedIsWord || facts.offer != null) {
+            // For typed letters that are a word the phone writes no fix: its line names the word it offered.
             return said.answer.typedIsWord && same(said.fix, facts.offer) && facts.fix == null && !facts.mayWrite
         }
         if (!same(said.fix, facts.fix)) return false
@@ -362,7 +393,7 @@ class Replay(
         val facts = case.facts
         val said = ask(
             case.typed, case.letters, case.keptLetters, case.keys, facts?.inPackDicts == true, case.barSentence, case.packSentence,
-            case.tableAt, rule, Picture(spread, shiftAcross, shiftUp),
+            case.tableAt, rule, Picture(spread, shiftAcross, shiftUp), case.lacks, case.ownLanguage,
         )
         var gap = if (said.unknown) Gap.OTHER_LANGUAGE else null
         // Where the keyboard's own correction would be written, it is: nothing in the engine changes that.
@@ -450,7 +481,7 @@ class Replay(
             val facts = asked.facts
             val said = ask(
                 facts.typed, asked.letters, asked.keptLetters, asked.keys, facts.inPackDicts, facts.barSentence, facts.packSentence,
-                asked.tableAt, recordedRule(asked.session), DEFAULT_PICTURE,
+                asked.tableAt, recordedRule(asked.session), DEFAULT_PICTURE, asked.lacks, asked.ownLanguage,
             )
             if (said.unknown) continue
             decidable++

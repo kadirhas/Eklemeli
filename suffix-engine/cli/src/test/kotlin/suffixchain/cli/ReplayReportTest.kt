@@ -235,4 +235,17 @@ class ReplayReportTest {
         assertTrue("Rules, DIGIT, after the last letter" !in report, report)
         assertHas(report, "DIGIT, between letters")
     }
+
+    // ---- a recording of 0.9.0, typed on a keyboard that lacks letters ------------------------------
+
+    @Test
+    fun restoresHaveARowOfTheirOwn() {
+        val plain = MadeUpReplay.replay09()
+        val text = ReplayReport.of(plain, listOf(Setting("of the session", FixRule.KEYBOARD, ofTheSession = true)))
+        // "gun" and "yapacagim" were meant as the restored words; "gub" has a wrong key beside its plain letter
+        assertHas(text, "Rules, RESTORE", "Rules, NEIGHBOUR")
+        assertHas(ReplayReport.proof(plain.proof()), "of 7 engine lines", "(100.0%)")
+        // a recording of a keyboard with every letter has no such row
+        assertTrue(report.lines().none { "RESTORE" in it }, report)
+    }
 }

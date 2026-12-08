@@ -41,4 +41,29 @@ object MadeUpReplay {
 
     fun replay08(lines: List<String> = lines08, otherWords: ((String) -> Boolean)? = null): Replay =
         Replay(engine08(), RecordingFile.read(lines.asSequence()), tr, TurkishQ.partners, otherWords)
+
+    // ---- a recording of 0.9.0 (`made-up-recording-0.9.txt`), every word invented as well ---------
+
+    /**
+     * One session on a US layout as 0.9.0 writes it, typed in the keyboard's own tests
+     * (`InputLogicTest`, "the made-up recording for the bench is what the keyboard writes") and
+     * written by its recorder: a word of English that stays and one that is restored, a restore
+     * taken back, a longer form restored, a word with two readings, a wrong key beside a plain
+     * letter, and the word whose restore was taken back once more.
+     */
+    val lines09: List<String> =
+        javaClass.getResource("/made-up-recording-0.9.txt")!!.readText(Charsets.UTF_8).lines().filter { it.isNotEmpty() }
+
+    /** The pack that session was typed with (`made-up-words-0.9.tsv`, read by the keyboard's test too), with the Turkish pairs. */
+    fun engine09(): SuffixEngine {
+        val words = javaClass.getResource("/made-up-words-0.9.tsv")!!.readText(Charsets.UTF_8).lines().filter { it.isNotEmpty() }.map { line ->
+            val (key, surface, count) = line.split('\t')
+            PackEntry(key.substringBefore('|'), key.split('|').drop(1), surface, count.toLong())
+        }
+        return SuffixEngine(LanguagePack.of("tr", words, null, TURKISH_PAIRS), EngineOptions(slots = 6))
+    }
+
+    val TURKISH_PAIRS = mapOf('c' to "ç", 'g' to "ğ", 'i' to "ı", 'o' to "ö", 's' to "ş", 'u' to "ü")
+
+    fun replay09(lines: List<String> = lines09): Replay = Replay(engine09(), RecordingFile.read(lines.asSequence()), tr, TurkishQ.partners)
 }

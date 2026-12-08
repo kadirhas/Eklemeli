@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import suffixchain.engine.PlainLetters
 
 /** A line of a recording that is not what the keyboard writes. [lineNumber] counts from 1. */
 class RecordingFormatException(val lineNumber: Int, message: String) : Exception("line $lineNumber: $message")
@@ -53,7 +54,10 @@ class RecSession(val lines: List<RecLine>, val autoCorrection: Boolean, val vers
  * The format is one JSON object per line, written by `RecordingLines` in the keyboard app. A
  * recording of 0.7.0 (every keyboard in full and without a number, bar lines without the count
  * of all words) is read like one of 0.7.1. Since 0.8.0 an `engine` line also has `offer`,
- * `changes`, `continuedPack`, `continuedOther` and `asked`; an older line lacks them. A real
+ * `changes`, `continuedPack`, `continuedOther` and `asked`; an older line lacks them. Since 0.9.0
+ * a `keyboard` line says which letters the keyboard has no key for (`lacks`) and whether its own
+ * language is the pack's (`ownLanguage`), and an `engine` line whether its fix only restores such
+ * letters (`restore`); a keyboard of an older recording lacks nothing. A real
  * recording is the owner's private text: it is read where the owner keeps it, never copied into
  * the repository.
  */
@@ -106,6 +110,13 @@ object RecordingFile {
             }
             val session = current ?: throw RecordingFormatException(number, "a $kind line before the first session line")
             if (kind == "keyboard") {
+                if (line.has("lacks")) {
+                    try {
+                        PlainLetters.decode(line.text("lacks"))
+                    } catch (e: IllegalArgumentException) {
+                        throw RecordingFormatException(number, "a keyboard line whose \"lacks\" is not letters under their plain letter: ${e.message}")
+                    }
+                }
                 when {
                     // since 0.7.1 a keyboard is written in full once per session, and named by its number after that
                     line.has("keys") -> if (line.has("n")) keyboards.add(line.number("n"))

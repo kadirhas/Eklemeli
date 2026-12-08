@@ -427,4 +427,84 @@ class ReplayTest {
         val unasked = MadeUpReplay.replay08(MadeUpReplay.lines08.map { it.replace(Regex(""""asked":\[[^\]]*]"""), """"asked":[]""") })
         assertEquals(Gap.OTHER_LANGUAGE, unasked.outcome(case08("branchte", unasked), FixRule.KEYBOARD).gap)
     }
+
+    // ---- a recording of 0.9.0, typed on a keyboard that lacks letters ------------------------------
+
+    private val plain = MadeUpReplay.replay09()
+
+    private fun plainCases(replay: Replay, typed: String) = replay.cases.cases.filter { it.sort == Sort.WHOLE && it.typed == typed }
+
+    private fun writes(replay: Replay, typed: String) =
+        plainCases(replay, typed).map { replay.outcome(it, replay.recordedRule(it.session)).writes }
+
+    @Test
+    fun everyLineOfARecordingOf09IsAnsweredAsThePhoneDid() {
+        val proof = plain.proof()
+        assertEquals(7, proof.lines)
+        assertEquals(proof.lines, proof.decidable)
+        assertEquals(proof.lines, proof.agree, proof.causes.toString())
+        assertEquals(6, proof.withFix) // every line but the last, which has neither a fix nor an offer
+        assertEquals(proof.withFix, proof.withFixAgree)
+        assertEquals(proof.words, proof.wordsAgree)
+        assertTrue(proof.words >= 7, proof.words.toString())
+    }
+
+    @Test
+    fun aCaseOfAKeyboardThatLacksLettersIsAnsweredUnderThePlainRule() {
+        assertEquals(listOf("yapacağım"), writes(plain, "yapacagim"))
+        assertEquals(listOf("oldu"), writes(plain, "oldu")) // two readings, neither three times the other
+        assertEquals(listOf("gün"), writes(plain, "gub")) // a wrong key beside a plain letter
+        assertEquals(listOf("super"), writes(plain, "super")) // a word of English, and "süper" is not common enough
+        assertEquals(listOf("gün"), writes(plain, "gun")) // also one, but written 10,000 times or more
+        // whatever rule is asked for: no other rule is made for such a keyboard
+        assertEquals("yapacağım", plain.outcome(plainCases(plain, "yapacagim").single(), FixRule.TAPS).writes)
+        assertNull(plain.outcome(plainCases(plain, "yapacagim").single(), plain.recordedRule(0)).gap)
+    }
+
+    @Test
+    fun aRestoreTakenBackIsNotMadeAgainInTheBench() {
+        // the first is restored and taken back, the letters the owner put back are kept, and so is the word typed again
+        assertEquals(listOf("yaptım", "yaptim"), writes(plain, "yaptim").let { listOf(it.first(), it.last()) })
+        val first = plainCases(plain, "yaptim").first()
+        assertEquals("yaptim", first.meant)
+        // without the line that marks the word, the bench would restore it again
+        val unmarked = MadeUpReplay.replay09(MadeUpReplay.lines09.filter { "\"leaveAlone\"" !in it })
+        assertEquals("yaptım", writes(unmarked, "yaptim").last())
+    }
+
+    @Test
+    fun withoutWhatTheKeyboardLacksNothingIsRestored() {
+        val pairs = """"lacks":"c:ç g:ğ i:ı o:ö s:ş u:ü""""
+        assertEquals(1, MadeUpReplay.lines09.count { pairs in it })
+        for (change in listOf(""""lacks":""""", """"lacksNothing":""""")) { // a keyboard with every letter, and a line of 0.8.0
+            val full = MadeUpReplay.replay09(MadeUpReplay.lines09.map { it.replace(pairs, change) })
+            assertEquals(listOf("yapacagim"), writes(full, "yapacagim"), change)
+            assertEquals(listOf("gun"), writes(full, "gun"), change)
+        }
+        // only some of the letters: "ğ" has a key, so "yapacagim" has no reading
+        val withG = MadeUpReplay.replay09(MadeUpReplay.lines09.map { it.replace(pairs, """"lacks":"i:ı u:ü"""") })
+        assertEquals(listOf("yapacagim"), writes(withG, "yapacagim"))
+        assertEquals("yaptım", writes(withG, "yaptim").first())
+    }
+
+    @Test
+    fun onAKeyboardOfAnotherLanguageAWordOfThatLanguageStays() {
+        val english = MadeUpReplay.replay09(MadeUpReplay.lines09.map { it.replace(""""ownLanguage":true""", """"ownLanguage":false""") })
+        assertEquals(listOf("gun"), writes(english, "gun"))
+        assertEquals(listOf("yapacağım"), writes(english, "yapacagim"))
+    }
+
+    @Test
+    fun aRestoreIsAKindOfItsOwn() {
+        val restored = plainCases(plain, "yaptim").first()
+        val grid = MadeUpReplay.grid(plain.cases)
+        assertEquals(Kind.RESTORE, ReplayCases.kindOf("yaptim", "yaptım", grid, TurkishQ.partners, MadeUpReplay.tr, MadeUpReplay.TURKISH_PAIRS))
+        // the same letters on a keyboard with every letter are two keys mixed up, as before
+        assertEquals(Kind.MIX_UP, ReplayCases.kindOf("yaptim", "yaptım", grid, TurkishQ.partners, MadeUpReplay.tr))
+        // a wrong key beside a restored letter is a wrong key
+        assertEquals(Kind.NEIGHBOUR, ReplayCases.kindOf("gub", "gün", grid, TurkishQ.partners, MadeUpReplay.tr, MadeUpReplay.TURKISH_PAIRS))
+        assertEquals(MadeUpReplay.TURKISH_PAIRS, restored.lacks)
+        assertTrue(restored.ownLanguage)
+        assertEquals(Kind.NEIGHBOUR, plainCases(plain, "gub").single().kind)
+    }
 }

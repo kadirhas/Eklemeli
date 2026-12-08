@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import suffixchain.engine.DrawnKey
 import suffixchain.engine.KeyGrid
+import suffixchain.engine.PlainLetters
 import java.util.IdentityHashMap
 import java.util.Locale
 
@@ -25,12 +26,15 @@ class TypedLetter(val char: Char, val x: Int, val y: Int)
  * @param asked the strings the phone's engine asked "is this a word of another language" about and
  *     the answers it got, as far as the session had not written them before; empty for a recording
  *     older than 0.8.0
+ * @param restore the fix only restores letters the keyboard has no key for; null for a recording
+ *     older than 0.9.0
  */
 class RecordedFacts(
     val typed: String, val fix: String?, val forStart: Boolean, val source: String, val inPackDicts: Boolean,
     val inOtherLanguage: Boolean, val packSentence: Boolean, val barSentence: Boolean, val mayWrite: Boolean, val continued: Boolean,
     val stockCorrection: Boolean = false, val fixes: List<String> = emptyList(), val offer: String? = null,
     val continuedPack: Boolean? = null, val continuedOther: Boolean? = null, val asked: Map<String, Boolean> = emptyMap(),
+    val restore: Boolean? = null,
 )
 
 /** What a `bar` line says. [willWrite]: the place in [words] of the word the space would write, or -1. [stock]: that word is the keyboard's own correction. */
@@ -51,7 +55,12 @@ enum class Sort {
 }
 
 /** The kind of difference between what was typed and what was meant. */
-enum class Kind { NEIGHBOUR, DIGIT, MIX_UP, MISSING, EXTRA, MISSING_AND_NEIGHBOUR, EXTRA_AND_NEIGHBOUR }
+enum class Kind {
+    NEIGHBOUR, DIGIT, MIX_UP, MISSING, EXTRA, MISSING_AND_NEIGHBOUR, EXTRA_AND_NEIGHBOUR,
+
+    /** Only letters the keyboard has no key for, typed as their plain letters (since 0.9.0, on a keyboard that lacks letters). */
+    RESTORE,
+}
 
 /**
  * One word of a recording for the replay.
@@ -68,11 +77,15 @@ enum class Kind { NEIGHBOUR, DIGIT, MIX_UP, MISSING, EXTRA, MISSING_AND_NEIGHBOU
  * @param packSentence the words before showed a sentence of the pack's language there
  * @param tableAt how many `table` lines the recording has before it
  * @param wroteIsRecorded false if no `word` line says what the phone wrote: the case was made from a tap on the bar
+ * @param lacks the letters that keyboard has no key for, under the plain letter typed instead, as
+ *     its line says; empty for a keyboard with every letter and for a recording older than 0.9.0
+ * @param ownLanguage that keyboard's own language is the pack's
  */
 class Case(
     val sort: Sort, val session: Int, val letters: List<TypedLetter>, val keptLetters: Int, val keys: List<DrawnKey>,
     val facts: RecordedFacts?, val bar: RecordedBar?, val phoneWrote: String?, val meant: String?, val kind: Kind?,
     val barSentence: Boolean = true, val packSentence: Boolean = false, val tableAt: Int = 0, val wroteIsRecorded: Boolean = true,
+    val lacks: Map<Char, String> = emptyMap(), val ownLanguage: Boolean = true,
 ) {
     val typed: String = letters.joinToString("") { it.char.toString() }
 }
@@ -86,6 +99,7 @@ class Case(
 class Asked(
     val session: Int, val facts: RecordedFacts, val letters: List<TypedLetter>?, val keptLetters: Int, val keys: List<DrawnKey>,
     val autoCorrection: Boolean, val tableAt: Int,
+    val lacks: Map<Char, String> = emptyMap(), val ownLanguage: Boolean = true,
 )
 
 /**
@@ -132,14 +146,18 @@ object ReplayCases {
 
     /**
      * The kind of difference between [typed] and [meant]; null if they are the same, capitals
-     * aside, or differ in another way. [grid] must have been built with its digits.
+     * aside, or differ in another way. [grid] must have been built with its digits. [lacks]: the
+     * letters the keyboard has no key for, under the plain letter typed instead; a letter typed
+     * as its plain letter is then no wrong key, and a word that differs only so is a [Kind.RESTORE].
      */
-    fun kindOf(typed: String, meant: String, grid: KeyGrid, partners: Map<Char, Char>, locale: Locale): Kind? {
+    fun kindOf(
+        typed: String, meant: String, grid: KeyGrid, partners: Map<Char, Char>, locale: Locale, lacks: Map<Char, String> = emptyMap(),
+    ): Kind? {
         if (sameButCapitals(typed, meant, locale)) return null
         val t = typed.lowercase(locale)
         val m = meant.lowercase(locale)
         return when {
-            t.length == m.length -> sameLength(t, m, grid, partners)
+            t.length == m.length -> sameLength(t, m, grid, partners, lacks)
             t.length == m.length + 1 -> oneApart(t, m, grid, Kind.EXTRA, Kind.EXTRA_AND_NEIGHBOUR)
             m.length == t.length + 1 -> oneApart(m, t, grid, Kind.MISSING, Kind.MISSING_AND_NEIGHBOUR)
             else -> null
@@ -155,12 +173,15 @@ object ReplayCases {
         return firstIsACapitalI && a.substring(1).lowercase(locale) == b.substring(1).lowercase(locale)
     }
 
-    private fun sameLength(t: String, m: String, grid: KeyGrid, partners: Map<Char, Char>): Kind? {
+    private fun sameLength(t: String, m: String, grid: KeyGrid, partners: Map<Char, Char>, lacks: Map<Char, String>): Kind? {
+        if (PlainLetters.isRestoreOf(t, m, lacks)) return Kind.RESTORE
         var places = 0
         var digit = false
         var onlyPartners = true
         for (i in t.indices) {
             if (t[i] == m[i]) continue
+            // A letter the keyboard lacks, typed as its plain letter, is the right key.
+            if (lacks[t[i]]?.contains(m[i]) == true) continue
             places++
             when {
                 t[i].isDigit() && m[i] in grid.lettersUnder(t[i]) -> {
@@ -243,11 +264,21 @@ object ReplayCases {
 
         private fun grid(keys: List<DrawnKey>): KeyGrid = grids.getOrPut(keys) { KeyGrid.of(keys, locale, withDigits = true) }
 
-        private fun kind(typed: String, meant: String, keys: List<DrawnKey>): Kind? = kindOf(typed, meant, grid(keys), partners, locale)
+        /** What the line of a keyboard says about it, by the list of its keys: one list for each such keyboard. */
+        private class Says(val lacks: Map<Char, String>, val ownLanguage: Boolean)
+
+        private val says = IdentityHashMap<List<DrawnKey>, Says>()
+
+        private fun lacks(keys: List<DrawnKey>): Map<Char, String> = says[keys]?.lacks ?: emptyMap()
+
+        private fun kind(typed: String, meant: String, keys: List<DrawnKey>): Kind? =
+            kindOf(typed, meant, grid(keys), partners, locale, lacks(keys))
 
         fun session(index: Int, session: RecSession) {
             val lines = session.lines
             val keyboards = HashMap<Long, List<DrawnKey>>()
+            // The same keys under what another line says about them (since 0.9.0), each as a list of its own.
+            val told = HashMap<Triple<Long, Map<Char, String>, Boolean>, List<DrawnKey>>()
             var keys: List<DrawnKey> = emptyList()
             var open: Open? = null
             var lostBy = NOT_SEEN
@@ -265,6 +296,14 @@ object ReplayCases {
                             keys = drawn
                         } else {
                             keys = keyboards.getValue(line.number("n"))
+                        }
+                        val lacks = if (line.has("lacks")) PlainLetters.decode(line.text("lacks")) else emptyMap()
+                        val ownLanguage = !line.has("ownLanguage") || line.flag("ownLanguage")
+                        if (lacks.isNotEmpty() || !ownLanguage) {
+                            val drawn = keys
+                            keys = told.getOrPut(Triple(if (line.has("n")) line.number("n") else keyboards.size.toLong(), lacks, ownLanguage)) {
+                                ArrayList(drawn).also { says[it] = Says(lacks, ownLanguage) }
+                            }
                         }
                     }
                     "key" -> {
@@ -324,7 +363,11 @@ object ReplayCases {
                         val facts = factsOf(line)
                         val word = open
                         val state = word?.takeIf { it.fromKeys }?.states?.lastOrNull { textOf(it.first) == facts.typed }
-                        asked.add(Asked(index, facts, state?.first, state?.second ?: 0, word?.keys ?: keys, session.autoCorrection, tables))
+                        val board = word?.keys ?: keys
+                        asked.add(Asked(
+                            index, facts, state?.first, state?.second ?: 0, board, session.autoCorrection, tables,
+                            lacks(board), says[board]?.ownLanguage ?: true,
+                        ))
                         if (word != null && word.text == facts.typed) {
                             word.facts = facts
                             word.barSentence = facts.barSentence
@@ -421,6 +464,8 @@ object ReplayCases {
             if (line.has("continuedPack")) line.flag("continuedPack") else null,
             if (line.has("continuedOther")) line.flag("continuedOther") else null,
             if (line.has("asked")) line.list("asked").associate { it.field("w") to (it.field("other") == "true") } else emptyMap(),
+            // since 0.9.0
+            if (line.has("restore")) line.flag("restore") else null,
         )
 
         private fun case(
@@ -431,6 +476,7 @@ object ReplayCases {
             return Case(
                 sort, session, ArrayList(letters), kept, word.keys, word.facts.takeIf { whole }, word.bar.takeIf { whole }, phoneWrote, meant, kind,
                 word.barSentence, word.packSentence, tables, wroteIsRecorded && whole,
+                lacks(word.keys), says[word.keys]?.ownLanguage ?: true,
             )
         }
 
