@@ -283,3 +283,13 @@ The two builds cannot be told apart: the runs of one build differ more than the 
 
 - `replay.sh` on the owner's recording, with the bench as it is after the keyboard half's changes to it: the same report line by line, apart from the times and the width of their column.
 - `taps.sh` on the Turkish layout (186 lines): the same but for the three lines with a mean time. Their times were higher in this run because the machine was busy; the table above is the time measurement.
+
+## The keyboard half
+
+### The pack the app ships
+
+The shipped pack (`app/src/main/assets/suffixchain/tr.pack`) was built again with `suffix-engine/build-release-pack.sh`, from the same word list, so that it names the six pairs (`c:ç g:ğ i:ı o:ö s:ş u:ü`). It is format 4 now and 30,717,572 bytes against 30,717,520: 52 bytes more.
+
+- For 2,000 words drawn evenly from the test list, all of them words of the old pack, and for every start of each, the count and the first three suggestions are the same in both packs: no difference.
+- `SuffixChainTest` and `UpdateKeepsSettingsTest`, which open the shipped pack, pass.
+- `replay.sh` on the owner's recording with the new pack: no differing line apart from the times. `taps.sh` was not run again for this: it reads the measurement's pack, not the shipped one, and its run after the engine's last change is the one above.
