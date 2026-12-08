@@ -2211,6 +2211,40 @@ class InputLogicTest {
         assertEquals("hello ", text) // as `double space results in period and space, and delete removes the period`
     }
 
+    @Test fun `one backspace after a correction by a mark puts the typed letters back`() {
+        markSpaceOn()
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        chainInput("hullo")
+        autocorrectedBy("hello", "hullo", ',')
+        assertEquals("hello, ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("hullo, ", text)
+        press(' ')
+        assertEquals("hullo, ", text) // still the keyboard's space
+        chainInput("you")
+        assertEquals("hullo, you", text)
+    }
+
+    @Test fun `a correction in front of a space is taken back whole`() {
+        markSpaceOn()
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        setText(" there"); setCursorPosition(0)
+        chainInput("hullo")
+        autocorrectedBy("hello", "hullo", ',')
+        assertEquals("hello, there", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("hullo, there", text)
+    }
+
+    @Test fun `with the setting off a correction by a mark is taken back as before`() {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        chainInput("hullo")
+        autocorrectedBy("hello", "hullo", ',')
+        assertEquals("hello,", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("hullo,", text)
+    }
+
     @BeforeTest
     fun reset() {
         // reset input connection & facilitator
@@ -2367,12 +2401,16 @@ class InputLogicTest {
     }
 
     // only works when autocorrect is on, separator after word is required
-    private fun getAutocorrectedWithSpaceAfter(suggestion: String, typedWord: String) {
+    private fun getAutocorrectedWithSpaceAfter(suggestion: String, typedWord: String) = autocorrectedBy(suggestion, typedWord, ' ')
+
+    // Eklemeli: the same with any separator
+    private fun autocorrectedBy(suggestion: String, typedWord: String, separator: Char) {
         val info = SuggestedWordInfo(suggestion, "", 0, 0, dict, 0, 0)
         val typedInfo = SuggestedWordInfo(typedWord, "", 0, 0, dict, 0, 0)
         val sw = SuggestedWords(ArrayList(listOf(typedInfo, info)), null, typedInfo, false, true, false, InputStyle.NONE, 0)
         latinIME.mInputLogic.setSuggestedWords(sw) // this prepares for autocorrect
-        input(' ')
+        // input() expects the typed letters to stay unless the bar still says that it corrects; after a mark the bar shows marks
+        if (separator == ' ') input(' ') else press(separator)
         checkConnectionConsistency()
     }
 

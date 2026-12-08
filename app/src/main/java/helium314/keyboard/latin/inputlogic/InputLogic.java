@@ -1340,6 +1340,7 @@ public final class InputLogic {
                     mConnection.getExpectedSelectionEnd(), true /* clearSuggestionStrip */);
         }
         // isComposingWord() may have changed since we stored wasComposing
+        final boolean endsWord = mWordComposer.isComposingWord(); // Eklemeli: this key writes the word
         if (mWordComposer.isComposingWord()) {
             if (settingsValues.mAutoCorrectEnabled && ! isInlineEmojiSearchAction()) {
                 final String separator = shouldAvoidSendingCode ? LastComposedWord.NOT_A_SEPARATOR
@@ -1454,7 +1455,7 @@ public final class InputLogic {
         }
 
         if (!MarkSpace.NOTHING.equals(markSpace) && !isInlineEmojiSearchAction()) {
-            finishMarkSpaceStep(markSpace, settingsValues, inputTransaction);
+            finishMarkSpaceStep(markSpace, settingsValues, inputTransaction, endsWord);
         }
 
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
@@ -1489,9 +1490,12 @@ public final class InputLogic {
      * remembers stays. A space that is only moved needs no such check.
      */
     private void finishMarkSpaceStep(final MarkSpace.Step step, final SettingsValues settingsValues,
-            final InputTransaction inputTransaction) {
+            final InputTransaction inputTransaction, final boolean endsWord) {
         if (step.getWritesSpace() && (step.getTakesSpace() || automaticSpaceAllowed(settingsValues))) {
             mConnection.commitCodePoint(Constants.CODE_SPACE);
+            if (endsWord && !step.getTakesSpace()) {
+                lastSeparatorGotItsSpace();
+            }
             mSpaceState = step.getLeaves() == MarkSpace.Leaves.MOVED_TYPED_SPACE
                     ? SpaceState.SWAP_PUNCTUATION : SpaceState.AFTER_MARK;
             // the bar shows what it shows after a typed space
@@ -1499,6 +1503,18 @@ public final class InputLogic {
         } else if (step.getLeaves() == MarkSpace.Leaves.OWED_SPACE) {
             mSpaceState = SpaceState.PHANTOM;
         }
+    }
+
+    /**
+     * Eklemeli: the mark that ended the word got a space behind it. A backspace that takes a
+     * correction back deletes the word with its separator and writes the typed letters with it
+     * (revertCommit), so the space belongs to the separator (design 7.15, goal 6).
+     */
+    private void lastSeparatorGotItsSpace() {
+        final LastComposedWord last = mLastComposedWord;
+        if (last == LastComposedWord.NOT_A_COMPOSED_WORD || TextUtils.isEmpty(last.mSeparatorString)) return;
+        mLastComposedWord = new LastComposedWord(last.mEvents, last.mInputPointers, last.mTypedWord,
+                last.mCommittedWord, last.mSeparatorString + Constants.STRING_SPACE, last.mNgramContext, last.mCapitalizedMode);
     }
 
     /**
@@ -2269,6 +2285,10 @@ public final class InputLogic {
             if (usePhantomSpace) {
                 mJustRevertedACommit = true;
                 mSpaceState = SpaceState.PHANTOM;
+            } else if (separatorLength > 1 && separatorString.endsWith(Constants.STRING_SPACE)) {
+                // Eklemeli: a mark and the space the keyboard wrote behind it are back; the
+                // space is still the keyboard's (design 7.15)
+                mSpaceState = SpaceState.AFTER_MARK;
             }
         } else {
             // For languages without spaces, we revert the typed string but the cursor is flush
