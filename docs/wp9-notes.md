@@ -225,3 +225,61 @@ The owner took all five recommendations.
 5. **A typo beside plain letters gets one more task in the engine, before any work in the app.** For typed letters that are no word, a restored word has to stand against the fix for a wrong key, each weighed by how often the word is written and what the tap says; and a typo that begins a word once letters are restored gets the fix it gets on the Turkish layout. Judged by the table of section 6.
 
 How 2 and 5 are built is in section 7.14 of the design ("The owner's decisions after the engine half") and in the plan of the keyboard half, `docs/superpowers/plans/2026-12-08-wp9-plain-letters-keyboard.md`.
+
+## After the owner's decisions
+
+Decisions 2 and 5 changed the engine once more before the keyboard was touched. Measured as in the sections above, with the same pack, word lists and finger; "before" is the end of the engine half.
+
+### A common word that is also a word of English (decision 2)
+
+`plain.sh`, the row "margin 3, sentence not known" (every word typed as at the start of a sentence, where nothing says the sentence is Turkish): 96.4% of the occurrences that need a letter come out right, against 92.5% before; words that need none and are changed, 0.16% against 0.15%. The rows where the sentence is known are unchanged (96.7, 96.3 and 95.4% right at margins 3, 5 and 10).
+
+Of the 372 words of HeliBoard's English list that a restore would change, 30 are now restored outside a Turkish sentence too, because the pack counts the Turkish word 10,000 times or more: `hiç`, `önce`, `böyle`, `eğer`, `tüm`, `gün`, `göre`, `sağ`, `geç`, `beş`, `adı`, `dört`, `süre`, `şans`, `aşk` and fifteen more; the report lists them. The other 342 stay as typed there, as before. This holds on a keyboard whose own language is Turkish; with English first all 372 stay.
+
+### A wrong key beside plain letters (decision 5)
+
+What the engine does now: for typed letters that are no word of the pack, the words one wrong key away are looked for also where the letters have a reading with letters restored, and the key beside a plain key is also read as the letter that key stands for. A restored word is written if the pack counts it three times as often as the best wrong-key word scores; a wrong-key word needs what a fix for letters that begin a word needs on the Turkish layout (the tap has to speak for it). Otherwise nothing is written and both are on the bar.
+
+`demo.sh --us`, where `v/b` is a `v` touched near the border to `b` and `v!` one touched in its middle:
+
+| typed | before | now |
+|---|---|---|
+| `v/bir` | the space writes `vır` | the space writes `bir` |
+| `v!ir` | `vır` | `vır` |
+| `gub/n` | nothing | `gün` |
+| `def/gil` | nothing | `değil` |
+| `hayit/r` | `hayıt` | `hayır` |
+| `artil/k` | `artıl` | `artık` |
+
+The finger on the US layout (`taps.sh --us`; 18,569,692 occurrences typed; right, another word, left as typed):
+
+| wrong keys | finger | before | now |
+|---|---|---|---|
+| one | narrow, 0.20 | 87.0% / 3.6% / 9.3% | 89.8% / 1.4% / 8.9% |
+| one | middle, 0.25 | 85.2% / 4.2% / 10.6% | 87.7% / 2.1% / 10.1% |
+| one | wide, 0.30 | 81.8% / 4.5% / 13.6% | 84.2% / 2.5% / 13.3% |
+| two | middle | 86.8% / 3.2% / 10.0% | 86.8% / 3.7% / 9.5% |
+| three or more | middle | 49.5% / 1.0% / 49.5% | 49.5% / 1.0% / 49.5% |
+| none | middle | 99.2% / 0.1% / 0.6% | 99.1% / 0.2% / 0.8% |
+| any | middle | 96.0% / 1.0% / 2.9% | 96.4% / 0.6% / 2.9% |
+
+- **With at least one wrong key, at the middle finger: 87.2% come out right against 85.0%, and 2.3% as another word against 4.1%** (worked out from the rows by their occurrences). That is what the owner asked to be judged by: another word clearly less often, right not less often.
+- **Typed without a wrong key, 0.1 point fewer come out right (99.1% against 99.2%), which is the price.** A tap that lands near a border now lets the word of the neighbouring key stand against a rare restored word: the restore is then not written (0.2 points more are left as typed), and now and then the neighbour's word is written instead (0.1 point). The narrow finger shows the same (99.2% / 0.2% / 0.7%). The plan's limit was 99.0%.
+- **Two wrong keys: nothing gained.** The search changes one key only, as on the Turkish layout. Fixing one of two wrong keys writes another word a little more often (3.7% against 3.2%) and leaves fewer as typed.
+- **The risk** (correct words the pack lacks, every tap on its key) is unchanged: 7.1, 7.4 and 7.5%.
+
+### Time per answer
+
+4,000 words of the test list typed by the middle finger on the US layout without a wrong key and 4,000 with one, every start of each word asked as the bar asks while it is typed, after a warm-up; two runs of the build before and of this one, on a quiet machine:
+
+| | before: mean | 99 of 100 under | slowest | now: mean | 99 of 100 under | slowest |
+|---|---|---|---|---|---|---|
+| no wrong key (22,323 answers) | 0.036 to 0.040 ms | 0.26 to 0.30 ms | 3.7 to 3.9 ms | 0.033 to 0.037 ms | 0.23 to 0.26 ms | 3.7 ms |
+| a wrong key (27,925 answers) | 0.109 to 0.123 ms | 0.63 to 0.73 ms | 10.9 to 11.0 ms | 0.107 to 0.129 ms | 0.62 to 0.78 ms | 4.6 to 10.4 ms |
+
+The two builds cannot be told apart: the runs of one build differ more than the builds do. The wrong-key search was already asked for these words before; it now also runs where the letters have a reading, which is a small share of what is typed.
+
+### The two reports that must not change, again
+
+- `replay.sh` on the owner's recording, with the bench as it is after the keyboard half's changes to it: the same report line by line, apart from the times and the width of their column.
+- `taps.sh` on the Turkish layout (186 lines): the same but for the three lines with a mean time. Their times were higher in this run because the machine was busy; the table above is the time measurement.
