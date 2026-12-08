@@ -286,6 +286,24 @@ The two builds cannot be told apart: the runs of one build differ more than the 
 
 ## The keyboard half
 
+Plan: `docs/superpowers/plans/2026-12-08-wp9-plain-letters-keyboard.md`. Version 0.9.0, version code 14.
+
+### What the keyboard does now
+
+- **The keyboard on screen decides.** The app hands the engine the pack's six pairs; those whose letter has no key are what the keyboard lacks. A Turkish layout lacks none and is asked as in 0.8.0. A US layout lacks all six and is asked under the rule that restores; with Turkish as the keyboard's own language that rule includes the owner's decision 2 (a common Turkish word is restored although it is a word of English), with English first and Turkish added it does not.
+- **The space writes a restore** also where HeliBoard has a correction of its own or a suggestion continues the letters. What still holds it back is what holds any correction back: the setting, the field, a word reopened by the cursor, mostly capitals, a quote mark at the end, a digit in the word.
+- **The bar** shows the word the space will write as it shows a fix, with the typed word beside it. A word with two readings that stays (`oldu`) has the other reading (`öldü`) among the first three places.
+- **One backspace after the space puts the typed letters back, and the word is then left alone,** also against HeliBoard's own correction; the mark is kept in the file of learned words. A long press on the word in the bar forgets that. In incognito mode and with personalised suggestions off no mark is made.
+- **What 0.8.0 learned from plain typing does not stop a restore:** the plain word with two uses, and a stem taught by it (`bug` from `bugun`).
+- **The recording** says on each `engine` line whether the fix restored letters, on each `keyboard` line which letters the keyboard lacks and whether its own language is the pack's, and writes a table line when a restore is taken back. The bench reads recordings of 0.7.0 to 0.9.0 and answers each case under the rule of its keyboard.
+
+### Tests
+
+- Engine 299, bench and terminal tool 174, model builder 23: all pass.
+- App: `InputLogicTest` 164 with the one failure of HeliBoard's own that every version has (`insertLetterIntoWordHangulFails`), the recording tests 102, `SuggestTest` 73, `SuffixChainTest` 37, `SuffixBarTest` 24, `KeyboardLettersTest` 15, `MainLanguageTest` 3, `UpdateKeepsSettingsTest` 2.
+- `InputLogicTest` types on a US layout with the app's own code from the key to the text field: a plain word and a long form restored, a word with two readings left, plain letters after a tapped form, a word of English at the start of a sentence with Turkish first and with English first, a wrong key beside plain letters, a capital, a plain word that the table of 0.8.0 holds, a restore taken back and typed again, and the same words on a Turkish layout, where they stay.
+- A made-up recording of 0.9.0 is written by the app's recorder in a test and replayed by the bench in another: the bench answers every line as the keyboard did.
+
 ### The pack the app ships
 
 The shipped pack (`app/src/main/assets/suffixchain/tr.pack`) was built again with `suffix-engine/build-release-pack.sh`, from the same word list, so that it names the six pairs (`c:ç g:ğ i:ı o:ö s:ş u:ü`). It is format 4 now and 30,717,572 bytes against 30,717,520: 52 bytes more.
@@ -293,3 +311,65 @@ The shipped pack (`app/src/main/assets/suffixchain/tr.pack`) was built again wit
 - For 2,000 words drawn evenly from the test list, all of them words of the old pack, and for every start of each, the count and the first three suggestions are the same in both packs: no difference.
 - `SuffixChainTest` and `UpdateKeepsSettingsTest`, which open the shipped pack, pass.
 - `replay.sh` on the owner's recording with the new pack: no differing line apart from the times. `taps.sh` was not run again for this: it reads the measurement's pack, not the shipped one, and its run after the engine's last change is the one above.
+
+### On the emulator, against 0.8.0
+
+**In short.** On a US layout with Turkish first, 0.9.0 writes 334 of the list's 343 words right, where 0.8.0 writes 262; with what 0.8.0 learned from the same list in the table, it is 334 again. With English first and Turkish added it is 118 of 123 against 106. One word that 0.8.0 wrote right comes out wrong (`gulsen`, below). On HeliBoard's Turkish layout both builds write the same. The runs found two faults, both fixed before these numbers were taken.
+
+**What was typed.** `suffix-engine/emulator/plain-list.txt`: 345 lines of ordinary words and made-up short sentences, typed by `suffix-engine/emulator/type_list.py` in the plain letters of a US layout, every word followed by a space, and the text field read back. Words are typed six to a field, a sentence alone. A word counts as right if it came out as the list has it (a capital at the start of a field aside), as left if it stayed as typed, otherwise as another word. Emulator `eklemeli` (Android 15), the debug builds of `main` (0.8.0) and of this branch, number row shown, the table of learned words emptied before a run unless said. The counts are words, not lines.
+
+**Turkish first, English added** (265 lines, 343 words). Right, of the words of each group:
+
+| Group | Words | 0.8.0, empty table | 0.8.0, list typed again | 0.9.0 installed over that | 0.9.0, empty table |
+|---|---|---|---|---|---|
+| Words that need a letter | 120 | 97 | 96 | 120 | 120 |
+| The same, 11 letters or more | 30 | 15 | 15 | 30 | 30 |
+| Words that need none | 40 | 40 | 40 | 40 | 40 |
+| Two readings, the plain one meant | 10 | 10 | 10 | 10 | 10 |
+| Two readings, the other meant | 10 | 0 | 0 | 6 | 6 |
+| Names | 15 | 11 | 11 | 11 | 11 |
+| Sentences | 59 | 45 | 45 | 58 | 58 |
+| Sentences with English words inside | 32 | 28 | 28 | 32 | 32 |
+| Sentences whose first word is also English | 27 | 16 | 16 | 27 | 27 |
+| **In all** | **343** | **262** | **261** | **334** | **334** |
+| Written as another word | | 16 | 17 | 2 | 2 |
+| Left as typed | | 65 | 65 | 7 | 7 |
+
+- The two runs of 0.9.0 are the same line by line: what 0.8.0 learned from plain typing (319 words of its own in the table after two passes) changes nothing.
+- 0.8.0 wrote half of the long words wrong: 7 left as typed and 8 written as another word (`calisiyorsun` → `çalışıyorsunuz`, `yapabilecegim` → `yapabileceğimiz`, `cagiracagim` → `dağıtacağım`). 0.9.0 writes all 30.
+- The 9 words 0.9.0 does not write right:
+  - `don`, `yas`, `koy`, `sinirli` stay where `dön`, `yaş`, `köy`, `sınırlı` were meant: the plain word is a word too, and the other is not three times as common. The bar offers it. 0.8.0 left all ten of this group.
+  - `tugce`, `mugla`, `eskisehir` stay: names the pack does not have, left to HeliBoard as in 0.8.0.
+  - `gulsen` becomes `gülsen`, where the list means the name `Gülşen`. **This is the one word 0.8.0 wrote right and 0.9.0 does not.** The pack has both words and counts `gülsen` far more often, so the engine writes it before HeliBoard's own correction, which knew the name, gets its say. `gülşen` is the third word of the bar. It follows from the decision not to make a rule for names (decision 4).
+  - `muzigi biraz kis` ends in `kış` where `kıs` was meant, in both builds.
+
+**English first, Turkish added** (80 lines, 123 words):
+
+| Group | Words | 0.8.0 | 0.9.0 |
+|---|---|---|---|
+| Turkish words | 40 | 34 | 40 |
+| Words of English, each in a field of its own | 20 | 16 | 16 |
+| Turkish sentences | 36 | 29 | 35 |
+| English sentences | 27 | 27 | 27 |
+| **In all** | **123** | **106** | **118** |
+
+- No word that 0.8.0 wrote right comes out wrong. The four words of English that change are the same in both builds and are HeliBoard's own correction: `once`, `gun`, `pic`, `sag` become `Önce`, `Gün`, `Piç`, `Sağ`.
+- The Turkish sentence 0.9.0 does not write right is `sure doldu`: `Sure` at the start of a sentence stays on a keyboard with English first, as decided.
+
+**Two faults the runs found, and their fixes.**
+
+1. **An English keyboard with Turkish added took Turkish for its main language.** The first run with English first turned English into Turkish: `Sure we will come` → `Süre we will come`, `That was super fun` → `That was süper fun`; 9 lines that 0.8.0 wrote right. A recording of it showed that the engine was never told a word is English. The cause is older than this package and in HeliBoard's own code: the list of a keyboard's languages comes out of a hash set, and the first of the list is taken as the main language (`DictionaryFacilitatorImpl.getUsedLocales`). For English with Turkish that order is Turkish, English, so the app's list of "other languages" was empty. Until 0.8.0 nothing made that visible. Fixed: the keyboard's own language is first, the others keep their order (test `MainLanguageTest`). For Turkish with English, and for Turkish with English and Swedish, the list is the same as before the fix, and the Turkish-first list typed again after it came out the same line by line.
+2. **A step guessed by spelling stood before the forms of a restored word.** For `ogren` the bar showed `Ogren · Öğren · Ogrenın`: the third word is a step guessed for the English word `ogre`. A guessed step is scored by how often that step is taken at all, a form of the pack by how often it is written, and the two were sorted together. The terminal's measurement of the bar asks without the English list, so it never saw this. Fixed in the engine: steps guessed by spelling come after the forms of every reading (test `aGuessBySpellingAloneComesAfterTheFormsOfAReading`). The bar is now `Ogren · Öğren · Öğrenci`.
+
+**By hand, on 0.9.0 with Turkish first.**
+
+- The bar: `ogr` → `Ogr · Öğr · Öğren` (the middle one is HeliBoard's own correction, as in 0.8.0); `ogre` → `Öğret · Öğren · Öğrenci`; `ogrend` → `Ogrend · Öğrendi · Öğrendik`.
+- A tapped form and plain letters: `Öğrendi` tapped, `gimiz` typed: the bar shows `Öğrendigimiz · Öğrendiğimiz · Öğrendiğimizde`, the space writes `Öğrendiğimiz`.
+- Taking back: `yaptim` + space → `yaptım`; one backspace → `yaptim`; typed again, it stays `yaptim`. A long press on `yaptim` in the bar and the bin forget that: typed again, it is `yaptım`.
+- A wrong key: `ogrwndim` → `öğrendim`; `gub` → `gün`.
+- Words of English at the start of a field: `sure` → `Süre` (0.8.0: `Sure`). `bag`, `one`, `care` → `Bağ`, `Öne`, `Çare`, and so does 0.8.0: there the engine only offers, and HeliBoard's own correction writes the word, as before. After a Turkish word (`bugun sure gun bag one care`) every one is restored.
+- HeliBoard's Turkish layout, both builds, the same five fields: `yaptim` and `simdi` stay; `gun` and `yapacagim` become `gün` and `yapacağım` in both, by HeliBoard's own correction; `yaptım şimdi` typed with the keys stays.
+
+**Time per key.** The debug build logs how long each update of the bar takes. `degerlendirilemeyeceklerinden` (29 letters) typed twice on each build after a first pass: in the middle 109 and 136 ms for 0.8.0, 90 and 86 ms for 0.9.0; the slowest key after the first two 218 and 285 ms against 196 and 146 ms. The emulator is several times slower than a phone and the spread between two passes is as large as the difference, so this says only that 0.9.0 is not slower. The word itself is written as two words by both builds: the pack does not have it, and HeliBoard decides.
+
+**Not looked at:** a phone. The emulator's taps land on the middle of each key, so nothing here says how the search for a wrong key behaves under a real finger; that is measurement 6 above, in the terminal.
