@@ -47,7 +47,11 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          if ! EKLEMELI_KEYSTORE_FILE="$RUNNER_TEMP/eklemeli-release.jks" ./gradlew :app:assembleRelease :app:assembleRecording 2>&1 | tee "$RUNNER_TEMP/build.log"; then
+          export EKLEMELI_KEYSTORE_FILE="$RUNNER_TEMP/eklemeli-release.jks"
+          # One after the other, and with more memory than gradle.properties gives: compiled side
+          # by side in 1 GB, the two builds ran out of memory in most runs (0.9.0, 0.10.0).
+          MEMORY="-Dorg.gradle.jvmargs=-Xmx3g"
+          if ! { ./gradlew "$MEMORY" :app:assembleRelease && ./gradlew "$MEMORY" :app:assembleRecording; } 2>&1 | tee "$RUNNER_TEMP/build.log"; then
             # The log of a run can only be read after signing in. What failed is also written as
             # annotations of the run, which anyone can read: the failed tasks and Gradle's reason.
             grep -E "^> Task .* FAILED|^e: |OutOfMemoryError|Could not resolve|Could not GET|daemon disappeared" "$RUNNER_TEMP/build.log" | head -8 | cut -c1-600 | sed 's/^/::error::/' || true
