@@ -2,6 +2,17 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.10.0
+
+- **A comma or a dot sits directly behind the word, and the space behind it is on the screen at once.** This is for HeliBoard's setting "Autospace after punctuation" (Settings, Text correction), which is off unless you switched it on. With it on, the keyboard used to remember the space and write it with the next letter, and only after a word that was still being typed: after a word tapped from the bar the next word followed the comma directly (`geldi,sonra`). Now `gelirken,` shows `gelirken, ` before the next key, however the word was written.
+- **A mark takes the place of a space in front of it.** `gelirken ` and a comma, dot, `!` or `?` give `gelirken, `, whether you typed that space or the keyboard wrote it after a tapped word. One backspace puts a typed space back (`add. ` becomes `add .`), which is also how to write a mark after a space on purpose. A colon or semicolon after a space stays where it is, so that `geldim :)` still works.
+- **The space is taken back when the next key shows it is not wanted.** More dots or `?!` move in front of it (`tamam... `, `ne?! `), a closing bracket, a closing quote or a slash takes its place (`(geldim.)`, `http://`), enter takes it away, and a typed space is not added to it. One backspace deletes it, the next one the mark.
+- **The next word starts as after a typed space:** with a capital after a dot, `!` or `?` where automatic capitals are on. That now also holds for a `?` or `!` typed on the page of symbols: the letters come back with the capital. (Before, letters that were left in the middle of a word came back small, whatever the text asked for.)
+- **One backspace after a correction still puts your letters back,** now together with the mark and its space: `gelirkem,` written as `gelirken, ` becomes `gelirkem, `.
+- **Left as it was:** a mark behind a digit or a sign (`3,5`, `10.30`, `"hello",`), the dot that two spaces make, fields that take no automatic spaces (passwords, web and e-mail addresses), and text that looks like a web or e-mail address. In a message, `google.com` still comes out as `google. Com` with the setting on; one backspace after the dot deletes the space, and the letters then follow the dot.
+- **Nothing changes with the setting off.**
+- **The `-recording` file says what the keyboard did with such a space** (a line of its own: written, moved, taken or kept). The reader and the replay on the PC read recordings of 0.7.0 to 0.10.0.
+
 ## 0.9.0
 
 - **Turkish letters from plain typing, on a keyboard that has no keys for them.** This is for writing Turkish on the English layout (Turkish as the language, `QWERTY` as its layout), where `ç ğ ı ö ş ü` are left to the correction. The space now writes `yaptim` as `yaptım`, `simdi` as `şimdi`, `bugun` as `bugün` and `yapacaklarindan` as `yapacaklarından`; 0.8.0 left the first three as typed, and a long form like the last was left too or split into two words. One backspace right after the space puts your letters back. This needs auto-correction to be on.
