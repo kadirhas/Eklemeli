@@ -9,13 +9,15 @@ Everything here is for HeliBoard's setting "Autospace after punctuation" (Settin
 - **The nine rows of the design table come out as designed:** nine of nine with 0.10.0, four of nine with 0.9.0. `Gelirken ` and a comma give `Gelirken, ` on the screen at once, also after a word tapped from the bar.
 - **Of a list of 49 short lines typed on the emulator, 0.10.0 writes 49 as the list expects and 0.9.0 writes 21.** The two builds differ on 28 lines; every one is in the table below.
 - **With the setting off, none of the 49 lines differs** between 0.9.0 and 0.10.0.
-- **Two things are for the owner to decide** ("For the owner", below): a field that shows no suggestions is left as in 0.9.0, and a sign such as `*` typed right behind the keyboard's space stays behind it (`*Not: *`).
+- **Two things were put to the owner, who confirmed both on 2026-12-09** ("For the owner", below): a field that shows no suggestions is left as in 0.9.0, and a sign such as `*` typed right behind the keyboard's space stays behind it (`*Not: *`).
 - **The emulator found one fault that no test had shown,** fixed with a test: after a `?` typed on the page of symbols, the letters came back small, so the next word had no capital. 0.9.0 does the same.
 - **The review found three more,** all fixed with a test that failed first; one of them could delete a character of the text, with a second setting of HeliBoard's switched on.
 - **The recording says what happened to such a space,** and the reader and the replay on the PC read a recording made on the emulator with this build. Their reports of the owner's recording are what they were before the package.
 - **Nobody has typed with it on a phone.** The emulator's taps land in the middle of the keys, one at a time.
 
 ## For the owner
+
+**Decided on 2026-12-09.** Point 1 stays as built: the space in such fields is an annoyance in SwiftKey that this keyboard should avoid. Point 2 stays as built: the space behind `Not:` is welcome; `: -)` for `:-)` is the annoying side of it. Whether a smiley with a nose gets a rule of its own is open.
 
 1. **A field that shows no suggestions gets no space from the new rules** (user names, file names, code fields, many search fields). The first build wrote it there, and `rapor.pdf` came out as `rapor. pdf`, where 0.9.0 wrote `rapor.pdf`: HeliBoard's remembered space was only ever armed behind a word that was being typed, and such a field has none. The builder's call is to leave these fields as they were. The cost: in the search of the system settings, `gelirken,` gets no space and `gelirken ,` keeps its space in front, as in 0.9.0. Giving such fields the space too is one line.
 2. **A sign typed right behind the keyboard's space stays behind it.** Five lines of the list show both sides:
