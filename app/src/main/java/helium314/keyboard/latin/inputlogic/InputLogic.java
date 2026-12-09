@@ -900,7 +900,8 @@ public final class InputLogic {
                 if (mSpaceState == SpaceState.AFTER_MARK && sv.mShiftRemovesAutospace) {
                     if (mConnection.getCodePointBeforeCursor() == Constants.CODE_SPACE) {
                         mConnection.removeTrailingSpace();
-                        Recording.space("taken", false);
+                        // shift does not end the time in which a backspace takes a correction back
+                        Recording.space("taken", lastSeparatorLostItsSpace());
                     }
                     mSpaceState = SpaceState.NONE;
                 }
@@ -1482,6 +1483,9 @@ public final class InputLogic {
         if (!settingsValues.mAutospaceAfterPunctuation
                 || !settingsValues.shouldInsertSpacesAutomatically()
                 || !settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
+                // HeliBoard's remembered space needs a word that was being typed; a field that
+                // takes no suggestions (user names, file names, code) has none and stays as it was
+                || !settingsValues.needsToLookupSuggestions()
                 || mConnection.hasSelection()) {
             return MarkSpace.NOTHING;
         }
@@ -1530,6 +1534,31 @@ public final class InputLogic {
         if (last == LastComposedWord.NOT_A_COMPOSED_WORD || TextUtils.isEmpty(last.mSeparatorString)) return;
         mLastComposedWord = new LastComposedWord(last.mEvents, last.mInputPointers, last.mTypedWord,
                 last.mCommittedWord, last.mSeparatorString + Constants.STRING_SPACE, last.mNgramContext, last.mCapitalizedMode);
+        mWordWhoseMarkGotASpace = mLastComposedWord;
+    }
+
+    /**
+     * Eklemeli: the word whose separator ends with a space the keyboard wrote behind the mark,
+     * or null. A separator can also end with a space that came with text put in whole; that
+     * one is not the keyboard's.
+     */
+    private LastComposedWord mWordWhoseMarkGotASpace = null;
+
+    /**
+     * Eklemeli: the space behind the mark that ended the word was taken away again while a
+     * backspace can still take the correction back. Says whether it was that word's space.
+     */
+    private boolean lastSeparatorLostItsSpace() {
+        final LastComposedWord last = mLastComposedWord;
+        if (last != mWordWhoseMarkGotASpace || last == LastComposedWord.NOT_A_COMPOSED_WORD
+                || !last.mSeparatorString.endsWith(Constants.STRING_SPACE)) return false;
+        final String separator = last.mSeparatorString.substring(0, last.mSeparatorString.length() - 1);
+        final LastComposedWord shorter = new LastComposedWord(last.mEvents, last.mInputPointers, last.mTypedWord,
+                last.mCommittedWord, separator, last.mNgramContext, last.mCapitalizedMode);
+        if (!last.canRevertCommit()) shorter.deactivate();
+        mLastComposedWord = shorter;
+        mWordWhoseMarkGotASpace = null;
+        return true;
     }
 
     /**
@@ -2236,6 +2265,9 @@ public final class InputLogic {
         final String committedWordString = committedWord.toString();
         final int cancelLength = committedWord.length();
         final String separatorString = mLastComposedWord.mSeparatorString;
+        // Eklemeli: the separator ends with the space the keyboard wrote behind the mark (design 7.15)
+        final boolean separatorHasTheKeyboardsSpace = mLastComposedWord == mWordWhoseMarkGotASpace
+                && separatorString.endsWith(Constants.STRING_SPACE);
         // If our separator is a space, we won't actually commit it,
         // but set the space state to PHANTOM so that a space will be inserted
         // on the next keypress
@@ -2300,7 +2332,7 @@ public final class InputLogic {
             if (usePhantomSpace) {
                 mJustRevertedACommit = true;
                 mSpaceState = SpaceState.PHANTOM;
-            } else if (separatorLength > 1 && separatorString.endsWith(Constants.STRING_SPACE)) {
+            } else if (separatorHasTheKeyboardsSpace) {
                 // Eklemeli: a mark and the space the keyboard wrote behind it are back; the
                 // space is still the keyboard's (design 7.15)
                 mSpaceState = SpaceState.AFTER_MARK;

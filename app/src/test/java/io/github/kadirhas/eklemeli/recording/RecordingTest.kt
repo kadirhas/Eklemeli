@@ -546,6 +546,17 @@ class RecordingTest {
         assertEquals("word", last("backspace").text("what"))
     }
 
+    @Test fun `the space behind the mark that ended the word, taken again, is no part of the separator any more`() {
+        start()
+        Recording.word("gelirkem", "gelirken", false, ",")
+        Recording.space("written", true)
+        Recording.space("taken", true) // shift took it, where shift removes an automatic space
+        Recording.undo("fix", "gelirkem")
+        Recording.backspace("gelirken,", "gelirkem,", null, false, false)
+        assertEquals("gelirken,", last("backspace").text("deleted"))
+        assertEquals("word", last("backspace").text("what"))
+    }
+
     @Test fun `a space that was moved or taken is no part of the word's separator`() {
         start()
         Recording.word("gelirkem", "gelirken", false, ",")

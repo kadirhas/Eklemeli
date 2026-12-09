@@ -2091,6 +2091,79 @@ class InputLogicTest {
         assertEquals(afterTypedSpace, wordsOnTheBar())
     }
 
+    // ---- found by the review of package 10
+
+    @Test fun `shift that takes the keyboard's space takes it from what a backspace puts back`() {
+        markSpaceOn()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_SHIFT_REMOVES_AUTOSPACE, true) }
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        chainInput("ben hullo")
+        autocorrectedBy("hello", "hullo", ',')
+        assertEquals("ben hello, ", text)
+        functionalKeyPress(KeyCode.SHIFT)
+        assertEquals("ben hello,", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("ben hullo,", text)
+    }
+
+    @Test fun `shift that takes the keyboard's space is recorded as part of the word`() {
+        markSpaceOn()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_SHIFT_REMOVES_AUTOSPACE, true) }
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        startRecording() // after the field is set: a new field is a new session
+        chainInput("ben hullo")
+        autocorrectedBy("hello", "hullo", ',')
+        functionalKeyPress(KeyCode.SHIFT)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals(listOf("written", "taken"), recorded("space").map { it.string("what") })
+        assertEquals("hello,", recorded("backspace").last().string("deleted"))
+        assertEquals("word", recorded("backspace").last().string("what"))
+    }
+
+    // a word that is corrected by text put in whole (a key that writes several characters, the clipboard), then one backspace
+    private fun correctedByTextThenBackspace(textPutIn: String) {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        chainInput("hullo")
+        val info = SuggestedWordInfo("hello", "", 0, 0, dict, 0, 0)
+        val typedInfo = SuggestedWordInfo("hullo", "", 0, 0, dict, 0, 0)
+        latinIME.mInputLogic.setSuggestedWords(SuggestedWords(ArrayList(listOf(typedInfo, info)), null, typedInfo, false, true, false, InputStyle.NONE, 0))
+        latinIME.onTextInput(textPutIn)
+        handleMessages()
+        assertEquals("hello$textPutIn", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("hullo$textPutIn", text)
+    }
+
+    @Test fun `with the setting off a space that came with text put in whole is not the keyboard's`() {
+        latinIME.prefs().edit { putBoolean(Settings.PREF_SHIFT_REMOVES_AUTOSPACE, true) }
+        correctedByTextThenBackspace("ok ")
+        assertEquals(SpaceState.NONE, spaceState)
+        functionalKeyPress(KeyCode.SHIFT)
+        assertEquals("hullook ", text)
+    }
+
+    @Test fun `a space that came with text put in whole is not the keyboard's`() {
+        correctedByTextThenBackspace("ok ")
+        press(' ')
+        val withTheSettingOff = text // HeliBoard's own rule for two spaces
+        assertTrue(withTheSettingOff != "hullook ", withTheSettingOff)
+        reset(); markSpaceOn()
+        correctedByTextThenBackspace("ok ")
+        press(' ')
+        assertEquals(withTheSettingOff, text) // the typed space is not swallowed: the one before it was not the keyboard's
+    }
+
+    @Test fun `a field that takes no suggestions is left as before`() {
+        // HeliBoard's remembered space needs a word that was being typed, and in such a field (user names,
+        // file names, code) none is: 0.9.0 writes no space there, and a typed space stays where it is
+        for (typed in listOf("ali.veli", "rapor.pdf", "a,b:c", "ali ,veli", "tamam.")) {
+            reset(); markSpaceOn()
+            setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+            typed.forEach { press(it) }
+            assertEquals(typed, text, typed)
+        }
+    }
+
     @Test fun `no space behind a mark in a password field`() {
         markSpaceOn()
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
