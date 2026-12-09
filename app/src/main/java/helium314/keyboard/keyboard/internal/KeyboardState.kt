@@ -177,7 +177,10 @@ class KeyboardState(private val switchActions: SwitchActions) {
         if (layout is Alphabet) shiftMode = layout.shiftMode
         recapitalizeMode = null
         isInSpaceToAlpha = false
-        if (layout is Alphabet && layout.shiftMode == ShiftMode.AUTOMATIC) {
+        // Eklemeli: also letters that were left small are asked again. A mark typed on the page of
+        // symbols gets the keyboard's space (design section 7.15), so the page is left by its key
+        // and not by a typed space, and the next word must still begin with its capital.
+        if (layout is Alphabet && (layout.shiftMode == ShiftMode.AUTOMATIC || layout.shiftMode == ShiftMode.UNSHIFT)) {
             onUpdateShiftState(layout.autoCapsFlags, layout.recapitalizeMode)
         }
     }
