@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Types lines with marks on the emulator's keyboard, key by key, and says what the field holds.
+
+    type_marks.py run <list> <label> [--package P] [--out DIR] [--pause S]
+    type_marks.py compare <a.tsv> <b.tsv>
+
+A line of the list is `<keys><TAB><what the field should hold>`. In `<keys>` a letter is its key
+on the Turkish layout, `_` the space, `<` the backspace, `^` enter, `L` `C` `R` a tap on the left,
+middle or right slot of the bar. A comma, a full stop and a digit are keys of the letters; any
+other mark is typed from the symbols page: the script changes the page, taps the mark and changes
+the page back. In what the field should hold, `\\s` is a space and `\\n` a new line (a space at
+the end of a line of a file is easily lost). Lines starting with # are comments.
+
+`run` empties the field before each line, types it, reads the field and writes `<label>.tsv`:
+keys, expected, got, one line of the list a row. `compare` prints for each of the two files how
+many lines hold what the list expects, and every line on which the two differ.
+
+Before a run: the emulator is up (1080 pixels wide), the keyboard under test is selected with the
+Turkish layout and the number row shown, and a text field is open with the keyboard showing
+(`docs/wp10-notes.md`, "On the emulator").
+"""
+import argparse
+import html
+import os
+import re
+import sys
+import time
+
+import type_list
+
+# Key centres of the Turkish layout with the number row shown, 1080 pixels wide.
+LETTERS = {" ": (540, 2190), ",": (215, 2190), ".": (862, 2190), "\b": (1012, 2046), "\n": (1000, 2190)}
+for _n, _c in enumerate("1234567890"):
+    LETTERS[_c] = (54 + 108 * _n, 1620)
+for _n, _c in enumerate("qwertyuıopğü"):
+    LETTERS[_c] = (45 + 90 * _n, 1770)
+for _n, _c in enumerate("asdfghjklşi"):
+    LETTERS[_c] = (50 + 98 * _n, 1906)
+for _n, _c in enumerate("zxcvbnmöç"):
+    LETTERS[_c] = (180 + 90 * _n, 2046)
+
+# The symbols page, read off a screenshot of it. The key that changes the page is the same on both.
+PAGE_KEY = (80, 2190)
+SYMBOLS = {}
+for _n, _c in enumerate("%\\|=[]<>{}"):
+    SYMBOLS[_c] = (54 + 108 * _n, 1770)
+for _n, _c in enumerate("@#₺_&-+()/"):
+    SYMBOLS[_c] = (54 + 108 * _n, 1906)
+for _n, _c in enumerate("*\"':;!?"):
+    SYMBOLS[_c] = (216 + 108 * _n, 2046)
+
+BAR = {"L": (245, 1507), "C": (570, 1507), "R": (910, 1507)}
+NAMED = {"_": " ", "<": "\b", "^": "\n"}
+
+
+def taps(keys):
+    """Where to tap for a line's keys, in order."""
+    out = []
+    for c in keys:
+        if c in BAR:
+            out.append(BAR[c])
+        elif NAMED.get(c, c) in LETTERS:
+            out.append(LETTERS[NAMED.get(c, c)])
+        elif c in SYMBOLS:
+            out += [PAGE_KEY, SYMBOLS[c], PAGE_KEY]
+        else:
+            raise ValueError("no key for %r in %r" % (c, keys))
+    return out
+
+
+def read_list(path):
+    """[(keys, what the field should hold)]"""
+    entries = []
+    with open(path, encoding="utf-8") as lines:
+        for line in lines:
+            line = line.rstrip("\n")
+            if not line.strip() or line.startswith("#"):
+                continue
+            keys, tab, expected = line.partition("\t")
+            if not tab:
+                raise ValueError("a line without what the field should hold: %r" % line)
+            taps(keys)  # a key the tables lack is found before the run, not in the middle of it
+            entries.append((keys, expected.replace("\\s", " ").replace("\\n", "\n")))
+    return entries
+
+
+def write_tsv(path, rows):
+    with open(path, "w", encoding="utf-8") as tsv:
+        for row in rows:
+            tsv.write("\t".join(field.replace("\n", "\\n") for field in row) + "\n")
+
+
+def read_tsv(path):
+    rows = []
+    with open(path, encoding="utf-8") as lines:
+        for line in lines:
+            fields = line.rstrip("\n").split("\t")
+            if len(fields) == 3:
+                rows.append(tuple(field.replace("\\n", "\n") for field in fields))
+    return rows
+
+
+def shown(text):
+    return "[%s]" % text.replace("\n", "\\n")
+
+
+def compare(a_path, b_path, out=sys.stdout):
+    a, b = read_tsv(a_path), read_tsv(b_path)
+    for path, rows in ((a_path, a), (b_path, b)):
+        right = sum(1 for _, expected, got in rows if expected == got)
+        out.write("%s: %d of %d lines as expected\n" % (os.path.basename(path), right, len(rows)))
+    other = {keys: got for keys, _, got in b}
+    differing = [(keys, expected, got, other[keys]) for keys, expected, got in a if keys in other and other[keys] != got]
+    out.write("%d lines differ\n" % len(differing))
+    for keys, expected, got, theirs in differing:
+        mark = "" if theirs == expected else "   (expected %s)" % shown(expected)
+        out.write("  %-22s %s -> %s%s\n" % (keys, shown(got), shown(theirs), mark))
+    return differing
+
+
+# ---- the emulator ----------------------------------------------------------------------------
+
+
+FIELD = re.compile(r"""<node[^>]* text=(?:"([^"]*)"|'([^']*)')[^>]*class="android\.widget\.(?:EditText|AutoCompleteTextView)["]""")
+
+
+def field_text(xml):
+    """The text field's text in a dump of the screen (a search field is of another class, and shows its
+    hint as its text while it is empty). A text that holds a double quote is written between single ones."""
+    found = re.search(FIELD, xml)
+    return html.unescape(found.group(1) if found.group(1) is not None else found.group(2)) if found else ""
+
+
+def type_line(keys, pause):
+    type_list.clear()
+    type_list.sh("; ".join("input tap %d %d; sleep %s" % (x, y, pause) for x, y in taps(keys)))
+    time.sleep(0.6)
+    type_list.sh("uiautomator dump /sdcard/ui.xml >/dev/null")
+    return field_text(type_list.sh("cat /sdcard/ui.xml"))
+
+
+def run(list_path, label, package, out_dir, pause):
+    entries = read_list(list_path)
+    path = os.path.join(out_dir, label + ".tsv")
+    rows = []
+    for keys, expected in entries:
+        if not type_list.ours_is_showing(package):
+            sys.exit("the keyboard of %s is not selected or not showing; stopped after %d lines" % (package, len(rows)))
+        got = type_line(keys, pause)
+        rows.append((keys, expected, got))
+        write_tsv(path, rows)
+        print("%s %-22s %s%s" % (label, keys, shown(got), "" if got == expected else "   expected %s" % shown(expected)), flush=True)
+    type_list.clear()
+    print("written %s: %d of %d lines as expected" % (path, sum(1 for _, e, g in rows if e == g), len(rows)))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    modes = parser.add_subparsers(dest="mode", required=True)
+    typing = modes.add_parser("run")
+    typing.add_argument("list")
+    typing.add_argument("label")
+    typing.add_argument("--package", default="io.github.kadirhas.eklemeli.debug")
+    typing.add_argument("--out", default=".")
+    typing.add_argument("--pause", type=float, default=0.6)
+    comparing = modes.add_parser("compare")
+    comparing.add_argument("a")
+    comparing.add_argument("b")
+    args = parser.parse_args()
+    if args.mode == "run":
+        run(args.list, args.label, args.package, args.out, args.pause)
+    else:
+        compare(args.a, args.b)
+
+
+if __name__ == "__main__":
+    main()

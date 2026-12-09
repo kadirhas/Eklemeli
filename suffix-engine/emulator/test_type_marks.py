@@ -1,0 +1,85 @@
+"""Tests of the helper's own reading and counting; nothing here needs an emulator."""
+import io
+import os
+import tempfile
+import unittest
+
+import type_marks
+
+
+class TypeMarksTest(unittest.TestCase):
+    def test_a_letter_is_its_key_on_the_turkish_layout(self):
+        self.assertEqual([type_marks.LETTERS["g"], type_marks.LETTERS["e"], type_marks.LETTERS["l"]], type_marks.taps("gel"))
+        self.assertTrue(all(c in type_marks.LETTERS for c in "alırsın öğle şimdi çok güzel".replace(" ", "")))
+
+    def test_space_backspace_enter_and_the_bar(self):
+        self.assertEqual(
+            [type_marks.LETTERS[" "], type_marks.LETTERS["\b"], type_marks.LETTERS["\n"]], type_marks.taps("_<^"))
+        self.assertEqual([type_marks.BAR["L"], type_marks.BAR["C"], type_marks.BAR["R"]], type_marks.taps("LCR"))
+
+    def test_comma_dot_and_digits_are_on_the_letters(self):
+        self.assertEqual(
+            [type_marks.LETTERS[","], type_marks.LETTERS["."], type_marks.LETTERS["3"]], type_marks.taps(",.3"))
+
+    def test_a_mark_of_the_symbols_page_changes_the_page_and_comes_back(self):
+        page = type_marks.PAGE_KEY
+        self.assertEqual([page, type_marks.SYMBOLS["?"], page], type_marks.taps("?"))
+        self.assertEqual(
+            [type_marks.LETTERS["n"], type_marks.LETTERS["e"], page, type_marks.SYMBOLS["?"], page, page, type_marks.SYMBOLS["!"], page],
+            type_marks.taps("ne?!"))
+
+    def test_a_key_the_tables_lack_is_refused(self):
+        with self.assertRaises(ValueError):
+            type_marks.taps("gel€")
+
+    def test_the_list_is_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "list.txt")
+            with open(path, "w", encoding="utf-8") as out:
+                out.write("# a comment\n\ntamam,\tTamam,\\s\ntamam.^sonra\tTamam.\\nSonra\nne_?\tNe?\\s\n")
+            self.assertEqual(
+                [("tamam,", "Tamam, "), ("tamam.^sonra", "Tamam.\nSonra"), ("ne_?", "Ne? ")], type_marks.read_list(path))
+
+    def test_a_line_of_the_list_without_what_it_should_hold_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "list.txt")
+            with open(path, "w", encoding="utf-8") as out:
+                out.write("tamam,\n")
+            with self.assertRaises(ValueError):
+                type_marks.read_list(path)
+
+    def test_the_field_is_read_also_when_it_holds_a_quote(self):
+        node = '<node index="1" text=%s resource-id="x" class="android.widget.EditText" package="p" />'
+        self.assertEqual("Tamam, ", type_marks.field_text(node % '"Tamam, "'))
+        self.assertEqual('"Geldim." sonra', type_marks.field_text(node % "'\"Geldim.\" sonra'"))
+        self.assertEqual("a & b", type_marks.field_text(node % '"a &amp; b"'))
+        self.assertEqual("", type_marks.field_text('<node text="x" class="android.widget.TextView" />'))
+
+    def test_a_search_field_is_read_too(self):
+        node = '<node index="0" text="gelirken, " resource-id="android:id/search_src_text" class="android.widget.AutoCompleteTextView" package="p" />'
+        self.assertEqual("gelirken, ", type_marks.field_text(node))
+
+    def test_a_run_is_written_and_read_back(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "run.tsv")
+            rows = [("tamam,", "Tamam, ", "Tamam, "), ("tamam.^sonra", "Tamam.\nSonra", "Tamam. \nSonra")]
+            type_marks.write_tsv(path, rows)
+            self.assertEqual(rows, type_marks.read_tsv(path))
+
+    def test_compare_counts_and_lists_what_differs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            a, b = os.path.join(folder, "old.tsv"), os.path.join(folder, "new.tsv")
+            type_marks.write_tsv(a, [("tamam,", "Tamam, ", "Tamam,"), ("3,5", "3,5", "3,5"), ("ne?", "Ne? ", "Ne?")])
+            type_marks.write_tsv(b, [("tamam,", "Tamam, ", "Tamam, "), ("3,5", "3,5", "3,5"), ("ne?", "Ne? ", "Ne?")])
+            out = io.StringIO()
+            differing = type_marks.compare(a, b, out)
+            self.assertEqual([("tamam,", "Tamam, ", "Tamam,", "Tamam, ")], differing)
+            text = out.getvalue()
+            self.assertIn("old.tsv: 1 of 3 lines as expected", text)
+            self.assertIn("new.tsv: 2 of 3 lines as expected", text)
+            self.assertIn("1 lines differ", text)
+            self.assertIn("[Tamam,] -> [Tamam, ]", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,58 @@
+# A space next to a mark, on the emulator (package 10, design 7.15): the keys of a line, a tab, and
+# what the field should hold in 0.10.0 with "Autospace after punctuation" on, in a message field
+# that starts a sentence with a capital. `type_marks.py` types each line into an empty field.
+# The text is made up. \s is a space, \n a new line; the keys are explained in the script.
+#
+# ---- the rows of the design table
+gelirken,alırsın	Gelirken, alırsın
+gelirken.alırsın	Gelirken. Alırsın
+gelirken_,alırsın	Gelirken, alırsın
+gelirken_.alırsın	Gelirken. Alırsın
+gelL,alırsın	Geldi, alırsın
+gelC.alırsın	Gelirken. Alırsın
+gelirken_C,alırsın	Gelirken bir, alırsın
+gelirken_<,alırsın	Gelirken, alırsın
+gelirken,_alırsın	Gelirken, alırsın
+# ---- the space is written at once
+tamam,	Tamam,\s
+evet!	Evet!\s
+evet;sonra	Evet; sonra
+nasılsın?iyi	Nasılsın? İyi
+ne?_evet	Ne? Evet
+tamam._sonra	Tamam. Sonra
+# ---- taken back by the next key
+tamam...	Tamam...\s
+ne?!	Ne?!\s
+ne_?!	Ne?!\s
+tamam.,	Tamam.,\s
+# (no capital behind `.)` or `."`: HeliBoard's rule for Turkish, the same after a typed space)
+(geldim.)sonra	(Geldim.) sonra
+"geldim."sonra	"Geldim." sonra
+(geldim.)_sonra	(Geldim.) sonra
+geldim.:)	Geldim. :)
+geldim_:)	Geldim :)
+tamam:)	Tamam:)
+tamam.^sonra	Tamam.\nSonra
+http://	Http://
+# ---- backspace
+tamam.<	Tamam.
+tamam,<<	Tamam
+tamam,<sonra	Tamam,sonra
+tamam_.<	Tamam .
+tamam_,<sonra	Tamam ,sonra
+gelirken,_<alırsın	Gelirken,alırsın
+# ---- a word the mark corrects, and the correction taken back
+gelirkem,	Gelirken,\s
+gelirkem,<	Gelirkem,\s
+gelirkem,<sonra	Gelirkem, sonra
+# ---- two typed spaces
+tamam__sonra	Tamam. Sonra
+tamam,__sonra	Tamam,  sonra
+# ---- a tapped form
+gelL.sonra	Geldi. Sonra
+yapCC,sonra	Yapmak, sonra
+# ---- left alone: digits, and what looks like an address
+3,5	3,5
+10.30	10.30
+google.com	Google. Com
+google.<com	Google.com
