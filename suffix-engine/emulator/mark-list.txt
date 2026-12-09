@@ -51,6 +51,12 @@ tamam,__sonra	Tamam,  sonra
 # ---- a tapped form
 gelL.sonra	Geldi. Sonra
 yapCC,sonra	Yapmak, sonra
+# ---- a sign right behind the keyboard's space stays behind it (it opens as often as it closes)
+*not:*	*not: *
+tamam.*önemli*	Tamam. *önemli*
+tamam:-)	Tamam: -)
+'geldim.'	'Geldim. '
+dedi_ki,'gel'	Dedi ki, 'gel'
 # ---- left alone: digits, and what looks like an address
 3,5	3,5
 10.30	10.30
