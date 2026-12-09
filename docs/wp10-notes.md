@@ -17,7 +17,7 @@ Everything here is for HeliBoard's setting "Autospace after punctuation" (Settin
 
 ## For the owner
 
-**Decided on 2026-12-09.** Point 1 stays as built: the space in such fields is an annoyance in SwiftKey that this keyboard should avoid. Point 2 stays as built: the space behind `Not:` is welcome; `: -)` for `:-)` is the annoying side of it. Whether a smiley with a nose gets a rule of its own is open.
+**Decided on 2026-12-09.** Point 1 stays as built: the space in such fields is an annoyance in SwiftKey that this keyboard should avoid. Point 2 stays as built: the space behind `Not:` is welcome; `: -)` for `:-)` is the annoying side of it. A smiley with a nose gets no rule of its own: the owner types it rarely, and the more common use of a `-` behind a colon should be the one that needs no extra key.
 
 1. **A field that shows no suggestions gets no space from the new rules** (user names, file names, code fields, many search fields). The first build wrote it there, and `rapor.pdf` came out as `rapor. pdf`, where 0.9.0 wrote `rapor.pdf`: HeliBoard's remembered space was only ever armed behind a word that was being typed, and such a field has none. The builder's call is to leave these fields as they were. The cost: in the search of the system settings, `gelirken,` gets no space and `gelirken ,` keeps its space in front, as in 0.9.0. Giving such fields the space too is one line.
 2. **A sign typed right behind the keyboard's space stays behind it.** Five lines of the list show both sides:
