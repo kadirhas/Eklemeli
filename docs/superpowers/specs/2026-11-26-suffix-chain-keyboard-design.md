@@ -896,6 +896,11 @@ The owner chose A on 2026-12-08 ("go with a"). For how it is built the builder w
 - **The state** is a sixth space state next to HeliBoard's five, so that it ends wherever those end: at a letter, a backspace, a moved cursor, a tapped word, a new field.
 - **The recording** gets one new line, `space`, that says `written`, `moved`, `taken` or `kept`.
 
+**Found while building (builder's calls, 2026-12-08).** Typed on the emulator; `docs/wp10-notes.md` has the runs.
+
+- **A mark typed on the page of symbols.** The keyboard's space is written there too, so the page is left by its own key and no longer by a typed space. HeliBoard brought letters that were left in the middle of a word back small, whatever the text asked for, so `nasılsın?` and `iyi` came out with a small `i` (0.9.0 did the same with its remembered space). The letters are now asked for the capital again when they come back (`KeyboardState.loadLayout`). Going back to the letters by itself after such a mark was weighed and dropped: `?!`, `...` and `.)` are typed on that page. This one line also holds with the setting off: there it shows where letters were left in the middle of a word and the text asks for a capital when they come back, for instance after an enter pressed on that page. The 44 lines typed with the setting off came out as in 0.9.0.
+- **No capital behind `.)` or `."`** in Turkish: `(Geldim.) sonra`. This is HeliBoard's own rule (only a language with American typography looks behind a closing bracket or quote for the dot), and a typed space gives the same. Goal 3 says "as after a typed space", so it stays.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -981,7 +986,7 @@ Each is a stopping point. The detailed plan is written separately.
 | 9 | Turkish letters from plain typing (7.14; owner's decision, 2026-12-07), for people who write Turkish on a US layout. Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | `ogre` on a US layout offers `öğret`, `öğren` and `öğrenci`, and the space writes `yapacaklarindan` as `yapacaklarından`; a Turkish layout behaves as before |
 | 10 | A comma or a dot sits behind the word, and a space follows it (7.15; owner's decision, 2026-12-08). Built in one piece | `Gelirken ` and a comma give `Gelirken, ` on the screen at once, also after a word tapped from the bar; with HeliBoard's setting off nothing changes |
 
-**State on 2026-12-08:** packages 1 to 9 and R are built and released. Package 8 is version 0.8.0; its next step is the owner's second recording, which the bench compares with the first. Package 9 (7.14) is version 0.9.0, released on 2026-12-08: the engine, measured in the terminal, and the keyboard, typed on the emulator against 0.8.0 (`docs/wp9-notes.md`); nobody has typed with it on a phone. Package 10 (7.15) is designed and not built.
+**State on 2026-12-09:** packages 1 to 9 and R are built and released; package 10 is built. Package 8 is version 0.8.0; its next step is the owner's second recording, which the bench compares with the first. Package 9 (7.14) is version 0.9.0, released on 2026-12-08: the engine, measured in the terminal, and the keyboard, typed on the emulator against 0.8.0 (`docs/wp9-notes.md`); nobody has typed with it on a phone. Package 10 (7.15) is version 0.10.0, built on 2026-12-08 and 2026-12-09 and typed on the emulator against 0.9.0 (`docs/wp10-notes.md`); it is not released, and nobody has typed with it on a phone.
 
 **Order: engine first (builder's call).** The engine is the only part that might not work well, it needs no Android tooling, and the owner can judge the suggestions in a terminal before any effort goes into the phone side.
 
