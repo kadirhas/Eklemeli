@@ -315,4 +315,124 @@ class NameTypingTest {
             for (fix in engine.ask(word).fixes) assertTrue('\'' in fix.text, "$word -> ${fix.text}")
         }
     }
+
+    // ---- plain letters, and a wrong key -------------------------------------------------------
+
+    private val withGokhan = NamePack.names + Name("gökhan", "Gökhan", 200, false)
+
+    /** A keyboard without keys for the six Turkish letters, or with [lacks] false one that has them all; no tap speaks for another key. */
+    private fun us(rule: FixRule = FixRule.PLAIN_NAMES, lacks: Boolean = true, keptLetters: Int = 0) = object : Meant {
+        override fun at(index: Int, typed: Char) = emptyList<LetterGuess>()
+        override val rule = rule
+        override val keptLetters = keptLetters
+        override fun restoresOf(typed: Char) = if (lacks && rule.restores) NamePack.turkish[typed] ?: "" else ""
+    }
+
+    private fun PersonalEngine.askPlain(typed: String, meant: Meant = us()) = suggest(typed, true, isEnglish, meant)
+
+    @Test
+    fun aNameIsRestoredAndMarked() {
+        val engine = engine(withGokhan)
+        val istanbul = engine.askPlain("istanbula")
+        assertEquals("İstanbul'a", istanbul.clearFix()?.text)
+        assertEquals(setOf(Change.NAME), istanbul.fixes[0].changes) // no letter of it was restored
+        val gokhan = engine.askPlain("gokhanin")
+        assertEquals("Gökhan'ın", gokhan.clearFix()?.text)
+        assertEquals(setOf(Change.NAME, Change.RESTORED), gokhan.fixes[0].changes)
+        assertTrue(gokhan.fixes[0].isName)
+        assertFalse(gokhan.fixes[0].isRestore)
+        assertEquals("Gökhan", engine.askPlain("gokhan").clearFix()?.text)
+        assertEquals("Gökhan'ın", engine.askPlain("Gokhanin").clearFix()?.text)
+        // The bar follows the restored name.
+        assertTrue("Gökhan'ın" in engine.askPlain("gokhan").suggestions.map { it.text })
+        assertEquals(listOf("Gökhan"), engine.askPlain("gokh").suggestions.map { it.text })
+    }
+
+    @Test
+    fun lettersBehindATypedMarkAreRestored() {
+        val engine = engine(withGokhan)
+        assertEquals("Ankara'yı", engine.askPlain("ankara'yi").clearFix()?.text)
+        assertEquals("Gökhan'ın", engine.askPlain("gokhan'in").clearFix()?.text)
+        assertEquals(setOf(Change.NAME, Change.RESTORED), engine.askPlain("gokhan'in").fixes[0].changes)
+        assertEquals("Ankara'ya", engine.askPlain("ankara'ya").clearFix()?.text)
+        assertEquals(emptyList(), engine.askPlain("Ankara'ya").fixes.map { it.text })
+        assertTrue("Gökhan'ın" in engine.askPlain("gokhan'").suggestions.map { it.text })
+        assertTrue("Gökhan'ın" in engine.askPlain("gokhan'i").suggestions.map { it.text })
+    }
+
+    @Test
+    fun aRestoredWordOfThePackComesFirst() {
+        val engine = engine(NamePack.names + Name("isik", "Isik", 500, false), listOf(NamePack.word("ışık", 900)))
+        val answer = engine.askPlain("isik")
+        assertEquals("ışık", answer.clearFix()?.text)
+        assertEquals(emptyList(), answer.nameFixes())
+        // Without the ordinary word the name is written.
+        assertEquals("Isik", engine(NamePack.names + Name("isik", "Isik", 500, false)).askPlain("isik").clearFix()?.text)
+    }
+
+    @Test
+    fun onAFullKeyboardTheRestoresPlayNoPart() {
+        val engine = engine(withGokhan)
+        val full = us(lacks = false)
+        assertEquals("İstanbul'a", engine.askPlain("istanbula", full).clearFix()?.text)
+        val gokhan = engine.askPlain("gokhanin", full)
+        assertEquals(emptyList(), gokhan.fixes.map { it.text })
+        assertNull(gokhan.clearFix())
+    }
+
+    @Test
+    fun aRestoredNameTakenBackIsLeftAlone() {
+        val engine = engine(withGokhan)
+        engine.leaveAlone("gokhanin")
+        assertEquals(emptyList(), engine.askPlain("gokhanin").fixes.map { it.text })
+        assertEquals("Gökhan'a", engine.askPlain("gokhana").clearFix()?.text)
+    }
+
+    @Test
+    fun theLettersOfATappedFormAreNotRestoredInAName() {
+        val engine = engine(withGokhan)
+        assertEquals(emptyList(), engine.askPlain("gokhanin", us(keptLetters = 6)).nameFixes())
+    }
+
+    @Test
+    fun namesStayOutOfTheTypoSearchWithoutTheSwitch() {
+        val engine = engine()
+        // The fifth letter was touched at the edge of its key, towards "a".
+        val tap = 5 to listOf(LetterGuess('a', 0.9))
+        val without = engine.suggest("ankarsya", true, isEnglish, meant(FixRule.NAMES, tap))
+        assertEquals(emptyList(), without.fixes.map { it.text })
+        assertNull(without.clearFix())
+        val with = engine.suggest("ankarsya", true, isEnglish, meant(FixRule.NAMES.copy(namesInTypos = true), tap))
+        assertEquals("Ankara'ya", with.fixes[0].text)
+        assertTrue(Change.NEIGHBOUR in with.fixes[0].changes && Change.NAME in with.fixes[0].changes, with.fixes[0].changes.toString())
+        assertTrue(with.fixes[0].held)
+        assertEquals(1, with.fixes[0].changed)
+        assertEquals("Ankara'ya", with.clearFix()?.text)
+        // It follows the rules of the typo search: without support from the tap it is not written.
+        val weak = engine.suggest("ankarsya", true, isEnglish, meant(FixRule.NAMES.copy(namesInTypos = true, floor = 200.0), tap))
+        assertEquals("Ankara'ya", weak.fixes[0].text)
+        assertNull(weak.clearFix())
+        // An ordinary word with one wrong key is found as before.
+        val ordinary = engine.suggest("mada", true, isEnglish, meant(FixRule.NAMES.copy(namesInTypos = true), 2 to listOf(LetterGuess('s', 0.9))))
+        assertEquals("masa", ordinary.clearFix()?.text)
+        assertFalse(ordinary.fixes[0].isName)
+    }
+
+    @Test
+    fun aNameWithAWrongKeyOnAPlainKeyboard() {
+        val engine = engine(withGokhan)
+        val rule = FixRule.PLAIN_NAMES.copy(namesInTypos = true)
+        val tapped = object : Meant {
+            override fun at(index: Int, typed: Char) = if (index == 5) listOf(LetterGuess('n', 0.9)) else emptyList()
+            override val rule = rule
+            override fun restoresOf(typed: Char) = NamePack.turkish[typed] ?: ""
+        }
+        val answer = engine.suggest("gokhamin", true, isEnglish, tapped)
+        assertEquals("Gökhan'ın", answer.fixes[0].text)
+        assertEquals(setOf(Change.NEIGHBOUR, Change.RESTORED, Change.NAME), answer.fixes[0].changes)
+        val off = object : Meant by tapped {
+            override val rule = FixRule.PLAIN_NAMES
+        }
+        assertEquals(emptyList(), engine.suggest("gokhamin", true, isEnglish, off).fixes.map { it.text })
+    }
 }

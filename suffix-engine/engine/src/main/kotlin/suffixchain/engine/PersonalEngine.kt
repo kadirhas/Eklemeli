@@ -193,6 +193,8 @@ class PersonalEngine(
     private class Version(
         val text: String, val shown: String, val wordWeight: Long, val answer: Answer, val support: Double, val changed: Int,
         val changes: Set<Change>,
+        /** True if the version is a name of the pack with or without a chain, [shown] as it is written. */
+        val isName: Boolean = false,
     ) {
         val isWord: Boolean get() = wordWeight > 0
         // The user's own forms come first with their small counts; the best score is what counts.
@@ -267,7 +269,7 @@ class PersonalEngine(
     ): Answer {
         val answer = suggestWithoutNames(typed, guessStems, isOtherWord, meant, packSentence, inDictionary)
         if (meant == null || !meant.rule.names || engine.names.size == 0) return answer
-        return withNames(answer, typed, meant.rule, isOtherWord, isOtherSmallWord)
+        return withNames(answer, typed, meant, isOtherWord, isOtherSmallWord)
     }
 
     /** The answer as it is under a rule without [FixRule.names]. */
@@ -322,92 +324,183 @@ class PersonalEngine(
         }
     }
 
+    /** One way of reading typed letters as a name: the first [cut] letters, and [rest] behind them, as they are meant. */
+    private class NameRead(val name: Name, val cut: Int, val rest: String, val restored: Boolean)
+
+    /**
+     * Every way of reading [text] as a name of the pack followed by a suffix chain of its class,
+     * complete or only begun, or by nothing. Without a typed mark ([markAt] below 0) the name
+     * may end anywhere and is never one that is read only behind a typed mark; with one, [text]
+     * is the typed letters without the mark, the name ends at [markAt], and the chain is one
+     * that is spelled with the mark. With [restore], on a keyboard that lacks letters, every
+     * letter behind those of a tapped form is read as itself or as a letter it is restored to.
+     * A start with which no name begins, and letters behind a name with which no chain of its
+     * class begins, are given up at once.
+     */
+    private fun nameReads(text: String, markAt: Int, restore: Meant?): List<NameRead> {
+        val names = engine.names
+        val typedMark = markAt >= 0
+        val kept = maxOf(restore?.keptLetters ?: 0, 0)
+        val found = ArrayList<NameRead>()
+        val built = StringBuilder(text.length)
+        fun lettersAt(at: Int): String = if (restore == null || at < kept) text[at].toString() else text[at] + restore.restoresOf(text[at])
+        fun chain(name: Name, cut: Int, at: Int, restored: Boolean) {
+            if (at == text.length) {
+                found.add(NameRead(name, cut, built.substring(cut), restored))
+                return
+            }
+            val length = built.length
+            val letters = lettersAt(at)
+            for (i in letters.indices) {
+                built.append(letters[i])
+                if (engine.nameChainBegins(name, built.substring(cut), typedMark)) chain(name, cut, at + 1, restored || i > 0)
+                built.setLength(length)
+            }
+        }
+        fun start(at: Int, restored: Boolean) {
+            if (at >= SHORTEST_NAME && (!typedMark || at == markAt)) {
+                val name = names.find(built.toString())
+                if (name != null && (typedMark || !name.onlyTypedMark)) chain(name, at, at, restored)
+            }
+            if (at == text.length || at == markAt) return
+            val length = built.length
+            val letters = lettersAt(at)
+            for (i in letters.indices) {
+                built.append(letters[i])
+                val begun = built.toString()
+                if (if (typedMark) names.beginsAny(begun) else names.begins(begun)) start(at + 1, restored || i > 0)
+                built.setLength(length)
+            }
+        }
+        start(0, false)
+        return found
+    }
+
+    /**
+     * The names among [reads] that are complete, each as a fix for the typed word [typed]: written
+     * with the name's spelling, the mark where the chain has it, and a capital wherever a typed
+     * letter was one. A form that is the typed text itself is no fix. Most frequent first.
+     */
+    private fun nameFixes(reads: List<NameRead>, typed: String, typedMark: Boolean): List<Pair<Name, Fix>> {
+        var found: ArrayList<Pair<Name, Fix>>? = null
+        for (read in reads) {
+            // Behind a typed mark the name alone is no fix: it is written without the mark.
+            if (typedMark && read.rest.isEmpty()) continue
+            val form = engine.nameForm(read.name, read.rest, typedMark) ?: continue
+            val written = withTypedCapitals(form.written, typed, read.cut)
+            if (written == typed || (typedMark && written.length != typed.length)) continue
+            val list = found ?: ArrayList<Pair<Name, Fix>>().also { found = it }
+            if (list.any { it.second.text == written }) continue
+            list.add(read.name to Fix(written, form.count, 1.0, held = false, changed = 0, changes = if (read.restored) NAME_AND_RESTORED else NAME_ONLY))
+        }
+        val list = found ?: return emptyList()
+        list.sortWith(compareByDescending<Pair<Name, Fix>> { it.second.count }.thenBy { it.second.text })
+        return list
+    }
+
     /**
      * [answer], the answer for [typed] without names, with the names of the pack the typed letters
-     * read as: a name alone or followed by a complete suffix chain of its class, at every cut of
-     * the letters. Each is a fix, written with the name's spelling, the mark where the chain has
-     * it, and a capital wherever a typed letter was one; the names stand before the other fixes,
-     * most frequent first. The bar gets these names and the next forms of every name the letters
-     * are, or are with the start of a chain, ranked by score among what it had.
+     * read as ([nameReads]): a name alone or followed by a complete suffix chain of its class.
+     * Each is a fix; the names stand before the other fixes, most frequent first. The bar gets
+     * these names and the next forms of every name the letters are, or are with the start of a
+     * chain, ranked by score among what it had. On a keyboard that lacks letters the name and the
+     * chain are read through the letters they are restored to.
      *
-     * Typed letters that are a word or form of the pack, a word of another language, or a word
-     * left alone have no name. What the user wrote before and the stems the user taught are not
-     * asked: until names were read nothing else could be written, so every table has them.
+     * Typed letters that are a word or form of the pack, as typed or with letters restored, a
+     * word of another language, or a word left alone have no name. What the user wrote before
+     * and the stems the user taught are not asked: until names were read nothing else could be
+     * written, so every table has them.
      *
      * Letters that only begin a name are offered the name where they begin nothing else the
      * engine knows and have no other reading. Text with the pack's mark is [withTypedMark]'s.
      */
     private fun withNames(
-        answer: Answer, typed: String, rule: FixRule, isOtherWord: (String) -> Boolean, isOtherSmallWord: (String) -> Boolean,
+        answer: Answer, typed: String, meant: Meant, isOtherWord: (String) -> Boolean, isOtherSmallWord: (String) -> Boolean,
     ): Answer {
-        val text = engine.normalized(typed) ?: return withTypedMark(answer, typed, rule)
+        val rule = meant.rule
+        val restore = if (rule.restores) meant else null
+        val text = engine.normalized(typed) ?: return withTypedMark(answer, typed, rule, restore)
+        if (typed.length != text.length) return answer
         synchronized(lock) {
             if (table.isLeftAlone(text) || engine.knows(text) || isOtherWord(text)) return answer
-            val names = engine.names
-            var found: ArrayList<Pair<Name, Fix>>? = null
-            val steps = ArrayList<Suggestion>()
-            var read = false
-            for (cut in text.length downTo SHORTEST_NAME) {
-                val name = names.find(text.substring(0, cut)) ?: continue
-                if (name.onlyTypedMark) continue
-                val rest = text.substring(cut)
-                if (!engine.nameChainBegins(name, rest, typedMark = false)) continue
-                read = true
-                steps.addAll(engine.nameSteps(name, rest, typedMark = false))
-                val form = engine.nameForm(name, rest, typedMark = false) ?: continue
-                val written = withTypedCapitals(form.written, typed, text, cut)
-                if (written == typed) continue
-                val list = found ?: ArrayList<Pair<Name, Fix>>().also { found = it }
-                list.add(name to Fix(written, form.count, 1.0, held = false, changed = 0, changes = NAME_ONLY))
+            // A word of the pack with letters restored is that word: its own rule decides about it.
+            if (answer.restored && answer.fixes.any { it.isRestore && it.held }) return answer
+            val reads = nameReads(text, -1, restore)
+            if (reads.isEmpty()) {
+                if (answer.source != Source.NONE || mayBegin(text)) return answer
+                val begun = namesBeginning(text, restore)
+                return if (begun.isEmpty()) answer else Answer(begun, Source.NAME, answer.fixes, answer.unknownTail, answer.rule)
             }
-            if (!read) {
-                if (answer.source != Source.NONE || !names.begins(text) || mayBegin(text)) return answer
-                val begun = names.startingWith(text, slots).map { Suggestion(it.spelling, it.count, 1) }
-                return Answer(begun, Source.NAME, answer.fixes, answer.unknownTail, answer.rule)
-            }
+            val steps = reads.flatMap { engine.nameSteps(it.name, it.rest, typedMark = false) }
             val source = if (answer.source == Source.NONE) Source.NAME else answer.source
-            val list = found ?: return Answer(
-                withNameSteps(answer.suggestions, emptyList(), steps, typed), source, answer.fixes, answer.unknownTail, answer.rule,
-                answer.startIsKnown, answer.typedIsWord, answer.typedCount, answer.restored, answer.offerOnly,
-            )
-            list.sortWith(compareByDescending<Pair<Name, Fix>> { it.second.count }.thenBy { it.second.text })
-            val fixes = list.map { it.second }
+            val found = nameFixes(reads, typed, typedMark = false)
+            if (found.isEmpty()) {
+                return Answer(
+                    withNameSteps(answer.suggestions, emptyList(), steps, typed), source, answer.fixes, answer.unknownTail, answer.rule,
+                    answer.startIsKnown, answer.typedIsWord, answer.typedCount, answer.restored, answer.offerOnly,
+                )
+            }
+            val fixes = found.map { it.second }
             return Answer(
                 withNameSteps(answer.suggestions, fixes, steps, typed), source, fixes + answer.fixes, answer.unknownTail, rule,
                 answer.startIsKnown, answer.typedIsWord, answer.typedCount, answer.restored,
                 // A name that is a word of another language in small letters is that word first.
-                offerOnly = answer.offerOnly || isOtherSmallWord(list[0].first.letters), withoutNames = answer,
+                offerOnly = answer.offerOnly || isOtherSmallWord(found[0].first.letters), withoutNames = answer,
             )
         }
+    }
+
+    /** The names that begin with [text], read as typed or with letters restored, most frequent first: for the bar. */
+    private fun namesBeginning(text: String, restore: Meant?): List<Suggestion> {
+        val names = engine.names
+        if (restore == null) return names.startingWith(text, slots).map { Suggestion(it.spelling, it.count, 1) }
+        val kept = maxOf(restore.keptLetters, 0)
+        val starts = ArrayList<String>()
+        val built = StringBuilder(text.length)
+        fun walk(at: Int) {
+            if (at == text.length) {
+                starts.add(built.toString())
+                return
+            }
+            val letters = if (at < kept) text[at].toString() else text[at] + restore.restoresOf(text[at])
+            for (letter in letters) {
+                built.append(letter)
+                if (names.begins(built.toString())) walk(at + 1)
+                built.setLength(at)
+            }
+        }
+        walk(0)
+        return starts.flatMap { names.startingWith(it, slots) }.sortedWith(compareByDescending<Name> { it.count }.thenBy { it.letters })
+            .take(slots).map { Suggestion(it.spelling, it.count, 1) }
     }
 
     /**
      * [answer] for typed text that holds the pack's mark once, with letters before it and letters
      * or nothing behind it: read as a name of the pack, of either kind, the mark, and a chain that
-     * is spelled with the mark, or its start. The bar gets the name's next forms. If the letters
-     * behind the mark are a complete chain and the form as it is written differs from the typed
-     * text, by a capital, that form is the fix. Any other text is answered as it is without
-     * names; no fix ever lacks the typed mark. A typed mark says that the name is meant, so a name
-     * that is a word of another language is written all the same.
+     * is spelled with the mark, or its start ([nameReads]). The bar gets the name's next forms. If
+     * the letters behind the mark are a complete chain and the form as it is written differs from
+     * the typed text, by a capital or a restored letter, that form is a fix. Any other text is
+     * answered as it is without names; no fix ever lacks the typed mark. A typed mark says that
+     * the name is meant, so a name that is a word of another language is written all the same.
      */
-    private fun withTypedMark(answer: Answer, typed: String, rule: FixRule): Answer {
-        val names = engine.names
-        val mark = names.mark ?: return answer
+    private fun withTypedMark(answer: Answer, typed: String, rule: FixRule, restore: Meant?): Answer {
+        val mark = engine.names.mark ?: return answer
         val at = typed.indexOf(mark)
         if (at < SHORTEST_NAME || typed.indexOf(mark, at + 1) >= 0) return answer
         val before = engine.normalized(typed.substring(0, at)) ?: return answer
         val rest = if (at == typed.length - 1) "" else engine.normalized(typed.substring(at + 1)) ?: return answer
         if (before.length != at || rest.length != typed.length - at - 1) return answer
-        val name = names.find(before) ?: return answer
-        if (!engine.nameChainBegins(name, rest, typedMark = true)) return answer
-        val steps = engine.nameSteps(name, rest, typedMark = true)
-        // The name alone is written without the mark: behind a typed mark it is no fix.
-        val form = if (rest.isEmpty()) null else engine.nameForm(name, rest, typedMark = true)
-        val written = form?.let { withTypedCapitals(it.written, typed, before + mark + rest, at) }
-        if (form == null || written == null || written == typed || written.length != typed.length) {
-            return Answer(withNameSteps(answer.suggestions, emptyList(), steps, typed), Source.NAME, answer.fixes, rule = rule)
+        // The letters of a tapped form count as they are typed: the mark is one of them.
+        val shifted = restore?.let { meant ->
+            object : Meant by meant {
+                override val keptLetters: Int get() = meant.keptLetters.let { if (it > at) it - 1 else it }
+            }
         }
-        val fixes = listOf(Fix(written, form.count, 1.0, held = false, changed = 0, changes = NAME_ONLY))
+        val reads = nameReads(before + rest, at, shifted)
+        if (reads.isEmpty()) return answer
+        val steps = reads.flatMap { engine.nameSteps(it.name, it.rest, typedMark = true) }
+        val fixes = nameFixes(reads, typed, typedMark = true).map { it.second }
+        if (fixes.isEmpty()) return Answer(withNameSteps(answer.suggestions, emptyList(), steps, typed), Source.NAME, answer.fixes, rule = rule)
         return Answer(withNameSteps(answer.suggestions, fixes, steps, typed), Source.NAME, fixes + answer.fixes, rule = rule, withoutNames = answer)
     }
 
@@ -435,11 +528,11 @@ class PersonalEngine(
     /**
      * [written], a name form for the typed word [typed], with a capital wherever the typed letter
      * at that place was one. The first [cut] letters are the name; behind them [written] may hold
-     * the mark, which no typed letter stands for.
+     * the mark where [typed] has none.
      */
-    private fun withTypedCapitals(written: String, typed: String, text: String, cut: Int): String {
+    private fun withTypedCapitals(written: String, typed: String, cut: Int): String {
         val shift = written.length - typed.length
-        if (typed.length != text.length || shift !in 0..1 || typed.none(Char::isUpperCase)) return written
+        if (shift !in 0..1 || typed.none(Char::isUpperCase)) return written
         val out = StringBuilder(written)
         for (at in typed.indices) {
             if (!typed[at].isUpperCase()) continue
@@ -524,6 +617,7 @@ class PersonalEngine(
         val mostWrong = rule.mostWrong(text.length)
         val kept = meant.keptLetters
         val restores = rule.restores
+        val withNames = namesInTypos(rule)
         // One letter may be dropped or added, from a length on and outside a tapped form.
         val lengthMayChange = text.length >= rule.lengthChangeFrom
         val mayDrop = lengthMayChange && (rule.extraSupport > 0.0 || rule.extraNearSupport > 0.0)
@@ -553,7 +647,11 @@ class PersonalEngine(
                 if (before != null && before.support >= support) return
                 val answer = before?.answer ?: plain(version, false, isOtherWord)
                 val wordWeight = wordWeightOf(version)
-                if (answer.source != Source.NONE || wordWeight > 0) {
+                val name = if (withNames) nameFormOf(version) else null
+                if (name != null) {
+                    val changes = CHANGES.filterTo(EnumSet.of(Change.NAME)) { kinds and (1 shl it.ordinal) != 0 }
+                    found[version] = Version(version, name.written, name.count, answer, support, wrong, changes, isName = true)
+                } else if (answer.source != Source.NONE || wordWeight > 0) {
                     val changes = CHANGES.filterTo(EnumSet.noneOf(Change::class.java)) { kinds and (1 shl it.ordinal) != 0 }
                     found[version] = Version(version, spelled(version), wordWeight, answer, support, wrong, changes)
                 }
@@ -565,7 +663,7 @@ class PersonalEngine(
             /** Goes on with [letter] as the next letter of the version, if something known begins like that. */
             fun with(letter: Char, next: Int, wrong: Int, support: Double, kinds: Int) {
                 built.append(letter)
-                if (mayBegin(built.toString())) walk(next, wrong, support, kinds)
+                if (mayBegin(built.toString(), withNames)) walk(next, wrong, support, kinds)
                 built.setLength(length)
             }
             if (!typedLetter.isDigit()) with(typedLetter, at + 1, wrong, support, kinds)
@@ -611,7 +709,8 @@ class PersonalEngine(
             others = others.drop(1)
         }
         for (version in others) version.top()?.let(all::add)
-        val fixes = versions.filter { it.isWord }.map { Fix(it.shown, it.wordWeight, it.support, engine.wordCount(it.text) > 0, it.changed, it.changes) }
+        val fixes = versions.filter { it.isWord }
+            .map { Fix(it.shown, it.wordWeight, it.support, it.isName || engine.wordCount(it.text) > 0, it.changed, it.changes) }
             .sortedWith(compareByDescending<Fix> { it.score }.thenBy { it.text })
         return Answer(
             all.filter { engine.normalized(it.text) != text }.distinctBy { it.text }.take(slots), Source.CORRECTED, fixes,
@@ -763,6 +862,7 @@ class PersonalEngine(
             val found = oneWrongKey(text, meant, isOtherWord, packSentence)
             return if (found.isEmpty()) plain else Answer(plain.suggestions, plain.source, found, rule = rule, startIsKnown = true)
         }
+        val withNames = namesInTypos(rule)
         var fixes: ArrayList<Fix>? = null
         val letters = text.toCharArray()
         for (at in letters.indices) {
@@ -772,10 +872,14 @@ class PersonalEngine(
                 if (guess.change != Change.NEIGHBOUR || guess.support < START_SEARCH_SUPPORT) continue
                 letters[at] = guess.letter
                 val version = String(letters)
-                val wordWeight = wordWeightOf(version)
+                val name = if (withNames) nameFormOf(version) else null
+                val wordWeight = name?.count ?: wordWeightOf(version)
                 if (wordWeight > 0) {
                     val found = fixes ?: ArrayList<Fix>().also { fixes = it }
-                    found.add(Fix(spelled(version), wordWeight, guess.support, engine.wordCount(version) > 0, changes = setOf(guess.change)))
+                    found.add(
+                        if (name != null) Fix(name.written, name.count, guess.support, held = true, changes = EnumSet.of(guess.change, Change.NAME))
+                        else Fix(spelled(version), wordWeight, guess.support, engine.wordCount(version) > 0, changes = setOf(guess.change)),
+                    )
                 }
             }
             letters[at] = typedLetter
@@ -816,26 +920,30 @@ class PersonalEngine(
         // By their letters: two keys may lead to the same word.
         val found = HashMap<String, Fix>()
         val built = StringBuilder(text.length)
+        val withNames = namesInTypos(meant.rule)
         // [support]: what the tap says for the one wrong key so far; below 0 if no key was changed yet.
         fun walk(at: Int, support: Double, restored: Boolean) {
             if (at == text.length) {
                 if (support < 0) return
                 val version = built.toString()
-                val wordWeight = wordWeightOf(version)
+                val name = if (withNames) nameFormOf(version) else null
+                val wordWeight = name?.count ?: wordWeightOf(version)
                 if (wordWeight == 0L) return
                 val before = found[version]
                 if (before != null && before.support >= support) return
-                found[version] = Fix(
-                    spelled(version), wordWeight, support, engine.wordCount(version) > 0,
-                    changes = if (restored) WRONG_KEY_AND_RESTORED else WRONG_KEY_ONLY,
-                )
+                val changes = if (restored) WRONG_KEY_AND_RESTORED else WRONG_KEY_ONLY
+                found[version] = if (name != null) {
+                    Fix(name.written, name.count, support, held = true, changes = EnumSet.copyOf(changes).also { it.add(Change.NAME) })
+                } else {
+                    Fix(spelled(version), wordWeight, support, engine.wordCount(version) > 0, changes = changes)
+                }
                 return
             }
             val typedLetter = text[at]
             val length = built.length
             fun with(letter: Char, support: Double, restored: Boolean) {
                 built.append(letter)
-                if (mayBegin(built.toString())) walk(at + 1, support, restored)
+                if (mayBegin(built.toString(), withNames)) walk(at + 1, support, restored)
                 built.setLength(length)
             }
             with(typedLetter, support, restored)
@@ -867,6 +975,7 @@ class PersonalEngine(
         val rule = meant.rule
         if (table.isLeftAlone(text) || (own[text]?.count ?: 0) >= USES_TO_TRUST) return plain
         val atLeast = rule.wordTimes * typedCount
+        val withNames = namesInTypos(rule)
         var fixes: ArrayList<Fix>? = null
         val letters = text.toCharArray()
         for (at in letters.indices) {
@@ -880,6 +989,10 @@ class PersonalEngine(
                 if (count > 0 && count >= atLeast) {
                     val found = fixes ?: ArrayList<Fix>().also { fixes = it }
                     found.add(Fix(spelled(version), count, guess.support, held = true, changes = setOf(guess.change)))
+                } else if (count == 0L && withNames) {
+                    val name = nameFormOf(version)?.takeIf { it.count >= atLeast } ?: continue
+                    val found = fixes ?: ArrayList<Fix>().also { fixes = it }
+                    found.add(Fix(name.written, name.count, guess.support, held = true, changes = EnumSet.of(guess.change, Change.NAME)))
                 }
             }
             letters[at] = typedLetter
@@ -895,8 +1008,43 @@ class PersonalEngine(
      * True if something [corrected] accepts may begin with [start]: a word of the pack, a word
      * the user wrote, or a learned stem with or without letters after it. Called under [lock].
      */
-    private fun mayBegin(start: String): Boolean =
-        engine.begins(start) || own.ceilingKey(start)?.startsWith(start) == true || table.hasStemStarting(start) || continuesLearnedStem(start)
+    private fun mayBegin(start: String, withNames: Boolean = false): Boolean =
+        engine.begins(start) || own.ceilingKey(start)?.startsWith(start) == true || table.hasStemStarting(start) || continuesLearnedStem(start) ||
+            (withNames && nameMayBegin(start))
+
+    /** True if the forms of names are candidates where a wrong key is looked for ([FixRule.namesInTypos]). */
+    private fun namesInTypos(rule: FixRule): Boolean = rule.names && rule.namesInTypos && engine.names.size > 0
+
+    /**
+     * True if a name of the pack that is read from joined letters begins with [start], or [start]
+     * is such a name followed by letters with which a chain of its class begins.
+     */
+    private fun nameMayBegin(start: String): Boolean {
+        val names = engine.names
+        if (names.begins(start)) return true
+        for (cut in start.length - 1 downTo SHORTEST_NAME) {
+            val name = names.find(start.substring(0, cut)) ?: continue
+            if (engine.nameChainBegins(name, start.substring(cut), typedMark = false)) return true
+        }
+        return false
+    }
+
+    /**
+     * [version], letters that are no word of the pack, as a name of the pack alone or with a
+     * complete chain, read from joined letters; of several the most frequent. Null if it is a
+     * word of the pack or no name. For the searches that change a letter ([FixRule.namesInTypos]).
+     */
+    private fun nameFormOf(version: String): SuffixEngine.NameForm? {
+        if (engine.wordCount(version) > 0) return null
+        val names = engine.names
+        var best: SuffixEngine.NameForm? = null
+        for (cut in version.length downTo SHORTEST_NAME) {
+            val name = names.find(version.substring(0, cut)) ?: continue
+            val form = engine.nameForm(name, version.substring(cut), typedMark = false) ?: continue
+            if (best == null || form.count > best.count) best = form
+        }
+        return best
+    }
 
     /**
      * The letters with which something [corrected] accepts goes on after [start], as [mayBegin]
@@ -1350,6 +1498,7 @@ class PersonalEngine(
         private val NOTHING = Answer(emptyList(), Source.NONE)
         private val RESTORED_ONLY: Set<Change> = setOf(Change.RESTORED)
         private val NAME_ONLY: Set<Change> = setOf(Change.NAME)
+        private val NAME_AND_RESTORED: Set<Change> = EnumSet.of(Change.NAME, Change.RESTORED)
 
         /** A name of the pack has at least this many letters. */
         const val SHORTEST_NAME = 2

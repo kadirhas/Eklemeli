@@ -42,6 +42,12 @@ class Names(val mark: Char?, names: List<Name>) {
         return at < plain.size && plain[at].letters.startsWith(start)
     }
 
+    /** True if a name of either kind is [start] or begins with it. */
+    fun beginsAny(start: String): Boolean {
+        val at = lowerBound(all, start)
+        return at < all.size && all[at].letters.startsWith(start)
+    }
+
     /** The names that are not [Name.onlyTypedMark] and begin with [start], most frequent first. */
     fun startingWith(start: String, limit: Int): List<Name> {
         val found = ArrayList<Name>()

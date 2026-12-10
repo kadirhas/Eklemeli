@@ -518,4 +518,21 @@ class PlainTypingTest {
         repeat(2) { engine.learn("gökhan", true, isEnglish) }
         assertEquals("gökhan", engine.suggest("gokhan", true, isEnglish, us()).clearFix()?.text)
     }
+
+    @Test
+    fun thePlainRuleWithoutNamesIsUnchanged() {
+        val more = words(arrayOf("öğrendim" to 900L, "öğrenci" to 700L, "yapacaklarından" to 170L, "isi" to 10L, "işi" to 900L, "ısı" to 20L))
+        fun engine(pack: LanguagePack) = PersonalEngine(SuffixEngine(pack, EngineOptions(slots = 6)), slots = 6, clock = { 0L })
+        val with = engine(NamePack.pack(moreWords = more))
+        val without = engine(NamePack.packWithoutNames(moreWords = more))
+        fun told(answer: PersonalEngine.Answer) =
+            listOf(answer.fixes.map { Triple(it.text, it.count, it.changes) }, answer.suggestions, answer.source, answer.clearFix()?.text, answer.restored)
+        for (typed in listOf("ogr", "yapacaklarindan", "isi", "ankaraya", "istanbula", "ankara'yi", "ank")) {
+            assertEquals(told(without.ask(typed, us())), told(with.ask(typed, us())), typed)
+        }
+        assertEquals("yapacaklarından", with.ask("yapacaklarindan", us()).clearFix()?.text)
+        assertEquals("işi", with.ask("isi", us()).clearFix()?.text)
+        // And with the names switched on, a word that only has restores is answered the same.
+        assertEquals(told(with.ask("yapacaklarindan", us())), told(with.ask("yapacaklarindan", us(FixRule.PLAIN_NAMES))))
+    }
 }
