@@ -190,6 +190,39 @@ class SuffixEngine(
         return if (typedMark) mark != null && begins("${marks.second}$mark$rest") else begins("${marks.first}$rest")
     }
 
+    /**
+     * The next forms of [name] after the letters [rest], as written, most likely first; the rules
+     * of [nameForm]. A form's score is the name's count times the share of the words of its
+     * class that pass through the form.
+     */
+    fun nameSteps(name: Name, rest: String, typedMark: Boolean): List<Suggestion> {
+        if (!typedMark && name.onlyTypedMark) return emptyList()
+        val marks = nameMarks(name) ?: return emptyList()
+        val mark = names.mark
+        if (mark != null && mark in rest) return emptyList()
+        // The chains are looked up as they are spelled: behind the mark, and without it or under the typed-name mark.
+        val starts = ArrayList<String>(2)
+        if (typedMark) {
+            if (mark == null) return emptyList()
+            starts.add("${marks.first}$mark$rest")
+            starts.add("${marks.second}$mark$rest")
+        } else {
+            if (mark != null && rest.isNotEmpty()) starts.add("${marks.first}$mark$rest")
+            starts.add("${marks.first}$rest")
+        }
+        val total = nameClassTotal(name)
+        if (total <= 0L) return emptyList()
+        val steps = ArrayList<Suggestion>()
+        for (start in starts) {
+            for (step in suggestNormalized(start)) {
+                val score = maxOf(1L, Math.round(name.count.toDouble() * step.score / total))
+                steps.add(Suggestion(name.spelling + step.text.substring(1), score, step.steps))
+            }
+        }
+        steps.sortWith(compareByDescending<Suggestion> { it.score }.thenBy { it.text })
+        return steps.distinctBy { it.text }.take(options.slots)
+    }
+
     /** The placeholders of [name]'s class: for the chains read from joined letters, and for those read only behind a typed mark. */
     private fun nameMarks(name: Name): Pair<Char, Char>? {
         val rule = stemRule ?: return null
@@ -423,6 +456,10 @@ class SuffixEngine(
             if (surface >= 0 && pack.surfaceLength(surface) <= typedLength) return pack.depth(node) - pack.depth(ancestor)
             ancestor = pack.parent(ancestor)
         }
+        // The chains a name carries only behind a typed mark have no form for the name alone:
+        // the name is complete all the same, and every suffix is one step.
+        val surface = pack.surfaceOf(node)
+        if (surface >= 0 && StemRule.isTypedNameMark(pack.surfaceFirstChar(surface))) return pack.depth(node)
         return pack.depth(node) + 1
     }
 

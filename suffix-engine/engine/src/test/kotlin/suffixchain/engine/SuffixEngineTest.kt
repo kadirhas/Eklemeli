@@ -188,4 +188,25 @@ class SuffixEngineTest {
         assertTrue(engine.nameChainBegins(can, "ı", true))
         assertFalse(engine.nameChainBegins(NamePack.name("ng"), "a", false))
     }
+
+    @Test
+    fun aNamesNextSteps() {
+        val engine = SuffixEngine(NamePack.pack(), EngineOptions(slots = 6))
+        val ankara = NamePack.name("ankara")
+        val joined = engine.nameSteps(ankara, "", false)
+        assertEquals(listOf("Ankara'ya", "Ankara'da", "Ankara'nın", "Ankara'yı", "Ankara'daki", "Ankaralar"), joined.map { it.text })
+        // "Ankara'da" and the "Ankara'daki" built on it: 360 of the 2,030 words of the class pass through it.
+        assertEquals(106, joined.first { it.text == "Ankara'da" }.score)
+        assertEquals(listOf("Ankara'da", "Ankara'daki"), engine.nameSteps(ankara, "d", false).map { it.text })
+        assertEquals(listOf("Ankaralar", "Ankaralı"), engine.nameSteps(ankara, "l", false).map { it.text })
+        assertEquals(emptyList(), engine.nameSteps(ankara, "l", true))
+        // Behind a typed mark: what is spelled with it, "my" and "your" too. A complete chain with nothing longer has no next form.
+        assertEquals(listOf("Ankara'ya", "Ankara'da", "Ankara'nın", "Ankara'yı", "Ankara'daki", "Ankara'm"), engine.nameSteps(ankara, "", true).map { it.text })
+        assertEquals(emptyList(), engine.nameSteps(ankara, "m", true))
+        assertEquals(emptyList(), engine.nameSteps(ankara, "m", false))
+        assertEquals(emptyList(), engine.nameSteps(NamePack.name("can"), "", false))
+        assertEquals(listOf("Can'ın", "Can'a", "Can'ı"), engine.nameSteps(NamePack.name("can"), "", true).map { it.text })
+        assertEquals(emptyList(), engine.nameSteps(NamePack.name("ng"), "", true))
+        assertEquals(emptyList(), engine.nameSteps(ankara, "'d", false))
+    }
 }

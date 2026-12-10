@@ -200,4 +200,119 @@ class NameTypingTest {
             assertEquals(emptyList(), engine.ask(word).nameFixes())
         }
     }
+
+    // ---- a typed mark, and the bar ------------------------------------------------------------
+
+    private fun PersonalEngine.bar(typed: String, rule: FixRule = FixRule.NAMES) = ask(typed, rule).suggestions.map { it.text }
+
+    @Test
+    fun aTypedMarkAfterANameInSmallLetters() {
+        val engine = engine()
+        val small = engine.ask("ankara'ya")
+        assertEquals("Ankara'ya", small.clearFix()?.text)
+        assertEquals(listOf("Ankara'ya"), small.nameFixes())
+        assertEquals(PersonalEngine.Source.NAME, small.source)
+        val right = engine.ask("Ankara'ya")
+        assertEquals(emptyList(), right.fixes.map { it.text })
+        assertNull(right.clearFix())
+        assertEquals(PersonalEngine.Source.NAME, right.source)
+        val notAChain = engine.ask("ankara'yi")
+        assertEquals(emptyList(), notAChain.fixes.map { it.text })
+        assertNull(notAChain.clearFix())
+        // Capitals the user typed beyond the name's are kept.
+        assertEquals(listOf("Ankara'YA"), engine.ask("ankara'YA").nameFixes())
+        assertEquals(emptyList(), engine.ask("ANKARA'YA").nameFixes())
+    }
+
+    @Test
+    fun aDoubleWordIsANameBehindATypedMark() {
+        val engine = engine()
+        assertEquals("Can'ın", engine.written("can'ın"))
+        assertEquals("Ankara'm", engine.written("ankara'm"))
+        // Also a chain read from joined letters and one read only behind a typed mark.
+        assertEquals("Ahmet'in", engine.written("ahmet'in"))
+        assertEquals("Ahmet'im", engine.written("ahmet'im"))
+        // A name that is a word of another language in small letters: the typed mark says it is the name.
+        assertEquals("Bill'in", engine.ask("bill'in", isOtherSmallWord = { it == "bill" }).clearFix()?.text)
+        // The plural takes no mark: behind a typed one it is no chain.
+        assertEquals(emptyList(), engine.ask("ahmet'ler").fixes.map { it.text })
+    }
+
+    @Test
+    fun theBarAfterAName() {
+        val engine = engine()
+        val afterName = engine.bar("ankara")
+        assertTrue("Ankara'ya" in afterName.take(3) && "Ankara'da" in afterName.take(3), afterName.toString())
+        assertEquals("Ankara", afterName[0]) // what the space will write is shown first
+        val afterMark = engine.bar("ankara'")
+        assertTrue("Ankara'ya" in afterMark.take(3) && "Ankara'da" in afterMark.take(3), afterMark.toString())
+        assertTrue(afterMark.all { '\'' in it }, afterMark.toString())
+        assertTrue("Ankara'm" in afterMark, afterMark.toString())
+        val afterLetter = engine.bar("ankara'd")
+        assertEquals(listOf("Ankara'da", "Ankara'daki"), afterLetter)
+        assertEquals(listOf("Ankara'da", "Ankara'daki"), engine.bar("ankarad"))
+        assertEquals(PersonalEngine.Source.NAME, engine.ask("ankarad").source)
+        // Behind a complete chain the chain goes on.
+        assertEquals(listOf("Ankara'daki"), engine.bar("Ankara'da"))
+        assertEquals(listOf("Ankara'da", "Ankara'daki"), engine.bar("ankarada").take(2))
+        // Joined letters never get "my" and "your"; a double word gets nothing.
+        assertTrue(afterName.none { it == "Ankara'm" || it == "Ankara'n" }, afterName.toString())
+        assertEquals(emptyList(), engine.bar("can").filter { '\'' in it || it[0].isUpperCase() })
+        assertTrue("Can'ın" in engine.bar("can'"))
+        // The steps count the suffixes behind the name.
+        val steps = engine.ask("ankara'").suggestions.associate { it.text to it.steps }
+        assertEquals(1, steps["Ankara'ya"])
+        assertEquals(2, steps["Ankara'daki"])
+        assertEquals(1, steps["Ankara'm"])
+        // Two names: both are offered.
+        val both = engine.bar("hayriye")
+        assertTrue("Hayriye" in both && "Hayri'ye" in both, both.toString())
+    }
+
+    @Test
+    fun theBarBeforeTheNameIsComplete() {
+        val engine = engine()
+        assertEquals(listOf("Ankara"), engine.bar("ankar"))
+        assertEquals(PersonalEngine.Source.NAME, engine.ask("ankar").source)
+        assertNull(engine.ask("ankar").clearFix())
+        val withAWord = engine(moreWords = listOf(NamePack.word("ankastre", 40)))
+        assertEquals(listOf("ankastre"), withAWord.bar("anka"))
+        assertEquals(listOf("Ankara"), withAWord.bar("ankar"))
+        // "can" is a double word: the bar offers no name for its start.
+        assertTrue(engine.bar("ca").none { it == "Can" })
+        // Most frequent first.
+        assertEquals(listOf("Ahmet", "Ankara", "Ana"), engine.bar("a"))
+        assertEquals(emptyList(), engine.bar("a", FixRule.KEYBOARD))
+    }
+
+    @Test
+    fun anUnknownWordWithTheMarkIsAnsweredAsToday() {
+        val answer = engine().ask("tolgahan'a")
+        assertEquals(emptyList(), answer.suggestions)
+        assertEquals(emptyList(), answer.fixes.map { it.text })
+        assertEquals(PersonalEngine.Source.NONE, answer.source)
+    }
+
+    @Test
+    fun theMarkInOddPlaces() {
+        val engine = engine()
+        for (word in listOf("'ankara", "ankara''ya", "an'kara'ya", "ankara’ya", "'", "''", "ankara'5", "ankara'y a", "ankara-ya")) {
+            assertEquals(engine.ask(word, FixRule.KEYBOARD).told(), engine.ask(word).told(), word)
+            assertEquals(PersonalEngine.Source.NONE, engine.ask(word).source, word)
+        }
+        assertTrue("Ankara'ya" in engine.bar("ankara'"))
+        assertEquals(emptyList(), engine.ask("ankara'").fixes.map { it.text })
+    }
+
+    @Test
+    fun noFixDropsATypedMark() {
+        val engine = engine()
+        val words = listOf(
+            "ankara'ya", "Ankara'ya", "ankara'yi", "ankara'YA", "can'ın", "ankara'm", "ahmet'in", "bill'in", "ahmet'ler", "ankara'",
+            "ankara'd", "tolgahan'a", "'ankara", "ankara''ya", "an'kara'ya", "can'", "hayri'ye", "ng'", "ng'a",
+        )
+        for (word in words) {
+            for (fix in engine.ask(word).fixes) assertTrue('\'' in fix.text, "$word -> ${fix.text}")
+        }
+    }
 }

@@ -89,6 +89,9 @@ class StemRule(
         /** True for the placeholder stems of class chains, of all four sets. No keyboard types these characters. */
         fun isMark(c: Char): Boolean = c.code in NOUN_BASE until TYPED_NAME_BASE + MAX_GROUPS * MAX_GROUPS
 
+        /** True for the placeholders of the chains a name carries only behind a typed mark. */
+        fun isTypedNameMark(c: Char): Boolean = c.code in TYPED_NAME_BASE until TYPED_NAME_BASE + MAX_GROUPS * MAX_GROUPS
+
         /** Fails with IllegalArgumentException if [text] was not written by [encode]. */
         fun decode(text: String): StemRule {
             val fields = text.split(';').associate { field ->
