@@ -77,4 +77,12 @@ class NamesTest {
         assertFailsWith<IllegalArgumentException> { Names.decode("''\nankara\tAnkara\t600\t0") }
         assertFailsWith<IllegalArgumentException> { Names.decode("'\nankara\tAnkara\t600\t0\nankara\tAnkara\t5\t1") }
     }
+
+    @Test
+    fun aNameThatTakesNoMarkIsReadBack() {
+        val names = Names('\'', listOf(Name("türkçe", "Türkçe", 300, false, noMark = true), Name("ankara", "Ankara", 600, false), Name("can", "Can", 700, true)))
+        val back = Names.decode(names.encode())
+        assertEquals(listOf(true, false, false), listOf("türkçe", "ankara", "can").map { back.find(it)!!.noMark })
+        assertEquals(listOf(false, false, true), listOf("türkçe", "ankara", "can").map { back.find(it)!!.onlyTypedMark })
+    }
 }

@@ -117,4 +117,31 @@ class NameEvalTest {
         )
         assertEquals(setOf("names-top.txt", "names-double.txt", "names-joined.txt", "names-in-tr-list.txt"), eval().report().files.keys)
     }
+
+    @Test
+    fun aNameThatTakesNoMarkIsNotTypedWithOne() {
+        val withBuilt = NamePack.pack(NamePack.names + suffixchain.engine.Name("türkçe", "Türkçe", 300, false, noMark = true))
+        val eval = NameEval(
+            CompiledPack.open(PackCompiler.compileToBuffer(withBuilt, EngineOptions(slots = 6))), emptyList(), listOf("türkçeye" to 5L),
+            otherLists = emptyList(), ownList = emptySet(), candidates = emptyList(),
+        )
+        val report = eval.report()
+        assertTrue("Türkçe'" !in report.text, report.text)
+        assertEquals(listOf("türkçeye\tTürkçeye\t5"), report.files.getValue("names-joined.txt").trim().lines())
+    }
+
+    @Test
+    fun theSwitchesAreMeasuredBesideTheNamesAlone() {
+        val text = eval().report().text
+        val two = section(text, 2).joinToString("\n")
+        assertTrue("| held-back text | 20 | 0 | 4 | 20.00% | 4 |" in two, two)
+        assertTrue("nearly by construction" in two, two)
+        val three = section(text, 3).joinToString("\n")
+        assertTrue("With both switches the rule writes 3 words (19 occurrences) as a name" in three, three)
+        val six = section(text, 6).joinToString("\n")
+        assertTrue("with both switches 2 entries" in six, six)
+        val seven = section(text, 7)
+        assertEquals(3, seven.count { it.startsWith("- with names and both switches: median") }, seven.joinToString("\n"))
+        assertEquals(3, seven.count { it.startsWith("- plain letters") }, seven.joinToString("\n"))
+    }
 }

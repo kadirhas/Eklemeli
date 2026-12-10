@@ -12,7 +12,7 @@ import kotlin.system.exitProcess
 
 private const val USAGE = """usage: build-pack --freq <file> --out <pack.gz> [--compiled-out <pack>] [--min-count N]
                   [--test-out <tsv> --test-share 0.1 --seed 42]
-                  [--name-min-count N] [--struck-names <file>] [--names-out <tsv>]
+                  [--name-min-count N] [--struck-names <file>] [--marked-names <file>] [--names-out <tsv>]
 
   --freq        word list, one "word count" per line
   --out         language pack to write, as readable text
@@ -22,6 +22,7 @@ private const val USAGE = """usage: build-pack --freq <file> --out <pack.gz> [--
   --test-out    hold back a share of every word's occurrences and write them here
   --name-min-count  a name is listed if it is written at least this often (default 50)
   --struck-names    names left out whatever their count: one name's letters a line, # starts a comment
+  --marked-names    names that look built from another name and are not: the mark follows them; same form
   --names-out   every word read as a name and written min-count times or more, most frequent first:
                 letters, spelling, count, plain|double, and 1 (listed), 0 or "struck"
 """
@@ -81,7 +82,8 @@ fun main(args: Array<String>) {
     val nameMinCount = (options["name-min-count"] ?: "50").toLong()
     val struck = options["struck-names"]?.let { file -> File(file).useLines(Charsets.UTF_8) { NameList.readStruck(it) } } ?: emptySet()
     val candidates = if (nameMark == null) emptyList() else NameList.candidates(sums.filterValues { it >= minCount }, segmenter)
-    val nameList = NameList.listed(candidates, nameMinCount, struck)
+    val withMark = options["marked-names"]?.let { file -> File(file).useLines(Charsets.UTF_8) { NameList.readStruck(it) } } ?: emptySet()
+    val nameList = NameList.listed(candidates, nameMinCount, struck, withMark)
     val names = if (nameMark == null) Names.NONE else Names(nameMark, nameList)
     val nameChains = if (nameMark == null || stemClasses == null) {
         emptyList()

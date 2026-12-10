@@ -54,13 +54,20 @@ class ZemberekSegmenter : Segmenter {
     /**
      * [word] as a proper noun of Zemberek's lexicon with no written suffix, spelled as the lexicon
      * has it. A name for which Zemberek has another reading too, one that is neither a proper noun
-     * nor an abbreviation, is a double word.
+     * nor an abbreviation, is a double word. A name Zemberek also reads as another proper noun
+     * with nothing but "-ce" or "-li" is built from that name ("Türkçe", "Afrikalı"): the
+     * apostrophe does not follow it. A name that ends in the plural is not taken so: it is a
+     * place or a family ("Alpler"), and the apostrophe follows it.
      */
     override fun nameOf(word: String): NameReading? {
         val analyses = morphology.analyze(word).analysisResults.filter { !it.isUnknown && !it.isRuntime }
         val name = analyses.firstOrNull { it.dictionaryItem.secondaryPos == SecondaryPos.ProperNoun && pieces(it).isEmpty() } ?: return null
         val double = analyses.any { it.dictionaryItem.secondaryPos !in SKIPPED }
-        return NameReading(name.dictionaryItem.lemma, if (double) NameKind.DOUBLE else NameKind.PLAIN)
+        val built = analyses.any { analysis ->
+            val pieces = pieces(analysis)
+            analysis.dictionaryItem.secondaryPos == SecondaryPos.ProperNoun && pieces.isNotEmpty() && pieces.all { it.id in BUILDS_A_NAME }
+        }
+        return NameReading(name.dictionaryItem.lemma, if (double) NameKind.DOUBLE else NameKind.PLAIN, built)
     }
 
     /**
@@ -97,13 +104,15 @@ class ZemberekSegmenter : Segmenter {
 
         val SKIPPED = setOf(SecondaryPos.ProperNoun, SecondaryPos.Abbreviation)
 
-        /** The plural and "-ce". */
         /**
          * The plural and "-ce". "Their" stands with them: after a name its letters are nearly
          * always the plural with an ending ("Türkleri", "Yahudilerine"), and the text collection
          * cannot tell the two apart.
          */
         val WITHOUT_MARK = setOf("A3pl", "Equ", "P3pl")
+
+        /** What builds a name from another name: "-ce" and "-li". */
+        val BUILDS_A_NAME = setOf("Equ", "With")
 
         /** "my", "your", "our", "your" of several. */
         val TYPED_MARK_ONLY = setOf("P1sg", "P2sg", "P1pl", "P2pl")

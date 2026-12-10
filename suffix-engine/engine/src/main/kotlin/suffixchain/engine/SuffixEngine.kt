@@ -164,7 +164,8 @@ class SuffixEngine(
      * complete chain of the name's class, else null. Without [typedMark]: only a name that is not
      * [Name.onlyTypedMark], with a chain under the name mark, with or without the mark in its
      * spelling. With [typedMark]: any name, only chains spelled with the mark, the typed-name
-     * marks included. [rest] empty is the name alone.
+     * marks included. [rest] empty is the name alone. A name that takes no mark ([Name.noMark])
+     * is written without it where none was typed.
      *
      * The class is the name's harmony group by its letters and the ending group of its last
      * letter; a name none of whose letters decides a harmony group has no chains.
@@ -176,7 +177,7 @@ class SuffixEngine(
         if (surface < 0) return null
         val total = nameClassTotal(name)
         val count = if (total <= 0L) 1L else maxOf(1L, Math.round(name.count.toDouble() * endCountOf(surface) / total))
-        return NameForm(name.spelling + pack.surface(surface).substring(1), count)
+        return NameForm(name.spelling + chainAsWritten(name, pack.surface(surface).substring(1), typedMark), count)
     }
 
     /** True if a chain that [nameForm] would accept begins with [rest]. */
@@ -188,6 +189,12 @@ class SuffixEngine(
         if (mark != null && mark in rest) return false
         if (mark != null && begins("${marks.first}$mark$rest")) return true
         return if (typedMark) mark != null && begins("${marks.second}$mark$rest") else begins("${marks.first}$rest")
+    }
+
+    /** [chain], what follows [name] as the pack spells it: without the mark for a name that takes none, unless the mark was typed. */
+    private fun chainAsWritten(name: Name, chain: String, typedMark: Boolean): String {
+        val mark = names.mark
+        return if (name.noMark && !typedMark && mark != null && chain.startsWith(mark)) chain.substring(1) else chain
     }
 
     /**
@@ -216,7 +223,7 @@ class SuffixEngine(
         for (start in starts) {
             for (step in suggestNormalized(start)) {
                 val score = maxOf(1L, Math.round(name.count.toDouble() * step.score / total))
-                steps.add(Suggestion(name.spelling + step.text.substring(1), score, step.steps))
+                steps.add(Suggestion(name.spelling + chainAsWritten(name, step.text.substring(1), typedMark), score, step.steps))
             }
         }
         steps.sortWith(compareByDescending<Suggestion> { it.score }.thenBy { it.text })

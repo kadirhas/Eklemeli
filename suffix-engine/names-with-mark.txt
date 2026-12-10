@@ -1,0 +1,7 @@
+# Names the builder would take for another name with "-ce" or "-li" and that are not:
+# the apostrophe follows them ("Maurice'in"). One name's letters a line.
+pierce
+maurice
+janice
+police
+morelli

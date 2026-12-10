@@ -447,29 +447,30 @@ class Replay(
      * @param capitalAlone of [differently]: what is written differs by capitals only
      * @param capitalAndMark of [differently]: what is written holds the pack's mark
      * @param otherwise of [differently]: anything else
-     * @param typedWithMark of [words]: those typed with the pack's mark
      */
-    class WithNames(val words: Int, val differently: Int, val capitalAlone: Int, val capitalAndMark: Int, val otherwise: Int, val typedWithMark: Int)
+    class WithNames(val words: Int, val differently: Int, val capitalAlone: Int, val capitalAndMark: Int, val otherwise: Int)
 
     /**
      * Every whole word of [among] that ended at a separator, answered under the rule of its
-     * session and keyboard and again under that rule with the names of the pack read.
+     * session and keyboard and again under that rule with the names of the pack read
+     * ([withNames] says how: with the names alone, or with their further switches too).
+     *
+     * A typed mark is no part of any word here: the reader of a recording ends a word at every
+     * key that is no letter and no digit.
      */
-    fun withNames(among: List<Case>): WithNames {
+    fun withNames(among: List<Case>, withNames: (FixRule) -> FixRule = { it.copy(names = true) }): WithNames {
         val mark = engine.names.mark
         var words = 0
         var differently = 0
         var capitalAlone = 0
         var capitalAndMark = 0
         var otherwise = 0
-        var typedWithMark = 0
         for (case in among) {
             if (case.sort != Sort.WHOLE) continue
             words++
-            if (mark != null && mark in case.typed) typedWithMark++
             val rule = recordedRule(case.session)
             val before = outcome(case, rule).writes
-            val after = outcome(case, rule.copy(names = true)).writes
+            val after = outcome(case, withNames(rule)).writes
             if (after == before) continue
             differently++
             when {
@@ -478,7 +479,7 @@ class Replay(
                 else -> otherwise++
             }
         }
-        return WithNames(words, differently, capitalAlone, capitalAndMark, otherwise, typedWithMark)
+        return WithNames(words, differently, capitalAlone, capitalAndMark, otherwise)
     }
 
     /** The first condition, in the order of [HeldBy], that explains why [meant] is not what the space writes. */

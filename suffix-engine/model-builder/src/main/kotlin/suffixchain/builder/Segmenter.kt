@@ -12,8 +12,12 @@ data class Segmentation(val lemma: String, val pos: String, val pieces: List<Pie
 /** A name that is nothing else, or a name that is also an ordinary word. */
 enum class NameKind { PLAIN, DOUBLE }
 
-/** A word read as a name that stands alone: how it is written, and whether it is anything else too. */
-class NameReading(val spelling: String, val kind: NameKind)
+/**
+ * A word read as a name that stands alone: how it is written, and whether it is anything else too.
+ *
+ * @param built true for a name that is another name with a suffix that builds a word ("Türkçe")
+ */
+class NameReading(val spelling: String, val kind: NameKind, val built: Boolean = false)
 
 /**
  * How a suffix chain follows a name: behind the mark, without it, or behind the mark and read

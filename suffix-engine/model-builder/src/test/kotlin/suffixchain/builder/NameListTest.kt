@@ -95,4 +95,15 @@ class NameListTest {
         val names = NameList.build(mapOf("hollanda" to 900L, "lâle" to 80L, "kazim" to 70L), segmenter, minCount = 50, struck = emptySet())
         assertEquals(listOf("hollanda" to "Hollanda", "lâle" to "Lâle"), names.map { it.letters to it.spelling })
     }
+
+    @Test
+    fun aNameBuiltFromAnotherTakesNoMark() {
+        val segmenter = MadeUp(mapOf("türkçe" to NameReading("Türkçe", NameKind.PLAIN, built = true), "ankara" to plain("Ankara")))
+        val names = NameList.build(mapOf("türkçe" to 900L, "ankara" to 80L), segmenter, minCount = 50, struck = emptySet())
+        assertEquals(listOf("ankara" to false, "türkçe" to true), names.map { it.letters to it.noMark })
+        // A name that only looks built keeps the mark; so does a double word, which is read only behind a typed mark.
+        val counts = mapOf("maurice" to 90L, "çinli" to 70L)
+        val looksBuilt = MadeUp(mapOf("maurice" to NameReading("Maurice", NameKind.PLAIN, built = true), "çinli" to NameReading("Çinli", NameKind.DOUBLE, built = true)))
+        assertEquals(listOf(false, false), NameList.build(counts, looksBuilt, minCount = 50, struck = emptySet(), withMark = setOf("maurice")).map { it.noMark })
+    }
 }

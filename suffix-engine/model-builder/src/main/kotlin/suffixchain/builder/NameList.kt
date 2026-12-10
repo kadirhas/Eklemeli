@@ -11,8 +11,9 @@ object NameList {
      * A word the segmenter reads as a name that stands alone.
      *
      * @param kind [NameKind.DOUBLE] also for a name whose letters are a word or form of the pack
+     * @param built a name built from another name ([NameReading.built])
      */
-    class Candidate(val letters: String, val spelling: String, val count: Long, val kind: NameKind)
+    class Candidate(val letters: String, val spelling: String, val count: Long, val kind: NameKind, val built: Boolean = false)
 
     /**
      * Every word of [counts] that is a name: two letters or more, letters only, read by the
@@ -31,7 +32,7 @@ object NameList {
             val spelling = sequenceOf(reading.spelling, withoutCircumflex(reading.spelling))
                 .firstOrNull { it.length == word.length && it.lowercase(locale) == word } ?: continue
             val double = reading.kind == NameKind.DOUBLE || segmenter.segment(word) != null
-            found.add(Candidate(word, spelling, count, if (double) NameKind.DOUBLE else NameKind.PLAIN))
+            found.add(Candidate(word, spelling, count, if (double) NameKind.DOUBLE else NameKind.PLAIN, reading.built))
         }
         found.sortWith(compareByDescending<Candidate> { it.count }.thenBy { it.letters })
         return found
@@ -53,15 +54,22 @@ object NameList {
      * @param minCount a plain name is listed if it is written at least this often; a double word
      *     has no least count, since its count is the ordinary word's
      * @param struck letters of names left out whatever their count
+     * @param withMark letters of names that only look built from another name ("Maurice" is not
+     *     "Mauri" with "-ce"): the mark follows them. Any other plain name the segmenter calls
+     *     built takes no mark ([Name.noMark])
      */
-    fun build(counts: Map<String, Long>, segmenter: Segmenter, minCount: Long, struck: Set<String>): List<Name> =
-        listed(candidates(counts, segmenter), minCount, struck)
+    fun build(counts: Map<String, Long>, segmenter: Segmenter, minCount: Long, struck: Set<String>, withMark: Set<String> = emptySet()): List<Name> =
+        listed(candidates(counts, segmenter), minCount, struck, withMark)
 
     /** As [build], from the candidates. */
-    fun listed(candidates: List<Candidate>, minCount: Long, struck: Set<String>): List<Name> =
+    fun listed(candidates: List<Candidate>, minCount: Long, struck: Set<String>, withMark: Set<String> = emptySet()): List<Name> =
         candidates.filter { isListed(it, minCount, struck) }
-            .map { Name(it.letters, it.spelling, it.count, it.kind == NameKind.DOUBLE) }
+            .map { Name(it.letters, it.spelling, it.count, it.kind == NameKind.DOUBLE, noMark = takesNoMark(it, withMark)) }
             .sortedBy { it.letters }
+
+    /** True for a plain name built from another name that is not among [withMark]. */
+    fun takesNoMark(candidate: Candidate, withMark: Set<String>): Boolean =
+        candidate.built && candidate.kind == NameKind.PLAIN && candidate.letters !in withMark
 
     /**
      * One line a candidate, in the order given: letters TAB spelling TAB count TAB plain|double
@@ -73,7 +81,7 @@ object NameList {
             "${it.letters}\t${it.spelling}\t${it.count}\t${it.kind.name.lowercase(Locale.ROOT)}\t$listed"
         }
 
-    /** The file of struck names: one name's letters a line, "#" starts a comment. */
+    /** The file of struck names, or of names that keep the mark: one name's letters a line, "#" starts a comment. */
     fun readStruck(lines: Sequence<String>): Set<String> =
         lines.map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.toSet()
 }

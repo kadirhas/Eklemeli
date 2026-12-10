@@ -91,6 +91,7 @@ class NameEval(
     private val turkishTypoFirst = Keyboard(Layout.TURKISH_Q, FixRule.NAMES.copy(namesInTypos = true, typoBeforeName = true))
     private val us = Keyboard(Layout.US, FixRule.PLAIN)
     private val usNames = Keyboard(Layout.US, FixRule.PLAIN_NAMES)
+    private val usTypoFirst = Keyboard(Layout.US, FixRule.PLAIN_NAMES.copy(namesInTypos = true, typoBeforeName = true))
 
     /** As the keyboard asks its own dictionary: as typed, or with only the first letter capital. */
     private fun inOwnList(small: String): Boolean = small in ownList || small.replaceFirstChar { it.titlecase(locale) } in ownList
@@ -156,6 +157,7 @@ class NameEval(
         out.appendLine("Every share is a share of occurrences unless a list is named. The engine alone, asked as the keyboard")
         out.appendLine("asks it in a Turkish sentence, with ${otherLists.joinToString(" and ") { it.first }} added and an empty table of the user's words.")
         out.appendLine("What the keyboard's own corrector does on the phone is not in these numbers.")
+        out.appendLine("\"Both switches\": the rule with names, with names also in the typo search and a clear typo fix before a name.")
         out.appendLine()
         listSection(out, files)
         ordinarySection(out)
@@ -202,6 +204,7 @@ class NameEval(
         var left = 0L
         var changedWithout = 0L
         var differs = 0L
+        var differsSwitched = 0L
         var otherwise = 0L
         val byKind = LongArray(Kind.values().size)
         val changed = ArrayList<Line>()
@@ -215,13 +218,14 @@ class NameEval(
             val before = turkish.write(word)
             val after = turkishNames.write(word)
             if (before.text != null) changedWithout += count
+            if (turkishTypoFirst.write(word).text != before.text) differsSwitched += count
             if (after.text == before.text) return
             differs += count
             changed.add(Line(word, after.text ?: "left as typed", count))
             if (after.isName && after.text != null) byKind[kindOf(word, after.text).ordinal] += count else otherwise += count
         }
 
-        fun row(name: String) = "| $name | $asked | $changedWithout | $differs | ${percent(differs, asked, 2)} |"
+        fun row(name: String) = "| $name | $asked | $changedWithout | $differs | ${percent(differs, asked, 2)} | $differsSwitched |"
 
         fun kinds(): String = Kind.values().joinToString("; ") { "${it.label}: ${byKind[it.ordinal]}" } + "; anything else: $otherwise"
     }
@@ -238,10 +242,14 @@ class NameEval(
         out.appendLine("rule with names writes something else than today's rule. The text is in small letters and without marks, so")
         out.appendLine("a changed word may be a name that was meant; the lists are for reading.")
         out.appendLine()
-        out.appendLine("| | occurrences | changed without names | with names: another outcome | share |")
-        out.appendLine("|---|---|---|---|---|")
+        out.appendLine("| | occurrences | changed without names | with names: another outcome | share | with both switches: another outcome |")
+        out.appendLine("|---|---|---|---|---|---|")
         out.appendLine(held.row("held-back text"))
         out.appendLine(rare.row("full list, seen fewer than $SEEN_FROM times"))
+        out.appendLine()
+        out.appendLine("The held-back text holds the words the builder reads, and letters that are a word or form of the pack are never")
+        out.appendLine("read as a name: its row is small nearly by construction and is a check. What names change in ordinary text")
+        out.appendLine("shows in the rare words here and in section 3 (a).")
         out.appendLine()
         out.appendLine("Left out, with a letter that the layout or the engine does not have: ${held.left} and ${rare.left} occurrences.")
         out.appendLine()
@@ -298,7 +306,11 @@ class NameEval(
         fun cells(): String = Outcome.values().joinToString(" | ") { percent(counts[it.ordinal], all) }
     }
 
-    /** Every name read from joined letters with every chain of its class that is spelled with the mark, counted at least [leastFormCount] times; most frequent first. */
+    /**
+     * Every name read from joined letters with every chain of its class that is spelled with the
+     * mark, counted at least [leastFormCount] times; most frequent first. Each as it is meant to
+     * be written: without the mark for a name that takes none ([Name.noMark]).
+     */
     private fun markedForms(): Pair<List<Form>, Long> {
         val rule = pack.stemRule
         val mark = mark
@@ -315,7 +327,8 @@ class NameEval(
             }
             for (rest in rests) {
                 val form = engine.nameForm(name, rest, typedMark = true) ?: continue
-                if (form.count < leastFormCount) below++ else forms.add(Form(name.letters + rest, form.written, form.count, name))
+                val meant = if (name.noMark) form.written.replace(mark.toString(), "") else form.written
+                if (form.count < leastFormCount) below++ else forms.add(Form(name.letters + rest, meant, form.count, name))
             }
         }
         forms.sortWith(compareByDescending<Form> { it.count }.thenBy { it.typed })
@@ -331,10 +344,16 @@ class NameEval(
         var otherWords = 0
         var otherOccurrences = 0L
         val joined = ArrayList<Line>()
+        var switchedWords = 0
+        var switchedOccurrences = 0L
         for ((word, count) in fullList) {
             if (count < SEEN_FROM || engine.knows(word) || !typable(word)) continue
             words++
             occurrences += count
+            if (turkishTypoFirst.write(word).isName) {
+                switchedWords++
+                switchedOccurrences += count
+            }
             val written = turkishNames.write(word)
             val text = written.text ?: continue
             if (!written.isName) {
@@ -360,6 +379,7 @@ class NameEval(
         out.appendLine("| all | ${kindWords.sum()} | ${kindOccurrences.sum()} (${percent(kindOccurrences.sum(), occurrences)}) |")
         out.appendLine()
         if (otherWords > 0) out.appendLine("Another $otherWords words ($otherOccurrences occurrences) are changed into a word that is no name, as today.")
+        out.appendLine("With both switches the rule writes $switchedWords words ($switchedOccurrences occurrences) as a name.")
         out.appendLine("File: $JOINED_FILE, the $JOINED_LISTED most frequent with what is written.")
         out.appendLine()
         files[JOINED_FILE] = joined.mostFrequent(JOINED_LISTED).joinToString("") { "${it.typed}\t${it.written}\t${it.count}\n" }
@@ -589,9 +609,11 @@ class NameEval(
     private fun listsSection(out: StringBuilder, files: MutableMap<String, String>) {
         var small = 0
         val changed = ArrayList<Line>()
+        var switched = 0
         for (entry in ownList) {
             if (entry != entry.lowercase(locale) || !typable(entry)) continue
             small++
+            if (turkishTypoFirst.write(entry).isName) switched++
             val written = turkishNames.write(entry)
             if (written.text == null || !written.isName) continue
             changed.add(Line(entry, written.text, nameOf(entry, written.text)?.count ?: 0L))
@@ -599,7 +621,8 @@ class NameEval(
         out.appendLine("## 6. The keyboard's lists")
         out.appendLine()
         out.appendLine("The keyboard's own word list of the language holds $small entries in small letters that the Turkish layout")
-        out.appendLine("types. The rule with names writes ${changed.size} entries of them as a name or a name's form: the list does not hold the fix back.")
+        out.appendLine("types. The rule with names writes ${changed.size} entries of them as a name or a name's form, with both switches $switched entries:")
+        out.appendLine("the list does not hold the fix back.")
         out.appendLine("File: $OWN_LIST_FILE, the $OWN_LISTED whose name is most frequent, with what is written and the name's count.")
         out.appendLine()
         files[OWN_LIST_FILE] = changed.mostFrequent(OWN_LISTED).joinToString("") { "${it.typed}\t${it.written}\t${it.count}\n" }
@@ -621,17 +644,21 @@ class NameEval(
         fun starts(words: List<String>) = words.flatMap { word -> (1..word.length).map { word.substring(0, it) } }
         out.appendLine("## 7. Time per answer")
         out.appendLine()
-        out.appendLine("Each asked once after a warm-up, on this PC, on the Turkish layout.")
+        out.appendLine("Each asked once after a warm-up, on this PC, on the Turkish layout; a tap in the middle of its key still")
+        out.appendLine("leaves its neighbours a little support, so the typo search runs. \"Plain letters\": the same words typed without")
+        out.appendLine("the Turkish letters on the US layout, under today's rule for it, with names, and with both switches.")
         out.appendLine()
-        out.appendLine("The ${longest.size} longest held-back words:")
-        out.appendLine("- today's rule: ${times(longest) { turkish.ask(it) }}")
-        out.appendLine("- with names: ${times(longest) { turkishNames.ask(it) }}")
-        out.appendLine("Every start of those words, as the bar asks while they are typed:")
-        out.appendLine("- today's rule: ${times(starts(longest)) { turkish.ask(it) }}")
-        out.appendLine("- with names: ${times(starts(longest)) { turkishNames.ask(it) }}")
-        out.appendLine("The ${longestForms.size} longest forms of names of section 3 (b), typed joined, and every start of them:")
-        out.appendLine("- today's rule: ${times(starts(longestForms)) { turkish.ask(it) }}")
-        out.appendLine("- with names: ${times(starts(longestForms)) { turkishNames.ask(it) }}")
+        fun both(title: String, words: List<String>) {
+            val plain = words.mapNotNull { Layout.US.typed(it, plainLetters) }
+            out.appendLine(title)
+            out.appendLine("- today's rule: ${times(words) { turkish.ask(it) }}")
+            out.appendLine("- with names: ${times(words) { turkishNames.ask(it) }}")
+            out.appendLine("- with names and both switches: ${times(words) { turkishTypoFirst.ask(it) }}")
+            out.appendLine("- plain letters, today | names | both switches: ${times(plain) { us.ask(it) }} | ${times(plain) { usNames.ask(it) }} | ${times(plain) { usTypoFirst.ask(it) }}")
+        }
+        both("The ${longest.size} longest held-back words:", longest)
+        both("Every start of those words, as the bar asks while they are typed:", starts(longest))
+        both("The ${longestForms.size} longest forms of names of section 3 (b), typed joined, and every start of them:", starts(longestForms))
     }
 
     /** The median and the slowest of one answer for each of [texts], after one pass to warm up. */

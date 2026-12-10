@@ -451,4 +451,84 @@ class NameTypingTest {
         assertEquals("Tani", engine.suggest("tani", true, isEnglish, meant(FixRule.NAMES.copy(typoBeforeName = true))).clearFix()?.text)
         assertEquals("Ankara'ya", engine.suggest("ankaraya", true, isEnglish, meant(FixRule.NAMES.copy(typoBeforeName = true))).clearFix()?.text)
     }
+
+    // ---- found by the review ------------------------------------------------------------------
+
+    @Test
+    fun aNameBuiltWithASuffixTakesNoMark() {
+        // "Türkçe" is "Türk" with a suffix that builds a word: what follows it is written without the mark.
+        val engine = engine(NamePack.names + Name("türkçe", "Türkçe", 300, false, noMark = true))
+        assertEquals("Türkçeye", engine.written("türkçeye"))
+        assertEquals("Türkçe", engine.written("türkçe"))
+        val bar = engine.ask("türkçe").suggestions.map { it.text }
+        assertTrue("Türkçeye" in bar && "Türkçe'ye" !in bar, bar.toString())
+        // A mark the user typed is kept.
+        assertEquals("Türkçe'ye", engine.written("türkçe'ye"))
+        assertEquals("Ankara'ya", engine.written("ankaraya"))
+    }
+
+    @Test
+    fun aWordOfAnotherLanguageStillGetsTheNamesBar() {
+        val engine = engine()
+        // The English list has the city with its capital: the space leaves the word, the bar offers the forms.
+        val answer = engine.ask("ankara", isOtherWord = { it == "ankara" }, isOtherSmallWord = { false })
+        assertNull(answer.clearFix())
+        val bar = answer.suggestions.map { it.text }
+        assertTrue("Ankara'ya" in bar && "Ankara" in bar, bar.toString())
+        val form = engine.ask("ankaraya", isOtherWord = { it == "ankaraya" }, isOtherSmallWord = { false })
+        assertNull(form.clearFix())
+        assertTrue("Ankara'ya" in form.suggestions.map { it.text }, form.suggestions.toString())
+    }
+
+    @Test
+    fun theNameComesBeforeAGuessAtAnotherWord() {
+        val engine = engine(moreWords = listOf(NamePack.word("anlar", 9000), NamePack.word("ahret", 9000)))
+        // The third letter was touched between "l" and "m": the typo search guesses two words, neither clearly, and the letters begin a name.
+        val two = engine(moreWords = listOf(NamePack.word("anlar", 9000), NamePack.word("anmar", 9000)))
+        val start = two.suggest("ankar", true, isEnglish, meant(FixRule.NAMES, 2 to listOf(LetterGuess('l', 0.4), LetterGuess('m', 0.4))))
+        assertNull(start.clearFix())
+        assertEquals(listOf("Ankara", "anlar", "anmar"), start.suggestions.map { it.text }.take(3))
+        // Touched well towards "l": the space is going to write the guess, and the bar shows it first.
+        val clear = engine.suggest("ankar", true, isEnglish, meant(FixRule.NAMES, 2 to listOf(LetterGuess('l', 0.5))))
+        assertEquals("anlar", clear.clearFix()?.text)
+        assertEquals(listOf("anlar", "Ankara"), clear.suggestions.map { it.text }.take(2))
+        // Without names the guess stands alone, as before.
+        assertEquals(listOf("anlar"), engine.suggest("ankar", true, isEnglish, meant(FixRule.KEYBOARD, 2 to listOf(LetterGuess('l', 0.5)))).suggestions.map { it.text })
+        // The letters are a name: its forms come before the guess.
+        val whole = engine.suggest("ahmet", true, isEnglish, meant(FixRule.NAMES, 2 to listOf(LetterGuess('r', 0.5)))).suggestions.map { it.text }
+        assertTrue("ahret" in whole, whole.toString())
+        assertTrue(whole.indexOf("Ahmet'in") in 0 until whole.indexOf("ahret"), whole.toString())
+        assertEquals("Ahmet", whole[0])
+    }
+
+    @Test
+    fun theTypoSearchHoldsANameBackAsTheReadingDoes() {
+        val engine = engine()
+        val rule = FixRule.NAMES.copy(namesInTypos = true)
+        // The last letter was touched towards "i".
+        val tap = 4 to listOf(LetterGuess('i', 0.9))
+        fun ask(isOtherWord: (String) -> Boolean = isEnglish, isOtherSmallWord: (String) -> Boolean = { false }) =
+            engine.suggest("billu", true, isOtherWord, meant(rule, tap), false, false, isOtherSmallWord)
+        assertEquals("Bill'i", ask().fixes[0].text)
+        // The name is a word of English in small letters, the letters with the key changed are one, or the user took them back.
+        assertEquals(emptyList(), ask(isOtherSmallWord = { it == "bill" }).nameFixes())
+        assertEquals(emptyList(), ask(isOtherWord = { it == "billi" }).nameFixes())
+        engine.leaveAlone("billi")
+        assertEquals(emptyList(), ask().nameFixes())
+    }
+
+    @Test
+    fun aNameTypedAsItIsWrittenIsNoTypo() {
+        val engine = engine(moreWords = listOf(NamePack.word("ahret", 90000)))
+        // The third letter was touched on the edge towards "r", and the user typed the capital.
+        fun ask(typed: String, rule: FixRule) = engine.suggest(typed, true, isEnglish, meant(rule, 2 to listOf(LetterGuess('r', 0.9))), false, false) { false }
+        assertEquals("ahret", ask("Ahmet", FixRule.KEYBOARD).clearFix()?.text?.lowercase())
+        assertEquals("Ahmet", ask("ahmet", FixRule.NAMES).clearFix()?.text)
+        assertNull(ask("Ahmet", FixRule.NAMES).clearFix())
+        assertTrue("Ahmet'in" in ask("Ahmet", FixRule.NAMES).suggestions.map { it.text })
+        // Behind its switch the clear typo fix comes first, for the name in small letters as for the name as written.
+        val typoFirst = FixRule.NAMES.copy(typoBeforeName = true)
+        assertEquals("ahret", ask("ahmet", typoFirst).clearFix()?.text)
+        assertEquals("ahret", ask("Ahmet", typoFirst).clearFix()?.text?.lowercase())
+    }
 }

@@ -61,6 +61,9 @@ class ZemberekSegmenterTest {
         assertNull(segmenter.nameOf("ankaraya"))
         assertNull(segmenter.nameOf("buyrun"))
         assertNull(segmenter.nameOf("geldim"))
+        // A name that is another name with "-ce" or "-li"; a name that ends in the plural is a place.
+        for (word in listOf("türkçe", "ingilizce", "afrikalı")) assertEquals(true, segmenter.nameOf(word)!!.built, word)
+        for (word in listOf("ankara", "istanbul", "londra", "sovyetler")) assertEquals(false, segmenter.nameOf(word)!!.built, word)
         assertEquals('\'', segmenter.nameMark)
     }
 

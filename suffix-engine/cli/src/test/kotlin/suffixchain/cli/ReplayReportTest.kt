@@ -292,12 +292,15 @@ class ReplayReportTest {
     fun theNamesSectionCountsACapitalAndAMark() {
         val replay = namesReplay("ankaraya", "ankara", "masa")
         val counted = replay.withNames(replay.cases.cases)
-        assertEquals(listOf(3, 2, 1, 1, 0, 0), listOf(counted.words, counted.differently, counted.capitalAlone, counted.capitalAndMark, counted.otherwise, counted.typedWithMark))
+        assertEquals(listOf(3, 2, 1, 1, 0), listOf(counted.words, counted.differently, counted.capitalAlone, counted.capitalAndMark, counted.otherwise))
+        val switched = replay.withNames(replay.cases.cases) { it.copy(names = true, namesInTypos = true, typoBeforeName = true) }
+        assertEquals(listOf(3, 2, 1, 1, 0), listOf(switched.words, switched.differently, switched.capitalAlone, switched.capitalAndMark, switched.otherwise))
         val text = ReplayReport.of(replay, listOf(Setting("today", FixRule.TAPS, ofTheSession = true)), names = true)
         assertHas(
-            text, "With names", "3 words that ended at a separator", "2 would be written differently", "1 a capital alone", "1 a capital and the mark",
-            "0 typed words held the mark",
+            text, "With names\n", "3 words that ended at a separator", "2 would be written differently", "1 a capital alone", "1 a capital and the mark",
+            "With names, also in the typo search, and a clear typo fix before a name\n", "A typed mark ends a word for the reader",
         )
+        assertTrue("typed words held the mark" !in text, text)
         for (word in listOf("ankara", "Ankara", "masa")) assertTrue(word !in text, "the report holds \"$word\"")
     }
 

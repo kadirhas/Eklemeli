@@ -65,21 +65,24 @@ object ReplayReport {
             }
             if (names) {
                 append('\n')
-                append(withNames(replay.withNames(cases)))
+                append(withNames("With names", replay.withNames(cases)))
+                append("\n")
+                val switched = replay.withNames(cases) { it.copy(names = true, namesInTypos = true, typoBeforeName = true) }
+                append(withNames("With names, also in the typo search, and a clear typo fix before a name", switched))
+                append("  A typed mark ends a word for the reader of a recording, so no word here was typed with one.\n")
             }
         }
     }
 
     /** What the rule with names would write differently: counts, never a word. */
-    fun withNames(counted: Replay.WithNames): String = buildString {
-        append("With names\n")
+    fun withNames(title: String, counted: Replay.WithNames): String = buildString {
+        append("$title\n")
         append("  ${counted.words} words that ended at a separator, each answered under the rule of its session and keyboard and again\n")
         append("  under that rule with the names of the pack read:\n")
         append("  ${counted.differently} would be written differently\n")
         append("    ${counted.capitalAlone} a capital alone\n")
         append("    ${counted.capitalAndMark} a capital and the mark\n")
         if (counted.otherwise > 0) append("    ${counted.otherwise} otherwise\n")
-        append("  ${counted.typedWithMark} typed words held the mark\n")
     }
 
     /** What was read: sessions, keys, words; the cases by sort; what was left out. */

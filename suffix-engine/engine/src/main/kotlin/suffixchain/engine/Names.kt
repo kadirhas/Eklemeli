@@ -8,8 +8,14 @@ package suffixchain.engine
  * @param spelling the name as it is written ("İstanbul")
  * @param count how often the name is written
  * @param onlyTypedMark a name that is also an ordinary word: read only behind a typed mark
+ * @param noMark a name that is another name with a suffix that builds a word ("Türkçe"): what
+ *     follows it is written without the mark, unless the mark is typed. Never with [onlyTypedMark]
  */
-class Name(val letters: String, val spelling: String, val count: Long, val onlyTypedMark: Boolean)
+class Name(val letters: String, val spelling: String, val count: Long, val onlyTypedMark: Boolean, val noMark: Boolean = false) {
+    init {
+        require(!(onlyTypedMark && noMark)) { "the name '$letters' is read only behind a typed mark and takes none" }
+    }
+}
 
 /**
  * The names a pack carries, and the mark that stands between a name and its suffixes. The
@@ -57,7 +63,7 @@ class Names(val mark: Char?, names: List<Name>) {
         return if (found.size > limit) found.subList(0, maxOf(limit, 0)) else found
     }
 
-    /** First line the mark, then one name a line: letters TAB spelling TAB count TAB 0|1. "" for [NONE]. */
+    /** First line the mark, then one name a line: letters TAB spelling TAB count TAB 0|1|2 ([decodeName]). "" for [NONE]. */
     fun encode(): String {
         if (mark == null && all.isEmpty()) return ""
         require(mark != FIELD && mark != LINE) { "the mark of the names is a reserved character" }
@@ -69,7 +75,7 @@ class Names(val mark: Char?, names: List<Name>) {
             }
             require(name.count >= 0) { "the name '${name.letters}' has a negative count" }
             text.append(LINE).append(name.letters).append(FIELD).append(name.spelling).append(FIELD).append(name.count)
-                .append(FIELD).append(if (name.onlyTypedMark) '1' else '0')
+                .append(FIELD).append(if (name.onlyTypedMark) '1' else if (name.noMark) '2' else '0')
         }
         return text.toString()
     }
@@ -91,14 +97,14 @@ class Names(val mark: Char?, names: List<Name>) {
             return Names(lines[0].firstOrNull(), names)
         }
 
-        /** One name as [encode] writes it: letters TAB spelling TAB count TAB 0|1. */
+        /** One name as [encode] writes it: letters TAB spelling TAB count TAB kind; 1 is [Name.onlyTypedMark], 2 is [Name.noMark]. */
         fun decodeName(line: String): Name {
             val fields = line.split(FIELD)
             require(fields.size == 4 && fields[0].isNotEmpty() && fields[1].isNotEmpty()) { "names: '$line' is not letters, spelling, count and kind" }
             val count = fields[2].toLongOrNull()
             require(count != null && count >= 0) { "names: '${fields[2]}' is not a count" }
-            require(fields[3] == "0" || fields[3] == "1") { "names: '${fields[3]}' is not a kind" }
-            return Name(fields[0], fields[1], count, fields[3] == "1")
+            require(fields[3] == "0" || fields[3] == "1" || fields[3] == "2") { "names: '${fields[3]}' is not a kind" }
+            return Name(fields[0], fields[1], count, fields[3] == "1", fields[3] == "2")
         }
 
         /** Index of the first name whose letters are not smaller than [letters]. */
