@@ -146,6 +146,9 @@ class SuffixEngine(
     /** The letters a keyboard may lack, under the plain letter typed instead; empty if the pack names none. */
     val plainLetters: Map<Char, String> get() = pack.plainLetters
 
+    /** The names the pack carries; [Names.NONE] if it has none. */
+    val names: Names get() = pack.names
+
     /** Longer forms of a stem from outside the pack, as whole words, best first. */
     class StemSteps(val nouns: List<Suggestion>, val verbs: List<Suggestion>) {
         fun isEmpty(): Boolean = nouns.isEmpty() && verbs.isEmpty()

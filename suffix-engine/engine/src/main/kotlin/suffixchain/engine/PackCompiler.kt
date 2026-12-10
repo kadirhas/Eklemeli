@@ -47,6 +47,7 @@ object PackCompiler {
         val language = pack.language
         val rule = pack.stemRule?.encode() ?: ""
         val plainLetters = PlainLetters.encode(pack.plainLetters)
+        val names = pack.names.encode()
         val nodes = ArrayList<Node>()
         val parent = ArrayList<Int>()
         val subtreeEnd: IntArray
@@ -104,6 +105,7 @@ object PackCompiler {
         formatVersion: Int,
     ) {
         val withPlainLetters = formatVersion >= CompiledPack.FIRST_VERSION_WITH_PLAIN_LETTERS
+        val withNames = formatVersion >= CompiledPack.FIRST_VERSION_WITH_NAMES
         val body = ByteArrayOutputStream()
         val data = DataOutputStream(body)
         fun pad() { while (data.size() % 4 != 0) data.writeByte(0) }
@@ -113,6 +115,7 @@ object PackCompiler {
         chars(flat.language); pad()
         chars(flat.rule); pad()
         if (withPlainLetters) { chars(flat.plainLetters); pad() }
+        if (withNames) { chars(flat.names); pad() }
         ints(flat.parent)
         ints(flat.subtreeEnd.asIterable())
         ints(flat.nodes.map { count(it.endCount) })
@@ -159,6 +162,7 @@ object PackCompiler {
         header.writeInt(flat.language.length)
         header.writeInt(flat.rule.length)
         if (withPlainLetters) header.writeInt(flat.plainLetters.length)
+        if (withNames) header.writeInt(flat.names.length)
         header.flush()
         body.writeTo(out)
         out.flush()

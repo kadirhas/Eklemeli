@@ -114,4 +114,28 @@ class PackIOTest {
         val text = java.util.zip.GZIPInputStream(ByteArrayInputStream(without.toByteArray())).bufferedReader(Charsets.UTF_8).readText()
         assertTrue("#plain-letters" !in text)
     }
+
+    private val someNames = Names('\'', listOf(Name("ankara", "Ankara", 600, false), Name("can", "Can", 40, true)))
+
+    @Test
+    fun aPackWithNamesIsReadBack() {
+        val bytes = ByteArrayOutputStream()
+        PackWriter.write("tr", TinyPack.entries.asSequence(), bytes, names = someNames)
+        val read = PackReader.read(ByteArrayInputStream(bytes.toByteArray()))
+        assertEquals(someNames.encode(), read.names.encode())
+        assertEquals(TinyPack.entries, read.entries)
+        val loaded = LanguagePack.load(ByteArrayInputStream(bytes.toByteArray()))
+        assertEquals('\'', loaded.names.mark)
+        assertEquals("Ankara", loaded.names.find("ankara")?.spelling)
+        assertTrue(loaded.names.find("can")!!.onlyTypedMark)
+    }
+
+    @Test
+    fun aPackWithoutNamesHasNoNameLines() {
+        val bytes = ByteArrayOutputStream()
+        PackWriter.write("tr", TinyPack.entries.asSequence(), bytes, names = Names.NONE)
+        val text = java.util.zip.GZIPInputStream(ByteArrayInputStream(bytes.toByteArray())).bufferedReader(Charsets.UTF_8).readText()
+        assertTrue(text.lines().none { it.startsWith("#name") })
+        assertEquals(0, PackReader.read(ByteArrayInputStream(bytes.toByteArray())).names.size)
+    }
 }

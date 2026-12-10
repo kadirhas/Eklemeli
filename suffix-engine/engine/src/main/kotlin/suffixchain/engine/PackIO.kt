@@ -10,12 +10,16 @@ import java.util.zip.GZIPOutputStream
  *   line 1:  #suffixchain-pack 1 <language>
  *   line 2:  #stem-rule <rule>          (optional, see StemRule)
  *   line 3:  #plain-letters <pairs>     (optional, see PlainLetters)
+ *   then:    #names-mark <char>         (optional, see Names)
+ *            #name <letters><TAB><spelling><TAB><count><TAB><0|1>   (one a name)
  *   others:  lemma|id1|id2<TAB>surface<TAB>count
  */
 private const val MAGIC = "#suffixchain-pack"
 private const val VERSION = "1"
 private const val RULE_LINE = "#stem-rule "
 private const val PLAIN_LINE = "#plain-letters "
+private const val NAMES_MARK_LINE = "#names-mark "
+private const val NAME_LINE = "#name "
 private const val KEY_SEPARATOR = '|'
 private const val FIELD_SEPARATOR = '\t'
 
@@ -26,11 +30,16 @@ object PackWriter {
         out: OutputStream,
         stemRule: StemRule? = null,
         plainLetters: Map<Char, String> = emptyMap(),
+        names: Names = Names.NONE,
     ) {
         GZIPOutputStream(out).bufferedWriter(Charsets.UTF_8).use { writer ->
             writer.write("$MAGIC $VERSION $language\n")
             if (stemRule != null) writer.write("$RULE_LINE${stemRule.encode()}\n")
             if (plainLetters.isNotEmpty()) writer.write("$PLAIN_LINE${PlainLetters.encode(plainLetters)}\n")
+            // The names' own text form, a line each: its first line is the mark.
+            val nameLines = names.encode().split('\n')
+            if (nameLines[0].isNotEmpty()) writer.write("$NAMES_MARK_LINE${nameLines[0]}\n")
+            for (i in 1 until nameLines.size) writer.write("$NAME_LINE${nameLines[i]}\n")
             for (entry in entries) {
                 val keyParts = listOf(entry.lemma) + entry.suffixIds
                 require(keyParts.none { it.isEmpty() || KEY_SEPARATOR in it || FIELD_SEPARATOR in it || '\n' in it }) {
@@ -57,15 +66,19 @@ data class PackText(
     val stemRule: StemRule?,
     /** The letters a keyboard may lack, under the plain letter typed instead; see [PlainLetters]. */
     val plainLetters: Map<Char, String> = emptyMap(),
+    /** The names the pack carries; see [Names]. */
+    val names: Names = Names.NONE,
 )
 
 object PackReader {
-    /** Returns the pack's language, entries, stem rule and plain letters. Fails with the line number on a bad line. */
+    /** Returns the pack's language, entries, stem rule, plain letters and names. Fails with the line number on a bad line. */
     fun read(input: InputStream): PackText {
         val entries = ArrayList<PackEntry>()
         var language: String? = null
         var stemRule: StemRule? = null
         var plainLetters: Map<Char, String> = emptyMap()
+        var namesMark: Char? = null
+        val names = ArrayList<Name>()
         GZIPInputStream(input).bufferedReader(Charsets.UTF_8).useLines { lines ->
             lines.forEachIndexed { index, line ->
                 val lineNumber = index + 1
@@ -87,12 +100,22 @@ object PackReader {
                     } catch (e: IllegalArgumentException) {
                         throw IllegalArgumentException("line $lineNumber: ${e.message}", e)
                     }
+                } else if (line.startsWith(NAMES_MARK_LINE)) {
+                    require(line.length == NAMES_MARK_LINE.length + 1) { "line $lineNumber: the mark of the names is not one character" }
+                    namesMark = line[NAMES_MARK_LINE.length]
+                } else if (line.startsWith(NAME_LINE)) {
+                    try {
+                        names.add(Names.decodeName(line.substring(NAME_LINE.length)))
+                    } catch (e: IllegalArgumentException) {
+                        throw IllegalArgumentException("line $lineNumber: ${e.message}", e)
+                    }
                 } else if (line.isNotEmpty()) {
                     entries.add(parseEntry(line, lineNumber))
                 }
             }
         }
-        return PackText(language ?: throw IllegalArgumentException("line 1: the pack is empty"), entries, stemRule, plainLetters)
+        val allNames = if (namesMark == null && names.isEmpty()) Names.NONE else Names(namesMark, names)
+        return PackText(language ?: throw IllegalArgumentException("line 1: the pack is empty"), entries, stemRule, plainLetters, allNames)
     }
 
     private fun parseEntry(line: String, lineNumber: Int): PackEntry {

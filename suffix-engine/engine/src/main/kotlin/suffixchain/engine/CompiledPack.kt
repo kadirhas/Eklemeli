@@ -14,7 +14,8 @@ import java.nio.ByteOrder
  * Layout (integers big-endian, sections padded to 4 bytes):
  *   header   magic, version, total size, the counts below, compiled-for options, language,
  *            stem rule as text (see StemRule; empty if the pack has none), and from version 4
- *            on the plain letters as text (see PlainLetters; empty if the pack names none)
+ *            on the plain letters as text (see PlainLetters; empty if the pack names none), and
+ *            from version 5 on the names as text (see Names; empty if the pack has none)
  *   nodes    parent, subtreeEnd, endCount, passCount, surface id (-1: none): int[N] each;
  *            depth: byte[N]
  *   surfaces offsets into the character block: int[S+1]; characters: char[C];
@@ -31,6 +32,9 @@ class CompiledPack private constructor(private val buffer: ByteBuffer) {
 
     /** The letters a keyboard may lack, under the plain letter typed instead; empty if the pack names none. */
     val plainLetters: Map<Char, String>
+
+    /** The names the pack carries, read once when it opens; [Names.NONE] if it has none. */
+    val names: Names
     internal val nodeCount: Int = buffer.getInt(12)
     internal val surfaceCount: Int = buffer.getInt(16)
     private val charCount: Int = buffer.getInt(20)
@@ -61,7 +65,8 @@ class CompiledPack private constructor(private val buffer: ByteBuffer) {
         val ruleLength = buffer.getInt(52)
         val version = buffer.getInt(4)
         val plainLength = if (version >= FIRST_VERSION_WITH_PLAIN_LETTERS) buffer.getInt(56) else 0
-        require(minOf(nodeCount, surfaceCount, charCount, surfaceNodeCount, prefixCount, prefixCharCount, answersPerPrefix, minOf(languageLength, ruleLength, plainLength)) >= 0) {
+        val namesLength = if (version >= FIRST_VERSION_WITH_NAMES) buffer.getInt(60) else 0
+        require(minOf(nodeCount, surfaceCount, charCount, surfaceNodeCount, prefixCount, prefixCharCount, answersPerPrefix, minOf(languageLength, ruleLength, plainLength, namesLength)) >= 0) {
             "the pack header holds a negative count"
         }
         var at = headerSize(version).toLong()
@@ -74,6 +79,7 @@ class CompiledPack private constructor(private val buffer: ByteBuffer) {
         val languageAt = section(2L * languageLength)
         val ruleAt = section(2L * ruleLength)
         val plainAt = if (version >= FIRST_VERSION_WITH_PLAIN_LETTERS) section(2L * plainLength) else 0
+        val namesAt = if (version >= FIRST_VERSION_WITH_NAMES) section(2L * namesLength) else 0
         parentAt = section(4L * nodeCount)
         subtreeEndAt = section(4L * nodeCount)
         endCountAt = section(4L * nodeCount)
@@ -92,6 +98,7 @@ class CompiledPack private constructor(private val buffer: ByteBuffer) {
         language = String(CharArray(languageLength) { buffer.getChar(languageAt + 2 * it) })
         stemRule = if (ruleLength == 0) null else StemRule.decode(String(CharArray(ruleLength) { buffer.getChar(ruleAt + 2 * it) }))
         plainLetters = PlainLetters.decode(String(CharArray(plainLength) { buffer.getChar(plainAt + 2 * it) }))
+        names = Names.decode(String(CharArray(namesLength) { buffer.getChar(namesAt + 2 * it) }))
     }
 
     /** Number of distinct written forms. */
@@ -193,15 +200,17 @@ class CompiledPack private constructor(private val buffer: ByteBuffer) {
     }
 
     companion object {
-        const val FORMAT_VERSION = 4
+        const val FORMAT_VERSION = 5
 
         /** The oldest version this engine still reads: a pack built before plain letters were named. */
         const val OLDEST_FORMAT_VERSION = 3
         internal const val FIRST_VERSION_WITH_PLAIN_LETTERS = 4
+        internal const val FIRST_VERSION_WITH_NAMES = 5
         internal const val MAGIC = 0x5343504B // "SCPK"
 
-        /** The header of version 3 is 56 bytes; version 4 added the length of the plain letters. */
-        internal fun headerSize(version: Int): Int = if (version >= FIRST_VERSION_WITH_PLAIN_LETTERS) 60 else 56
+        /** The header of version 3 is 56 bytes; version 4 added the length of the plain letters, version 5 that of the names. */
+        internal fun headerSize(version: Int): Int =
+            if (version >= FIRST_VERSION_WITH_NAMES) 64 else if (version >= FIRST_VERSION_WITH_PLAIN_LETTERS) 60 else 56
         internal const val ANSWER_SIZE = 16
 
         internal fun padded(size: Long): Long = (size + 3) and 3L.inv()

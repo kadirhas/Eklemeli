@@ -9,7 +9,9 @@ package suffixchain.engine
  * - the last letter of the stem that appears in [harmony] gives the harmony group,
  * - the last letter of the stem gives the ending group ([otherEnding] if it is not listed),
  * - a noun-like stem uses the class of both groups, a stem made into a verb the class of its
- *   harmony group alone.
+ *   harmony group alone,
+ * - a name of the pack ([Names]) has the class of both groups too, under marks of its own: one
+ *   set for the chains read from joined letters, one for those read only behind a typed mark.
  *
  * @param alternate for each harmony group, the group to try as well when spelling and sound may
  *     disagree (a foreign word), or -1
@@ -58,6 +60,12 @@ class StemRule(
 
     fun verbMark(harmonyGroup: Int): Char = (VERB_BASE + harmonyGroup).toChar()
 
+    /** The placeholder of the chains a name of this class carries. */
+    fun nameMark(harmonyGroup: Int, endingGroup: Int): Char = (NAME_BASE + harmonyGroup * MAX_GROUPS + endingGroup).toChar()
+
+    /** The placeholder of the chains a name of this class carries only behind a typed mark. */
+    fun typedNameMark(harmonyGroup: Int, endingGroup: Int): Char = (TYPED_NAME_BASE + harmonyGroup * MAX_GROUPS + endingGroup).toChar()
+
     /** One line of text, read back by [decode]. */
     fun encode(): String {
         fun groups(map: Map<Char, Int>): String =
@@ -75,9 +83,11 @@ class StemRule(
         private const val MAX_GROUPS = 16
         private const val NOUN_BASE = 0xE000
         private const val VERB_BASE = 0xE100
+        private const val NAME_BASE = 0xE200
+        private const val TYPED_NAME_BASE = 0xE300
 
-        /** True for the placeholder stems of class chains. No keyboard types these characters. */
-        fun isMark(c: Char): Boolean = c.code in NOUN_BASE until VERB_BASE + MAX_GROUPS
+        /** True for the placeholder stems of class chains, of all four sets. No keyboard types these characters. */
+        fun isMark(c: Char): Boolean = c.code in NOUN_BASE until TYPED_NAME_BASE + MAX_GROUPS * MAX_GROUPS
 
         /** Fails with IllegalArgumentException if [text] was not written by [encode]. */
         fun decode(text: String): StemRule {

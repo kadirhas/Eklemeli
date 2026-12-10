@@ -126,10 +126,39 @@ class CompiledPackTest {
         assertTrue(SuffixEngine(old).suggest("yap").isNotEmpty())
     }
 
+    private val someNames = Names('\'', listOf(Name("ankara", "Ankara", 600, false), Name("can", "Can", 40, true)))
+
+    @Test
+    fun namesSurviveCompiling() {
+        val withNames = LanguagePack.of("tr", TinyPack.entries, null, turkish, someNames)
+        val pack = CompiledPack.open(PackCompiler.compileToBuffer(withNames, EngineOptions()))
+        assertEquals(someNames.encode(), pack.names.encode())
+        assertEquals("Ankara", SuffixEngine(pack).names.find("ankara")?.spelling)
+        assertEquals(turkish, pack.plainLetters)
+        assertEquals(0, CompiledPack.open(ByteBuffer.wrap(compiled())).names.size)
+    }
+
+    @Test
+    fun aPackOfFormat4OpensWithoutNames() {
+        val withNames = LanguagePack.of("tr", TinyPack.entries, null, turkish, someNames)
+        val bytes = ByteArrayOutputStream()
+        PackCompiler.compile(withNames, EngineOptions(), bytes, 0, formatVersion = 4)
+        val old = CompiledPack.open(ByteBuffer.wrap(bytes.toByteArray()))
+        assertEquals(0, old.names.size)
+        assertEquals(turkish, old.plainLetters)
+        val new = CompiledPack.open(PackCompiler.compileToBuffer(withNames, EngineOptions(), 0))
+        assertEquals(2, new.names.size)
+        assertEquals(SuffixEngine(new).suggest("yap"), SuffixEngine(old).suggest("yap"))
+        assertTrue(SuffixEngine(old).suggest("yap").isNotEmpty())
+        for (prefix in allPrefixes()) {
+            assertEquals(SuffixEngine(new).suggest(prefix), SuffixEngine(old).suggest(prefix), "prefix '$prefix'")
+        }
+    }
+
     @Test
     fun anUnknownFormatIsRefused() {
-        val unknown = compiled().also { it[7] = 5 }
+        val unknown = compiled().also { it[7] = 6 }
         val error = assertFailsWith<IllegalArgumentException> { CompiledPack.open(ByteBuffer.wrap(unknown)) }
-        assertTrue("3" in error.message!! && "4" in error.message!!, error.message)
+        assertTrue("3" in error.message!! && "5" in error.message!!, error.message)
     }
 }

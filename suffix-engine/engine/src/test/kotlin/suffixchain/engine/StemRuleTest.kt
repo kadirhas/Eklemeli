@@ -39,6 +39,19 @@ class StemRuleTest {
     }
 
     @Test
+    fun theFourSetsOfMarksAreApart() {
+        assertEquals(4, rule.harmonyCount)
+        val marks = (0 until rule.harmonyCount).flatMap { h ->
+            (0..2).flatMap { e -> listOf(rule.nounMark(h, e), rule.nameMark(h, e), rule.typedNameMark(h, e)) } + rule.verbMark(h)
+        }
+        assertEquals(marks.size, marks.toSet().size)
+        assertTrue(marks.all { StemRule.isMark(it) && !it.isLetter() })
+        assertEquals(0xE200 + 1 * 16 + 2, rule.nameMark(1, 2).code)
+        assertEquals(0xE300 + 3 * 16 + 0, rule.typedNameMark(3, 0).code)
+        assertTrue("abcçığöşüz'’".none { StemRule.isMark(it) })
+    }
+
+    @Test
     fun aRuleSurvivesBeingWrittenAsText() {
         val decoded = StemRule.decode(rule.encode())
         assertEquals(rule, decoded)
