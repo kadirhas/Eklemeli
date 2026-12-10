@@ -100,4 +100,50 @@ class ClassChainsTest {
         assertEquals("${rule.nounMark(2, 0)}yu", chains.getValue("${rule.nounMark(2, 0)}|Acc").surface)
         assertEquals(PackEntry("$mark", listOf("Acc"), "${mark}yı", 90), chains["$mark|Acc"])
     }
+
+    @Test
+    fun nameChainsCarryTheMarkWhereItBelongs() {
+        val entries = listOf(
+            entry("masa#Noun", "masa", 100), entry("masa#Noun|Dat", "masaya", 40), entry("masa#Noun|A3pl", "masalar", 30),
+            entry("masa#Noun|P1sg", "masam", 20), entry("masa#Noun|A3pl|Dat", "masalara", 6),
+            entry("kasa#Noun", "kasa", 50), entry("kasa#Noun|Dat", "kasaya", 10), entry("kasa#Noun|A3pl", "kasalar", 8),
+            entry("kasa#Noun|P1sg", "kasam", 4), entry("kasa#Noun|A3pl|Dat", "kasalara", 2),
+            entry("araba#Noun", "araba", 70), entry("araba#Noun|Dat", "arabaya", 25), entry("araba#Noun|A3pl", "arabalar", 12),
+            entry("araba#Noun|P1sg", "arabam", 9), entry("araba#Noun|A3pl|Dat", "arabalara", 3),
+            entry("başla#Verb", "başla", 100), entry("başla#Verb|Past", "başladı", 50),
+            entry("boşla#Verb", "boşla", 10), entry("boşla#Verb|Past", "boşladı", 5),
+            entry("taşla#Verb", "taşla", 10), entry("taşla#Verb|Past", "taşladı", 5),
+        )
+        val kindOf = { ids: List<String> ->
+            when (ids.firstOrNull()) {
+                "A3pl" -> ChainKind.WITHOUT_MARK
+                "P1sg" -> ChainKind.TYPED_MARK_ONLY
+                else -> ChainKind.WITH_MARK
+            }
+        }
+        val nouns = ClassChains.build(entries, classes, minLemmas = 3).filter { it.lemma == "${rule.nounMark(0, 0)}" }.associateBy { it.suffixIds }
+        val name = rule.nameMark(0, 0)
+        val typed = rule.typedNameMark(0, 0)
+        val names = ClassChains.buildForNames(entries, classes, '\'', kindOf, minLemmas = 3)
+        val byKey = names.associateBy { (listOf(it.lemma) + it.suffixIds).joinToString("|") }
+        assertEquals(PackEntry("$name", listOf("Dat"), "$name'ya", 75), byKey["$name|Dat"])
+        assertEquals(PackEntry("$name", listOf("A3pl"), "${name}lar", 50), byKey["$name|A3pl"])
+        assertEquals(PackEntry("$name", listOf("A3pl", "Dat"), "${name}lara", 11), byKey["$name|A3pl|Dat"])
+        assertEquals(PackEntry("$typed", listOf("P1sg"), "$typed'm", 33), byKey["$typed|P1sg"])
+        // The name alone: the class's bare stem, with no mark behind it.
+        assertEquals(PackEntry("$name", emptyList(), "$name", 220), byKey["$name"])
+        assertEquals(5, names.size) // no verb chain
+        assertEquals(5, nouns.size)
+        for (entry in names) assertEquals(nouns.getValue(entry.suffixIds).count, entry.count, entry.toString())
+        assertTrue(names.all { StemRule.isMark(it.surface[0]) && it.surface.drop(1).none(StemRule::isMark) })
+        // Sorted by key, as every list of entries is.
+        assertEquals(names.sortedBy { (listOf(it.lemma) + it.suffixIds).joinToString("|") }, names)
+    }
+
+    @Test
+    fun aNameChainSeenWithTooFewLemmasIsDropped() {
+        val entries = listOf(entry("masa#Noun|Dat", "masaya", 40), entry("kasa#Noun|Dat", "kasaya", 10), entry("masa#Noun|Loc", "masada", 9))
+        val names = ClassChains.buildForNames(entries, classes, '\'', { ChainKind.WITH_MARK }, minLemmas = 2)
+        assertEquals(listOf("${rule.nameMark(0, 0)}'ya"), names.map { it.surface })
+    }
 }

@@ -9,6 +9,18 @@ data class Piece(val id: String, val surface: String)
  */
 data class Segmentation(val lemma: String, val pos: String, val pieces: List<Piece>)
 
+/** A name that is nothing else, or a name that is also an ordinary word. */
+enum class NameKind { PLAIN, DOUBLE }
+
+/** A word read as a name that stands alone: how it is written, and whether it is anything else too. */
+class NameReading(val spelling: String, val kind: NameKind)
+
+/**
+ * How a suffix chain follows a name: behind the mark, without it, or behind the mark and read
+ * only where the mark was typed.
+ */
+enum class ChainKind { WITH_MARK, WITHOUT_MARK, TYPED_MARK_ONLY }
+
 /**
  * The only language-specific part of building a pack. A new language needs a new
  * implementation of this interface and nothing else.
@@ -28,4 +40,13 @@ interface Segmenter {
 
     /** Returns null when the word is unknown or should not be in the pack. */
     fun segment(word: String): Segmentation?
+
+    /** The character that stands between a name and its suffix; null if the language has none. */
+    val nameMark: Char? get() = null
+
+    /** [word], in small letters, as a name that stands alone, without a suffix; null if it is none. */
+    fun nameOf(word: String): NameReading? = null
+
+    /** How a chain with these suffix ids follows a name. */
+    fun chainKind(suffixIds: List<String>): ChainKind = ChainKind.WITH_MARK
 }

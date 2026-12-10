@@ -1,0 +1,73 @@
+package suffixchain.builder
+
+import suffixchain.engine.Name
+import java.util.Locale
+
+/** Which words of the counted list become names of the pack. */
+object NameList {
+    private const val SHORTEST_NAME = 2
+
+    /**
+     * A word the segmenter reads as a name that stands alone.
+     *
+     * @param kind [NameKind.DOUBLE] also for a name whose letters are a word or form of the pack
+     */
+    class Candidate(val letters: String, val spelling: String, val count: Long, val kind: NameKind)
+
+    /**
+     * Every word of [counts] that is a name: two letters or more, letters only, read by the
+     * [segmenter] as a name that stands alone, and spelled by it as the word itself with
+     * capitals. A name the segmenter also takes as a word of the pack is a double word. Most
+     * frequent first, then by letters.
+     */
+    fun candidates(counts: Map<String, Long>, segmenter: Segmenter): List<Candidate> {
+        val locale = Locale.forLanguageTag(segmenter.language)
+        val found = ArrayList<Candidate>()
+        for ((word, count) in counts) {
+            if (word.length < SHORTEST_NAME || !word.all(Char::isLetter)) continue
+            val reading = segmenter.nameOf(word) ?: continue
+            // The engine writes the name's spelling over the typed letters, one for one.
+            if (reading.spelling.length != word.length || reading.spelling.lowercase(locale) != word) continue
+            val double = reading.kind == NameKind.DOUBLE || segmenter.segment(word) != null
+            found.add(Candidate(word, reading.spelling, count, if (double) NameKind.DOUBLE else NameKind.PLAIN))
+        }
+        found.sortWith(compareByDescending<Candidate> { it.count }.thenBy { it.letters })
+        return found
+    }
+
+    /** True if the pack holds [candidate]: not struck, and for a plain name written [minCount] times or more. */
+    fun isListed(candidate: Candidate, minCount: Long, struck: Set<String>): Boolean =
+        candidate.letters !in struck && (candidate.kind == NameKind.DOUBLE || candidate.count >= minCount)
+
+    /**
+     * The names of the pack, sorted by their letters.
+     *
+     * @param counts every word of the list in small letters with its count summed over the
+     *     lines that differ only by capitals
+     * @param minCount a plain name is listed if it is written at least this often; a double word
+     *     has no least count, since its count is the ordinary word's
+     * @param struck letters of names left out whatever their count
+     */
+    fun build(counts: Map<String, Long>, segmenter: Segmenter, minCount: Long, struck: Set<String>): List<Name> =
+        listed(candidates(counts, segmenter), minCount, struck)
+
+    /** As [build], from the candidates. */
+    fun listed(candidates: List<Candidate>, minCount: Long, struck: Set<String>): List<Name> =
+        candidates.filter { isListed(it, minCount, struck) }
+            .map { Name(it.letters, it.spelling, it.count, it.kind == NameKind.DOUBLE) }
+            .sortedBy { it.letters }
+
+    /**
+     * One line a candidate, in the order given: letters TAB spelling TAB count TAB plain|double
+     * TAB 1 for a name the pack holds, "struck" for a struck one, else 0.
+     */
+    fun table(candidates: List<Candidate>, minCount: Long, struck: Set<String>): List<String> =
+        candidates.map {
+            val listed = if (it.letters in struck) "struck" else if (isListed(it, minCount, struck)) "1" else "0"
+            "${it.letters}\t${it.spelling}\t${it.count}\t${it.kind.name.lowercase(Locale.ROOT)}\t$listed"
+        }
+
+    /** The file of struck names: one name's letters a line, "#" starts a comment. */
+    fun readStruck(lines: Sequence<String>): Set<String> =
+        lines.map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.toSet()
+}

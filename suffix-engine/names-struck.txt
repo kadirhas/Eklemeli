@@ -1,0 +1,6 @@
+# Names struck by hand: words that Zemberek's lexicon lists as names and that are none, or that
+# must not get a capital and an apostrophe by themselves. One name's letters a line; what
+# follows a "#" is the reason.
+aber   # not a name
+naber  # not a name
+taki   # not a name

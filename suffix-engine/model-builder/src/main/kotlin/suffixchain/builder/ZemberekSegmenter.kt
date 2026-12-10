@@ -4,6 +4,7 @@ import suffixchain.engine.StemRule
 import zemberek.core.turkish.SecondaryPos
 import zemberek.morphology.TurkishMorphology
 import zemberek.morphology.analysis.SingleAnalysis
+import zemberek.morphology.morphotactics.TurkishMorphotactics
 import java.util.Locale
 
 /** Turkish segmentation by Zemberek-NLP. This is the only file that knows about Zemberek. */
@@ -47,6 +48,36 @@ class ZemberekSegmenter : Segmenter {
         return Segmentation(item.root.lowercase(turkish), item.primaryPos.shortForm, pieces(best))
     }
 
+    /** Turkish sets a name apart from its case ending with an apostrophe: "Ankara'ya". */
+    override val nameMark: Char = '\''
+
+    /**
+     * [word] as a proper noun of Zemberek's lexicon with no written suffix, spelled as the lexicon
+     * has it. A name for which Zemberek has another reading too, one that is neither a proper noun
+     * nor an abbreviation, is a double word.
+     */
+    override fun nameOf(word: String): NameReading? {
+        val analyses = morphology.analyze(word).analysisResults.filter { !it.isUnknown && !it.isRuntime }
+        val name = analyses.firstOrNull { it.dictionaryItem.secondaryPos == SecondaryPos.ProperNoun && pieces(it).isEmpty() } ?: return null
+        val double = analyses.any { it.dictionaryItem.secondaryPos !in SKIPPED }
+        return NameReading(name.dictionaryItem.lemma, if (double) NameKind.DOUBLE else NameKind.PLAIN)
+    }
+
+    /**
+     * The first written suffix decides. The plural, "-ce" and every suffix that builds a new word
+     * follow a name without the apostrophe ("Ahmetler", "Türkçe", "Ankaralı"); "my" and "your"
+     * take it, but joined they are too often another word, so they are read only behind a typed
+     * apostrophe; everything else takes it ("Ankara'ya", "Ahmet'ti").
+     */
+    override fun chainKind(suffixIds: List<String>): ChainKind {
+        val first = suffixIds.firstOrNull() ?: return ChainKind.WITH_MARK
+        if (first in WITHOUT_MARK || first in derivational) return ChainKind.WITHOUT_MARK
+        return if (first in TYPED_MARK_ONLY) ChainKind.TYPED_MARK_ONLY else ChainKind.WITH_MARK
+    }
+
+    /** The ids of the suffixes Zemberek calls derivational: they build a new word. */
+    private val derivational: Set<String> = TurkishMorphotactics.getAllMorphemes().filter { it.derivational }.mapTo(HashSet()) { it.id }
+
     private fun isUsable(analysis: SingleAnalysis): Boolean {
         if (analysis.isUnknown || analysis.isRuntime) return false
         return analysis.dictionaryItem.secondaryPos !in SKIPPED
@@ -64,5 +95,11 @@ class ZemberekSegmenter : Segmenter {
 
 
         val SKIPPED = setOf(SecondaryPos.ProperNoun, SecondaryPos.Abbreviation)
+
+        /** The plural and "-ce". */
+        val WITHOUT_MARK = setOf("A3pl", "Equ")
+
+        /** "my", "your", "our", "your" of several. */
+        val TYPED_MARK_ONLY = setOf("P1sg", "P2sg", "P1pl", "P2pl")
     }
 }

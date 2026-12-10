@@ -50,6 +50,32 @@ class ZemberekSegmenterTest {
         )
     }
 
+    @Test
+    fun namesThatStandAlone() {
+        val ankara = segmenter.nameOf("ankara")!!
+        assertEquals("Ankara", ankara.spelling)
+        assertEquals(NameKind.PLAIN, ankara.kind)
+        assertEquals("İstanbul", segmenter.nameOf("istanbul")!!.spelling)
+        assertEquals(NameKind.DOUBLE, segmenter.nameOf("can")!!.kind)
+        assertNull(segmenter.nameOf("ankaraya"))
+        assertNull(segmenter.nameOf("buyrun"))
+        assertNull(segmenter.nameOf("geldim"))
+        assertEquals('\'', segmenter.nameMark)
+    }
+
+    @Test
+    fun theKindOfAChain() {
+        for (ids in listOf(listOf("Dat"), listOf("Loc", "Rel"), listOf("Past"), emptyList())) {
+            assertEquals(ChainKind.WITH_MARK, segmenter.chainKind(ids), ids.toString())
+        }
+        for (ids in listOf(listOf("A3pl", "Dat"), listOf("With"), listOf("Equ"))) {
+            assertEquals(ChainKind.WITHOUT_MARK, segmenter.chainKind(ids), ids.toString())
+        }
+        for (ids in listOf(listOf("P1sg"), listOf("P2sg", "Gen"))) {
+            assertEquals(ChainKind.TYPED_MARK_ONLY, segmenter.chainKind(ids), ids.toString())
+        }
+    }
+
     companion object {
         // Loading Zemberek takes a few seconds, so all tests share one instance.
         private val segmenter by lazy { ZemberekSegmenter() }
