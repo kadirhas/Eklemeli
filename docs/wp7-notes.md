@@ -22,7 +22,7 @@ Package 7 was built in two halves: first the engine, which can be tried in a ter
 - **A typo that still begins a word is fixed when its tap speaks for it** (`feldi` typed with the `f` near the `g`: the bar keeps `feldispat`, the space writes `geldi`). The tap has to speak at least 0.3 for the other key. Package 6 left all of these alone.
 - **A complete word is never changed**, wherever its taps landed (`gelsin` with the `n` tapped next to `m` stays).
 - **The engine still knows no keyboard.** It gets, for every typed letter, the letters it may have been meant as, each with a number between 0 and 1. The letter table of package 6 is one way to give that (every neighbour counts fully, one wrong letter, no floor); the picture of the keys with the touch points is the other.
-- **The picture is plain numbers per key** (middle, scatter across, scatter down), the same for every key today. Package 8 can put learned numbers in their place.
+- **The picture is plain numbers per key** (middle, scatter across, scatter down), the same for every key. A later package can put learned numbers in their place; package 8 did not, because the first recording showed that learned numbers would break more words than they fix (design 7.13).
 
 Try it: `suffix-engine/demo.sh`. A plain letter has no touch point. `o/p` is an `o` tapped near the border towards `p` (where the tap speaks half as well for `p` as for `o`). `o!` is an `o` tapped in the middle of its key.
 
@@ -166,7 +166,7 @@ Version 0.6.0 (versionCode 10).
 
 Limits:
 
-- **The same picture for every finger**, until package 8 learns the user's own.
+- **The same picture for every finger.** Learning the user's own was left out of package 8 (design 7.13).
 - **HeliBoard's own correction does not read a tap in the middle of a key as meant.** Where HeliBoard corrects a word itself, it does so wherever the key was hit, as before (`çol` becomes `çöl`).
 - **Other languages hold back fixes for typos that begin a word**, at the start of a sentence and until a word that only Turkish has is written (see "The sentence's language" below). With English and Swedish added, `vet` (meant `ver`) is a Swedish word and `versi` (meant `verdi`) is continued by `version`; both stay as typed. `nak` (meant `bak`) is fixed in one run and held back in another, depending on whether HeliBoard suggests Swedish `nakna` at that moment.
 - **A typo of this kind that is left and written twice is the user's word**, as with any other word. Written once and left, it can also teach a stem when its start is a word of another language (`feldi` taught `fel`), and the forms of a taught stem are not fixed.

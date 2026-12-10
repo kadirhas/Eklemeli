@@ -1,8 +1,8 @@
 # Work package 6 notes
 
-Date: 2026-11-30. Design: section 7.10 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md`. Plan for the engine half: `docs/superpowers/plans/2026-11-30-wp6-wrong-letter-engine.md`.
+Date: 2026-11-30. Design: section 7.10 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md`. Plans: `docs/superpowers/plans/2026-11-30-wp6-wrong-letter-engine.md` for the engine half, `docs/superpowers/plans/2026-11-30-wp6-wrong-letter-keyboard.md` for the keyboard half.
 
-Package 6 is built in two halves. The engine half is done and can be tried in a terminal; the keyboard on the phone does not change until the keyboard half.
+Package 6 was built in two halves: first the engine, which can be tried in a terminal, then the keyboard (version 0.5.0). The sections follow that order.
 
 ## Engine half: what the engine does now
 
@@ -11,7 +11,7 @@ Package 6 is built in two halves. The engine half is done and can be tried in a 
 - **It names the fix the space may write.** That is a complete word that is written at least 3 times as often as the next possible fix. The keyboard half decides whether the space actually writes it.
 - **A typo written once is still corrected; written twice, it is the user's word.** In the keyboard half, undoing a fix with backspace will count as a use.
 - **A removed word is forgotten.** All its uses go, in every capitalisation, so it needs two uses again.
-- **The engine knows no keyboard layout.** Which letter may stand for which comes in as a table. The terminal tools build it from the Turkish Q key positions; the keyboard half builds it from the keys on screen. Package 8 (Turkish letters from plain typing) can use the same lookup with another table.
+- **The engine knows no keyboard layout.** Which letter may stand for which comes in as a table. The terminal tools build it from the Turkish Q key positions; the keyboard half builds it from the keys on screen. Package 9 (Turkish letters from plain typing, design 7.14) builds on the same search.
 
 Try it: `suffix-engine/demo.sh yaoacak yaoac tapacak gwldim kwndim yapacaklar yaoan`
 

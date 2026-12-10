@@ -101,8 +101,8 @@ Seen once during this check, not part of this change: right after the update was
 
 ## Still open for the phone
 
-- Real typing with two thumbs: does the file hold what package 8 needs (touch points of real misses, the engine's candidates, what was taken back)?
-- Share to the mail app on the phone: does the attachment arrive complete?
+Answered since: a file shared to the mail app arrives complete ("0.7.1: a smaller file", above), and a recording of real two-thumb typing holds what package 8 needed (`docs/wp8-notes.md`).
+
 - The stop after 15 minutes and its message while typing; the dot in the apps that are really used.
 - Speed with recording on, on the phone.
 - The Record key pinned beside the bar.

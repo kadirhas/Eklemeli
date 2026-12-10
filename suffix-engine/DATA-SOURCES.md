@@ -35,4 +35,4 @@ counts only; it contains no text from the collection.
 
 ## The pack in the app
 
-`../app/src/main/assets/suffixchain/tr.pack` is built by `./build-release-pack.sh`: the same sources and minimum count, but from all occurrences, with nothing held back for testing (537,358 forms, 30.3 MB, SHA-256 `2f1e3bfc1942651ec2f03fa304a2a95d9998fed5acd5cd19188da8af661ca2c1`).
+`../app/src/main/assets/suffixchain/tr.pack` is built by `./build-release-pack.sh`: the same sources and minimum count, but from all occurrences, with nothing held back for testing (format 4 since 0.9.0: 545,831 forms, 30.7 MB, SHA-256 `a3720c4277dd58c2028b240c9e0dcba8eff976dd4da08cee1fe10b589edc1e33`).
