@@ -149,6 +149,97 @@ class SuffixEngine(
     /** The names the pack carries; [Names.NONE] if it has none. */
     val names: Names get() = pack.names
 
+    /**
+     * A name with a suffix chain behind it, as it is written.
+     *
+     * @param written the name's spelling and the chain as the pack spells it, the mark included
+     * @param count how often the form is written, as far as the pack can tell: the name's count
+     *     for the name alone, else the name's count times the share of the chain among everything
+     *     that follows a name of its class
+     */
+    class NameForm(val written: String, val count: Long)
+
+    /**
+     * [name] followed by the letters [rest], which never hold the mark: the form if [rest] is a
+     * complete chain of the name's class, else null. Without [typedMark]: only a name that is not
+     * [Name.onlyTypedMark], with a chain under the name mark, with or without the mark in its
+     * spelling. With [typedMark]: any name, only chains spelled with the mark, the typed-name
+     * marks included. [rest] empty is the name alone.
+     *
+     * The class is the name's harmony group by its letters and the ending group of its last
+     * letter; a name none of whose letters decides a harmony group has no chains.
+     */
+    fun nameForm(name: Name, rest: String, typedMark: Boolean): NameForm? {
+        if (!typedMark && name.onlyTypedMark) return null
+        if (rest.isEmpty()) return NameForm(name.spelling, name.count)
+        val surface = nameChain(name, rest, typedMark)
+        if (surface < 0) return null
+        val total = nameClassTotal(name)
+        val count = if (total <= 0L) 1L else maxOf(1L, Math.round(name.count.toDouble() * endCountOf(surface) / total))
+        return NameForm(name.spelling + pack.surface(surface).substring(1), count)
+    }
+
+    /** True if a chain that [nameForm] would accept begins with [rest]. */
+    fun nameChainBegins(name: Name, rest: String, typedMark: Boolean): Boolean {
+        if (!typedMark && name.onlyTypedMark) return false
+        if (rest.isEmpty()) return true
+        val marks = nameMarks(name) ?: return false
+        val mark = names.mark
+        if (mark != null && mark in rest) return false
+        if (mark != null && begins("${marks.first}$mark$rest")) return true
+        return if (typedMark) mark != null && begins("${marks.second}$mark$rest") else begins("${marks.first}$rest")
+    }
+
+    /** The placeholders of [name]'s class: for the chains read from joined letters, and for those read only behind a typed mark. */
+    private fun nameMarks(name: Name): Pair<Char, Char>? {
+        val rule = stemRule ?: return null
+        val harmony = rule.harmonyOf(name.letters)
+        if (harmony < 0) return null
+        val ending = rule.endingOf(name.letters)
+        return rule.nameMark(harmony, ending) to rule.typedNameMark(harmony, ending)
+    }
+
+    /**
+     * The surface of the chain [rest] behind [name], as [nameForm] reads it, or -1. Where the
+     * same letters are a chain behind the mark and one without it, the more frequent counts;
+     * behind a typed mark, a chain that is also read from joined letters counts as that one.
+     */
+    private fun nameChain(name: Name, rest: String, typedMark: Boolean): Int {
+        val marks = nameMarks(name) ?: return -1
+        val mark = names.mark
+        if (mark != null && mark in rest) return -1
+        val marked = if (mark == null) -1 else pack.findSurface("${marks.first}$mark$rest")
+        if (typedMark) return if (marked >= 0 || mark == null) marked else pack.findSurface("${marks.second}$mark$rest")
+        val bare = pack.findSurface("${marks.first}$rest")
+        if (marked < 0 || bare < 0) return maxOf(marked, bare)
+        return if (endCountOf(bare) > endCountOf(marked)) bare else marked
+    }
+
+    private fun endCountOf(surface: Int): Long {
+        var count = 0L
+        for (slot in pack.firstNodeSlot(surface) until pack.firstNodeSlot(surface + 1)) count += pack.endCount(pack.nodeInSlot(slot))
+        return count
+    }
+
+    /** For each class of names: how often a word ended in any chain of its two marks, the name alone included. */
+    private val nameClassTotals = java.util.concurrent.ConcurrentHashMap<Char, Long>()
+
+    private fun nameClassTotal(name: Name): Long {
+        val marks = nameMarks(name) ?: return 0L
+        return nameClassTotals.getOrPut(marks.first) {
+            var total = 0L
+            for (mark in listOf(marks.first, marks.second)) {
+                val start = mark.toString()
+                var surface = pack.lowerBound(start)
+                while (surface < pack.surfaceCount && pack.surfaceStartsWith(surface, start)) total += endCountOf(surface++)
+            }
+            total
+        }
+    }
+
+    /** [letter] as a capital by the pack's language, or [letter] itself if its capital is not one character. */
+    fun capital(letter: Char): Char = letter.toString().uppercase(locale).singleOrNull() ?: letter
+
     /** Longer forms of a stem from outside the pack, as whole words, best first. */
     class StemSteps(val nouns: List<Suggestion>, val verbs: List<Suggestion>) {
         fun isEmpty(): Boolean = nouns.isEmpty() && verbs.isEmpty()

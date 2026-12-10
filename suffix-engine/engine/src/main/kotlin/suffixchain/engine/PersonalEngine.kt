@@ -52,6 +52,9 @@ class PersonalEngine(
          * lacks restored they do; the suggestions are for the restored letters.
          */
         RESTORED,
+
+        /** The typed letters are a name of the pack, alone or with a suffix chain, or begin one, and nothing else. */
+        NAME,
     }
 
     /**
@@ -72,6 +75,12 @@ class PersonalEngine(
 
         /** True if only letters the keyboard lacks were restored: no letter is taken for a mistake. */
         val isRestore: Boolean get() = changes.size == 1 && Change.RESTORED in changes
+
+        /** True if the word is a name of the pack as it is written: [Change.NAME] is among its changes. */
+        val isName: Boolean get() = Change.NAME in changes
+
+        /** True for a name the typed letters are read as, no letter of it taken for a mistake. */
+        internal val isNameReading: Boolean get() = changed == 0 && isName
     }
 
     /**
@@ -96,7 +105,11 @@ class PersonalEngine(
      * @param offerOnly with [restored]: the space must not write a reading, they are only offered:
      *     the typed letters are a word of another language outside a sentence of the pack's
      *     language, and the reading is not common enough to be written all the same
-     *     ([FixRule.restoreOtherFrom])
+     *     ([FixRule.restoreOtherFrom]). With a name first among [fixes]: the space must not
+     *     write the name, it is only offered: the name is a word of another language in small
+     *     letters
+     * @param withoutNames with names among [fixes] ([Fix.isName], under a rule with
+     *     [FixRule.names]): the answer as it is without them; the names stand first in [fixes]
      */
     class Answer(
         val suggestions: List<Suggestion>,
@@ -109,6 +122,7 @@ class PersonalEngine(
         val typedCount: Long = 0,
         val restored: Boolean = false,
         val offerOnly: Boolean = false,
+        val withoutNames: Answer? = null,
     ) {
         /**
          * The word the space may write instead of the typed letters: the first of [fixes] if its
@@ -129,9 +143,19 @@ class PersonalEngine(
          * themselves included if they are a word of the pack; never with [offerOnly]. With a
          * word with a wrong key first, that word is written as for [startIsKnown]: the changed
          * letter needs [FixRule.startSupport], and it must be ahead of the next by the margin.
+         *
+         * With a name the typed letters are read as first ([Fix.isName], no letter changed), nothing
+         * above counts either. The name is written if it is the only such name or is written at
+         * least [FixRule.nameMargin] times as often as the next one. With [offerOnly] it is not
+         * written, and the space writes what it writes without names ([withoutNames]).
          */
         fun clearFix(rule: FixRule = this.rule): Suggestion? {
             val first = fixes.firstOrNull() ?: return null
+            if (first.isNameReading) {
+                if (offerOnly) return withoutNames?.clearFix(rule)
+                val next = fixes.getOrNull(1)?.takeIf { it.isNameReading }
+                return if (next == null || first.count >= rule.nameMargin * next.count) Suggestion(first.text, first.count, 0) else null
+            }
             if (restored && first.isRestore) {
                 if (offerOnly) return null
                 val next = maxOf(fixes.getOrNull(1)?.score ?: 0.0, typedCount.toDouble())
@@ -233,10 +257,22 @@ class PersonalEngine(
      * @param inDictionary true if the keyboard's own dictionaries of the pack's language have
      *     the typed word. Such a word is left as it is, digits and all, unless the pack counts
      *     it too and the rule of [meant] looks at words ([FixRule.wordSupport])
+     * @param isOtherSmallWord says whether a normalised word is a word of another language as it
+     *     stands, in small letters: a name of the pack that is such a word ("bill") is offered
+     *     and not written. [isOtherWord] may also know a word by its capital ("London")
      */
     fun suggest(
         typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant? = null, packSentence: Boolean = false,
-        inDictionary: Boolean = false,
+        inDictionary: Boolean = false, isOtherSmallWord: (String) -> Boolean = isOtherWord,
+    ): Answer {
+        val answer = suggestWithoutNames(typed, guessStems, isOtherWord, meant, packSentence, inDictionary)
+        if (meant == null || !meant.rule.names || engine.names.size == 0) return answer
+        return withNames(answer, typed, meant.rule, isOtherWord, isOtherSmallWord)
+    }
+
+    /** The answer as it is under a rule without [FixRule.names]. */
+    private fun suggestWithoutNames(
+        typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant?, packSentence: Boolean, inDictionary: Boolean,
     ): Answer {
         val text = engine.normalized(typed)
             ?: return (if (inDictionary) null else withDigits(typed, guessStems, isOtherWord, meant)) ?: Answer(emptyList(), Source.NONE)
@@ -246,7 +282,7 @@ class PersonalEngine(
             // letters are with those letters restored. A word whose restore was taken back is
             // read as it is typed.
             if (meant != null && meant.rule.restores) {
-                if (table.isLeftAlone(text)) return suggest(typed, guessStems, isOtherWord, WithoutRestores(meant), packSentence, inDictionary)
+                if (table.isLeftAlone(text)) return suggestWithoutNames(typed, guessStems, isOtherWord, WithoutRestores(meant), packSentence, inDictionary)
                 val readings = readings(text, meant, isOtherWord)
                 if (readings.isNotEmpty()) {
                     // Where a typo fix is looked for today, a restored word has to stand against one wrong key.
@@ -284,6 +320,68 @@ class PersonalEngine(
             }
             return corrected(text, meant, isOtherWord) ?: plain
         }
+    }
+
+    /**
+     * [answer], the answer for [typed] without names, with the names of the pack the typed letters
+     * read as: a name alone or followed by a complete suffix chain of its class, at every cut of
+     * the letters. Each is a fix, written with the name's spelling, the mark where the chain has
+     * it, and a capital wherever a typed letter was one; the names stand before the other fixes,
+     * most frequent first.
+     *
+     * Typed letters that are a word or form of the pack, a word of another language, or a word
+     * left alone have no name. What the user wrote before and the stems the user taught are not
+     * asked: until names were read nothing else could be written, so every table has them.
+     */
+    private fun withNames(
+        answer: Answer, typed: String, rule: FixRule, isOtherWord: (String) -> Boolean, isOtherSmallWord: (String) -> Boolean,
+    ): Answer {
+        val text = engine.normalized(typed) ?: return answer
+        synchronized(lock) {
+            if (table.isLeftAlone(text) || engine.knows(text) || isOtherWord(text)) return answer
+            val names = engine.names
+            var found: ArrayList<Pair<Name, Fix>>? = null
+            var read = false
+            for (cut in text.length downTo SHORTEST_NAME) {
+                val name = names.find(text.substring(0, cut)) ?: continue
+                val form = engine.nameForm(name, text.substring(cut), typedMark = false) ?: continue
+                read = true
+                val written = withTypedCapitals(form.written, typed, text, cut)
+                if (written == typed) continue
+                val list = found ?: ArrayList<Pair<Name, Fix>>().also { found = it }
+                list.add(name to Fix(written, form.count, 1.0, held = false, changed = 0, changes = NAME_ONLY))
+            }
+            if (!read) return answer
+            val source = if (answer.source == Source.NONE) Source.NAME else answer.source
+            val list = found ?: return Answer(
+                answer.suggestions, source, answer.fixes, answer.unknownTail, answer.rule, answer.startIsKnown, answer.typedIsWord,
+                answer.typedCount, answer.restored, answer.offerOnly,
+            )
+            list.sortWith(compareByDescending<Pair<Name, Fix>> { it.second.count }.thenBy { it.second.text })
+            return Answer(
+                answer.suggestions, source, list.map { it.second } + answer.fixes, answer.unknownTail, rule, answer.startIsKnown,
+                answer.typedIsWord, answer.typedCount, answer.restored,
+                // A name that is a word of another language in small letters is that word first.
+                offerOnly = answer.offerOnly || isOtherSmallWord(list[0].first.letters), withoutNames = answer,
+            )
+        }
+    }
+
+    /**
+     * [written], a name form for the typed word [typed], with a capital wherever the typed letter
+     * at that place was one. The first [cut] letters are the name; behind them [written] may hold
+     * the mark, which no typed letter stands for.
+     */
+    private fun withTypedCapitals(written: String, typed: String, text: String, cut: Int): String {
+        val shift = written.length - typed.length
+        if (typed.length != text.length || shift !in 0..1 || typed.none(Char::isUpperCase)) return written
+        val out = StringBuilder(written)
+        for (at in typed.indices) {
+            if (!typed[at].isUpperCase()) continue
+            val place = if (at < cut) at else at + shift
+            out[place] = engine.capital(out[place])
+        }
+        return out.toString()
     }
 
     /**
@@ -843,7 +941,7 @@ class PersonalEngine(
             if (meant != null && meant.rule.restores) {
                 // Only a word the keyboard could restore: for any other, the mark says what it says today.
                 if (table.isLeftAlone(text) && (meant.keptLetters.coerceAtLeast(0) until text.length).any { meant.restoresOf(text[it]).isNotEmpty() }) return true
-                val answer = suggest(word, guessStems, isOtherWord, meant, packSentence)
+                val answer = suggestWithoutNames(word, guessStems, isOtherWord, meant, packSentence, inDictionary = false)
                 // Only for a restore: a fix for a wrong key leaves the word to what is said below, as on any keyboard.
                 if (answer.restored && answer.clearFix() != null && answer.fixes[0].isRestore) return false
             }
@@ -1186,6 +1284,10 @@ class PersonalEngine(
     private companion object {
         private val NOTHING = Answer(emptyList(), Source.NONE)
         private val RESTORED_ONLY: Set<Change> = setOf(Change.RESTORED)
+        private val NAME_ONLY: Set<Change> = setOf(Change.NAME)
+
+        /** A name of the pack has at least this many letters. */
+        const val SHORTEST_NAME = 2
         private val WRONG_KEY_ONLY: Set<Change> = setOf(Change.NEIGHBOUR)
         private val WRONG_KEY_AND_RESTORED: Set<Change> = EnumSet.of(Change.NEIGHBOUR, Change.RESTORED)
 

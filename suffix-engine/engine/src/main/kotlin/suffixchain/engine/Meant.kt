@@ -19,6 +19,9 @@ enum class Change {
 
     /** A letter the keyboard has no key for was meant by its plain letter: not a mistake. */
     RESTORED, // appended last: the bits of the others stay
+
+    /** The typed letters are a name of the pack: its capital, and the mark before its suffix. Not a mistake either. */
+    NAME,
 }
 
 /**
@@ -73,6 +76,12 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  * @param restoreOtherFrom typed letters that are a word of another language, outside a sentence
  *     of the pack's language, are restored all the same when the restored word is counted at
  *     least this often in the pack; never by default
+ * @param names true if typed letters are also read as a name of the pack ([Names]), alone or
+ *     with a suffix chain: the answer then holds the name as it is written, with its capital
+ *     and the mark before the chain
+ * @param nameMargin where the typed letters read as two names, the more frequent is written if
+ *     it is written at least this many times as often as the other
+ * @param namesInTypos true if the forms of names are candidates where a wrong key is looked for
  */
 data class FixRule(
     val margin: Double = 3.0,
@@ -95,6 +104,9 @@ data class FixRule(
     val shortest: Int = 3,
     val restoreMargin: Double = Double.POSITIVE_INFINITY,
     val restoreOtherFrom: Long = Long.MAX_VALUE,
+    val names: Boolean = false,
+    val nameMargin: Double = 3.0,
+    val namesInTypos: Boolean = false,
 ) {
     /** True if plain letters are read as the letters the keyboard lacks ([Meant.restoresOf]). */
     val restores: Boolean get() = restoreMargin != Double.POSITIVE_INFINITY
@@ -138,6 +150,16 @@ data class FixRule(
          * docs/wp9-notes.md. It is for a keyboard whose own language is the pack's.
          */
         val PLAIN = KEYBOARD.copy(restoreMargin = 3.0, restoreOtherFrom = 10_000)
+
+        /**
+         * [KEYBOARD], and the names of the pack are read: a name typed in one piece with its
+         * suffix is answered with its capital and the mark ("ankaraya" as "Ankara'ya"). No
+         * keyboard uses it yet; the counts are in docs/wp12-notes.md.
+         */
+        val NAMES = KEYBOARD.copy(names = true)
+
+        /** [PLAIN] with the names of the pack, as [NAMES] is [KEYBOARD] with them. */
+        val PLAIN_NAMES = PLAIN.copy(names = true)
     }
 }
 

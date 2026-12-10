@@ -2,6 +2,7 @@ package suffixchain.engine
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -149,5 +150,42 @@ class SuffixEngineTest {
         // the letters that stand first or second in a word of this small pack
         assertEquals("abegivyö", stems.alphabet)
         assertTrue(stems.alphabet.none(StemRule::isMark))
+    }
+
+    @Test
+    fun aNamesFormAndItsCount() {
+        val engine = SuffixEngine(NamePack.pack(), EngineOptions(slots = 6))
+        val ankara = NamePack.name("ankara")
+        val can = NamePack.name("can")
+        assertEquals("Ankara'ya", engine.nameForm(ankara, "ya", false)!!.written)
+        assertEquals("Ankaralar", engine.nameForm(ankara, "lar", false)!!.written)
+        assertNull(engine.nameForm(ankara, "m", false))
+        assertEquals("Ankara'm", engine.nameForm(ankara, "m", true)!!.written)
+        assertNull(engine.nameForm(ankara, "lar", true)) // behind a typed mark only what is spelled with it
+        assertNull(engine.nameForm(ankara, "yaya", false))
+        assertNull(engine.nameForm(ankara, "'ya", false)) // the letters behind the name never hold the mark
+        assertNull(engine.nameForm(can, "ın", false))
+        assertNull(engine.nameForm(can, "", false))
+        assertEquals("Can'ın", engine.nameForm(can, "ın", true)!!.written)
+        assertEquals(600, engine.nameForm(ankara, "", false)!!.count)
+        assertEquals("Ankara", engine.nameForm(ankara, "", false)!!.written)
+        // 400 of the 2,030 words of the name's class end in this chain.
+        assertEquals(118, engine.nameForm(ankara, "ya", false)!!.count)
+        val chains = listOf("ya", "da", "daki", "yı", "nın", "lar", "lı")
+        val withAChain = chains.sumOf { engine.nameForm(ankara, it, false)!!.count } +
+            listOf("m", "n").sumOf { engine.nameForm(ankara, it, true)!!.count }
+        assertTrue(withAChain <= 600 + chains.size + 2, "$withAChain")
+        // Both a chain read from joined letters and one read behind a typed mark: the first counts.
+        val ahmet = NamePack.name("ahmet")
+        assertEquals(engine.nameForm(ahmet, "in", false)!!.count, engine.nameForm(ahmet, "in", true)!!.count)
+        assertTrue(engine.nameChainBegins(ankara, "d", false))
+        assertTrue(engine.nameChainBegins(ankara, "la", false))
+        assertTrue(engine.nameChainBegins(ankara, "", false))
+        assertFalse(engine.nameChainBegins(ankara, "m", false))
+        assertTrue(engine.nameChainBegins(ankara, "m", true))
+        assertFalse(engine.nameChainBegins(ankara, "la", true))
+        assertFalse(engine.nameChainBegins(can, "ı", false))
+        assertTrue(engine.nameChainBegins(can, "ı", true))
+        assertFalse(engine.nameChainBegins(NamePack.name("ng"), "a", false))
     }
 }
