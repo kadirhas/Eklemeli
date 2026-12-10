@@ -38,8 +38,9 @@ object ReplayReport {
      *
      * @param half null for all sessions; 0 or 1 to count only the sessions with an even or an
      *     odd number, counted from 0. The first two blocks are always about the whole recording.
+     * @param names also a block that counts what the rule with names would write differently
      */
-    fun of(replay: Replay, settings: List<Setting>, half: Int? = null, sheet: Boolean = false): String {
+    fun of(replay: Replay, settings: List<Setting>, half: Int? = null, sheet: Boolean = false, names: Boolean = false): String {
         require(settings.isNotEmpty()) { "no rule to report on" }
         require(half == null || half == 0 || half == 1) { "a half is 0 or 1" }
         val sessions = replay.sessions.indices.count { half == null || it % 2 == half }
@@ -62,7 +63,23 @@ object ReplayReport {
                 append('\n')
                 append(counted.sheet())
             }
+            if (names) {
+                append('\n')
+                append(withNames(replay.withNames(cases)))
+            }
         }
+    }
+
+    /** What the rule with names would write differently: counts, never a word. */
+    fun withNames(counted: Replay.WithNames): String = buildString {
+        append("With names\n")
+        append("  ${counted.words} words that ended at a separator, each answered under the rule of its session and keyboard and again\n")
+        append("  under that rule with the names of the pack read:\n")
+        append("  ${counted.differently} would be written differently\n")
+        append("    ${counted.capitalAlone} a capital alone\n")
+        append("    ${counted.capitalAndMark} a capital and the mark\n")
+        if (counted.otherwise > 0) append("    ${counted.otherwise} otherwise\n")
+        append("  ${counted.typedWithMark} typed words held the mark\n")
     }
 
     /** What was read: sessions, keys, words; the cases by sort; what was left out. */

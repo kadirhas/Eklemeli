@@ -12,10 +12,11 @@ import java.util.Locale
  * @param sheet also print one line per known miss
  * @param dicts the folder with the keyboard's dictionaries (`main_<language>.dict`), for the
  *     word lists of the other languages; null to ask no list
+ * @param names also answer every word under the rule of its keyboard with the names of the pack read
  */
-class ReplayArgs(val pack: File, val files: List<File>, val half: Int?, val sheet: Boolean, val dicts: File?) {
+class ReplayArgs(val pack: File, val files: List<File>, val half: Int?, val sheet: Boolean, val dicts: File?, val names: Boolean = false) {
     companion object {
-        const val USAGE = "replay <pack> [--half 0|1] [--cases] [--dicts <folder>] <file> [<file> ...]"
+        const val USAGE = "replay <pack> [--half 0|1] [--cases] [--dicts <folder>] [--names] <file> [<file> ...]"
 
         /** Reads what follows the word `replay`; options may stand anywhere after the pack. */
         fun parse(args: List<String>): ReplayArgs {
@@ -23,6 +24,7 @@ class ReplayArgs(val pack: File, val files: List<File>, val half: Int?, val shee
             var half: Int? = null
             var sheet = false
             var dicts: File? = null
+            var names = false
             var at = 0
             fun value(option: String): String = args.getOrNull(++at) ?: throw IllegalArgumentException("$option needs a value\nusage: $USAGE")
             while (at < args.size) {
@@ -31,12 +33,13 @@ class ReplayArgs(val pack: File, val files: List<File>, val half: Int?, val shee
                         ?: throw IllegalArgumentException("--half takes 0 or 1\nusage: $USAGE")
                     "--cases" -> sheet = true
                     "--dicts" -> dicts = File(value(arg))
+                    "--names" -> names = true
                     else -> if (arg.startsWith("--")) throw IllegalArgumentException("unknown option $arg\nusage: $USAGE") else plain.add(arg)
                 }
                 at++
             }
             if (plain.size < 2) throw IllegalArgumentException("usage: $USAGE")
-            return ReplayArgs(File(plain[0]), plain.drop(1).map(::File), half, sheet, dicts)
+            return ReplayArgs(File(plain[0]), plain.drop(1).map(::File), half, sheet, dicts, names)
         }
 
         /** The tags of the languages the sessions were typed with, without those of [packLanguage]; each once, in the file's order. */

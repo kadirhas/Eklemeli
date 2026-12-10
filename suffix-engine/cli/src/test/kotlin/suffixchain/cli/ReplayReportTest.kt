@@ -11,6 +11,9 @@ import suffixchain.engine.LanguagePack
 import suffixchain.engine.PackEntry
 import suffixchain.engine.StemPack
 import suffixchain.engine.SuffixEngine
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -247,5 +250,77 @@ class ReplayReportTest {
         assertHas(ReplayReport.proof(plain.proof()), "of 7 engine lines", "(100.0%)")
         // a recording of a keyboard with every letter has no such row
         assertTrue(report.lines().none { "RESTORE" in it }, report)
+    }
+
+    // ---- with names ------------------------------------------------------------------------------
+
+    /** A session of 0.8.0 on the made-up keyboard in which [words] are typed, each tap in the middle of its key, and left as typed. */
+    private fun typedRecording(vararg words: String): List<String> {
+        val head = MadeUpReplay.lines08.take(3)
+        val keys = kotlinx.serialization.json.Json.parseToJsonElement(head[1]).jsonObject.getValue("keys").jsonArray.map { it.jsonObject }
+        fun number(key: kotlinx.serialization.json.JsonObject, name: String) = key.getValue(name).jsonPrimitive.content.toInt()
+        val lines = ArrayList(head)
+        var t = 100
+        fun add(line: String) {
+            lines.add(line.replace("TIME", (t++ * 40).toString()))
+        }
+        for (word in words) {
+            for (letter in word) {
+                val key = keys.first { it.getValue("l").jsonPrimitive.content == letter.toString() }
+                val x = number(key, "x") + number(key, "w") / 2
+                val y = number(key, "y") + number(key, "h") / 2
+                add("""{"e":"key","t":TIME,"c":${letter.code},"out":"$letter","x":$x,"y":$y,"repeat":false,"popup":false}""")
+            }
+            add(
+                """{"e":"engine","t":TIME,"typed":"$word","fix":null,"forStart":false,"fixes":[],"source":"NONE","inPackDicts":false,"inOtherLanguage":false,""" +
+                    """"packSentence":true,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],""" +
+                    """"continuedPack":false,"continuedOther":false,"asked":[{"w":"$word","other":false}]}""",
+            )
+            add("""{"e":"bar","t":TIME,"words":[{"w":"$word","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30}""")
+            add("""{"e":"key","t":TIME,"c":32,"out":" ","x":495,"y":742,"repeat":false,"popup":false}""")
+            add("""{"e":"word","t":TIME,"typed":"$word","written":"$word","by":"typed","sep":" "}""")
+        }
+        return lines
+    }
+
+    private fun namesReplay(vararg words: String) = Replay(
+        suffixchain.engine.SuffixEngine(suffixchain.engine.NamePack.pack(), suffixchain.engine.EngineOptions(slots = 6)),
+        RecordingFile.read(typedRecording(*words).asSequence()), MadeUpReplay.tr, TurkishQ.partners, { false }, { false },
+    )
+
+    @Test
+    fun theNamesSectionCountsACapitalAndAMark() {
+        val replay = namesReplay("ankaraya", "ankara", "masa")
+        val counted = replay.withNames(replay.cases.cases)
+        assertEquals(listOf(3, 2, 1, 1, 0, 0), listOf(counted.words, counted.differently, counted.capitalAlone, counted.capitalAndMark, counted.otherwise, counted.typedWithMark))
+        val text = ReplayReport.of(replay, listOf(Setting("today", FixRule.TAPS, ofTheSession = true)), names = true)
+        assertHas(
+            text, "With names", "3 words that ended at a separator", "2 would be written differently", "1 a capital alone", "1 a capital and the mark",
+            "0 typed words held the mark",
+        )
+        for (word in listOf("ankara", "Ankara", "masa")) assertTrue(word !in text, "the report holds \"$word\"")
+    }
+
+    @Test
+    fun aWordOfAnotherLanguageIsNotWrittenAsAName() {
+        val names = suffixchain.engine.SuffixEngine(suffixchain.engine.NamePack.pack(), suffixchain.engine.EngineOptions(slots = 6))
+        val sessions = RecordingFile.read(typedRecording("billin", "ahmetin").asSequence())
+        // "bill" is a word of English in small letters: the name is offered and the word stays.
+        val replay = Replay(names, sessions, MadeUpReplay.tr, TurkishQ.partners, { false }, { it == "bill" })
+        val counted = replay.withNames(replay.cases.cases)
+        assertEquals(listOf(2, 1, 0, 1), listOf(counted.words, counted.differently, counted.capitalAlone, counted.capitalAndMark))
+    }
+
+    @Test
+    fun withoutTheOptionTheReportIsUnchanged() {
+        val settings = listOf(Setting("today", FixRule.TAPS, ofTheSession = true))
+        fun untilTheTimes(text: String) = text.substringBefore("Time per answer")
+        val plain = ReplayReport.of(replay, settings)
+        assertTrue("With names" !in plain, plain)
+        val with = ReplayReport.of(replay, settings, names = true)
+        assertEquals(untilTheTimes(plain), untilTheTimes(with))
+        assertTrue("With names" in with, with)
+        // On a pack without names the rule with names writes what the rule of the session writes.
+        assertHas(with, "0 would be written differently")
     }
 }

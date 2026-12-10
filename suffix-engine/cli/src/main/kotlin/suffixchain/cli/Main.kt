@@ -39,7 +39,8 @@ private const val USAGE = """usage:
                                  recorded word under today's rule and under others. Prints counts, never typed text.
                                  --half: only the sessions with an even (0) or odd (1) number; --cases: one line
                                  per known miss, without its letters; --dicts: the folder of the keyboard's
-                                 dictionaries, asked about strings the recording has no answer for
+                                 dictionaries, asked about strings the recording has no answer for; --names: also
+                                 count what the space would write differently with the names of the pack read
 """
 
 /** The rules the replay compares; today's first. */
@@ -146,8 +147,10 @@ private fun run(args: Array<String>) {
                     }
                 }
                 val otherWords = lists?.takeIf { it.isNotEmpty() }?.let(DictWords::asker)
-                val replay = Replay(engine, sessions, Locale.forLanguageTag(pack.language), TurkishQ.partners, otherWords)
-                print(ReplayReport.of(replay, replaySettings, replayArgs.half, replayArgs.sheet))
+                // A name is held back only by a word of another language in small letters, as it stands in the list.
+                val otherSmallWords = lists?.takeIf { it.isNotEmpty() && replayArgs.names }?.let { all -> { word: String -> all.any { word in it } } }
+                val replay = Replay(engine, sessions, Locale.forLanguageTag(pack.language), TurkishQ.partners, otherWords, otherSmallWords)
+                print(ReplayReport.of(replay, replaySettings, replayArgs.half, replayArgs.sheet, replayArgs.names))
             }
         }
         args.size in 4..5 && args[0] == "taps" && args.last() == "--us" -> {

@@ -51,4 +51,12 @@ class ReplayArgsTest {
             folder.deleteRecursively()
         }
     }
+
+    @Test
+    fun namesIsAnOption() {
+        assertEquals(true, ReplayArgs.parse(listOf("tr.pack", "--names", "a.txt")).names)
+        assertEquals(true, ReplayArgs.parse(listOf("tr.pack", "a.txt", "--names")).names)
+        assertEquals(false, ReplayArgs.parse(listOf("tr.pack", "a.txt")).names)
+        assertEquals(true, "[--names]" in ReplayArgs.USAGE)
+    }
 }

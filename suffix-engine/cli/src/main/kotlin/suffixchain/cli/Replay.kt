@@ -128,6 +128,9 @@ class Proof(
  *     never answered (the word lists of the keyboard, see [DictWords]); without it such a
  *     question makes the case a gap. The file's own answer always comes first, and
  *     [listAgrees] says how well the lists repeat the file's answers.
+ * @param otherSmallWords answers "is this, in small letters as it stands, a word of another
+ *     enabled language", which the rule with names asks about a name and no recording answers;
+ *     without it [otherWords] and the file answer, for which a word with a capital counts too
  */
 class Replay(
     private val engine: SuffixEngine,
@@ -135,6 +138,7 @@ class Replay(
     val locale: Locale,
     private val partners: Map<Char, Char>,
     private val otherWords: ((String) -> Boolean)? = null,
+    private val otherSmallWords: ((String) -> Boolean)? = null,
 ) {
     val cases: CaseList = ReplayCases.of(sessions, partners, locale)
 
@@ -244,10 +248,14 @@ class Replay(
         }
 
     /** The rule a keyboard with [grid] answers under when [rule] is asked for, as `KeyboardPicture.rule` chooses it. */
-    private fun ruleOn(grid: KeyGrid, ownLanguage: Boolean, rule: FixRule): FixRule = when {
-        grid.lacking.isEmpty() -> rule
-        ownLanguage -> FixRule.PLAIN
-        else -> FixRule.PLAIN.copy(restoreOtherFrom = Long.MAX_VALUE)
+    private fun ruleOn(grid: KeyGrid, ownLanguage: Boolean, rule: FixRule): FixRule {
+        val plain = when {
+            grid.lacking.isEmpty() -> return rule
+            ownLanguage -> FixRule.PLAIN
+            else -> FixRule.PLAIN.copy(restoreOtherFrom = Long.MAX_VALUE)
+        }
+        // Names are read on every keyboard that is asked for them.
+        return if (rule.names) plain.copy(names = true, nameMargin = rule.nameMargin, namesInTypos = rule.namesInTypos, typoBeforeName = rule.typoBeforeName) else plain
     }
 
     /** What the engine said, and whether it had to ask something nobody could answer. */
@@ -258,12 +266,16 @@ class Replay(
         /** The fix is the typed letters with letters restored, and nothing else (`SuffixBar.answer`). */
         val isRestore: Boolean get() = answer.restored && fix != null && answer.fixes[0].isRestore
 
+        /** The fix is a name of the pack or a form of one, read from the typed letters as they are. */
+        val isName: Boolean get() = fix != null && answer.fixes.firstOrNull { it.text == fix }?.let { it.isName && it.changed == 0 } == true
+
         /** For letters with a reading that the space does not write: the reading shown for a tap. */
         val restoreOffered: String? get() = if (answer.restored && fix == null) answer.fixes.firstOrNull { it.isRestore }?.text else null
 
         val fixFor: FixFor
             get() = when {
-                isRestore -> FixFor.RESTORED
+                // a name is written as a restored word is (design 7.16)
+                isRestore || isName -> FixFor.RESTORED
                 // beside plain letters a wrong key is fixed as for letters that begin a word
                 answer.restored && fix != null -> FixFor.START_OF_A_WORD
                 answer.typedIsWord -> FixFor.A_WORD
@@ -297,8 +309,9 @@ class Replay(
             grid.reading(xs, ys, keptLetters, typed, rule)
         }
         val started = System.nanoTime()
-        val answer = table.suggest(typed, barSentence, asking, meant, packSentence, inDictionary)
-        val mayHaveFix = answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown || answer.typedIsWord || answer.restored
+        val answer = table.suggest(typed, barSentence, asking, meant, packSentence, inDictionary, otherSmallWords ?: asking)
+        val mayHaveFix = answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown || answer.typedIsWord || answer.restored ||
+            answer.fixes.firstOrNull()?.isName == true
         val fix = if (mayHaveFix) answer.clearFix() else null
         val nanos = System.nanoTime() - started
         // As `Suggest.kt` asks: on a keyboard that lacks letters with the reading of the letters, so that a word the space restores is not kept.
@@ -399,6 +412,8 @@ class Replay(
         // Where the keyboard's own correction would be written, it is: nothing in the engine changes that.
         val bar = case.bar
         val stockWord = when {
+            // The keyboard's own correction does not hold a name back (design 7.16).
+            said.isName -> null
             bar != null -> bar.writes.takeIf { bar.stock }
             facts != null && facts.stockCorrection && !said.keepsAsTyped -> case.phoneWrote
             else -> null
@@ -422,6 +437,48 @@ class Replay(
         val heldBy = if (meant == null || same(writes, meant)) null else heldBy(case, meant, said, rule, stockWord != null, continuedHeld)
         val wordFixes = if (said.answer.typedIsWord) said.answer.fixes.map { it.text } else emptyList()
         return Outcome(writes, said.fix, gap, heldBy, said.nanos, said.byList, wordFixes)
+    }
+
+    /**
+     * What the rule with names would change.
+     *
+     * @param words the words that ended at a separator
+     * @param differently those the space would write otherwise than under the rule of their session
+     * @param capitalAlone of [differently]: what is written differs by capitals only
+     * @param capitalAndMark of [differently]: what is written holds the pack's mark
+     * @param otherwise of [differently]: anything else
+     * @param typedWithMark of [words]: those typed with the pack's mark
+     */
+    class WithNames(val words: Int, val differently: Int, val capitalAlone: Int, val capitalAndMark: Int, val otherwise: Int, val typedWithMark: Int)
+
+    /**
+     * Every whole word of [among] that ended at a separator, answered under the rule of its
+     * session and keyboard and again under that rule with the names of the pack read.
+     */
+    fun withNames(among: List<Case>): WithNames {
+        val mark = engine.names.mark
+        var words = 0
+        var differently = 0
+        var capitalAlone = 0
+        var capitalAndMark = 0
+        var otherwise = 0
+        var typedWithMark = 0
+        for (case in among) {
+            if (case.sort != Sort.WHOLE) continue
+            words++
+            if (mark != null && mark in case.typed) typedWithMark++
+            val rule = recordedRule(case.session)
+            val before = outcome(case, rule).writes
+            val after = outcome(case, rule.copy(names = true)).writes
+            if (after == before) continue
+            differently++
+            when {
+                mark != null && mark in after && mark !in before -> capitalAndMark++
+                same(after, before) -> capitalAlone++
+                else -> otherwise++
+            }
+        }
+        return WithNames(words, differently, capitalAlone, capitalAndMark, otherwise, typedWithMark)
     }
 
     /** The first condition, in the order of [HeldBy], that explains why [meant] is not what the space writes. */
