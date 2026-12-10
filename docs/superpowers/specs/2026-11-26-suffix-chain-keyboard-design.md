@@ -907,6 +907,159 @@ The owner chose A on 2026-12-08 ("go with a"). For how it is built the builder w
 - **A sign typed right behind the keyboard's space stays behind it:** `*Not:*` comes out as `*Not: *`, `tamam:-)` as `tamam: -)`, `'geldim.'` as `'geldim. '`. 0.9.0 wrote these without the space, and wrote `Tamam.*önemli*` and `Dedi ki,'gel'` without one too. A `*`, `_`, `'` or `-` opens as often as it closes, so taking the space back for them trades one of these for the other; a rule that tells them apart (as the one for `"` does, by counting) is not built. One backspace deletes the space. The owner accepted this on 2026-12-09: the space in `Not: ` is welcome, `: -)` for `:-)` is the annoying side of it.
 - **The space is the keyboard's only where the keyboard wrote it.** A correction's separator can also end with a space that came with text put in whole (a key that writes several characters, the clipboard). The word whose mark got the keyboard's space is remembered as such, and only that one leaves the state "right behind the keyboard's space" when its correction is taken back; shift that deletes the space takes it from that separator too.
 
+### 7.16 Names with an apostrophe before the suffix (owner's decision, 2026-12-10)
+
+**Intent.** Turkish separates a name from its case ending with an apostrophe: `Ankara'ya`, `Ahmet'in`. The owner writes such words in one piece and in small letters (`ankaraya`), knows that this is wrong, and wants the keyboard to write the capital and the apostrophe by itself. The owner's words: "I don't use them but they are grammatically wrong. It would be nice to get a fix automatically." On 2026-12-08 the owner had already said that words with an apostrophe need handling; that came up because 0.9.0 restores no letters in them (7.14).
+
+**What 0.10.1 does today.** Measured on the emulator on 2026-12-10: the Turkish layout with English and Swedish added, the number row shown, an empty table of learned words; made-up words, each typed after `bugün ` and followed by a space.
+
+| Typed | Words | At the space |
+|---|---|---|
+| A name with a suffix, joined, small letters | 14 | 12 stay as typed (`ankaraya`, `istanbulda`, `ahmetin`, `mehmete`, `ayşeyle`, `gökhanın`, `izmirden`, `hayriye`, `denize`, `canın`, `googleda`, `elifin`); 2 are split in two: `türkiyede` → `Türkiye de`, `almanyadaki` → `Almanya daki` |
+| A name alone, small letters | 3 | all stay: `ankara`, `ahmet`, `istanbul` |
+| A name with a plural or word-building suffix | 2 | both stay: `ankaralı`, `ahmetler` |
+| Joined, with a typed capital | 2 | both stay: `Ankaraya`, `Ahmetin` |
+| With a typed apostrophe | 11 | 8 stay as typed (`Ankara'da`, `İzmir'e`, `Ayşe'nin`, `Ahmet'in`, `ahmet'in`, `istanbul'da`, `Gökhan'ın`, `merge'i`); **3 lose the apostrophe:** `Ankara'ya` → `Ankaraya`, `ankara'ya` → `ankaraya`, `Almanya'dan` → `Almanyadan` |
+
+- The three that lose their apostrophe are the ones whose joined spelling is an entry of HeliBoard's Turkish list (`ankaraya` and `almanyadan` are; `ankarada`, `izmire`, `ayşenin` and `ahmetin` are not). The removal itself was not traced in the code.
+- `Ankara'ya` and `Almanya'dan` were typed again on an empty table and lost the apostrophe again; `ankara'ya` was typed once, after `ankaraya` and `Ankaraya` had been typed in the same run.
+- Not looked at: the bar while such a word is typed and after a typed apostrophe; a US layout.
+
+**What the word data knows.**
+
+- The pack leaves names and abbreviations out on purpose (`ZemberekSegmenter.SKIPPED`), so the engine answers nothing for `ankaraya`.
+- The word list of the text collection was cut at every apostrophe: no line of it holds one, the pieces stand alone (`nin` 167,503 times, `nın` 142,978), and `ankaraya` is counted twice against `ankara` 597 times. So the list says how often a name is written, and not which suffix follows which name. It is in small letters except for 41,363 lines that keep a capital `İ` (`İstanbul` 1,861 times beside `istanbul` 61), so a name's count is the sum of its lines. 2,321 lines hold a backtick where an apostrophe stood (`amerika`ya` 14 times).
+- Zemberek reads a joined name with its suffix (`ankaraya` as `Ankara` with the dative), gives the name's spelling (`İstanbul`), and says for each suffix whether it is word-building; `ankaralı` and `ahmetler` come out as word-building and plural.
+- Its list of names is not clean. Of the list's words seen three times or more, 15,016 read only as a name (7.06 million of 224 million occurrences), and 8,397 of those are words of the keyboard's English list. Among the frequent ones that are not: `amerika`, `londra`, `ingiltere`, and also `aber`, `taki`, `naber`. It reads `buyrun` as a name `Buyr` with a suffix, and 21,499 ordinary words (10.9 million occurrences, 4.9% of the text; `bana`, `sadece`, `çünkü`) can also be read as a name with a suffix that would take an apostrophe.
+- In Zemberek's source the common first names (`Ahmet`, `Ayşe`, `Mehmet`, `Gökhan`) and the foreign ones are only in the file collected from text (26,650 entries, the unclean part); the hand-kept files hold places and rarer names. The lexicon the builder uses does not count `Ali`, `Deniz`, `Barış` or `Özgür` as names at all, and reads `Tom`, `Joe` and `Max` as abbreviations. Some names are also ordinary words for it (`can`, `tanrı`, `ay`, `mine`), and the word list then gives one count for both.
+- HeliBoard's Turkish list (180,841 entries) has no entry with an apostrophe. It holds names in small letters (`ankara`, `ankaraya`, `ahmet`, `ayşe`) and some with a capital (`İstanbul`, `Türkiye`, `Almanya`; 13,731 entries with a capital in all), and lacks `Ankara` and `Ahmet`.
+- In the owner's recording of 1,033 words: 9 words were written with an apostrophe, 7 of them put there by the keyboard, all 7 words of English or Swedish. About 5 words read only as a name with a suffix that needs an apostrophe; 34 more read both that way and as an ordinary word.
+
+**Goals.**
+
+1. **A listed name typed in one piece with its suffix is written with its capital and the apostrophe at the space,** when the typed letters can be nothing else: `ankaraya` → `Ankara'ya`, `türkiyede` → `Türkiye'de`, `almanyadaki` → `Almanya'daki`.
+2. **A listed name alone gets its capital** (`ankara` → `Ankara`), and so does one with a plural or word-building suffix, which take no apostrophe: `ankaralı` → `Ankaralı`, `ahmetler` → `Ahmetler`, `ahmetlere` → `Ahmetlere`.
+3. **A typed apostrophe is never taken out.** `Ankara'ya` stays. Typed in small letters, a listed name before the apostrophe gets its capital (`ankara'ya` → `Ankara'ya`).
+4. **The bar follows a name once it is typed.** After `Ankara` it offers the name's most likely forms with the apostrophe (`Ankara'ya · Ankara'da · Ankara'nın`); a tap keeps the word open and the chain goes on (`Ankara'da` → `Ankara'daki`). After a typed `Ankara'` the same forms are offered. Before the name is complete it is offered only where the typed letters begin nothing else the engine knows, so the bar for ordinary words stays as it is.
+5. **A word that is also an ordinary word is never changed at the space, and the bar offers no name for it:** `bana`, `sadece`, `canın`, `denize`. A name that is also an ordinary word is read as a name only behind a typed apostrophe (`can'ın` → `Can'ın`).
+6. **It works from plain letters** (7.14): on a keyboard without the Turkish keys `istanbula` → `İstanbul'a`, `gokhanin` → `Gökhan'ın`, and with a typed apostrophe `Ankara'yi` → `Ankara'yı`.
+7. **One backspace takes it back,** and that word is then left alone, as for a restored word (7.14).
+8. **The engine stays free of Turkish.** Which stems are names, how a name is spelled, which suffix chains take the mark and what the mark is come from the pack.
+
+**Non-goals.**
+
+- Names the list lacks: a less common first name, a surname, a new app. The owner chose a built-in list and no learning (below).
+- Deciding from the sentence whether `deniz` is the sea or a person. A name that is also an ordinary word (`Deniz`, `Can`, `Barış`, `Gül`, `Özgür`, and `Ali`, which the word data counts as the adjective) is offered on the bar at most.
+- Abbreviations (`TBMM'de`), numbers (`5'te`, `2026'da`) and foreign words that are no names (`merge'i`). A typed apostrophe in them stays as typed, under goal 3.
+- A stem that changes before its suffix when spoken (`zonguldağa` for `Zonguldak'a`): only the unchanged name is read (`zonguldaka`).
+- A foreign name whose suffix follows the sound and not the spelling, beyond what the by-sound chains of 7.5 already allow.
+- Names of two words (`New York'a`), names of institutions, titles.
+- The curly apostrophe: the keyboard writes the one its key writes.
+- Words written by sliding, a hardware keyboard, a word reopened by moving the cursor into it.
+- HeliBoard's own apostrophes in words of other languages (`dont` → `don't`): untouched.
+- A text collection that kept its apostrophes (approach 3 below).
+
+**Anti-goals.**
+
+- **An apostrophe or a capital written into an ordinary word** (`bana` → `Ban'a`, `buyrun` → `Buyr'un`). A wrong apostrophe is worse than a missing one: in doubt the word is left. Every way this can happen is counted before the keyboard is touched (the measurement below).
+- A typed apostrophe is removed.
+- Anything changes for a word in which no listed name can be read. The replay of the owner's recording and the simulated typing of 7.11 and 7.14 print what they print on `main`, apart from the words a name reading touches, which are counted.
+- Noticeable lag.
+- The engine learns Turkish.
+- Text of the owner's recording in the repository: numbers and made-up examples only.
+
+**Constraints, found in the code.**
+
+- The engine answers only for letters (`SuffixEngine.normalize` gives up on any other character), so text with an apostrophe has never been read, on any layout (`docs/wp9-notes.md`).
+- HeliBoard keeps a word open through an apostrophe (it is a word connector), so the word that reaches the engine and the space is `Ankara'ya` as a whole.
+- A stem from outside the pack gets its suffixes from the chains of its sound class (`ClassChains`, `StemRule`; 7.5 and 7.8). Those chains are built from the pack's own nouns and verbs, carry the ids of their suffixes in the readable pack, and are stored by spelling in the compiled one.
+- The engine already shows a word of the user's with the capitals it was written with (`PersonalEngine.spelled`).
+- A typed word that reads as a known word plus a chain teaches that word as a stem (`noteStem`, `isStemCandidate`): a word of another enabled language, asked also with a capital, or a word the user wrote alone; HeliBoard's Turkish list is not asked. The English list has `Ankara`, so on a phone in use with English added a name may already be a taught stem, and the joined form one of the user's own words.
+- Whether the space writes the engine's fix is `SpaceRule.mayWrite`; a fix made of restores alone is a case of its own that is written although HeliBoard has a correction (`FixFor.RESTORED`, 7.14). A fix taken back can mark the typed word as left alone (`PersonalEngine.leaveAlone`, `SuffixChain.restoreTakenBack`).
+- "A word of another enabled language" is asked with the word as typed and with a capital first letter (`SuffixChain.otherWords`); the English list holds `London` and `Claire` only with a capital, and `john`, `bill`, `mark` and `google` in small letters too.
+- The pack is format 4 (7.14); the app ships its own.
+- The spell checker has code of its own for a word with a single quote (`AndroidSpellCheckerSession`), and asks the engine through `SuffixChain.acceptsSpelling`.
+
+**Approaches considered (2026-12-10).** First, which names:
+
+| | A. A built-in list (chosen) | B. A, and names learned from the user |
+|---|---|---|
+| How | Well-known names come with the word data | A word written twice with a capital inside a sentence counts as a name from then on |
+| Gain | Works from the first day | Reaches the names no list has |
+| Cost | A name the list lacks is never helped | More to build; needs the user to write the capital |
+
+The owner chose A: "A works better, because I won't do B anyway, so it would never learn." The owner does not type capitals for names.
+
+Then, how it is built:
+
+| | 1. Names in the engine's word data (chosen) | 2. A rule in the keyboard, at the space | 3. Counts from a text that kept its apostrophes |
+|---|---|---|---|
+| How | The pack gets the names as marked stems; their suffixes come from the by-sound chains | A names file beside the pack; a listed name followed by a valid chain gets its capital and apostrophe when the word ends | A second text collection, so that `Ankara'ya` is a counted form |
+| Gain | The bar offers the forms; it combines with restored letters and with the typo search; it is measured in the terminal first | About one session less | The bar ranks a name's suffixes by what is really written |
+| Cost | The pack is rebuilt in a new format; two halves | Nothing on the bar; apart from restoring and typo fixes; judged only by lists typed on the emulator | A new source and licence, a much larger build; the unclean list of names stays a problem |
+
+The owner chose 1.
+
+**The owner's decisions (2026-12-10).**
+
+- The keyboard writes the capital and the apostrophe by itself for names typed in one piece.
+- A built-in list of well-known names; no learning from the user's capitals.
+- Names go into the engine's word data (approach 1).
+- The removal of a typed apostrophe is fixed in this package, and a word that is also an ordinary word is left at the space and offered on the bar. Both were put to the owner with the baseline; the owner's answer was "this sounds great". The offer on the bar was then dropped by the builder ("Double words" below) and put to the owner again with this section.
+- Three guards were put to the owner with the approaches, and the owner then chose approach 1 without objecting to them: a name counts only if it is written often enough on its own in the text collection; a word that is also an ordinary word is never changed; and before the keyboard is touched the owner gets the most frequent names the rule would write, to strike the wrong ones.
+
+**How it works (builder's calls).** Everything below is the builder's, put to the owner with this section.
+
+- **The list.** The model builder stops skipping names. A word of the text collection that Zemberek reads as a name alone, with no suffix, and as nothing else, whose letters are no word or form of the pack, and that is written at least a least number of times, becomes a name of the pack: its letters, its spelling from Zemberek's lexicon (`İstanbul`), and its count, summed over the lines that differ only by a capital. The least number starts at 50 and is set at the stop. A file in the repository holds the names struck by hand, each with its reason; the builder strikes the plain non-names it finds (`aber`, `naber`, `taki`), the owner the rest.
+- **Double words.** A word that Zemberek reads as a name alone and also as something else (`can`, `tanrı`, `mine`), or whose letters are a word or form of the pack, is kept as a name of a second kind: read only behind a typed apostrophe (`can'ın` → `Can'ın`), never from joined letters, never offered on the bar, and with no least count, since its count is the ordinary word's. The first plan was to offer such a name on the bar; with one count for both readings that would put `Tanrı'm` on the bar for `tanrım` and `Han'ım` for `hanım`. `Ali`, `Deniz` and their like are not names for Zemberek at all and are not in the list. Whether a few double words should be treated as plain names is the owner's decision at the stop, on the list of measurement 1.
+- **Which suffixes take the mark.** A name's forms come from the noun chains of its sound class. The builder marks each chain: with the mark (the first written suffix is a case ending, a possessive, or an ending of "to be": `Ankara'ya`, `Ayşe'nin`, `Ahmet'ti`, `Ankara'dır`, `Almanya'daki`); without it (the first written suffix is the plural or word-building: `Ahmetler`, `Ankaralı`, `Türkçe`, and whatever follows them); or not for names (the verb link of 7.5: no `Ankaraladım`). A chain that begins with "my" or "your" (`Ayşe'm`, `Julia'n`) takes the mark but is read only behind a typed apostrophe: joined, it is too often another word (`julian`, Swedish `annan`). Where the same letters are also a chain of the first kind, that one counts (`ahmetin`). Zemberek names the kind of each suffix; the mark itself is named by the pack.
+- **Reading typed letters.** Beside every reading the engine has today: a listed name followed by a complete chain of its class, or by the start of one while the word is being typed. With an apostrophe typed, the letters before it must be a listed name and the letters after it a chain that takes the mark, or its start; anything else with an apostrophe gets no answer, as today.
+- **At the space** the engine writes the name's spelling, the mark where the chain takes it, and the chain, when all of these hold:
+  - The letters as typed, and as restored on a plain keyboard, are no word or form of the pack.
+  - The letters as typed are no word of another enabled language, in small letters or with a capital, inside a Turkish sentence or not (`annan`).
+  - No apostrophe was typed: the name is not a double word and the chain does not begin with "my" or "your".
+  - The name is not a word of another enabled language in small letters. `bill`, `mark` and `google` are, so `billi` and `googleda` stay what package 5 made them, a foreign word with a Turkish ending; `london` is listed there only as `London`, so `londonda` → `London'da`. A name held back by this is offered on the bar.
+  - The user has not taken this very word back (below).
+  - HeliBoard's conditions for any correction: the setting, the field, a word reopened by the cursor, mostly capitals.
+  - If the letters read as two names (`hayriye`: `Hayri'ye` or `Hayriye`), the more likely is written only when it leads by the margin of 7.14; otherwise the word stays and the bar offers both.
+- **What does not hold it back.**
+  - A correction of HeliBoard's own or a suggestion that continues the letters: HeliBoard's correction is what splits `türkiyede` today. The fix is written as a restore is (7.14).
+  - That HeliBoard's Turkish list has the joined spelling (`ankaraya`): the list holds such spellings, and that says nothing about what was meant (the same finding as for `simdi` in 7.14). Measurement 6 lists what this costs.
+  - That the user wrote the joined word before, or taught the name as a stem. Until this version nothing else could be written, so every phone in use has learned them. Only taking the fix back protects the typed word. Nothing is deleted from the table.
+- **A typed apostrophe is kept.** No correction, HeliBoard's or the engine's, is written if it differs from the typed word only by a missing apostrophe, with or without a change of capitals. This holds for every word, listed name or not.
+- **Capitals.** The written word takes the name's spelling. Capitals the user typed beyond that are kept, and a word typed mostly in capitals is not touched (HeliBoard's condition).
+- **The bar.** Once the typed letters are a listed name, or a name and the start of a chain, its forms are ranked with whatever else those letters begin, by count; how a form's count is estimated from the name's count and its chain is left to the builder. While the letters are only the start of a name, the name is offered only if they begin nothing else the engine knows: the counts come from film subtitles, where `Sarah` is written more often than `sarhoş`, and the bar for ordinary words must not change. When the space will write a name, the bar shows it as it shows a fix, with the typed word beside it to keep.
+- **Plain letters.** On a keyboard that lacks letters, the name and the chain are read through the restores of 7.14, before and after a typed apostrophe.
+- **A wrong key.** Names join the typo search of 7.11 and 7.13 as candidates with their counts, under that search's rules without exception (the taps, the floor, the margin, HeliBoard's correction first). This is a switch: it stays off if measurement 4 shows it breaking more than a third of what it fixes, the bar of 7.13.
+- **Taking back and learning.** One backspace right after the space puts the typed letters back and marks that word as left alone; removing it from the bar by a long press forgets the mark (7.14). A name form that stays is counted for the user like any written word; how the table holds a word with a mark is left to the builder, and a table written by 0.10.1 must still be read.
+- **The spell checker** accepts what the rule writes: a listed name with its capital, alone or with a chain, with the mark where it belongs.
+- **Speed.** Time per answer in the first half next to today's; time per key on the emulator against 0.10.1 in the second.
+
+**Measurement (first half, in the terminal).** Counted by occurrences unless a list is named.
+
+1. **The list.** How many names at least counts of 20, 50 and 200. The 300 most frequent names the rule would write, and the 50 most frequent double words (by the one count they share with the ordinary word), as files for the owner to read.
+2. **Ordinary text.** Every word of the held-back text typed as it is on the Turkish layout: how many the space now changes, and the most frequent of them by name. The same for the words of the full list seen fewer than three times (the list of 7.10). And the simulated typist of 7.4 on the held-back text: the share of typing actions the bar saves, which must be what it is on `main`.
+3. **Names typed joined.** The collection has no text with apostrophes, so two stand-ins: the joined name forms that the word list itself holds (6,231 words, 199,409 occurrences), with how many the rule writes and the 100 most frequent of what it writes, for reading; and every listed name with every chain of its class that takes the mark, typed joined: written right, written otherwise, left.
+4. **With a finger.** The simulated finger of 7.11 on the Turkish layout: ordinary words with one wrong key that now come out as a name form, against the same run without names; and name forms with one wrong key: fixed right, fixed wrong, left.
+5. **Plain letters.** Listed names and their forms typed on the US layout of 7.14: right, another word, left; and the held-back ordinary words typed plain that now come out as a name.
+6. **The keyboard's lists.** The entries of HeliBoard's Turkish list that the rule would change, sorted by count, for the owner to read; how many listed names are words of its English list in small letters.
+7. **The owner's recording, replayed.** How many words the space would write differently, split into a capital alone and a capital with the mark. Numbers only; the words are shown to the owner on request and outside the repository.
+8. **Time per answer,** and the reports that must not change.
+
+**The stop between the halves.** The owner gets one table from 2 to 5 and 7 and the lists of 1, 3 and 6, and decides: the least count; which names to strike; whether any double word should be treated as a plain name; whether a name alone gets its capital (goal 2) if the numbers show a cost; and whether names join the typo search.
+
+**The keyboard half.**
+
+- The app ships the new pack. `Suggest.kt` and `SpaceRule` get the new case and the rule that keeps a typed apostrophe; the revert marks the word; `acceptsSpelling` accepts the forms.
+- The recording APK writes the new kind on its `engine` line; the reader and the bench read 0.11.0 and answer a session under the rule of its version.
+- **Tests** in the style of `InputLogicTest`: a name written with its capital and mark, taken back, and then left alone; a name alone; a plural and a word-building suffix; a typed apostrophe kept, also where HeliBoard's list has the joined spelling; a typed apostrophe after a name in small letters; an ordinary word that reads as a name with a suffix; a double word left as typed, and given its capital behind a typed apostrophe; a chain that begins with "my" or "your", joined and behind a typed apostrophe; a name that is a word of English; a word of Swedish that reads as a name with a suffix; two name readings; the start of a name that also begins an ordinary word; a joined form the table already holds as the user's own word and a name already taught as a stem; a tap on a name's form and the chain after it; the same on a US layout with plain letters.
+- **On the emulator.** The baseline list of this section, grown to about 150 made-up names, forms and short sentences, some of them English and Swedish, and kept in the repository, typed into 0.10.1 and into the new build: on the Turkish layout with English and Swedish added, and on a US layout. For both builds: right, another word, left; and every line 0.10.1 wrote right and the new build does not, by name and with its cause. Beside the list: the bar after `ankar`, after `Ankara` and after `Ankara'`; a tap and the chain after it; an undo; the red underline; and the time per key against 0.10.1.
+- Version 0.11.0 (version code 17), notes in `docs/wp12-notes.md`, a changelog section, and a paragraph in the README.
+
+**Built in two halves with a stop between,** as packages 6 to 9 were: the engine with the terminal measurement, then the keyboard. The package is number 12; package 11 (the store listing) is proposed and not started, and the two do not depend on each other.
+
+**Left to the builder.** The names of the kind, the command and the fields. How the pack stores the names, their spellings, the mark and the kind of each chain (format 5; a pack of format 4 opens and has no names). How a name form's count is estimated. Whether a foreign name is tried with both vowel groups as a foreign stem is (7.5). How the table of learned words holds a name's forms. How the lists for the owner are written out, and where the struck names are kept. Test strategy beyond the lists above.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -991,8 +1144,9 @@ Each is a stopping point. The detailed plan is written separately.
 | 8 | The corrections the keyboard missed, and a bench that replays a recording (7.13; owner's decision, 2026-12-06, in place of "learning the owner's tapping habits", which the first recording measured as no gain). Built in two halves with a stop between: the bench and the engine on the PC, then the keyboard | A digit hit for a letter is fixed at the space (`yapı5or` → `yapıyor`); a table that says, per kind of mistake, how many of the recorded misses are now fixed and how many right words are broken |
 | 9 | Turkish letters from plain typing (7.14; owner's decision, 2026-12-07), for people who write Turkish on a US layout. Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | `ogre` on a US layout offers `öğret`, `öğren` and `öğrenci`, and the space writes `yapacaklarindan` as `yapacaklarından`; a Turkish layout behaves as before |
 | 10 | A comma or a dot sits behind the word, and a space follows it (7.15; owner's decision, 2026-12-08). Built in one piece | `Gelirken ` and a comma give `Gelirken, ` on the screen at once, also after a word tapped from the bar; with HeliBoard's setting off nothing changes |
+| 12 | Names with an apostrophe before the suffix (7.16; owner's decision, 2026-12-10). Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | `ankaraya` and a space give `Ankara'ya`; after `Ankara` the bar offers `Ankara'ya · Ankara'da · Ankara'nın`; a typed `Ankara'ya` keeps its apostrophe |
 
-**State on 2026-12-10:** packages 1 to 10 and R are built and released. Package 8 is version 0.8.0; its next step is the owner's second recording, which the bench compares with the first. Package 9 (7.14) is version 0.9.0, released on 2026-12-08: the engine, measured in the terminal, and the keyboard, typed on the emulator against 0.8.0 (`docs/wp9-notes.md`). Package 10 (7.15) is version 0.10.0, released on 2026-12-09 and typed on the emulator against 0.9.0 (`docs/wp10-notes.md`). Version 0.10.1 (2026-12-10) gives Eklemeli its own icon (`docs/superpowers/specs/2026-12-10-app-icon-design.md`). Proposed next, not started: package 11, Eklemeli's own store listing (`docs/wp11-store-listing-proposal.md`).
+**State on 2026-12-10:** packages 1 to 10 and R are built and released. Package 8 is version 0.8.0; its next step is the owner's second recording, which the bench compares with the first. Package 9 (7.14) is version 0.9.0, released on 2026-12-08: the engine, measured in the terminal, and the keyboard, typed on the emulator against 0.8.0 (`docs/wp9-notes.md`). Package 10 (7.15) is version 0.10.0, released on 2026-12-09 and typed on the emulator against 0.9.0 (`docs/wp10-notes.md`). Version 0.10.1 (2026-12-10) gives Eklemeli its own icon (`docs/superpowers/specs/2026-12-10-app-icon-design.md`). Proposed next, not started: package 11, Eklemeli's own store listing (`docs/wp11-store-listing-proposal.md`). Designed on 2026-12-10, not built: package 12, names with an apostrophe before the suffix (7.16).
 
 **Order: engine first (builder's call).** The engine is the only part that might not work well, it needs no Android tooling, and the owner can judge the suggestions in a terminal before any effort goes into the phone side.
 
@@ -1010,6 +1164,6 @@ Each is a stopping point. The detailed plan is written separately.
 - Built as package 9 (7.14, version 0.9.0): restoring Turkish letters from plain typing, for people who write Turkish on a UK or US layout (`ogrendim` → `öğrendim`). HeliBoard's own lookup already ignores the marks for whole words in its list (its letter table maps `ö` to `o`, `ğ` to `g`, `ş` to `s`, `ı` to `i`), but the suffix bar gets nothing. Unlike a wrong letter, several letters per word may need restoring, and the lookup must run on every word, not only when the typed letters begin nothing (`cok` → `çok`; `isi` may be `işi`, `ısı` or `isi`). Builds on the lookup of 7.10.
 - Language packs for Finnish, Hungarian, Estonian.
 - F-Droid listing: proposed as package 11 (`docs/wp11-store-listing-proposal.md`).
-- Proper nouns with an apostrophe before the suffix (`Ankara'ya`).
+- Designed as package 12 (7.16): proper nouns with an apostrophe before the suffix (`Ankara'ya`), from a built-in list. Left for later there: names the list lacks, abbreviations and numbers before a suffix (`TBMM'de`, `5'te`).
 - Learning the user's own tapping habits for fixing wrong letters, possibly with a heat map of where keys are really hit (7.10). It was planned as package 8, on the numbers per key of 7.11, until the first recording showed it would break about twice as many words as it fixes; package 8 was re-aimed at the corrections the keyboard missed (7.13).
 - Missing, extra or swapped letters, and a missed space bar (left out of 7.11).
