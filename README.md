@@ -28,15 +28,21 @@ I wanted a keyboard that follows the word as it grows. Nobody makes one, so I'm 
 
 **The suffix bar.** Tap a suggestion and the word stays open: the bar now offers what can come next. `yap` offers `yapıyor`, which offers `yapıyorsun`, which offers `yapıyorsunuz`. When a word usually ends at the form you tapped, the keyboard adds the space itself.
 
+**It forgives a wrong key.** A Turkish word with a letter hit on the next key still gets its suggestions, and the space fixes up to three wrong letters: `yaoacaklsr` becomes `yapacaklar`. Where the finger landed counts: a letter hit near the edge of its key may be meant for the neighbour, one hit in the middle is taken as meant. With the number row shown, a digit hit for the letter under it is fixed too (`yapı5or`). One backspace right after the space puts your letters back.
+
 **The right capital I.** Turkish has two: `İ` and `I`. With Turkish and another language enabled, a first letter the keyboard capitalised by itself follows the language of the word: `İyi` but `I think`, on either layout.
 
 **It learns how you write.** A form you wrote once is offered first the next time. A deleted automatic space is remembered for that form. Before you type, the bar shows your most used words instead of staying empty. All of it stays on the phone.
 
 **English words with Turkish suffixes.** In a Turkish sentence, `push` offers `pushladım`. Type `branche` once and the keyboard knows that `branch` takes front vowels: `branchi`, `branchten`.
 
+**Turkish letters without Turkish keys.** For writing Turkish on an English layout: the space writes `yaptim` as `yaptım` and `bugun` as `bugün`, and `ogre` offers `öğret`, `öğren` and `öğrenci`. The Turkish layout behaves as before.
+
+**A comma or a dot with its space.** With HeliBoard's "Autospace after punctuation" on, `gelirken,` shows its space at once, also after a word tapped from the bar, and a comma or dot takes the place of a space in front of it.
+
 **Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard)** 4.3-beta2, which Eklemeli is a fork of: fully offline, themes, layouts and typing in several languages at once.
 
-The project is early. The suffix bar arrived in 0.2, the capital I in 0.3, learning and foreign stems in 0.4. Next is forgiving a wrong letter in a Turkish word.
+The project is early. The suffix bar arrived in 0.2, the capital I in 0.3, learning and foreign stems in 0.4, the fixes for a wrong key in 0.5, 0.6 and 0.8, Turkish letters without Turkish keys in 0.9, and the comma and dot in 0.10.
 
 <br clear="right">
 
