@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+<!-- Written by art/launcher_icon/make_icon.py; edit that script, not this file. -->
+<defs><radialGradient id="bg" gradientUnits="userSpaceOnUse" cx="54" cy="32.4" r="81"><stop offset="0" stop-color="#232842"/><stop offset="1" stop-color="#11131c"/></radialGradient></defs>
+<rect width="108" height="108" fill="url(#bg)"/>
+</svg>
