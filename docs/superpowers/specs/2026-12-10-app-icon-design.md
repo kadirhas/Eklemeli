@@ -4,7 +4,7 @@ Approved by the owner on 2026-12-10.
 
 ## Why
 
-Eklemeli still carries HeliBoard's orange icon. On a phone with both keyboards the two cannot be
+Eklemeli still carries HeliBoard's icon: coloured orange on Android 8 and later, HeliBoard's own pink and purple on older Android and in the store icon. On a phone with both keyboards the two cannot be
 told apart, and F-Droid's inclusion policy asks a fork for its own name, icon and texts. The icon
 is the first step towards listing the app in a store.
 

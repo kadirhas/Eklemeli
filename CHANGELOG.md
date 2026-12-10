@@ -4,7 +4,7 @@ Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://git
 
 ## 0.10.1
 
-- **Eklemeli has its own icon:** "ek" in amber on a dark card, with the letters of the README's header, in place of HeliBoard's orange icon, so the two keyboards can be told apart on one phone. Phones that colour their icons to match the wallpaper (themed icons, Android 13 and later) show it in their own colours.
+- **Eklemeli has its own icon:** "ek" in amber on a dark card, with the letters of the README's header. It replaces HeliBoard's icon, which Eklemeli had only coloured orange, and only on Android 8 and later, so the two keyboards can now be told apart on one phone. Phones that colour their icons to match the wallpaper (themed icons, Android 13 and later) show it in their own colours.
 
 ## 0.10.0
 
