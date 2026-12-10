@@ -25,6 +25,11 @@ private const val USAGE = """usage:
                                  often the space writes the word with its letters restored, another word, or leaves
                                  it; which words of the keyboard's English and Turkish dictionaries (in the folder)
                                  a restore would change; the time per answer
+  names <pack> <test.tsv> <freq.txt> --dicts <folder> [--out <folder>]
+                                 what the space makes of typed words once the engine reads the names of the pack:
+                                 ordinary words that must stay, names typed in one piece with their suffix, with a
+                                 finger and in plain letters; the builder's table names.tsv is read from beside the
+                                 pack; --out: the folder the lists for reading are written into
   learn <pack> <a,b,c> step ...  the bar with a personal table, in a sentence of the pack's language;
                                  a,b,c are words of another language; a step "+word" is the user
                                  writing that word, any other step shows the bar for it
@@ -81,6 +86,9 @@ private val replaySettings: List<Setting> = FixRule.TAPS.let { base ->
 
 /** The language added beside the pack's for the measurement of plain typing. */
 private const val PLAIN_OTHER_LANGUAGE = "en-US"
+
+/** The languages added beside the pack's for the measurement of names. */
+private val NAMES_OTHER_LANGUAGES = listOf("en-US", "sv")
 
 /** Plain spellings that 0.8.0 left as typed on a US layout (design 7.14): the report says by name what becomes of each. */
 private val PLAIN_TRACED = listOf("simdi", "bugun", "ogrendim", "yaptim", "soyledi", "soyleyeceklerini")
@@ -182,6 +190,26 @@ private fun run(args: Array<String>) {
                 locale = Locale.forLanguageTag(pack.language),
             )
             print(eval.report(listOf(3.0, 5.0, 10.0), rareWords(args[3]), PLAIN_TRACED))
+        }
+        (args.size == 6 || (args.size == 8 && args[6] == "--out")) && args[0] == "names" && args[4] == "--dicts" -> {
+            val packFile = File(args[1])
+            val pack = Eval.openPack(packFile)
+            val folder = File(args[5])
+            fun words(tag: String) = DictWords.read(
+                (ReplayArgs.dictionary(folder, tag) ?: throw IllegalArgumentException("no word list for the language $tag in $folder")).readBytes(),
+            )
+            val candidates = File(packFile.absoluteFile.parentFile, "names.tsv").takeIf { it.isFile }?.let(NameEval::readCandidates) ?: emptyList()
+            val report = NameEval(
+                pack, Eval.readTestWords(File(args[2])), NameEval.readFullList(File(args[3])),
+                otherLists = NAMES_OTHER_LANGUAGES.map { it to words(it) }, ownList = words(pack.language), candidates = candidates,
+                locale = Locale.forLanguageTag(pack.language),
+            ).report()
+            print(report.text)
+            args.getOrNull(7)?.let { out ->
+                val into = File(out)
+                require(into.isDirectory) { "$out is no folder" }
+                for ((name, text) in report.files) File(into, name).writeText(text, Charsets.UTF_8)
+            }
         }
         args.size in 3..4 && args[0] == "typos" -> {
             val rare = rareWords(args.getOrNull(3))

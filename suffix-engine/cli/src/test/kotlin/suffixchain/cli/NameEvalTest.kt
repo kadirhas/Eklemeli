@@ -1,0 +1,120 @@
+package suffixchain.cli
+
+import suffixchain.engine.CompiledPack
+import suffixchain.engine.EngineOptions
+import suffixchain.engine.FixRule
+import suffixchain.engine.NamePack
+import suffixchain.engine.PackCompiler
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** Every word and name here is made up, a common word, or the name of a city; none comes from a recording. */
+class NameEvalTest {
+    private val pack = CompiledPack.open(PackCompiler.compileToBuffer(NamePack.pack(), EngineOptions(slots = 6)))
+
+    private fun eval(
+        testWords: List<Pair<String, Long>> = listOf("masaya" to 5L, "ankaraya" to 4L, "ben" to 3L, "masa" to 8L),
+        fullList: List<Pair<String, Long>> = listOf(
+            "masa" to 50L, "ankaraya" to 7L, "ankara" to 9L, "ahmetler" to 3L, "istanbulda" to 2L, "zzz" to 1L, "kalem" to 4L,
+        ),
+    ) = NameEval(
+        pack, testWords, fullList,
+        otherLists = listOf("en-US" to setOf("bill", "London", "table"), "sv" to setOf("ban", "Anna")),
+        ownList = setOf("masa", "ankaraya", "Ankara", "ahmetler"),
+        candidates = listOf(
+            NameEval.Candidate("ankara", "Ankara", 600, plain = true, struck = false),
+            NameEval.Candidate("hayriye", "Hayriye", 60, plain = true, struck = false),
+            NameEval.Candidate("ana", "Ana", 40, plain = true, struck = false),
+            NameEval.Candidate("abc", "Abc", 25, plain = true, struck = false),
+            NameEval.Candidate("naber", "Naber", 900, plain = true, struck = true),
+            NameEval.Candidate("can", "Can", 700, plain = false, struck = false),
+        ),
+    )
+
+    /** The lines of the report's section [number], heading included. */
+    private fun section(report: String, number: Int): List<String> {
+        val lines = report.lines()
+        val from = lines.indexOfFirst { it.startsWith("## $number. ") }
+        assertTrue(from >= 0, "no section $number in\n$report")
+        val length = lines.drop(from + 1).indexOfFirst { it.startsWith("## ") }
+        return if (length < 0) lines.drop(from) else lines.subList(from, from + 1 + length)
+    }
+
+    @Test
+    fun anOrdinaryWordThatReadsAsANameFormIsCounted() {
+        val text = section(eval().report().text, 2).joinToString("\n")
+        // 4 of 20 occurrences: the pack lacks the joined form and holds the name.
+        assertTrue("| held-back text | 20 | 0 | 4 | 20.00% |" in text, text)
+        assertTrue("ankaraya → Ankara'ya (4)" in text, text)
+        // Of the words of the full list seen fewer than three times: one of two is changed.
+        assertTrue("| full list, seen fewer than 3 times | 3 | 0 | 2 | 66.67% |" in text, text)
+        assertTrue("istanbulda → İstanbul'da (2)" in text, text)
+    }
+
+    @Test
+    fun theBarSavingIsTheSameWithAndWithoutNames() {
+        val eval = eval(testWords = listOf("masaya" to 5L, "masa" to 8L, "ben" to 3L, "canın" to 2L))
+        assertEquals(eval.barSaving(FixRule.KEYBOARD), eval.barSaving(FixRule.NAMES))
+        val text = section(eval.report().text, 2).joinToString("\n")
+        assertTrue("the same with names as without" in text, text)
+    }
+
+    @Test
+    fun aJoinedNameFormOfTheListIsSortedIntoItsKind() {
+        val report = eval().report()
+        val text = section(report.text, 3).joinToString("\n")
+        assertTrue("| a name with a chain that takes the mark | 1 | 7 |" in text, text)
+        assertTrue("| a name alone | 1 | 9 |" in text, text)
+        assertTrue("| a name with a chain without the mark | 1 | 3 |" in text, text)
+        // "kalem" is no word of the pack and no name: it stays.
+        assertTrue("4 words of the full list" in text, text)
+        assertEquals(listOf("ankara\tAnkara\t9", "ankaraya\tAnkara'ya\t7", "ahmetler\tAhmetler\t3"), report.files.getValue("names-joined.txt").trim().lines())
+    }
+
+    @Test
+    fun everyChainThatTakesTheMarkIsTypedJoined() {
+        val text = section(eval().report().text, 3).joinToString("\n")
+        // "bana" is a word of the pack, so "Ban'a" typed joined is left; "hayriye" reads as two names.
+        assertTrue("bana → left" in text, text)
+        assertTrue("| written right |" in text && "| written otherwise |" in text && "| left |" in text, text)
+    }
+
+    @Test
+    fun aSmallWordOfEnglishIsCountedInSection6() {
+        val report = eval().report()
+        val text = section(report.text, 6).joinToString("\n")
+        assertTrue("en-US: 1 of the 9 plain names" in text, text)
+        assertTrue("Bill (500)" in text, text)
+        assertTrue("sv: 1 of the 9 plain names" in text, text)
+        assertTrue("Ban (70)" in text, text)
+        // The keyboard's own list: two entries in small letters are no word of the pack and the rule changes both.
+        assertTrue("2 entries" in text, text)
+        assertEquals(listOf("ankaraya\tAnkara'ya\t600", "ahmetler\tAhmetler\t1300").sorted(), report.files.getValue("names-in-tr-list.txt").trim().lines().sorted())
+    }
+
+    @Test
+    fun theListIsCountedAtThreeLeastCounts() {
+        val report = eval().report()
+        val text = section(report.text, 1).joinToString("\n")
+        assertTrue("| 20 | 4 |" in text, text)
+        assertTrue("| 50 | 2 |" in text, text)
+        assertTrue("| 200 | 1 |" in text, text)
+        assertEquals("İstanbul\t1900", report.files.getValue("names-top.txt").lines().first())
+        assertEquals(listOf("Can\t700"), report.files.getValue("names-double.txt").trim().lines())
+    }
+
+    @Test
+    fun theReportNamesEverySection() {
+        val text = eval().report().text
+        val headings = text.lines().filter { it.startsWith("## ") }
+        assertEquals(
+            listOf(
+                "## 1. The list", "## 2. Ordinary text", "## 3. Names typed joined", "## 4. With a finger", "## 5. Plain letters",
+                "## 6. The keyboard's lists", "## 7. Time per answer",
+            ),
+            headings,
+        )
+        assertEquals(setOf("names-top.txt", "names-double.txt", "names-joined.txt", "names-in-tr-list.txt"), eval().report().files.keys)
+    }
+}
