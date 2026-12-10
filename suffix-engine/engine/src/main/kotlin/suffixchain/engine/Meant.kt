@@ -81,6 +81,8 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  *     and the mark before the chain
  * @param nameMargin where the typed letters read as two names, the more frequent is written if
  *     it is written at least this many times as often as the other
+ * @param typoBeforeName true if a fix of the search for a wrong key that is clear by that search's
+ *     own rules is written where the typed letters also read as a name; the name is then only offered
  * @param namesInTypos true if the forms of names are candidates where a wrong key is looked for
  */
 data class FixRule(
@@ -107,6 +109,7 @@ data class FixRule(
     val names: Boolean = false,
     val nameMargin: Double = 3.0,
     val namesInTypos: Boolean = false,
+    val typoBeforeName: Boolean = false,
 ) {
     /** True if plain letters are read as the letters the keyboard lacks ([Meant.restoresOf]). */
     val restores: Boolean get() = restoreMargin != Double.POSITIVE_INFINITY

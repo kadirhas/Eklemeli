@@ -153,6 +153,7 @@ class PersonalEngine(
             val first = fixes.firstOrNull() ?: return null
             if (first.isNameReading) {
                 if (offerOnly) return withoutNames?.clearFix(rule)
+                if (rule.typoBeforeName) withoutNames?.clearFix(rule)?.let { return it }
                 val next = fixes.getOrNull(1)?.takeIf { it.isNameReading }
                 return if (next == null || first.count >= rule.nameMargin * next.count) Suggestion(first.text, first.count, 0) else null
             }

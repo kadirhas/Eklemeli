@@ -435,4 +435,20 @@ class NameTypingTest {
         }
         assertEquals(emptyList(), engine.suggest("gokhamin", true, isEnglish, off).fixes.map { it.text })
     }
+
+    @Test
+    fun aClearTypoFixComesBeforeANameBehindItsSwitch() {
+        val engine = engine(NamePack.names + Name("tani", "Tani", 60, false), listOf(NamePack.word("yani", 90000)))
+        // The first letter was touched at the edge of its key, towards "y".
+        val tap = 0 to listOf(LetterGuess('y', 0.4))
+        val asDesigned = engine.suggest("tani", true, isEnglish, meant(FixRule.NAMES, tap))
+        assertEquals(listOf("Tani", "yani"), asDesigned.fixes.map { it.text })
+        assertEquals("Tani", asDesigned.clearFix()?.text)
+        val typoFirst = engine.suggest("tani", true, isEnglish, meant(FixRule.NAMES.copy(typoBeforeName = true), tap))
+        assertEquals(listOf("Tani", "yani"), typoFirst.fixes.map { it.text })
+        assertEquals("yani", typoFirst.clearFix()?.text)
+        // Without a tap that speaks for another key there is no typo fix, and the name is written.
+        assertEquals("Tani", engine.suggest("tani", true, isEnglish, meant(FixRule.NAMES.copy(typoBeforeName = true))).clearFix()?.text)
+        assertEquals("Ankara'ya", engine.suggest("ankaraya", true, isEnglish, meant(FixRule.NAMES.copy(typoBeforeName = true))).clearFix()?.text)
+    }
 }
