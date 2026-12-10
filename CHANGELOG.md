@@ -2,6 +2,10 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.10.1
+
+- **Eklemeli has its own icon:** "ek" in amber on a dark card, with the letters of the README's header, in place of HeliBoard's orange icon, so the two keyboards can be told apart on one phone. Phones that colour their icons to match the wallpaper (themed icons, Android 13 and later) show it in their own colours.
+
 ## 0.10.0
 
 - **A comma or a dot sits directly behind the word, and the space behind it is on the screen at once.** This is for HeliBoard's setting "Autospace after punctuation" (Settings, Text correction), which is off unless you switched it on. With it on, the keyboard used to remember the space and write it with the next letter, and only after a word that was still being typed: after a word tapped from the bar the next word followed the comma directly (`geldi,sonra`). Now `gelirken,` shows `gelirken, ` before the next key, however the word was written.
