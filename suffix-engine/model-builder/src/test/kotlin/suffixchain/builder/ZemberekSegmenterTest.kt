@@ -56,6 +56,7 @@ class ZemberekSegmenterTest {
         assertEquals("Ankara", ankara.spelling)
         assertEquals(NameKind.PLAIN, ankara.kind)
         assertEquals("İstanbul", segmenter.nameOf("istanbul")!!.spelling)
+        assertEquals("Hollânda", segmenter.nameOf("hollanda")!!.spelling) // the name list writes it as the text does
         assertEquals(NameKind.DOUBLE, segmenter.nameOf("can")!!.kind)
         assertNull(segmenter.nameOf("ankaraya"))
         assertNull(segmenter.nameOf("buyrun"))
@@ -68,7 +69,8 @@ class ZemberekSegmenterTest {
         for (ids in listOf(listOf("Dat"), listOf("Loc", "Rel"), listOf("Past"), emptyList())) {
             assertEquals(ChainKind.WITH_MARK, segmenter.chainKind(ids), ids.toString())
         }
-        for (ids in listOf(listOf("A3pl", "Dat"), listOf("With"), listOf("Equ"))) {
+        // The letters of "their" after a name are nearly always the plural with an ending ("Türkleri").
+        for (ids in listOf(listOf("A3pl", "Dat"), listOf("With"), listOf("Equ"), listOf("P3pl"), listOf("P3pl", "Loc"))) {
             assertEquals(ChainKind.WITHOUT_MARK, segmenter.chainKind(ids), ids.toString())
         }
         for (ids in listOf(listOf("P1sg"), listOf("P2sg", "Gen"))) {

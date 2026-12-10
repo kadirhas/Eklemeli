@@ -64,8 +64,9 @@ class ZemberekSegmenter : Segmenter {
     }
 
     /**
-     * The first written suffix decides. The plural, "-ce" and every suffix that builds a new word
-     * follow a name without the apostrophe ("Ahmetler", "Türkçe", "Ankaralı"); "my" and "your"
+     * The first written suffix decides. The plural, "their" (which is written as the plural is),
+     * "-ce" and every suffix that builds a new word follow a name without the apostrophe
+     * ("Ahmetler", "Türkleri", "Türkçe", "Ankaralı"); "my" and "your"
      * take it, but joined they are too often another word, so they are read only behind a typed
      * apostrophe; everything else takes it ("Ankara'ya", "Ahmet'ti").
      */
@@ -97,7 +98,12 @@ class ZemberekSegmenter : Segmenter {
         val SKIPPED = setOf(SecondaryPos.ProperNoun, SecondaryPos.Abbreviation)
 
         /** The plural and "-ce". */
-        val WITHOUT_MARK = setOf("A3pl", "Equ")
+        /**
+         * The plural and "-ce". "Their" stands with them: after a name its letters are nearly
+         * always the plural with an ending ("Türkleri", "Yahudilerine"), and the text collection
+         * cannot tell the two apart.
+         */
+        val WITHOUT_MARK = setOf("A3pl", "Equ", "P3pl")
 
         /** "my", "your", "our", "your" of several. */
         val TYPED_MARK_ONLY = setOf("P1sg", "P2sg", "P1pl", "P2pl")

@@ -4,3 +4,69 @@
 aber   # not a name
 naber  # not a name
 taki   # not a name
+
+# Found on the lists of the first measurement (package 12).
+hmm        # a sound, not a name
+hm         # a sound, not a name
+lâzım      # an ordinary word
+yanlız     # a misspelling of yalnız
+varmı      # two words written as one: var mı
+kadarki    # an ordinary word
+hassiktir  # a swear word
+hasiktir   # a swear word
+sikik      # a swear word
+sakso      # an ordinary word
+oppa       # a word of Korean
+
+# Ordinary words typed in plain letters: the text counts the word with its own letters at
+# least 30 times as often as this spelling.
+artik      # typed plain: artık
+boyle      # typed plain: böyle
+gun        # typed plain: gün
+aslinda    # typed plain: aslında
+birak      # typed plain: bırak
+tanri      # typed plain: tanrı
+hazir      # typed plain: hazır
+diger      # typed plain: diğer
+cunku      # typed plain: çünkü
+alti       # typed plain: altı
+buyuk      # typed plain: büyük
+hersey     # typed plain: herşey
+umarim     # typed plain: umarım
+zamani     # typed plain: zamanı
+adami      # typed plain: adamı
+ayrica     # typed plain: ayrıca
+gercek     # typed plain: gerçek
+kisa       # typed plain: kısa
+savas      # typed plain: savaş
+ac         # typed plain: aç
+aldi       # typed plain: aldı
+cünkü      # typed plain: çünkü
+satin      # typed plain: satın
+sagol      # typed plain: sağol
+baskan     # typed plain: başkan
+yanina     # typed plain: yanına
+sira       # typed plain: sıra
+agir       # typed plain: ağır
+basin      # typed plain: basın
+sehir      # typed plain: şehir
+fransiz    # typed plain: fransız
+günes      # typed plain: güneş
+genc       # typed plain: genç
+yavaşca    # typed plain: yavaşça
+yagmur     # typed plain: yağmur
+insa       # typed plain: inşa
+baris      # typed plain: barış
+baski      # typed plain: baskı
+ayri       # typed plain: ayrı
+egitim     # typed plain: eğitim
+virus      # typed plain: virüs
+tarzi      # typed plain: tarzı
+çicek      # typed plain: çiçek
+bayrami    # typed plain: bayramı
+maas       # typed plain: maaş
+yaris      # typed plain: yarış
+halki      # typed plain: halkı
+örnegin    # typed plain: örneğin
+basim      # typed plain: başım
+kuba       # typed plain: küba

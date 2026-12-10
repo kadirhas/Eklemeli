@@ -87,4 +87,12 @@ class NameListTest {
         val struck = NameList.readStruck(sequenceOf("# names struck by hand", "aber # not a name", "", "  taki\t# not a name", "#naber"))
         assertEquals(setOf("aber", "taki"), struck)
     }
+
+    @Test
+    fun aSpellingWithACircumflexIsWrittenAsTheWordIs() {
+        // The lexicon spells the country with a circumflex that the text does not write.
+        val segmenter = MadeUp(mapOf("hollanda" to plain("Hollânda"), "lâle" to plain("Lâle"), "kazim" to plain("Kâzım")))
+        val names = NameList.build(mapOf("hollanda" to 900L, "lâle" to 80L, "kazim" to 70L), segmenter, minCount = 50, struck = emptySet())
+        assertEquals(listOf("hollanda" to "Hollanda", "lâle" to "Lâle"), names.map { it.letters to it.spelling })
+    }
 }

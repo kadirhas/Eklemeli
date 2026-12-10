@@ -17,7 +17,7 @@ object NameList {
     /**
      * Every word of [counts] that is a name: two letters or more, letters only, read by the
      * [segmenter] as a name that stands alone, and spelled by it as the word itself with
-     * capitals. A name the segmenter also takes as a word of the pack is a double word. Most
+     * capitals, a circumflex aside. A name the segmenter also takes as a word of the pack is a double word. Most
      * frequent first, then by letters.
      */
     fun candidates(counts: Map<String, Long>, segmenter: Segmenter): List<Candidate> {
@@ -26,14 +26,20 @@ object NameList {
         for ((word, count) in counts) {
             if (word.length < SHORTEST_NAME || !word.all(Char::isLetter)) continue
             val reading = segmenter.nameOf(word) ?: continue
-            // The engine writes the name's spelling over the typed letters, one for one.
-            if (reading.spelling.length != word.length || reading.spelling.lowercase(locale) != word) continue
+            // The engine writes the name's spelling over the typed letters, one for one. A circumflex of the
+            // lexicon that the text does not write is left out ("Hollânda" for "hollanda").
+            val spelling = sequenceOf(reading.spelling, withoutCircumflex(reading.spelling))
+                .firstOrNull { it.length == word.length && it.lowercase(locale) == word } ?: continue
             val double = reading.kind == NameKind.DOUBLE || segmenter.segment(word) != null
-            found.add(Candidate(word, reading.spelling, count, if (double) NameKind.DOUBLE else NameKind.PLAIN))
+            found.add(Candidate(word, spelling, count, if (double) NameKind.DOUBLE else NameKind.PLAIN))
         }
         found.sortWith(compareByDescending<Candidate> { it.count }.thenBy { it.letters })
         return found
     }
+
+    private val CIRCUMFLEX = mapOf('â' to 'a', 'î' to 'i', 'û' to 'u', 'Â' to 'A', 'Î' to 'İ', 'Û' to 'U')
+
+    private fun withoutCircumflex(spelling: String): String = String(CharArray(spelling.length) { CIRCUMFLEX[spelling[it]] ?: spelling[it] })
 
     /** True if the pack holds [candidate]: not struck, and for a plain name written [minCount] times or more. */
     fun isListed(candidate: Candidate, minCount: Long, struck: Set<String>): Boolean =
