@@ -38,5 +38,35 @@ class AdaptiveIconTest(unittest.TestCase):
                           read(RES, 'mipmap-anydpi-v26', name))
 
 
+DENSITIES = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
+STORE_ICON = os.path.join(ROOT, 'fastlane', 'metadata', 'android', 'en-US', 'images', 'icon.png')
+
+
+def is_dark_card(pixel):
+    r, g, b, a = pixel
+    return a == 255 and max(r, g, b) < 80
+
+
+class PictureIconTest(unittest.TestCase):
+    """Android 5 to 7 and the stores use pictures instead of the drawn icon."""
+
+    def test_launcher_pictures_are_the_dark_card_with_see_through_corners(self):
+        from PIL import Image
+        for density, size in DENSITIES.items():
+            for name in ('ic_launcher.png', 'ic_launcher_round.png'):
+                with self.subTest(density=density, name=name):
+                    im = Image.open(os.path.join(RES, f'mipmap-{density}', name)).convert('RGBA')
+                    self.assertEqual(im.size, (size, size))
+                    self.assertEqual(im.getpixel((1, 1))[3], 0, 'corner is not see-through')
+                    self.assertTrue(is_dark_card(im.getpixel((size // 4, size // 5))), 'not the dark card')
+
+    def test_store_icon_is_a_full_dark_square(self):
+        from PIL import Image
+        im = Image.open(STORE_ICON).convert('RGBA')
+        self.assertEqual(im.size, (512, 512))
+        self.assertTrue(is_dark_card(im.getpixel((1, 1))), 'corner is not the dark card')
+        self.assertTrue(is_dark_card(im.getpixel((128, 102))), 'not the dark card')
+
+
 if __name__ == '__main__':
     unittest.main()

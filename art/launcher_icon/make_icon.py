@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Draws Eklemeli's launcher icon and writes every file the app and the stores use.
 
+Outputs: the two SVG sources here, the adaptive icon's two vector drawables, the pictures for
+Android 5 to 7 (mipmap-*/ic_launcher.png and ic_launcher_round.png) and the 512 px store icon.
+
 The icon is "ek" in amber on a dark card, with an amber underline: the letters are the
 first amber shape of docs/images/eklemeli-header.svg (drawn from Young Serif, SIL Open
 Font License). Edit the values below and run this again; do not edit the written files.
@@ -189,6 +192,64 @@ def preview(chrome, L, out):
     print('preview', out)
 
 
+DENSITIES = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
+SQUARE_INSET, ROUND_INSET = 5 / 48, 2 / 48     # as HeliBoard's pictures: the icon's edge inside the file
+SQUARE_CORNER = 0.20                           # corner radius as a share of the square's side
+STORE_ICON = os.path.join(ROOT, 'fastlane', 'metadata', 'android', 'en-US', 'images', 'icon.png')
+MASTER = 2048
+
+
+def master_picture(chrome, L):
+    """The visible part of the canvas (what launchers show), drawn large by the browser."""
+    from PIL import Image
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="{0}" height="{0}">{1}</svg>'
+           .format(MASTER, inner(background_svg()) + inner(foreground_svg(L))))
+    with tempfile.TemporaryDirectory() as tmp:
+        shot = os.path.join(tmp, 'master.png')
+        run_chrome(chrome, [f'--window-size={MASTER},{MASTER}', '--force-device-scale-factor=1',
+                            '--screenshot=' + shot], f'<html><body style="margin:0">{svg}</body></html>')
+        return Image.open(shot).convert('RGBA')
+
+
+def shaped(master, size, inset, round_shape):
+    """The icon cut to a rounded square or a circle, see-through around it, drawn 4x and scaled down."""
+    from PIL import Image, ImageDraw
+    big = size * 4
+    edge = round(inset * big)
+    side = big - 2 * edge
+    canvas = Image.new('RGBA', (big, big), (0, 0, 0, 0))
+    canvas.paste(master.resize((side, side), Image.LANCZOS), (edge, edge))
+    mask = Image.new('L', (big, big), 0)
+    box = (edge, edge, edge + side - 1, edge + side - 1)
+    if round_shape:
+        ImageDraw.Draw(mask).ellipse(box, fill=255)
+    else:
+        ImageDraw.Draw(mask).rounded_rectangle(box, radius=round(SQUARE_CORNER * side), fill=255)
+    canvas.putalpha(mask)
+    return canvas.resize((size, size), Image.LANCZOS)
+
+
+def write_png(path, image):
+    """Writes only when the pixels change, so a second run leaves git clean."""
+    from PIL import Image
+    if os.path.exists(path):
+        old = Image.open(path).convert('RGBA')
+        if old.size == image.size and old.tobytes() == image.tobytes():
+            return
+    image.save(path, optimize=True)
+    print('wrote', os.path.relpath(path, ROOT))
+
+
+def write_pngs(chrome, L):
+    from PIL import Image
+    master = master_picture(chrome, L)
+    for density, size in DENSITIES.items():
+        folder = os.path.join(RES, f'mipmap-{density}')
+        write_png(os.path.join(folder, 'ic_launcher.png'), shaped(master, size, SQUARE_INSET, False))
+        write_png(os.path.join(folder, 'ic_launcher_round.png'), shaped(master, size, ROUND_INSET, True))
+    write_png(STORE_ICON, master.resize((512, 512), Image.LANCZOS))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--chrome', required=True, help='path to headless Chrome or Chromium')
@@ -201,6 +262,7 @@ def main():
     write(os.path.join(HERE, 'eklemeli_icon_background.svg'), background_svg())
     write(os.path.join(RES, 'drawable', 'ic_launcher_foreground.xml'), foreground_vector(L))
     write(os.path.join(RES, 'drawable-v24', 'ic_launcher_background.xml'), background_vector())
+    write_pngs(args.chrome, L)
     if args.preview:
         preview(args.chrome, L, args.preview)
 
