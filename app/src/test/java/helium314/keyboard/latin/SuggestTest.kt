@@ -1062,17 +1062,20 @@ class SuggestTest {
         assert("ankara ya" in words(results)) { words(results) } // still on the bar
     }
 
-    @Test fun `a correction that only drops the mark is not written`() {
+    @Test fun `a correction that drops the mark is not written`() {
         typeNames()
         tapTypingSuggestions = suggestionResults(listOf(suggestion("Ankarada", 650000, turkish)))
         assert(!typedName("Ankara'da").willAutoCorrect)
         tapTypingSuggestions = suggestionResults(listOf(suggestion("mergei", 650000, Locale.ENGLISH)))
         assert(!typedName("merge'i").willAutoCorrect)
-        // any other correction is written as before, also one that puts a mark in
+        // nor one that drops the mark and changes more than that
         tapTypingSuggestions = suggestionResults(listOf(suggestion("merge", 650000, Locale.ENGLISH)))
-        val other = typedName("merge'i")
+        assert(!typedName("merge'i").willAutoCorrect)
+        // a correction that keeps the mark is written as before, also one that puts a mark in
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("merge'i", 650000, Locale.ENGLISH)))
+        val other = typedName("merge'u")
         assert(other.willAutoCorrect)
-        assertEquals("merge", other.suggestedWordInfoList[1].word)
+        assertEquals("merge'i", other.suggestedWordInfoList[1].word)
         tapTypingSuggestions = suggestionResults(listOf(suggestion("don't", 650000, Locale.ENGLISH)))
         val withMark = typedName("dont")
         assert(withMark.willAutoCorrect)

@@ -149,11 +149,20 @@ class PersonalEngine(
          * least [FixRule.nameMargin] times as often as the next one. With [offerOnly] it is not
          * written, and the space writes what it writes without names ([withoutNames]).
          */
+        /**
+         * True if [fix], the text [clearFix] answered, is the typed letters with letters restored
+         * and nothing else. It need not be the first of [fixes]: a name that is only offered
+         * stands before it.
+         */
+        fun isRestore(fix: String?): Boolean = restored && fix != null && fixes.firstOrNull { it.text == fix }?.isRestore == true
+
         fun clearFix(rule: FixRule = this.rule): Suggestion? {
             val first = fixes.firstOrNull() ?: return null
             if (first.isNameReading) {
                 if (offerOnly) return withoutNames?.clearFix(rule)
-                if (rule.typoBeforeName) withoutNames?.clearFix(rule)?.let { return it }
+                // A word with a wrong key comes first. Letters restored to a word the user wrote do not:
+                // a joined word written before holds no name back, on any keyboard.
+                if (rule.typoBeforeName) withoutNames?.let { plain -> plain.clearFix(rule)?.takeUnless { plain.isRestore(it.text) } }?.let { return it }
                 val next = fixes.getOrNull(1)?.takeIf { it.isNameReading }
                 return if (next == null || first.count >= rule.nameMargin * next.count) Suggestion(first.text, first.count, 0) else null
             }

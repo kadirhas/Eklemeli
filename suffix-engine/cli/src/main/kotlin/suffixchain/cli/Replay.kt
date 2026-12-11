@@ -281,7 +281,7 @@ class Replay(
         val byList: Boolean,
     ) {
         /** The fix is the typed letters with letters restored, and nothing else (`SuffixBar.answer`). */
-        val isRestore: Boolean get() = answer.restored && fix != null && answer.fixes[0].isRestore
+        val isRestore: Boolean get() = answer.isRestore(fix)
 
         /** The fix is a name of the pack or a form of one, read from the typed letters as they are. */
         val isName: Boolean get() = fix != null && answer.fixes.firstOrNull { it.text == fix }?.let { it.isName && it.changed == 0 } == true

@@ -575,20 +575,23 @@ class SuffixChainTest {
     }
 
     @Test
-    fun aCorrectionThatOnlyTakesTheMarkOutIsKnown() {
+    fun aCorrectionThatTakesTheMarkOutIsKnown() {
         withNames()
-        assertTrue(SuffixChain.onlyDropsMark("Ankara'da", "Ankarada"))
-        assertTrue(SuffixChain.onlyDropsMark("merge'i", "mergei")) // any word, not only a name
-        assertTrue(SuffixChain.onlyDropsMark("ANKARA'DA", "Ankarada")) // capitals aside
-        assertTrue(SuffixChain.onlyDropsMark("IPHONE'U", "iphoneu")) // also as a language other than Turkish reads capitals
-        assertFalse(SuffixChain.onlyDropsMark("dont", "don't"))
-        assertFalse(SuffixChain.onlyDropsMark("Ankara'da", "Ankara'da"))
-        assertFalse(SuffixChain.onlyDropsMark("Ankara'da", "Ankarada ya"))
-        assertFalse(SuffixChain.onlyDropsMark("Ankara'da", "Ankaraya"))
+        assertTrue(SuffixChain.dropsMark("Ankara'da", "Ankarada"))
+        assertTrue(SuffixChain.dropsMark("merge'i", "mergei")) // any word, not only a name
+        assertTrue(SuffixChain.dropsMark("ANKARA'DA", "Ankarada")) // capitals aside
+        assertTrue(SuffixChain.dropsMark("IPHONE'U", "iphoneu")) // also as a language other than Turkish reads capitals
+        assertFalse(SuffixChain.dropsMark("dont", "don't"))
+        assertFalse(SuffixChain.dropsMark("Ankara'da", "Ankara'da"))
+        // Also where the correction changes more than that: the mark the user typed is gone all the same.
+        assertTrue(SuffixChain.dropsMark("Ankara'da", "Ankaraya"))
+        assertTrue(SuffixChain.dropsMark("merge'i", "merge"))
+        assertTrue(SuffixChain.dropsMark("Ankara'da", "Ankarada ya"))
+        assertFalse(SuffixChain.dropsMark("merge'u", "merge'i")) // the mark stays
         SuffixChain.setEngineForTest(TestPack.engine()) // a pack without names has no mark
-        assertFalse(SuffixChain.onlyDropsMark("Ankara'da", "Ankarada"))
+        assertFalse(SuffixChain.dropsMark("Ankara'da", "Ankarada"))
         SuffixChain.setEngineForTest(null)
-        assertFalse(SuffixChain.onlyDropsMark("Ankara'da", "Ankarada"))
+        assertFalse(SuffixChain.dropsMark("Ankara'da", "Ankarada"))
     }
 
     @Test

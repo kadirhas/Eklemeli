@@ -156,8 +156,8 @@ object SuffixBar {
         // A name leads the fixes where the letters are read as one; a typo fix that stands before a name is taken as without names.
         val fix = if (answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown || answer.restored ||
             answer.fixes.firstOrNull()?.isName == true) clear else null
-        // Plain letters read as the letters the keyboard lacks: the first of the fixes is the word [clearFix] names.
-        val fixIsRestore = answer.restored && fix != null && answer.fixes[0].isRestore
+        // Plain letters read as the letters the keyboard lacks. A name that is only offered stands before that word among the fixes.
+        val fixIsRestore = answer.isRestore(fix?.text)
         // A name read from the letters as they were typed: no letter is taken for a mistake (as `Replay.Said.isName` on the PC).
         val fixIsName = fix != null && answer.fixes.firstOrNull { it.text == fix.text }?.let { it.isName && it.changed == 0 } == true
         // Beside plain letters a wrong key is fixed as for letters that begin a word.

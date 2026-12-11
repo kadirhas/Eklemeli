@@ -359,19 +359,15 @@ object SuffixChain {
     }
 
     /**
-     * True if [correction] is [typed] with nothing done but the mark taken out, capitals aside
-     * ("Ankarada" for "Ankara'da", "mergei" for "merge'i"): the mark between a name and its
-     * suffixes, which the loaded pack names. A typed mark is never taken out (design 7.16), so
-     * such a correction of the keyboard's own is none. Small letters are compared as the pack's
-     * language makes them and as a language without its rules does.
+     * True if [correction] has fewer marks than [typed] ("Ankarada" for "Ankara'da", "mergei"
+     * and "merge" for "merge'i"): the mark between a name and its suffixes, which the loaded
+     * pack names. A typed mark is never taken out, by any correction and for any word (design
+     * 7.16), so such a correction of the keyboard's own is none.
      */
     @JvmStatic
-    fun onlyDropsMark(typed: String, correction: String): Boolean {
-        val current = loaded ?: return false
-        val mark = current.engine.names.mark ?: return false
-        if (mark !in typed) return false
-        val bare = typed.filter { it != mark }
-        return bare.lowercase(current.locale) == correction.lowercase(current.locale) || bare.lowercase(Locale.ROOT) == correction.lowercase(Locale.ROOT)
+    fun dropsMark(typed: String, correction: String): Boolean {
+        val mark = loaded?.engine?.names?.mark ?: return false
+        return correction.count { it == mark } < typed.count { it == mark }
     }
 
     /** True if the keyboard on screen has no key for some letter of the pack's language, so that plain letters are read as those letters. */

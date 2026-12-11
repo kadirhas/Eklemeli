@@ -331,6 +331,29 @@ class NameTypingTest {
     private fun PersonalEngine.askPlain(typed: String, meant: Meant = us()) = suggest(typed, true, isEnglish, meant)
 
     @Test
+    fun aRestoreWrittenWhereANameIsOnlyOfferedIsARestore() {
+        val engine = engine(NamePack.names + Name("dan", "Dan", 300, false))
+        // "dan" is a common word of English: its name is offered and not written.
+        val isDan: (String) -> Boolean = { it == "dan" }
+        repeat(2) { engine.learn("danın", true, isDan) }
+        val answer = engine.suggest("danin", true, isDan, us(FixRule.PLAIN.withNames()), true, false, isDan)
+        val fix = answer.clearFix()
+        assertEquals("danın", fix?.text)
+        assertEquals("Dan'ın", answer.fixes[0].text) // the name stands first among the fixes
+        assertTrue(answer.isRestore(fix?.text))
+        assertFalse(answer.isRestore(null))
+    }
+
+    @Test
+    fun aWordOfTheUsersWithLettersRestoredDoesNotHoldTheNameBack() {
+        val engine = engine(withGokhan)
+        repeat(2) { engine.learn("gökhanın", true, noOther) }
+        // As on a keyboard with the Turkish keys, where "gökhanın" written before is no word of the pack.
+        assertEquals("Gökhan'ın", engine.ask("gökhanın", FixRule.KEYBOARD.withNames(), noOther).clearFix()?.text)
+        assertEquals("Gökhan'ın", engine.askPlain("gokhanin", us(FixRule.PLAIN.withNames())).clearFix()?.text)
+    }
+
+    @Test
     fun aNameIsRestoredAndMarked() {
         val engine = engine(withGokhan)
         val istanbul = engine.askPlain("istanbula")

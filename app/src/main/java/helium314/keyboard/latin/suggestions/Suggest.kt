@@ -153,10 +153,10 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         // Words before that only the pack's language has show which language the sentence is in.
         val packSentenceOnce = lazy(LazyThreadSafetyMode.NONE) { SuffixChain.wordsBeforeShowPackLanguage(ngramContext) }
         val touchPointsOnce = lazy(LazyThreadSafetyMode.NONE) { TouchPoints.of(wordComposer) }
-        // Eklemeli: a correction that only takes a typed apostrophe out is none, for every word (design 7.16).
+        // Eklemeli: a correction that takes a typed apostrophe out is none, for every word (design 7.16).
         var hasAutoCorrection = stockHasAutoCorrection && !(chainActive &&
             (SuffixChain.keepsAsTyped(typedWordString, touchPointsOnce.value, packSentenceOnce.value) || // Eklemeli
-                SuffixChain.onlyDropsMark(typedWordString, suggestionsContainer.firstOrNull()?.word ?: ""))) // Eklemeli
+                SuffixChain.dropsMark(typedWordString, suggestionsContainer.firstOrNull()?.word ?: ""))) // Eklemeli
         if (chainActive && !resultsArePredictions && !wordComposer.isCursorFrontOrMiddleOfComposingWord) {
             val packSentence = packSentenceOnce.value
             val (continuations, source, fix, fixIsForStart, offer, fixIsRestore, fixIsName) = // Eklemeli

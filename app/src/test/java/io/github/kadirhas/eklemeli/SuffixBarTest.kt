@@ -343,6 +343,21 @@ class SuffixBarTest {
     }
 
     @Test
+    fun aRestoreBehindANameThatIsOnlyOfferedIsARestore() {
+        typeNames()
+        SuffixChain.setPictureForTest(UsKeys.picture)
+        repeat(2) { SuffixChain.learn("banın", false) } // before the dictionaries: with them a test has no settings to allow learning
+        SuffixChain.setDictionaries(englishWords("ban"))
+        // "ban" is a common word of English: the name is offered, and the user's word is written with its letter restored.
+        val answer = SuffixBar.answer("banin", CapsMode.OFF, UsKeys.points("banin"), packSentence = true)
+        assertEquals("banın", answer.fix?.word)
+        assertTrue("Ban'ın" in words(answer.entries), words(answer.entries).toString())
+        assertTrue(answer.fixIsRestore)
+        assertFalse(answer.fixIsForStart)
+        assertFalse(answer.fixIsName)
+    }
+
+    @Test
     fun theBarAfterANameShowsItsForms() {
         typeNames()
         val after = words(named("Ankara", CapsMode.MANUAL).entries)
