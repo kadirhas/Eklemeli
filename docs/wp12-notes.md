@@ -1,8 +1,10 @@
-# Work package 12 notes: names get their capital and their apostrophe (engine half)
+# Work package 12 notes: names get their capital and their apostrophe
 
-Date: 2026-12-10. Design: section 7.16 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md`. Plan: `docs/superpowers/plans/2026-12-10-wp12-names-engine.md`.
+Design: section 7.16 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md`. The package was built in two halves, and this page has both: the engine half first (2026-12-10, plan `docs/superpowers/plans/2026-12-10-wp12-names-engine.md`), then **the keyboard half, version 0.11.0** (2026-12-11, plan `docs/superpowers/plans/2026-12-11-wp12-names-keyboard.md`), which starts at the heading "The keyboard half" further down.
 
-This is the first of two halves. **The keyboard on the phone is unchanged:** no file of the app was touched, the app still ships the pack of 0.10.0, and there is no new version. Everything below was measured in the terminal, on a development pack that holds the names. The second half (the keyboard, version 0.11.0) gets its own plan after the decisions at the end of this page.
+# The engine half
+
+In this half **the keyboard on the phone was unchanged:** no file of the app was touched, the app still shipped the pack of 0.10.0, and there was no new version. Everything in this part was measured in the terminal, on a development pack that holds the names.
 
 ## In short
 
@@ -123,6 +125,84 @@ The points as they were put, each with the recommendation that was taken:
 ---
 
 # The keyboard half (version 0.11.0)
+
+Date: 2026-12-11. Built on the branch `wp12-apostrophe-names`. **Nothing is merged into `main`, pushed or tagged:** each waits for the owner's word. Until then the phone has 0.10.1.
+
+## In short
+
+- **On the phone a listed name typed in one piece is written with its capital and its apostrophe at the space:** `ankaraya` → `Ankara'ya`, `ahmetin` → `Ahmet'in`, `ahmetler` → `Ahmetler`, `türkçenin` → `Türkçenin`, and without Turkish keys `gokhanin` → `Gökhan'ın`. The bar follows a name, and a tap on a form goes on with its chain.
+- **A typed apostrophe is never taken out,** in a name or in any other word. 0.10.1 wrote `Ankara'ya` as `Ankaraya` where HeliBoard's list had the joined spelling.
+- **One backspace takes a fix back for good;** removing the word from the bar forgets that.
+- **On the emulator the new build writes 169 of 169 made-up lines as the list expects on the Turkish layout and 32 of 32 on the US layout; 0.10.1 writes 67 and 7.** No line that 0.10.1 wrote right came out otherwise. English and Swedish sentences are untouched.
+- **On the owner's two recordings nothing changes:** 0 of 935 and 0 of 412 words would be written differently.
+- **A rare small word of English or Swedish no longer holds a name back** (the number 100 the owner chose): of the names typed joined, 85.5% are now written right by estimated use, against 64.8% before; written otherwise 0.11%.
+- **The app's pack carries the names** (9,271 plain names, 2,091 double words); every ordinary word in it is what it was, and the reports print what they printed before.
+- **Nobody has typed with it on a phone.** The emulator's taps land in the middle of the keys.
+- **The review** of the whole branch is in its own section at the end.
+
+## For the owner
+
+1. **A name typed alone, with English and Swedish added.** The new rule gives `ahmet`, `londra`, `ayşe` their capital. It leaves `ankara`, `istanbul`, `mehmet`, `mustafa`, `paris` alone, because HeliBoard's English or Swedish list holds them with a capital, and the design says that letters which are a word of another enabled language stay that word. The keyboard's own correction then writes some of them (`İstanbul`, `Paris`, `Berlin`, `İzmir`) and not others (`ankara`, `mehmet`, `mustafa`), exactly as 0.10.1 does. With a suffix all of them are written (`ankaraya` → `Ankara'ya`).
+   - A. Leave it as designed. `ankara` alone stays `ankara`; the capital is one tap on the shift key.
+   - B. *(recommended, as a small follow-up with a measurement first)* Where the other language's list has the word only with a capital and the pack lists it as a name, write the name's capital. `ankara` → `Ankara`, `mehmet` → `Mehmet`. The risk to measure: a word of English that is a name there and something else in Turkish typing.
+2. **The bar while such a name is typed.** With English and Swedish added, `ankar` and `ankara` show what the keyboard builds for a foreign word (`ankarladım`, `ankarası`, `ankaraladım`) and not `Ankara`; `ahme` and `ahmet` show the name as designed. The decision of 2026-12-11 was to judge the bar on the phone. Pictures: `/home/kadirhas/.local/share/eklemeli-wp12-emulator/shots/`.
+3. **Names that take their endings against their last vowel** (`Kemal'in`, `Bilal'e`) are not read: `kemal'in` keeps its small letters. Not built; a list of such names would be a small addition to the pack's builder.
+
+## What was built
+
+- **Every keyboard asks under the rule with names** (`FixRule.withNames`): names are read, also in the typo search, and a clear typo fix comes before a name. A recording of 0.11.0 or later is replayed under that rule.
+- **The small-word number.** A name that is a word of another enabled language in small letters is held back only if that word counts at least 100 (of 255) in its list. The keyboard asks its main dictionaries for the number; the bench reads it from the dictionary files; the names report counts what 60, 80, 100 and 120 would let through.
+- **The engine keeps a name's form.** A form with the apostrophe is a word the table of learned words can hold: counted when written, first on the bar once written twice, forgotten from the bar, left alone when its fix was taken back. Text with an apostrophe that is a word of another language (`can't`) is no name. A joined spelling that a phone learned before names were read (`ankaraya`) is no longer offered on the bar.
+- **A tapped form** knows how often the word ends there (`Ankara'da` against `Ankara'daki`), which decides the automatic space, and goes on with its name's chain.
+- **At the space** a name is written under the conditions of a restored word: the keyboard's own correction and a suggestion that continues the letters do not hold it back; the setting, the field, a reopened word and capitals do. A wrong key in a name stays a typo fix. A correction of the keyboard's own that only takes a typed apostrophe out is no correction, for every word.
+- **Taking back.** One backspace after a name was written puts the typed letters back and marks the word as left alone: for joined letters, for a capital added before a typed apostrophe, and for a name whose letters were restored. A long press on the word in the bar and the bin forget it. Nothing is marked in incognito mode or with personalised suggestions off.
+- **The spell checker** accepts a name as the rule writes it.
+- **The recording** says when a fix is a name (`name`) and which small words were asked about (`small`); the reader, the replay and the tables by kind know both, and a made-up session of 0.11.0 typed by the keyboard's own test is replayed by the bench.
+- **The app's pack** (next section), **the emulator** (the section after it), version 0.11.0 (version code 17), the changelog and the README.
+
+## The small-word number, measured
+
+The development pack was built again with the eight names struck on 2026-12-11 (9,271 plain names). `suffix-engine/names.sh` now asks as the keyboard does. Names typed joined with a suffix, by estimated use:
+
+| | any small word holds the name back (engine half) | only a word counted 100 or more (0.11.0) |
+|---|---|---|
+| written right | 64.8% | 85.5% |
+| written otherwise | 0.08% | 0.11% |
+| left as typed | 35.2% | 14.4% |
+
+2,983 of the 9,271 names are words of English or Swedish in small letters (33.9% of name use). The number 100 lets 1,530 of them through, 62.6% of the use that was held back. The 100 most frequent names it frees are first names and surnames almost throughout (`John`, `Charlie`, `Mike`, `Peter`); about a dozen are also everyday words (`whoa`, `gay`, `penny`, `daisy`, `holly`, `rob`), far under the third that the plan set as the bar for a finding. Typed alone such a word is never touched (`penny` stays `penny`); the name is read only inside a longer word. The other sections of the names report now ask with the number 100 too, so they are not comparable one to one with the engine half's numbers above.
+
+## The builder's calls in this half
+
+- A joined spelling learned before, and any bar entry that is no word of the pack and that the space would write as a name, is dropped from the bar: a tap on it would write what the space no longer does. Typing it and taking the fix back keeps it.
+- The user's own forms of a name stand first on the bar, behind the name the space is going to write.
+- The keyboard asks whether a word is kept as typed with its reading of the letters on every layout (0.10.1 did so only on a layout that lacks Turkish letters). For a word in which no name is read the answer is what it was.
+- A fix that is a name is recorded with `start` false.
+- The reading is handed to "does this form go on" only for a name's form; any other form is asked as in 0.10.1.
+- In the bench, a name is a kind of its own only when a listed name is written with its mark from letters typed without it, in a session of 0.11.0 or later. A capital alone counts as no difference, as capitals always did.
+- The reader of a recording refuses an `asked` entry it does not know, with the line number.
+- With `--names` the block that counts what names would change leaves out sessions that read names themselves.
+- The text field of HeliBoard's tests gave the first characters before the cursor where an editor gives the last ones. That only showed when a test's text grew longer than what the keyboard asks for; it is put right in the test double.
+
+## Not built, and what a phone could show
+
+- A fix behind a typed apostrophe that also restored letters (`Ankara'yi` → `Ankara'yı` on the US layout), taken back, is not remembered: the space writes it again next time.
+- Letters that only begin a name and also begin a joined spelling the phone learned (`ankar` with `ankaraya` learned) get no name on the bar until the name is complete.
+- The forms a name's form passes through are not counted for the user: writing `Ankara'daki` often does not make the automatic space after `Ankara'da` rarer.
+- Abbreviations and numbers get no apostrophe by themselves; names the list lacks and names that are also ordinary words stay as typed unless the apostrophe is typed.
+- What a phone can show and the emulator cannot: names typed with real taps near the edges of keys (the typo search with names), the bar's order in daily use, and whether a rare word of English or Swedish that is also a name comes out as a name where it was not meant (`rob`, `penny` inside a longer word).
+
+## Tests
+
+Run on the final code, every app test class alone:
+
+| Where | Tests | Failed |
+|---|---|---|
+| The engine, the bench and the model builder (`suffix-engine`) | 611 | 0 |
+| The app, 32 test classes | 640 | 7, HeliBoard's own that fail in every version: `insertLetterIntoWordHangulFails`, `firstGraphemeFails`, `lastGraphemeFails`, `detectEmojiAtStartFails` and three of `XLinkTest`, which fetch web pages |
+| The emulator helpers (`test_type_marks.py`, `test_type_list.py`) | 24 | 0 |
+
+Of the app's classes this half added to or changed: `InputLogicTest` (227, with the one known failure), `SuggestTest` (77), `SuffixChainTest` (47), `SuffixBarTest` (29), `RecordingTest` (61), `RecordingLinesTest` (12), `KeyboardLettersTest` (15), `KeyboardPagesTest` (4). The spell checker's case is in `SuffixChainTest`. The release APK and the recording APK of 0.11.0 were built and signed on this PC; `.github/check-apks.sh` passed (the normal APK has no recorder, the recording APK has it, same certificate, version code 17).
 
 ## The app's pack
 
