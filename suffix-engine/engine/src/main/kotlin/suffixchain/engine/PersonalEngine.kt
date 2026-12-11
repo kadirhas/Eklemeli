@@ -1245,7 +1245,7 @@ class PersonalEngine(
             } else {
                 val learned = if (withMark) null else stemReading(text)
                 // A name's form as the rule writes it ("Ankara'da", "Ankara"), unless the user taught the letters as a stem.
-                val asName = if (learned == null) nameAsWritten(form) else null
+                val asName = if (learned == null) readAsName(form) else null
                 if (asName != null) {
                     engine.nameEndShare(asName.name, asName.rest, asName.typedMark)
                 } else {
@@ -1319,13 +1319,13 @@ class PersonalEngine(
      * "Ankara'lar", for a name that is read only behind a typed mark when it stands alone, and on
      * a pack without names.
      */
-    fun isNameForm(word: String): Boolean = nameAsWritten(word) != null
+    fun isNameForm(word: String): Boolean = readAsName(word) != null
 
     /** A name with the chain behind it, and whether the chain is read as behind a typed mark. */
     private class NameReading(val name: Name, val rest: String, val typedMark: Boolean)
 
     /** [word] as the name and chain it is the written form of, by the rules of [isNameForm]; null if it is none. */
-    private fun nameAsWritten(word: String): NameReading? {
+    private fun readAsName(word: String): NameReading? {
         val names = engine.names
         if (names.size == 0) return null
         fun isWrittenAs(written: String): Boolean =

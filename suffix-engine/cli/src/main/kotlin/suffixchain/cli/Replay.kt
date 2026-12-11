@@ -274,8 +274,9 @@ class Replay(
 
         val fixFor: FixFor
             get() = when {
-                // a name is written as a restored word is (design 7.16)
-                isRestore || isName -> FixFor.RESTORED
+                isRestore -> FixFor.RESTORED
+                // a name is written under the conditions of a restored word (design 7.16)
+                isName -> FixFor.NAME
                 // beside plain letters a wrong key is fixed as for letters that begin a word
                 answer.restored && fix != null -> FixFor.START_OF_A_WORD
                 answer.typedIsWord -> FixFor.A_WORD
@@ -314,8 +315,9 @@ class Replay(
             answer.fixes.firstOrNull()?.isName == true
         val fix = if (mayHaveFix) answer.clearFix() else null
         val nanos = System.nanoTime() - started
-        // As `Suggest.kt` asks: on a keyboard that lacks letters with the reading of the letters, so that a word the space restores is not kept.
-        val keeps = if (meant != null && rule.restores) table.keepsAsTyped(typed, barSentence, asking, meant, packSentence) else table.keepsAsTyped(typed, barSentence, asking)
+        // As `Suggest.kt` asks: with the reading of the letters, so that a word the space restores is not kept and a name
+        // taken back is. Until 0.10 only a keyboard that lacks letters asked so; under a rule without names nothing else changes.
+        val keeps = if (meant != null && (rule.restores || rule.names)) table.keepsAsTyped(typed, barSentence, asking, meant, packSentence) else table.keepsAsTyped(typed, barSentence, asking)
         return Said(answer, fix?.text, keeps, asking.unknown > 0, nanos, asking.fromList > 0)
     }
 

@@ -38,6 +38,9 @@ enum class FixFor {
 
     /** They are the plain letters of a word: only letters the keyboard has no key for were restored. */
     RESTORED,
+
+    /** They are a name of the pack as the typist wrote it: the capital and the mark are added, no letter is taken for a mistake. */
+    NAME,
 }
 
 /** Whether the space writes the engine's fix: one function for the keyboard and for a replay on the PC. */
@@ -56,7 +59,8 @@ object SpaceRule {
      * A word with letters restored that the keyboard has no key for is no guess about a
      * mistake: the typist had no other key, ended the word, and the engine knows a word for
      * these letters. Neither the keyboard's own correction nor a continuation holds it back,
-     * only the keyboard's conditions for any correction (design 7.14).
+     * only the keyboard's conditions for any correction (design 7.14). A name of the pack read
+     * from the letters as they were typed is written under the same conditions (design 7.16).
      *
      * @param packSentence the words before show a sentence of the pack's language
      * @param fixReplacesEveryDigit the fix has no digit left; without it a word with a digit is never changed
@@ -65,12 +69,12 @@ object SpaceRule {
         if (!facts.correctionOn || !facts.composing || facts.reopened) return false
         if (facts.mostlyCapitals || facts.endsWithQuote) return false
         if (facts.hasDigits && !fixReplacesEveryDigit) return false
-        if (fixFor == FixFor.RESTORED) return true
+        if (fixFor == FixFor.RESTORED || fixFor == FixFor.NAME) return true
         if (facts.stockCorrection) return false
         return when (fixFor) {
             FixFor.UNKNOWN_LETTERS -> !facts.continuedInPackLanguage && !facts.continuedInOtherLanguage
             FixFor.START_OF_A_WORD -> packSentence || !facts.continuedInOtherLanguage
-            FixFor.A_WORD, FixFor.RESTORED -> false
+            FixFor.A_WORD, FixFor.RESTORED, FixFor.NAME -> false
         }
     }
 }

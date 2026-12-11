@@ -1038,6 +1038,60 @@ class SuggestTest {
         assertEquals(listOf("yap", "yapar", "yaptı", "yapacak"), words(getSuggestedWords(false, "yap", CapsMode.OFF)).take(4))
     }
 
+    // ------- Eklemeli: names of the pack (TestPack's names, the picture of the Turkish keys) ---------
+
+    private fun typeNames() {
+        SuffixChain.setEngineForTest(TestPack.engineForNames())
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        currentTypingLocale = turkish
+        enableAutocorrect(confidenceVeryAggressive)
+    }
+
+    /** As [typed]; the apostrophe has no key on the letters, so text with one comes without touch points. */
+    private fun typedName(word: String, vararg towards: Pair<Int, Char>) =
+        getSuggestedWords(false, word, CapsMode.OFF, false, if (word.all(Char::isLetter)) TurkishKeys.points(word, *towards) else null)
+
+    @Test fun `a name is written although the keyboard has a correction of its own`() {
+        typeNames()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("ankara ya", 650000, turkish)))
+        val results = typedName("ankaraya")
+        assert(results.willAutoCorrect)
+        // the typed word, the name, the typed word again to keep it
+        assertEquals(listOf("ankaraya", "Ankara'ya", "ankaraya"), words(results).take(3))
+        assert(results.suggestedWordInfoList[1].sourceDict === SuffixChain.SOURCE)
+        assert("ankara ya" in words(results)) { words(results) } // still on the bar
+    }
+
+    @Test fun `a correction that only drops the mark is not written`() {
+        typeNames()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("Ankarada", 650000, turkish)))
+        assert(!typedName("Ankara'da").willAutoCorrect)
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("mergei", 650000, Locale.ENGLISH)))
+        assert(!typedName("merge'i").willAutoCorrect)
+        // any other correction is written as before, also one that puts a mark in
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("merge", 650000, Locale.ENGLISH)))
+        val other = typedName("merge'i")
+        assert(other.willAutoCorrect)
+        assertEquals("merge", other.suggestedWordInfoList[1].word)
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("don't", 650000, Locale.ENGLISH)))
+        val withMark = typedName("dont")
+        assert(withMark.willAutoCorrect)
+        assertEquals("don't", withMark.suggestedWordInfoList[1].word)
+    }
+
+    @Test fun `a typo fix held back does not let the name through`() {
+        typeNames()
+        // "ana" is the name "Ana", and one key from the far more common "ama", with the tap towards that key
+        val alone = typedName("ana", 1 to 'm')
+        assert(alone.willAutoCorrect)
+        assertEquals("ama", alone.suggestedWordInfoList[1].word)
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("anı", 650000, turkish)))
+        val results = typedName("ana", 1 to 'm')
+        assert(results.willAutoCorrect)
+        assertEquals("anı", results.suggestedWordInfoList[1].word)
+        assert(results.suggestedWordInfoList[1].sourceDict !== SuffixChain.SOURCE)
+    }
+
     private fun getSuggestedWords(gesture: Boolean, typedWord: String, capsMode: CapsMode, resumed: Boolean = false,
                                   points: TouchPoints? = null, // Eklemeli: where the letters were touched
                                   ngramContext: NgramContext = NgramContext.EMPTY_PREV_WORDS_INFO): SuggestedWords { // Eklemeli: the words before

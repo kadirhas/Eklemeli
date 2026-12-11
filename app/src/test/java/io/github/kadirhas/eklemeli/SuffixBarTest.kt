@@ -43,6 +43,10 @@ class SuffixBarTest {
         Mockito.`when`(mock.isValidWord(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
             it.arguments[0] in words && (it.arguments[1] as Locale).language == "en"
         }
+        // Each of them a common word of English: the list counts it 150 of 255.
+        Mockito.`when`(mock.mainDictionaryFrequency(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            if (it.arguments[0] in words && (it.arguments[1] as Locale).language == "en") 150 else Dictionary.NOT_A_PROBABILITY
+        }
         return mock
     }
 
@@ -294,5 +298,63 @@ class SuffixBarTest {
         assertTrue(answer.fixIsForStart)
         // touched in the middle of the key, "güb" only begins a word
         assertEquals(null, plain("gub").fix)
+    }
+
+    // ---- names of the pack (TestPack's names, the picture of the Turkish keys) -------------------
+
+    private fun typeNames(vararg english: String) {
+        SuffixChain.setEngineForTest(TestPack.engineForNames())
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        if (english.isNotEmpty()) SuffixChain.setDictionaries(englishWords(*english))
+    }
+
+    /** The answer for [typed]; the apostrophe has no key on the letters, so text with one comes without touch points. */
+    private fun named(typed: String, capsMode: CapsMode = CapsMode.OFF) =
+        SuffixBar.answer(typed, capsMode, if (typed.all(Char::isLetter)) TurkishKeys.points(typed) else null)
+
+    @Test
+    fun aNameIsTheBarsFix() {
+        typeNames()
+        val answer = named("ankaraya")
+        assertEquals("Ankara'ya", answer.fix?.word)
+        assertTrue(answer.fixIsName)
+        assertFalse(answer.fixIsRestore)
+        assertFalse(answer.fixIsForStart)
+        // A wrong key in a name is a guess about a mistake, as any typo fix is.
+        val typo = SuffixBar.answer("ankarsya", CapsMode.OFF, TurkishKeys.points("ankarsya", 5 to 'a'))
+        assertEquals("Ankara'ya", typo.fix?.word)
+        assertFalse(typo.fixIsName)
+    }
+
+    @Test
+    fun aNameKeepsTheTypedCapitals() {
+        typeNames()
+        assertEquals("ANKARA'YA", named("ANKARAYA", CapsMode.MANUAL_LOCKED).fix?.word)
+        assertEquals("Ankara'ya", named("Ankaraya", CapsMode.MANUAL).fix?.word)
+    }
+
+    @Test
+    fun aNameHeldBackIsOnTheBarAndIsNoFix() {
+        typeNames("bill")
+        val answer = named("billi")
+        assertEquals(null, answer.fix)
+        assertFalse(answer.fixIsName)
+        assertTrue("Bill'i" in words(answer.entries), words(answer.entries).toString())
+    }
+
+    @Test
+    fun theBarAfterANameShowsItsForms() {
+        typeNames()
+        val after = words(named("Ankara", CapsMode.MANUAL).entries)
+        assertEquals(listOf("Ankara'ya", "Ankara'da"), after.take(2))
+        assertTrue(after[2].startsWith("Ankara"), after.toString())
+        assertEquals(listOf("Ankara'ya", "Ankara'da"), words(named("Ankara'", CapsMode.MANUAL).entries).take(2))
+    }
+
+    @Test
+    fun theStartOfANameThatBeginsAWordIsNotOffered() {
+        typeNames()
+        assertFalse("Kitty" in words(named("kit").entries)) // "kitap" goes on from here
+        assertTrue("Kitty" in words(named("kitt").entries))
     }
 }

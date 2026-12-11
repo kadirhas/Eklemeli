@@ -352,6 +352,22 @@ object SuffixChain {
         return current.personal.continues(form, picked, sentenceIsInPackLanguage(current), otherWords(current))
     }
 
+    /**
+     * True if [correction] is [typed] with nothing done but the mark taken out, capitals aside
+     * ("Ankarada" for "Ankara'da", "mergei" for "merge'i"): the mark between a name and its
+     * suffixes, which the loaded pack names. A typed mark is never taken out (design 7.16), so
+     * such a correction of the keyboard's own is none. Small letters are compared as the pack's
+     * language makes them and as a language without its rules does.
+     */
+    @JvmStatic
+    fun onlyDropsMark(typed: String, correction: String): Boolean {
+        val current = loaded ?: return false
+        val mark = current.engine.names.mark ?: return false
+        if (mark !in typed) return false
+        val bare = typed.filter { it != mark }
+        return bare.lowercase(current.locale) == correction.lowercase(current.locale) || bare.lowercase(Locale.ROOT) == correction.lowercase(Locale.ROOT)
+    }
+
     /** True if the keyboard on screen has no key for some letter of the pack's language, so that plain letters are read as those letters. */
     @JvmStatic
     fun keyboardLacksLetters(): Boolean = pinnedSwaps == null && (pinnedPicture ?: keyboardPicture)?.rule?.restores == true
@@ -360,7 +376,8 @@ object SuffixChain {
      * True if [typed] must not be auto-corrected: the user wrote it before, or it is a word of
      * another language with suffixes of the pack's language ("branchten"). On a keyboard that
      * lacks letters of the pack's language, a word the space will write with those letters
-     * restored is not kept, and a word whose restore was taken back always is.
+     * restored is not kept, and a word whose restore was taken back always is. A word that reads
+     * as a name of the pack and whose fix was taken back is kept on every keyboard.
      *
      * @param points where the letters were touched; null if that is not known
      * @param packSentence true if the words before show that the sentence is in the pack's language
@@ -368,8 +385,8 @@ object SuffixChain {
     @JvmOverloads
     fun keepsAsTyped(typed: String, points: TouchPoints? = null, packSentence: Boolean = false): Boolean {
         val current = loaded ?: return false
-        // Only a keyboard that lacks letters asks with its reading: any other is answered as before.
-        val meant = if (keyboardLacksLetters()) (pinnedPicture ?: keyboardPicture)?.reading(points, typed) else null
+        // Every keyboard asks with its reading: it says whether letters are restored and whether names are read.
+        val meant = pinnedSwaps ?: (pinnedPicture ?: keyboardPicture)?.reading(points, typed)
         return current.personal.keepsAsTyped(typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence)
     }
 

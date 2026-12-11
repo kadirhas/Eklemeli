@@ -573,4 +573,21 @@ class SuffixChainTest {
         // A word the list has with a capital only ("London") was never in question: here "ankara" is no word of English at all.
         assertEquals("Ankara'ya", SuffixChain.answer("ankaraya").clearFix()?.text)
     }
+
+    @Test
+    fun aCorrectionThatOnlyTakesTheMarkOutIsKnown() {
+        withNames()
+        assertTrue(SuffixChain.onlyDropsMark("Ankara'da", "Ankarada"))
+        assertTrue(SuffixChain.onlyDropsMark("merge'i", "mergei")) // any word, not only a name
+        assertTrue(SuffixChain.onlyDropsMark("ANKARA'DA", "Ankarada")) // capitals aside
+        assertTrue(SuffixChain.onlyDropsMark("IPHONE'U", "iphoneu")) // also as a language other than Turkish reads capitals
+        assertFalse(SuffixChain.onlyDropsMark("dont", "don't"))
+        assertFalse(SuffixChain.onlyDropsMark("Ankara'da", "Ankara'da"))
+        assertFalse(SuffixChain.onlyDropsMark("Ankara'da", "Ankarada ya"))
+        assertFalse(SuffixChain.onlyDropsMark("Ankara'da", "Ankaraya"))
+        SuffixChain.setEngineForTest(TestPack.engine()) // a pack without names has no mark
+        assertFalse(SuffixChain.onlyDropsMark("Ankara'da", "Ankarada"))
+        SuffixChain.setEngineForTest(null)
+        assertFalse(SuffixChain.onlyDropsMark("Ankara'da", "Ankarada"))
+    }
 }

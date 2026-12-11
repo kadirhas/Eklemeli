@@ -1172,6 +1172,7 @@ class InputLogicTest {
     private fun typeTapped(word: String, vararg towards: Pair<Int, Char>, low: Set<Int> = emptySet()) {
         val other = towards.toMap()
         word.forEachIndexed { index, letter ->
+            if (letter == '\'') return@forEachIndexed press(letter) // no key on the letters: it comes without a place
             tap(letter, when {
                 index in low -> keys.lowOn(letter)
                 else -> other[index]?.let { keys.towards(letter, it) } ?: keys.centre(letter)
@@ -1182,6 +1183,137 @@ class InputLogicTest {
 
     /** The keys that [typeTapped] types on. */
     private var keys: TestKeys = TurkishKeys
+
+    // ------- Eklemeli: names of the pack (TestPack's names; the Turkish keys, then a US layout) ---------
+
+    private fun typeTurkishWithNames(engine: SuffixEngine = TestPack.engineForNames()) {
+        typeTurkishWithTouchPoints()
+        SuffixChain.setEngineForTest(engine)
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+    }
+
+    /** As [typeTurkishWithNames], with another language added to the Turkish keys; its words are [wordsByLanguage]. */
+    private fun typeNamesBeside(language: String, vararg words: String) {
+        typeTwoLanguages("tr", language)
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        SuffixChain.setEngineForTest(TestPack.engineForNames())
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        wordsByLanguage = mapOf(language to setOf(*words))
+    }
+
+    private fun typeNamesOnUsKeys() {
+        typePlainTurkish()
+        SuffixChain.setEngineForTest(TestPack.engineForNames())
+        SuffixChain.setPictureForTest(UsKeys.picture)
+    }
+
+    @Test fun `a joined name is written with its capital and mark`() {
+        typeTurkishWithNames()
+        assertEquals("Ankara'ya ", typePlain("ankaraya"))
+        assertEquals("İstanbul'da ", typePlain("istanbulda"))
+        val before = text
+        typeTapped("ankaraya")
+        press(',')
+        assertEquals("Ankara'ya,", text.removePrefix(before).trimEnd())
+    }
+
+    @Test fun `a name alone gets its capital`() {
+        typeTurkishWithNames()
+        assertEquals("Ankara ", typePlain("ankara"))
+    }
+
+    @Test fun `a plural and a word-building suffix take no mark`() {
+        typeTurkishWithNames()
+        assertEquals("Ahmetler ", typePlain("ahmetler"))
+        assertEquals("Ankaralı ", typePlain("ankaralı"))
+    }
+
+    @Test fun `a typed apostrophe is kept`() {
+        typeTurkishWithNames()
+        assertEquals("Ankara'ya ", typePlain("Ankara'ya"))
+        assertEquals("merge'i ", typePlain("merge'i"))
+        assertEquals("ankara' ", typePlain("ankara'"))
+    }
+
+    @Test fun `a name in small letters before a typed apostrophe gets its capital`() {
+        typeTurkishWithNames()
+        assertEquals("Ankara'ya ", typePlain("ankara'ya"))
+    }
+
+    @Test fun `an ordinary word that reads as a name stays`() {
+        typeTurkishWithNames()
+        assertEquals("bana ", typePlain("bana"))
+        assertEquals("canın ", typePlain("canın"))
+    }
+
+    @Test fun `a double word is a name only behind a typed apostrophe`() {
+        typeTurkishWithNames()
+        assertEquals("Can'ın ", typePlain("can'ın"))
+    }
+
+    @Test fun `my and your only behind a typed apostrophe`() {
+        typeTurkishWithNames()
+        assertEquals("ankaram ", typePlain("ankaram"))
+        assertEquals("Ankara'm ", typePlain("ankara'm"))
+    }
+
+    @Test fun `a name that is a common word of English is offered and not written`() {
+        typeNamesBeside("en", "bill", "mike")
+        frequenciesByLanguage = mapOf("en" to mapOf("mike" to 60))
+        assertEquals("billi ", typePlain("billi"))
+        assertEquals("Mike'ye ", typePlain("mikeye"))
+    }
+
+    @Test fun `letters that are a word of another language stay`() {
+        typeNamesBeside("sv", "ahmete")
+        assertEquals("ahmete ", typePlain("ahmete"))
+        assertEquals("Ahmet'in ", typePlain("ahmetin"))
+    }
+
+    @Test fun `a word of English with an apostrophe stays`() {
+        typeNamesBeside("en", "can't", "can")
+        assertEquals("can't ", typePlain("can't"))
+    }
+
+    @Test fun `two names that are about as likely stay`() {
+        typeTurkishWithNames()
+        assertEquals("hayriye ", typePlain("hayriye"))
+    }
+
+    @Test fun `a joined form learned before is written with its mark`() {
+        typeNamesBeside("en", "Ankara") // a word of English by its capital, so 0.10.1 took "ankara" for a stem
+        repeat(3) { SuffixChain.learn("ankaraya", false) }
+        assertEquals("Ankara'ya ", typePlain("ankaraya"))
+    }
+
+    @Test fun `a wrong key that makes a name is fixed as a typo`() {
+        typeTurkishWithNames()
+        assertEquals("ama ", typePlain("ana", 1 to 'm')) // "ana" is the name "Ana"; the tap speaks for the far more common word
+    }
+
+    @Test fun `a name with a wrong key is fixed`() {
+        typeTurkishWithNames()
+        assertEquals("Ankara'ya ", typePlain("ankarsya", 5 to 'a'))
+    }
+
+    @Test fun `plain letters and a name`() {
+        typeNamesOnUsKeys()
+        assertEquals("İstanbul'a ", typePlain("istanbula"))
+        assertEquals("Gökhan'ın ", typePlain("gokhanin"))
+        assertEquals("Ankara'yı ", typePlain("Ankara'yi"))
+    }
+
+    @Test fun `no name where corrections are off`() {
+        typeTurkish() // the field does not ask for corrections
+        SuffixChain.setEngineForTest(TestPack.engineForNames())
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        assertEquals("ankaraya ", typePlain("ankaraya"))
+    }
+
+    @Test fun `a pack without names writes no name`() {
+        typeTurkishWithNames(TestPack.engine())
+        assertEquals("ankaraya ", typePlain("ankaraya"))
+    }
 
     // ------- Eklemeli: Turkish typed without the Turkish letters (TestPack's words for plain typing, a US layout) ---------
 

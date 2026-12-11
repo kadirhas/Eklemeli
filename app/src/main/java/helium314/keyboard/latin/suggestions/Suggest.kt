@@ -148,17 +148,18 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         // the pack's language ("branchten"), is not corrected into something else.
         // Eklemeli: on a keyboard without keys for some letters of the pack's language, a word that the
         // space will write with those letters restored is not kept: the keyboard and the words before say which.
-        // A keyboard with a key for every letter is asked as before.
+        // Eklemeli: every keyboard is asked with its reading: a name whose fix was taken back is kept as well (design 7.16).
         if (chainActive) SuffixChain.useKeyboard(keyboard)
         // Words before that only the pack's language has show which language the sentence is in.
         val packSentenceOnce = lazy(LazyThreadSafetyMode.NONE) { SuffixChain.wordsBeforeShowPackLanguage(ngramContext) }
         val touchPointsOnce = lazy(LazyThreadSafetyMode.NONE) { TouchPoints.of(wordComposer) }
+        // Eklemeli: a correction that only takes a typed apostrophe out is none, for every word (design 7.16).
         var hasAutoCorrection = stockHasAutoCorrection && !(chainActive &&
-            if (SuffixChain.keyboardLacksLetters()) SuffixChain.keepsAsTyped(typedWordString, touchPointsOnce.value, packSentenceOnce.value)
-            else SuffixChain.keepsAsTyped(typedWordString))
+            (SuffixChain.keepsAsTyped(typedWordString, touchPointsOnce.value, packSentenceOnce.value) || // Eklemeli
+                SuffixChain.onlyDropsMark(typedWordString, suggestionsContainer.firstOrNull()?.word ?: ""))) // Eklemeli
         if (chainActive && !resultsArePredictions && !wordComposer.isCursorFrontOrMiddleOfComposingWord) {
             val packSentence = packSentenceOnce.value
-            val (continuations, source, fix, fixIsForStart, offer, fixIsRestore) =
+            val (continuations, source, fix, fixIsForStart, offer, fixIsRestore, fixIsName) = // Eklemeli
                 SuffixBar.answer(typedWordString, capsMode, touchPointsOnce.value, packSentence)
             // A stem taken by its spelling, with letters after it, may as well be an unfinished
             // word of the other language: then that language keeps two of the three slots.
@@ -177,6 +178,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             // A word with letters restored that the keyboard has no key for is written also where
             // HeliBoard has a correction or a suggestion continues the letters: the typist had no
             // other key for them (design 7.14).
+            // Eklemeli: a name of the pack read from the letters as they were typed is written under the same
+            // conditions: its capital and its apostrophe are no guess about a mistake (design 7.16).
             // Eklemeli: the conditions themselves are SpaceRule's, which a replay on the PC uses too.
             val packLanguage = SuffixChain.locale?.language
             var continuedInPackLanguage = false
@@ -198,7 +201,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             )
             // A digit of the number row hit for the letter under it: the engine's fix may be written
             // when it leaves no digit in the word. HeliBoard's own correction never changes such a word.
-            val fixFor = if (fixIsRestore) FixFor.RESTORED else if (fixIsForStart) FixFor.START_OF_A_WORD else FixFor.UNKNOWN_LETTERS
+            val fixFor = if (fixIsName) FixFor.NAME else if (fixIsRestore) FixFor.RESTORED // Eklemeli
+                else if (fixIsForStart) FixFor.START_OF_A_WORD else FixFor.UNKNOWN_LETTERS
             val engineFix = fix?.takeIf {
                 SpaceRule.mayWrite(spaceFacts, fixFor, packSentence, fixReplacesEveryDigit = it.word.none(Char::isDigit))
             }

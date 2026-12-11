@@ -42,8 +42,8 @@ class SpaceRuleTest {
             "a quote mark at the end" to facts(endsWithQuote = true),
         )
         for ((what, facts) in held) for (fixFor in FixFor.values()) for (packSentence in listOf(false, true)) {
-            // A restore is the one fix that HeliBoard's own correction does not hold back (below).
-            if (fixFor == FixFor.RESTORED && facts.stockCorrection) continue
+            // A restore and a name are the fixes that HeliBoard's own correction does not hold back (below).
+            if ((fixFor == FixFor.RESTORED || fixFor == FixFor.NAME) && facts.stockCorrection) continue
             assertFalse(SpaceRule.mayWrite(facts, fixFor, packSentence, fixReplacesEveryDigit = true), "$what, $fixFor")
         }
     }
@@ -102,5 +102,27 @@ class SpaceRuleTest {
             "a digit in the word" to facts(digits = true),
         )
         for ((why, facts) in held) assertFalse(SpaceRule.mayWrite(facts, FixFor.RESTORED, true), why)
+    }
+
+    // ---- a name of the pack as the typist wrote it ----------------------------------------------
+
+    @Test
+    fun aNameIsWrittenAlthoughTheKeyboardHasACorrectionOrAContinuation() {
+        val facts = facts(stockCorrection = true, pack = true, other = true)
+        for (packSentence in listOf(false, true)) assertTrue(SpaceRule.mayWrite(facts, FixFor.NAME, packSentence))
+        assertTrue(SpaceRule.mayWrite(ok, FixFor.NAME, false))
+    }
+
+    @Test
+    fun aNameNeedsTheKeyboardsConditionsForACorrection() {
+        val held = mapOf(
+            "the correction is off" to facts(correctionOn = false),
+            "no word is being typed" to facts(composing = false),
+            "the word was reopened" to facts(reopened = true),
+            "mostly capitals" to facts(mostlyCapitals = true),
+            "a quote mark at the end" to facts(endsWithQuote = true),
+            "a digit in the word" to facts(digits = true),
+        )
+        for ((why, facts) in held) assertFalse(SpaceRule.mayWrite(facts, FixFor.NAME, true), why)
     }
 }
