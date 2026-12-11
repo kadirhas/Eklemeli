@@ -987,7 +987,7 @@ class SuggestTest {
         typePlain()
         tapTypingSuggestions = suggestionResults(listOf(suggestion("yaptık", 650000, turkish)))
         assert(typedPlain("yaptim").willAutoCorrect)
-        SuffixChain.restoreTakenBack("yaptim", "yaptım")
+        SuffixChain.fixTakenBack("yaptim", "yaptım")
         val results = typedPlain("yaptim")
         assert(!results.willAutoCorrect) { words(results) }
         assert("yaptık" in words(results)) { words(results) } // still on the bar
@@ -1090,6 +1090,16 @@ class SuggestTest {
         assert(results.willAutoCorrect)
         assertEquals("anı", results.suggestedWordInfoList[1].word)
         assert(results.suggestedWordInfoList[1].sourceDict !== SuffixChain.SOURCE)
+    }
+
+    @Test fun `a name taken back is kept against the keyboard's own correction`() {
+        typeNames()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("ankara ya", 650000, turkish)))
+        assert(typedName("ankaraya").willAutoCorrect)
+        SuffixChain.fixTakenBack("ankaraya", "Ankara'ya")
+        val results = typedName("ankaraya")
+        assert(!results.willAutoCorrect) { words(results) }
+        assert("ankara ya" in words(results)) { words(results) } // still on the bar
     }
 
     private fun getSuggestedWords(gesture: Boolean, typedWord: String, capsMode: CapsMode, resumed: Boolean = false,

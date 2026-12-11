@@ -492,7 +492,7 @@ class SuffixChainTest {
         assertEquals("yaptım", SuffixChain.answer("yaptim").clearFix()?.text)
         assertFalse(SuffixChain.keepsAsTyped("yaptim", null, false))
 
-        SuffixChain.restoreTakenBack("Yaptim", "Yaptım") // the capital that started the sentence changes nothing
+        SuffixChain.fixTakenBack("Yaptim", "Yaptım") // the capital that started the sentence changes nothing
         assertNull(SuffixChain.answer("yaptim").clearFix())
         assertTrue(SuffixChain.keepsAsTyped("yaptim", null, false))
         // Only this word: another form of the stem is restored as before.
@@ -509,12 +509,12 @@ class SuffixChainTest {
         // A wrong key beside the plain letter: the fix changes more than the letters the keyboard lacks.
         val wrongKey = UsKeys.points("yaptom", 4 to 'i')
         assertEquals("yaptım", SuffixChain.answer("yaptom", wrongKey).clearFix()?.text)
-        SuffixChain.restoreTakenBack("yaptom", "yaptım")
+        SuffixChain.fixTakenBack("yaptom", "yaptım")
         assertEquals("yaptım", SuffixChain.answer("yaptom", wrongKey).clearFix()?.text)
 
         // A keyboard with every letter restores nothing, so nothing it takes back is a restore.
         SuffixChain.setPictureForTest(TurkishKeys.picture)
-        SuffixChain.restoreTakenBack("yaptim", "yaptım")
+        SuffixChain.fixTakenBack("yaptim", "yaptım")
         SuffixChain.setPictureForTest(UsKeys.picture)
         assertEquals("yaptım", SuffixChain.answer("yaptim").clearFix()?.text)
     }
@@ -525,7 +525,7 @@ class SuffixChainTest {
         try {
             SuffixChain.setEngineForTest(TestPack.engine(), "tr", file)
             SuffixChain.setPictureForTest(UsKeys.picture)
-            SuffixChain.restoreTakenBack("yaptim", "yaptım")
+            SuffixChain.fixTakenBack("yaptim", "yaptım")
             SuffixChain.saveNowForTest()
             SuffixChain.setEngineForTest(TestPack.engine(), "tr", file)
             SuffixChain.setPictureForTest(UsKeys.picture)
@@ -589,5 +589,96 @@ class SuffixChainTest {
         assertFalse(SuffixChain.onlyDropsMark("Ankara'da", "Ankarada"))
         SuffixChain.setEngineForTest(null)
         assertFalse(SuffixChain.onlyDropsMark("Ankara'da", "Ankarada"))
+    }
+
+    @Test
+    fun takingBackANameLeavesTheWordAlone() {
+        withNames()
+        val points = TurkishKeys.points("ankaraya")
+        assertEquals("Ankara'ya", SuffixChain.answer("ankaraya", points).clearFix()?.text)
+        assertFalse(SuffixChain.keepsAsTyped("ankaraya", points, false))
+
+        SuffixChain.fixTakenBack("Ankaraya", "Ankara'ya") // the capital that started the sentence changes nothing
+        assertNull(SuffixChain.answer("ankaraya", points).clearFix())
+        assertTrue(SuffixChain.keepsAsTyped("ankaraya", points, false))
+        // Only this word: another form of the name is written as before.
+        assertEquals("Ankara'da", SuffixChain.answer("ankarada", TurkishKeys.points("ankarada")).clearFix()?.text)
+
+        SuffixChain.forget("ankaraya")
+        assertEquals("Ankara'ya", SuffixChain.answer("ankaraya", points).clearFix()?.text)
+    }
+
+    @Test
+    fun takingBackACapitalBehindATypedMark() {
+        withNames()
+        assertEquals("Ankara'ya", SuffixChain.answer("ankara'ya").clearFix()?.text)
+        SuffixChain.fixTakenBack("ankara'ya", "Ankara'ya")
+        assertNull(SuffixChain.answer("ankara'ya").clearFix())
+        assertTrue(SuffixChain.keepsAsTyped("ankara'ya", null, false))
+        assertEquals("Ankara'ya", SuffixChain.answer("ankaraya").clearFix()?.text) // the joined letters are another word
+    }
+
+    @Test
+    fun takingBackATypoFixThatMadeANameMarksNothing() {
+        withNames()
+        val wrongKey = TurkishKeys.points("ankarsya", 5 to 'a')
+        assertEquals("Ankara'ya", SuffixChain.answer("ankarsya", wrongKey).clearFix()?.text)
+        SuffixChain.fixTakenBack("ankarsya", "Ankara'ya")
+        assertEquals("Ankara'ya", SuffixChain.answer("ankarsya", wrongKey).clearFix()?.text)
+        assertFalse(SuffixChain.keepsAsTyped("ankarsya", wrongKey, false))
+        // Neither does a fix that is no name at all.
+        SuffixChain.fixTakenBack("masaya", "masada")
+        assertFalse(SuffixChain.keepsAsTyped("masaya", null, false))
+    }
+
+    @Test
+    fun takingBackARestoredName() {
+        SuffixChain.setEngineForTest(TestPack.engineForNames())
+        SuffixChain.setPictureForTest(UsKeys.picture)
+        assertEquals("Gökhan'ın", SuffixChain.answer("gokhanin").clearFix()?.text)
+        SuffixChain.fixTakenBack("gokhanin", "Gökhan'ın")
+        assertNull(SuffixChain.answer("gokhanin").clearFix())
+        assertTrue(SuffixChain.keepsAsTyped("gokhanin", null, false))
+    }
+
+    @Test
+    fun theMarkOnANameOutlivesTheTablesFile() {
+        val file = File.createTempFile("personal", ".tsv").also { it.delete() }
+        try {
+            SuffixChain.setEngineForTest(TestPack.engineForNames(), "tr", file)
+            SuffixChain.setPictureForTest(TurkishKeys.picture)
+            SuffixChain.fixTakenBack("ankaraya", "Ankara'ya")
+            SuffixChain.fixTakenBack("ankara'da", "Ankara'da")
+            SuffixChain.saveNowForTest()
+            SuffixChain.setEngineForTest(TestPack.engineForNames(), "tr", file)
+            SuffixChain.setPictureForTest(TurkishKeys.picture)
+            assertNull(SuffixChain.answer("ankaraya").clearFix())
+            assertTrue(SuffixChain.keepsAsTyped("ankaraya", null, false))
+            assertNull(SuffixChain.answer("ankara'da").clearFix())
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun aNameFormIsLearnedAndForgotten() {
+        withNames()
+        fun forms() = SuffixChain.suggest("ankara").map { it.text }
+        assertTrue(forms().indexOf("Ankara'ya") in 0 until forms().indexOf("Ankara'da"), forms().toString())
+        repeat(2) { SuffixChain.learn("Ankara'da", false) }
+        assertTrue(forms().indexOf("Ankara'da") in 0 until forms().indexOf("Ankara'ya"), forms().toString())
+        SuffixChain.forget("Ankara'da")
+        assertTrue(forms().indexOf("Ankara'ya") in 0 until forms().indexOf("Ankara'da"), forms().toString())
+    }
+
+    @Test
+    fun aTappedFormOfANameEndsTheWordOrGoesOn() {
+        withNames()
+        assertTrue(SuffixChain.endsWordAfter("Ankara'ya"))  // nothing is built on it
+        assertTrue(SuffixChain.endsWordAfter("Ankara'da"))  // 300 of 360
+        assertTrue(SuffixChain.continues("Ankara", "Ankara'ya"))
+        assertTrue(SuffixChain.continues("Ankara'da", "Ankara'daki"))
+        assertFalse(SuffixChain.continues("Ankara", "Ahmet'in"))
+        assertFalse(SuffixChain.continues("Ankara'ya", "Ankara'da"))
     }
 }

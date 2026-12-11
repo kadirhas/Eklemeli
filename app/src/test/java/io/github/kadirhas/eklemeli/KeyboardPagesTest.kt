@@ -91,7 +91,7 @@ class KeyboardPagesTest {
             val qwerty = keyboard("tr", "qwerty", letters)
             SuffixChain.useKeyboard(qwerty)
             SuffixChain.useKeyboard(keyboard("tr", "qwerty", page))
-            SuffixChain.restoreTakenBack("yaptim", "yaptım")
+            SuffixChain.fixTakenBack("yaptim", "yaptım")
             SuffixChain.useKeyboard(qwerty)
             assertNull(SuffixChain.answer("yaptim").clearFix(), "$page")
             assertTrue(SuffixChain.keepsAsTyped("yaptim", null, false), "$page")
@@ -104,7 +104,7 @@ class KeyboardPagesTest {
             SuffixChain.setEngineForTest(TestPack.engine())
             SuffixChain.useKeyboard(keyboard("tr", "turkish", letters))
             SuffixChain.useKeyboard(keyboard("tr", "turkish", page))
-            SuffixChain.restoreTakenBack("yaptim", "yaptım")
+            SuffixChain.fixTakenBack("yaptim", "yaptım")
             SuffixChain.useKeyboard(keyboard("tr", "qwerty", letters))
             assertEquals("yaptım", SuffixChain.answer("yaptim").clearFix()?.text, "$page")
         }

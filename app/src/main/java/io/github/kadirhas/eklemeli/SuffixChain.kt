@@ -344,12 +344,16 @@ object SuffixChain {
     /**
      * True if the tapped word [picked] is one of the longer forms offered for [form]. Right
      * after an automatic space only such a tap goes on with the word; any other tapped word,
-     * such as a fill word, is the next word.
+     * such as a fill word, is the next word. A form with the mark goes on with its name
+     * ("Ankara'ya" after "Ankara", "Ankara'daki" after "Ankara'da").
      */
     @JvmStatic
     fun continues(form: String, picked: String): Boolean {
         val current = loaded ?: return false
-        return current.personal.continues(form, picked, sentenceIsInPackLanguage(current), otherWords(current))
+        // A name's form goes on with the forms the rule with names reads: the keyboard's reading, without touch points.
+        // Any other form is asked as before names were read.
+        val meant = if (current.personal.isNameForm(form)) pinnedSwaps ?: (pinnedPicture ?: keyboardPicture)?.reading(null, form) else null
+        return current.personal.continues(form, picked, sentenceIsInPackLanguage(current), otherWords(current), meant)
     }
 
     /**
@@ -442,25 +446,39 @@ object SuffixChain {
     }
 
     /**
-     * The user took back what the space wrote for [typed]: [written]. If that only restored
-     * letters the keyboard on screen has no key for, the word is kept as typed from now on,
-     * until it is removed from the bar ([forget]). A fix for a wrong key marks nothing: that
-     * one is trusted once the word was kept twice, as on every keyboard. Where nothing is
-     * learned (personalised suggestions off; the caller leaves incognito mode out), no mark is
-     * kept either: it is a word the user typed.
+     * The user took back what the space wrote for [typed]: [written]. The word is kept as typed
+     * from now on, until it is removed from the bar ([forget]), in two cases: [written] only
+     * restored letters the keyboard on screen has no key for; or [written] is a name of the pack
+     * as the rule writes it, alone or with a chain, and its letters are those of [typed], as they
+     * are or with such letters restored: only the capital and the mark were added (design 7.16).
+     * A fix that changed a letter marks nothing: that one is trusted once the word was kept
+     * twice, as on every keyboard. Where nothing is learned (personalised suggestions off; the
+     * caller leaves incognito mode out), no mark is kept either: it is a word the user typed.
      */
     @JvmStatic
-    fun restoreTakenBack(typed: String, written: String) {
+    fun fixTakenBack(typed: String, written: String) {
         val current = loaded ?: return
-        if (!keyboardLacksLetters() || !learningAllowed()) return
-        val lacking = (pinnedPicture ?: keyboardPicture)?.lacking ?: return
-        val plain = current.engine.normalized(typed) ?: return
-        val restored = current.engine.normalized(written) ?: return
-        if (!PlainLetters.isRestoreOf(plain, restored, lacking)) return
+        if (!learningAllowed()) return
+        val lacking = if (keyboardLacksLetters()) (pinnedPicture ?: keyboardPicture)?.lacking else null
+        fun isRestore(plain: String, restored: String) = lacking != null && PlainLetters.isRestoreOf(plain, restored, lacking)
+        val plain = current.engine.normalized(typed)
+        val restored = current.engine.normalized(written)
+        val leaves = if (plain != null && restored != null && isRestore(plain, restored)) {
+            true
+        } else if (current.personal.isNameForm(written)) {
+            // The letters on both sides, the mark left out: nothing but the capital and the mark may differ.
+            val mark = current.engine.names.mark
+            val typedLetters = current.engine.normalized(typed.filter { it != mark })
+            val nameLetters = current.engine.normalized(written.filter { it != mark })
+            typedLetters != null && nameLetters != null && (typedLetters == nameLetters || isRestore(typedLetters, nameLetters))
+        } else {
+            false
+        }
+        if (!leaves) return
         val before = current.personal.changes
-        current.personal.leaveAlone(plain)
+        current.personal.leaveAlone(typed)
         if (current.personal.changes != before) {
-            Recording.table("leaveAlone", plain)
+            Recording.table("leaveAlone", typed.lowercase(current.locale))
             saveSoon(current)
         }
     }

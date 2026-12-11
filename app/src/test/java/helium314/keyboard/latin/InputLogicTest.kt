@@ -3,6 +3,7 @@ package helium314.keyboard.latin
 
 import java.util.Locale
 import io.github.kadirhas.eklemeli.LanguageOnly
+import io.github.kadirhas.eklemeli.SuffixBar
 import io.github.kadirhas.eklemeli.SuffixChain
 import io.github.kadirhas.eklemeli.KeyboardPicture
 import io.github.kadirhas.eklemeli.TestKeys
@@ -1313,6 +1314,81 @@ class InputLogicTest {
     @Test fun `a pack without names writes no name`() {
         typeTurkishWithNames(TestPack.engine())
         assertEquals("ankaraya ", typePlain("ankaraya"))
+    }
+
+    @Test fun `a name taken back is left alone from then on`() {
+        typeTurkishWithNames()
+        assertEquals("Ankara'ya ", typePlain("ankaraya"))
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("ankaraya", text)
+        press(' ')
+        assertEquals("ankaraya ", typePlain("ankaraya"))
+        assertEquals("ankaraya ankaraya ", text)
+        assertEquals("Ankara'da ", typePlain("ankarada")) // only that word
+    }
+
+    @Test fun `a capital taken back behind a typed apostrophe is left alone from then on`() {
+        typeTurkishWithNames()
+        assertEquals("Ankara'ya ", typePlain("ankara'ya"))
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("ankara'ya", text)
+        press(' ')
+        assertEquals("ankara'ya ", typePlain("ankara'ya"))
+        assertEquals("Ankara'ya ", typePlain("ankaraya")) // the joined letters are another word
+    }
+
+    @Test fun `a name taken back in incognito mode leaves no mark`() {
+        typeTurkishWithNames()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }
+        assertEquals("Ankara'ya ", typePlain("ankaraya"))
+        functionalKeyPress(KeyCode.DELETE)
+        press(' ')
+        assertEquals("Ankara'ya ", typePlain("ankaraya")) // nothing of what is typed there is kept, the word neither
+    }
+
+    @Test fun `a name taken back with personalised suggestions off leaves no mark`() {
+        typeTurkishWithNames()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, false) }
+        assertEquals("Ankara'ya ", typePlain("ankaraya"))
+        functionalKeyPress(KeyCode.DELETE)
+        press(' ')
+        assertEquals("Ankara'ya ", typePlain("ankaraya"))
+    }
+
+    /** The bar right behind the space the keyboard wrote after [form], as `InputLogic` asks for it. */
+    private fun barAfterTheSpaceBehind(form: String) =
+        SuffixBar.barAfterAutomaticSpace(form, SuggestedWords.emptyInstance).let { words -> (0 until words.size).map { words.getWord(it) } }
+
+    @Test fun `a tapped form of a name goes on with the chain`() {
+        typeTurkishWithNames()
+        typeTapped("ankara")
+        assert("Ankara'da" in wordsOnTheBar()) { wordsOnTheBar() }
+        tapContinuation("Ankara'da")
+        assertEquals("Ankara'da ", text) // the word ends here 300 of 360 times: the space is written
+        assert("Ankara'daki" in barAfterTheSpaceBehind("Ankara'da")) { barAfterTheSpaceBehind("Ankara'da") }
+        tapContinuation("Ankara'daki")
+        assertEquals("Ankara'daki ", text) // in place of the shorter form and its space
+    }
+
+    @Test fun `a tapped name alone`() {
+        typeTurkishWithNames()
+        typeTapped("ankar")
+        assert("Ankara" in wordsOnTheBar()) { wordsOnTheBar() }
+        tapContinuation("Ankara")
+        assertEquals("Ankara ", text) // half its uses end here
+        assert("Ankara'ya" in barAfterTheSpaceBehind("Ankara")) { barAfterTheSpaceBehind("Ankara") }
+        tapContinuation("Ankara'ya")
+        assertEquals("Ankara'ya ", text)
+    }
+
+    @Test fun `letters typed after a tapped form of a name`() {
+        typeTurkishWithNames()
+        typeTapped("ankara")
+        tapContinuation("Ankara'da")
+        assertEquals("Ankara'da ", text)
+        functionalKeyPress(KeyCode.DELETE) // the space the keyboard wrote: the word is open again
+        assertEquals("Ankara'da", text)
+        assertEquals("Ankara'daki ", typePlain("ki").let { text })
     }
 
     // ------- Eklemeli: Turkish typed without the Turkish letters (TestPack's words for plain typing, a US layout) ---------
