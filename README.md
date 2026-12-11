@@ -40,9 +40,11 @@ I wanted a keyboard that follows the word as it grows. Nobody makes one, so I'm 
 
 **A comma or a dot with its space.** With HeliBoard's "Autospace after punctuation" on, `gelirken,` shows its space at once, also after a word tapped from the bar, and a comma or dot takes the place of a space in front of it.
 
+**Names with their capital and their apostrophe.** The space writes `ankaraya` as `Ankara'ya` and `ahmetin` as `Ahmet'in`; the plural takes no apostrophe (`Ahmetler`). An apostrophe you type yourself always stays. The list holds well-known names only, and one backspace takes a fix back for good.
+
 **Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard)** 4.3-beta2, which Eklemeli is a fork of: fully offline, themes, layouts and typing in several languages at once.
 
-The project is early. The suffix bar arrived in 0.2, the capital I in 0.3, learning and foreign stems in 0.4, the fixes for a wrong key in 0.5, 0.6 and 0.8, Turkish letters without Turkish keys in 0.9, and the comma and dot in 0.10.
+The project is early. The suffix bar arrived in 0.2, the capital I in 0.3, learning and foreign stems in 0.4, the fixes for a wrong key in 0.5, 0.6 and 0.8, Turkish letters without Turkish keys in 0.9, the comma and dot in 0.10, and names with their apostrophe in 0.11.
 
 <br clear="right">
 
