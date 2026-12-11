@@ -4,6 +4,7 @@ import os
 import tempfile
 import unittest
 
+import type_list
 import type_marks
 
 
@@ -27,6 +28,45 @@ class TypeMarksTest(unittest.TestCase):
         self.assertEqual(
             [type_marks.LETTERS["n"], type_marks.LETTERS["e"], page, type_marks.SYMBOLS["?"], page, page, type_marks.SYMBOLS["!"], page],
             type_marks.taps("ne?!"))
+
+    def test_shift_is_a_key(self):
+        self.assertEqual([(66, 2046), type_marks.LETTERS["a"], type_marks.LETTERS["n"]], type_marks.taps("San"))
+
+    def test_the_us_layout_has_its_own_letter_keys(self):
+        page = type_marks.PAGE_KEY
+        self.assertEqual(
+            [type_list.KEYS["g"], type_list.KEYS["e"], type_list.KEYS["l"], type_list.KEYS[" "], (66, 2046), page, type_marks.SYMBOLS["'"], page],
+            type_marks.taps("gel_S'", layout="us"))
+        self.assertNotEqual(type_marks.taps("g"), type_marks.taps("g", layout="us"))
+        self.assertEqual(type_marks.taps("5,.<^LCR"), type_marks.taps("5,.<^LCR", layout="us"))
+        # the letters that layout has no key for are refused, in a list too
+        with self.assertRaises(ValueError):
+            type_marks.taps("gökhan", layout="us")
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "list.txt")
+            with open(path, "w", encoding="utf-8") as out:
+                out.write("gökhan_\tGökhan\\s\n")
+            self.assertEqual([("gökhan_", "Gökhan ")], type_marks.read_list(path))
+            with open(path, "a", encoding="utf-8") as out:
+                out.write("#layout us\ngökhan_\tGökhan\\s\n")
+            with self.assertRaises(ValueError):
+                type_marks.read_list(path, layout="us")
+
+    def test_a_list_has_a_part_for_each_layout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "list.txt")
+            with open(path, "w", encoding="utf-8") as out:
+                out.write("gökhanın_\tGökhan'ın\\s\n#layout us\n# typed without the Turkish keys\ngokhanin_\tGökhan'ın\\s\n#layout tr\nankara_\tAnkara\\s\n")
+            self.assertEqual([("gökhanın_", "Gökhan'ın "), ("ankara_", "Ankara ")], type_marks.read_list(path))
+            self.assertEqual([("gokhanin_", "Gökhan'ın ")], type_marks.read_list(path, layout="us"))
+            with open(path, "a", encoding="utf-8") as out:
+                out.write("#layout dvorak\n")
+            with self.assertRaises(ValueError):
+                type_marks.read_list(path)
+
+    def test_a_layout_that_is_not_known_is_refused(self):
+        with self.assertRaises(ValueError):
+            type_marks.taps("gel", layout="dvorak")
 
     def test_a_key_the_tables_lack_is_refused(self):
         with self.assertRaises(ValueError):

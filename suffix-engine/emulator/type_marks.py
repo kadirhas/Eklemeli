@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Types lines with marks on the emulator's keyboard, key by key, and says what the field holds.
 
-    type_marks.py run <list> <label> [--package P] [--out DIR] [--pause S]
+    type_marks.py run <list> <label> [--package P] [--out DIR] [--pause S] [--layout tr|us]
     type_marks.py compare <a.tsv> <b.tsv>
 
 A line of the list is `<keys><TAB><what the field should hold>`. In `<keys>` a letter is its key
-on the Turkish layout, `_` the space, `<` the backspace, `^` enter, `L` `C` `R` a tap on the left,
-middle or right slot of the bar. A comma, a full stop and a digit are keys of the letters; any
+on the Turkish layout, `_` the space, `<` the backspace, `^` enter, `S` shift, `L` `C` `R` a tap on
+the left, middle or right slot of the bar. With `--layout us` a letter is its key on the US layout
+(Turkish typed on a keyboard without the Turkish keys), which has no key for `ç ğ ı ö ş ü`. A comma, a full stop and a digit are keys of the letters; any
 other mark is typed from the symbols page: the script changes the page, taps the mark and changes
 the page back. In what the field should hold, `\\s` is a space and `\\n` a new line (a space at
-the end of a line of a file is easily lost). Lines starting with # are comments.
+the end of a line of a file is easily lost). Lines starting with # are comments, but for a line
+`#layout us` or `#layout tr`: the lines under it are typed only in a run with that layout.
 
 `run` empties the field before each line, types it, reads the field and writes `<label>.tsv`:
 keys, expected, got, one line of the list a row. `compare` prints for each of the two files how
@@ -38,6 +40,12 @@ for _n, _c in enumerate("asdfghjklşi"):
     LETTERS[_c] = (50 + 98 * _n, 1906)
 for _n, _c in enumerate("zxcvbnmöç"):
     LETTERS[_c] = (180 + 90 * _n, 2046)
+LETTERS["S"] = (66, 2046)  # shift
+
+# The US layout with the number row shown: its letters as `type_list.py` has them, the rest where the Turkish layout has it.
+US_LETTERS = {key: at for key, at in LETTERS.items() if not key.isalpha() or key == "S"}
+US_LETTERS.update(type_list.KEYS)
+LAYOUTS = {"tr": LETTERS, "us": US_LETTERS}
 
 # The symbols page, read off a screenshot of it. The key that changes the page is the same on both.
 PAGE_KEY = (80, 2190)
@@ -51,35 +59,46 @@ for _n, _c in enumerate("*\"':;!?"):
 
 BAR = {"L": (245, 1507), "C": (570, 1507), "R": (910, 1507)}
 NAMED = {"_": " ", "<": "\b", "^": "\n"}
+PART = "#layout "
 
 
-def taps(keys):
-    """Where to tap for a line's keys, in order."""
+def taps(keys, layout="tr"):
+    """Where to tap for a line's keys, in order, on the Turkish layout or (`us`) the US one."""
+    if layout not in LAYOUTS:
+        raise ValueError("no layout %r: tr or us" % layout)
+    letters = LAYOUTS[layout]
     out = []
     for c in keys:
         if c in BAR:
             out.append(BAR[c])
-        elif NAMED.get(c, c) in LETTERS:
-            out.append(LETTERS[NAMED.get(c, c)])
+        elif NAMED.get(c, c) in letters:
+            out.append(letters[NAMED.get(c, c)])
         elif c in SYMBOLS:
             out += [PAGE_KEY, SYMBOLS[c], PAGE_KEY]
         else:
-            raise ValueError("no key for %r in %r" % (c, keys))
+            raise ValueError("no key for %r in %r on the layout %s" % (c, keys, layout))
     return out
 
 
-def read_list(path):
-    """[(keys, what the field should hold)]"""
+def read_list(path, layout="tr"):
+    """[(keys, what the field should hold)] of the list's part for [layout]: the lines up to the first
+    `#layout` line are for the Turkish layout, those under a line `#layout us` for the US one."""
     entries = []
+    part = "tr"
     with open(path, encoding="utf-8") as lines:
         for line in lines:
             line = line.rstrip("\n")
-            if not line.strip() or line.startswith("#"):
+            if line.startswith(PART):
+                part = line[len(PART):].strip()
+                if part not in LAYOUTS:
+                    raise ValueError("a part for the layout %r: tr or us" % part)
+                continue
+            if not line.strip() or line.startswith("#") or part != layout:
                 continue
             keys, tab, expected = line.partition("\t")
             if not tab:
                 raise ValueError("a line without what the field should hold: %r" % line)
-            taps(keys)  # a key the tables lack is found before the run, not in the middle of it
+            taps(keys, layout)  # a key the tables lack is found before the run, not in the middle of it
             entries.append((keys, expected.replace("\\s", " ").replace("\\n", "\n")))
     return entries
 
@@ -131,22 +150,22 @@ def field_text(xml):
     return html.unescape(found.group(1) if found.group(1) is not None else found.group(2)) if found else ""
 
 
-def type_line(keys, pause):
+def type_line(keys, pause, layout="tr"):
     type_list.clear()
-    type_list.sh("; ".join("input tap %d %d; sleep %s" % (x, y, pause) for x, y in taps(keys)))
+    type_list.sh("; ".join("input tap %d %d; sleep %s" % (x, y, pause) for x, y in taps(keys, layout)))
     time.sleep(0.6)
     type_list.sh("uiautomator dump /sdcard/ui.xml >/dev/null")
     return field_text(type_list.sh("cat /sdcard/ui.xml"))
 
 
-def run(list_path, label, package, out_dir, pause):
-    entries = read_list(list_path)
+def run(list_path, label, package, out_dir, pause, layout="tr"):
+    entries = read_list(list_path, layout)
     path = os.path.join(out_dir, label + ".tsv")
     rows = []
     for keys, expected in entries:
         if not type_list.ours_is_showing(package):
             sys.exit("the keyboard of %s is not selected or not showing; stopped after %d lines" % (package, len(rows)))
-        got = type_line(keys, pause)
+        got = type_line(keys, pause, layout)
         rows.append((keys, expected, got))
         write_tsv(path, rows)
         print("%s %-22s %s%s" % (label, keys, shown(got), "" if got == expected else "   expected %s" % shown(expected)), flush=True)
@@ -163,12 +182,13 @@ def main():
     typing.add_argument("--package", default="io.github.kadirhas.eklemeli.debug")
     typing.add_argument("--out", default=".")
     typing.add_argument("--pause", type=float, default=0.6)
+    typing.add_argument("--layout", choices=sorted(LAYOUTS), default="tr")
     comparing = modes.add_parser("compare")
     comparing.add_argument("a")
     comparing.add_argument("b")
     args = parser.parse_args()
     if args.mode == "run":
-        run(args.list, args.label, args.package, args.out, args.pause)
+        run(args.list, args.label, args.package, args.out, args.pause, args.layout)
     else:
         compare(args.a, args.b)
 

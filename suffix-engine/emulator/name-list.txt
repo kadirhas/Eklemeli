@@ -1,0 +1,263 @@
+# Names with their capital and their apostrophe, on the emulator (package 12, design 7.16): the keys
+# of a line, a tab, and what the field should hold in 0.11.0, in a message field that starts a
+# sentence with a capital and on a keyboard that has learned nothing yet (app data cleared).
+# `type_marks.py` types each line into an empty field.
+# The lines up to `#layout us` are typed on the Turkish layout with English and Swedish added and
+# the number row shown; the lines under it on the layout `qwerty` (`--layout us`).
+# The text is made up. \s is a space; S is shift; the other keys are explained in the script.
+#
+# ---- the lines of the design's baseline table (7.16, "What 0.10.1 does today")
+# a name with a suffix, joined, in small letters
+bugün_ankaraya_	Bugün Ankara'ya\s
+bugün_istanbulda_	Bugün İstanbul'da\s
+bugün_türkiyede_	Bugün Türkiye'de\s
+bugün_ahmetin_	Bugün Ahmet'in\s
+bugün_mehmete_	Bugün Mehmet'e\s
+bugün_ayşeyle_	Bugün Ayşe'yle\s
+bugün_gökhanın_	Bugün Gökhan'ın\s
+bugün_almanyadaki_	Bugün Almanya'daki\s
+bugün_izmirden_	Bugün İzmir'den\s
+# a name written fewer than 50 times in the collection is not in the list: it stays
+bugün_hayriye_	Bugün hayriye\s
+# ordinary words, and a name that is also an ordinary word: they stay
+bugün_denize_	Bugün denize\s
+bugün_canın_	Bugün canın\s
+bugün_elifin_	Bugün elifin\s
+# a name that is a common word of English in small letters: it stays
+bugün_googleda_	Bugün googleda\s
+# a name alone. The English list holds "Ankara" and "Istanbul" with a capital, and letters that
+# are a word of another enabled language, in small letters or with a capital, are left to the
+# keyboard's own correction, as in 0.10.1: it writes a name its lists know well and leaves the rest
+bugün_ankara_	Bugün ankara\s
+bugün_ahmet_	Bugün Ahmet\s
+bugün_istanbul_	Bugün İstanbul\s
+# with a plural or a word-building suffix: the capital, no apostrophe
+bugün_ankaralı_	Bugün Ankaralı\s
+bugün_ahmetler_	Bugün Ahmetler\s
+# joined, with a typed capital
+bugün_Sankaraya_	Bugün Ankara'ya\s
+bugün_Sahmetin_	Bugün Ahmet'in\s
+# with a typed apostrophe: it stays, and a listed name gets its capital
+bugün_Sankara'da_	Bugün Ankara'da\s
+bugün_Sizmir'e_	Bugün İzmir'e\s
+bugün_Sayşe'nin_	Bugün Ayşe'nin\s
+bugün_Sahmet'in_	Bugün Ahmet'in\s
+bugün_ahmet'in_	Bugün Ahmet'in\s
+bugün_istanbul'da_	Bugün İstanbul'da\s
+bugün_Sgökhan'ın_	Bugün Gökhan'ın\s
+bugün_merge'i_	Bugün merge'i\s
+bugün_Sankara'ya_	Bugün Ankara'ya\s
+bugün_ankara'ya_	Bugün Ankara'ya\s
+bugün_Salmanya'dan_	Bugün Almanya'dan\s
+#
+# ---- more joined names with a suffix, from common names to rare ones
+# case endings
+bugün_almanyaya,_geldim_	Bugün Almanya'ya, geldim\s
+bugün_londraya_	Bugün Londra'ya\s
+bugün_parise_	Bugün Paris'e\s
+bugün_çinde_	Bugün Çin'de\s
+bugün_japonyadan_	Bugün Japonya'dan\s
+bugün_rusyanın_	Bugün Rusya'nın\s
+bugün_isveçte_	Bugün İsveç'te\s
+bugün_mustafanın,_dedim_	Bugün Mustafa'nın, dedim\s
+bugün_ibrahimi_	Bugün İbrahim'i\s
+bugün_hüseyinle_	Bugün Hüseyin'le\s
+bugün_fatmaya_	Bugün Fatma'ya\s
+bugün_zeynepten_	Bugün Zeynep'ten\s
+bugün_mervenin_	Bugün Merve'nin\s
+bugün_atatürkün_	Bugün Atatürk'ün\s
+bugün_erdoğana_	Bugün Erdoğan'a\s
+bugün_trabzonda._sonra_	Bugün Trabzon'da. Sonra\s
+bugün_konyaya_	Bugün Konya'ya\s
+bugün_antalyadan_	Bugün Antalya'dan\s
+bugün_stockholma_	Bugün Stockholm'a\s
+bugün_berlinde._sonra_	Bugün Berlin'de. Sonra\s
+bugün_asyada_	Bugün Asya'da\s
+bugün_amerikada_	Bugün Amerika'da\s
+bugün_facebookta_	Bugün Facebook'ta\s
+bugün_netflixte_	Bugün Netflix'te\s
+bugün_instagramda_	Bugün İnstagram'da\s
+bugün_toyotanın_	Bugün Toyota'nın\s
+bugün_johnun_	Bugün John'un\s
+bugün_peterle_	Bugün Peter'le\s
+# "the one in" (-daki)
+bugün_avrupadaki_	Bugün Avrupa'daki\s
+bugün_istanbuldaki_	Bugün İstanbul'daki\s
+bugün_rusyadaki_	Bugün Rusya'daki\s
+bugün_istanbuldakiler_	Bugün İstanbul'dakiler\s
+# "to be"
+bugün_ankaradır_	Bugün Ankara'dır\s
+bugün_ahmetti._sonra_	Bugün Ahmet'ti. Sonra\s
+bugün_mehmetmiş_	Bugün Mehmet'miş\s
+bugün_izmirdeydi_	Bugün İzmir'deydi\s
+bugün_londradaydı_	Bugün Londra'daydı\s
+bugün_japonyaydı_	Bugün Japonya'ydı\s
+bugün_zeynepse,_tamam_	Bugün Zeynep'se, tamam\s
+bugün_ahmetim_	Bugün Ahmet'im\s
+# a possessive
+bugün_ayşesi_	Bugün Ayşe'si\s
+# "our" is read only behind a typed apostrophe
+bugün_ankaramız_	Bugün ankaramız\s
+bugün_ankara'mız_	Bugün Ankara'mız\s
+#
+# ---- names alone
+bugün_londra_	Bugün Londra\s
+bugün_almanya_	Bugün Almanya\s
+bugün_türkiye_	Bugün Türkiye\s
+bugün_zeynep_	Bugün Zeynep\s
+bugün_ayşe_	Bugün Ayşe\s
+bugün_fatma_	Bugün Fatma\s
+bugün_hüseyin_	Bugün Hüseyin\s
+bugün_gökhan_	Bugün Gökhan\s
+bugün_erdoğan_	Bugün Erdoğan\s
+bugün_rusya_	Bugün Rusya\s
+# alone, and a word of the English or the Swedish list with a capital: the keyboard's own
+# correction decides, as in 0.10.1
+bugün_mehmet_	Bugün mehmet\s
+bugün_mustafa_	Bugün mustafa\s
+bugün_izmir_	Bugün İzmir\s
+bugün_paris_	Bugün Paris\s
+bugün_berlin_	Bugün Berlin\s
+#
+# ---- with the plural or a word-building suffix
+bugün_ankaralılar_	Bugün Ankaralılar\s
+bugün_istanbullu_	Bugün İstanbullu\s
+bugün_almanyalı_	Bugün Almanyalı\s
+bugün_mehmetler_	Bugün Mehmetler\s
+bugün_ayşeler_	Bugün Ayşeler\s
+bugün_izmirli_	Bugün İzmirli\s
+bugün_londralı_	Bugün Londralı\s
+bugün_trabzonlu_	Bugün Trabzonlu\s
+bugün_ahmetlere_	Bugün Ahmetlere\s
+bugün_mustafalar_	Bugün Mustafalar\s
+# names built with a suffix take no apostrophe
+bugün_türkçenin_	Bugün Türkçenin\s
+bugün_ingilizcede_	Bugün İngilizcede\s
+bugün_türkçeyi_	Bugün Türkçeyi\s
+bugün_ingilizceye_	Bugün İngilizceye\s
+bugün_çinliler_	Bugün Çinliler\s
+# names that end in the plural keep it
+bugün_alplerde_	Bugün Alpler'de\s
+bugün_sovyetlerde_	Bugün Sovyetler'de\s
+bugün_maldivlere_	Bugün Maldivler'e\s
+#
+# ---- ordinary words that also read as a name with a suffix: they stay
+bugün_bana_	Bugün bana\s
+bugün_sana_	Bugün sana\s
+bugün_sadece_	Bugün sadece\s
+# (the keyboard's own correction, as in 0.10.1)
+bugün_buyrun_	Bugün buyurun\s
+bugün_kadar_	Bugün kadar\s
+bugün_hadi_	Bugün hadi\s
+bugün_yani_	Bugün yani\s
+bugün_denizde_	Bugün denizde\s
+bugün_candan_	Bugün candan\s
+bugün_güle_	Bugün güle\s
+bugün_barışı_	Bugün barışı\s
+bugün_eminim_	Bugün eminim\s
+bugün_lisanın_	Bugün lisanın\s
+# a name that is also an ordinary word is not read from joined letters
+bugün_muratın_	Bugün muratın\s
+bugün_hasana_	Bugün hasana\s
+# ... and is read behind a typed apostrophe
+bugün_can'ın_	Bugün Can'ın\s
+bugün_elif'e_	Bugün Elif'e\s
+bugün_murat'ın_	Bugün Murat'ın\s
+bugün_bursa'ya_	Bugün Bursa'ya\s
+bugün_hasan'ın_	Bugün Hasan'ın\s
+#
+# ---- names that are words of English or Swedish in small letters
+# a common word there: the name is not written (the capital of `Billi` is the keyboard's own
+# correction, as in 0.10.1)
+bugün_billi_	Bugün Billi\s
+bugün_twitterdan_	Bugün twitterdan\s
+bugün_robun_	Bugün robun\s
+bugün_tomun_	Bugün tomun\s
+bugün_frankın_	Bugün frankın\s
+# a rare word there (under 100 in its list): the name is written
+bugün_peterin_	Bugün Peter'in\s
+bugün_charlienin_	Bugün Charlie'nin\s
+bugün_annaya_	Bugün Anna'ya\s
+bugün_larsın_	Bugün Lars'ın\s
+bugün_parisi_	Bugün Paris'i\s
+#
+# ---- typed apostrophes that must stay as they are
+bugün_5'te_	Bugün 5'te\s
+bugün_StSbSmSm'de_	Bugün TBMM'de\s
+bugün_2026'da_	Bugün 2026'da\s
+bugün_pdf'i_	Bugün pdf'i\s
+bugün_whatsapp'tan_	Bugün whatsapp'tan\s
+bugün_iphone'u_	Bugün iphone'u\s
+bugün_ali'nin_	Bugün ali'nin\s
+bugün_deniz'e_	Bugün deniz'e\s
+bugün_kadıköy'e_	Bugün kadıköy'e\s
+bugün_ankara'	Bugün ankara'
+bugün_ahmet'im_	Bugün Ahmet'im\s
+# a name whose suffixes take the front vowels against the rule of its last vowel is not read
+# (known limit of the name chains): the letters and the apostrophe stay
+bugün_kemal'in_	Bugün kemal'in\s
+#
+# ---- a typo fix to a far commoner word comes before a name (the owner's decision 6 of 2026-12-11)
+bugün_burakın_	Bugün bırakın\s
+#
+# ---- sentences of English and Swedish: nothing in them is touched
+i_can't_come_	I can't come\s
+he's_here_	He's here\s
+don't_worry_	Don't worry\s
+it's_fine_	It's fine\s
+we're_late_	We're late\s
+see_you_tomorrow_	See you tomorrow\s
+i_saw_john_today_	I saw john today\s
+jag_kommer_snart_	Jag kommer snart\s
+vi_ses_imorgon_	Vi ses imorgon\s
+hur_mycket_kostar_det_	Hur mycket kostar det\s
+# ---- Turkish sentences with a word of English in the middle, and with names
+bugün_meeting_var_	Bugün meeting var\s
+yarın_deploy_edeceğiz_	Yarın deploy edeceğiz\s
+bu_branch_eski_	Bu branch eski\s
+yeni_feature_geldi_	Yeni feature geldi\s
+ben_review_yaptım_	Ben review yaptım\s
+yarın_ankaraya_gidiyorum_	Yarın Ankara'ya gidiyorum\s
+ahmetin_evi_istanbulda_	Ahmet'in evi İstanbul'da\s
+mehmet_bugün_izmirden_geldi_	Mehmet bugün İzmir'den geldi\s
+#
+#layout us
+# ---- Turkish on a keyboard without the Turkish keys: a name gets its letters, its capital and its apostrophe
+bugun_istanbula_	Bugün İstanbul'a\s
+bugun_gokhanin_	Bugün Gökhan'ın\s
+bugun_turkiyede_	Bugün Türkiye'de\s
+bugun_izmirden_	Bugün İzmir'den\s
+bugun_ayseyle_	Bugün Ayşe'yle\s
+bugun_ankarayi_	Bugün Ankara'yı\s
+bugun_almanyadaki_	Bugün Almanya'daki\s
+bugun_ahmetin_	Bugün Ahmet'in\s
+bugun_mustafanin_	Bugün Mustafa'nın\s
+bugun_huseyinle_	Bugün Hüseyin'le\s
+bugun_ataturkun_	Bugün Atatürk'ün\s
+bugun_isvecte_	Bugün İsveç'te\s
+bugun_londrayi_	Bugün Londra'yı\s
+# alone
+bugun_gokhan_	Bugün Gökhan\s
+bugun_turkiye_	Bugün Türkiye\s
+bugun_ayse_	Bugün Ayşe\s
+# alone, and a word of the English list with a capital: the keyboard's own correction decides
+bugun_istanbul_	Bugün İstanbul\s
+# built with a suffix
+bugun_turkcenin_	Bugün Türkçenin\s
+bugun_ingilizcede_	Bugün İngilizcede\s
+# with a typed apostrophe
+bugun_Sankara'yi_	Bugün Ankara'yı\s
+bugun_ankara'yi_	Bugün Ankara'yı\s
+bugun_istanbul'a_	Bugün İstanbul'a\s
+bugun_gokhan'in_	Bugün Gökhan'ın\s
+bugun_ayse'nin_	Bugün Ayşe'nin\s
+bugun_turkiye'de_	Bugün Türkiye'de\s
+bugun_izmir'e_	Bugün İzmir'e\s
+bugun_merge'i_	Bugün merge'i\s
+bugun_can'in_	Bugün Can'ın\s
+# ordinary words
+bugun_bana_	Bugün bana\s
+bugun_sadece_	Bugün sadece\s
+bugun_canin_	Bugün canın\s
+# (restored as in 0.10.1: the pack has the joined spelling)
+bugun_cinde_	Bugün çinde\s
