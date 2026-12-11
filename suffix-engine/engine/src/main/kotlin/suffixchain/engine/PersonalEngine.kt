@@ -228,6 +228,12 @@ class PersonalEngine(
     private val lock = Any()
     private val own = TreeMap<String, Own>()
 
+    /**
+     * The user's forms of names that are written with the mark ("Ankara'da"), each under its key
+     * ([formKey]). Apart from [own]: no code that walks letters meets the mark.
+     */
+    private val ownForms = HashMap<String, Own>()
+
     /** For every form: how often the user's words were this form or were built on it. */
     private val passes = HashMap<String, Int>()
     private val recent = ArrayDeque<Recent>()
@@ -270,7 +276,44 @@ class PersonalEngine(
     ): Answer {
         val answer = suggestWithoutNames(typed, guessStems, isOtherWord, meant, packSentence, inDictionary, isOtherSmallWord)
         if (meant == null || !meant.rule.names || engine.names.size == 0) return answer
-        return withNames(answer, typed, meant, isOtherWord, isOtherSmallWord)
+        return withNames(withoutJoinedNames(answer, meant, isOtherWord, isOtherSmallWord), typed, meant, isOtherWord, isOtherSmallWord)
+    }
+
+    /**
+     * [answer] without the suggestions that are the joined spelling of a name's form that the
+     * space writes with its capital and mark ([spaceWritesName]): one of the user's own words, or
+     * a step of a stem the user taught or that is taken by its spelling. Until names were read
+     * nothing else could be written, so every table in use holds such words ("ankaraya"), and a
+     * tap on one would write what the space no longer does. Words of the pack stay.
+     */
+    private fun withoutJoinedNames(
+        answer: Answer, meant: Meant, isOtherWord: (String) -> Boolean, isOtherSmallWord: (String) -> Boolean,
+    ): Answer {
+        if (answer.suggestions.isEmpty()) return answer
+        synchronized(lock) {
+            val kept = answer.suggestions.filter { suggestion ->
+                val text = engine.normalized(suggestion.text)
+                text == null || engine.knows(text) || !spaceWritesName(text, meant, isOtherWord, isOtherSmallWord)
+            }
+            if (kept.size == answer.suggestions.size) return answer
+            return answer.with(kept)
+        }
+    }
+
+    /**
+     * True if the space writes [text], letters typed joined that are no word of the pack, as a name
+     * with its capital and its mark: what holds a name back in [withNames], and the margin between
+     * two names of [Answer.clearFix]. A typo fix that would be written first is not looked for.
+     * Called under [lock].
+     */
+    private fun spaceWritesName(text: String, meant: Meant, isOtherWord: (String) -> Boolean, isOtherSmallWord: (String) -> Boolean): Boolean {
+        val reads = nameReads(text, -1, if (meant.rule.restores) meant else null)
+        if (reads.isEmpty() || table.isLeftAlone(text) || isOtherWord(text)) return false
+        val found = nameFixes(reads, text, typedMark = false)
+        val first = found.firstOrNull() ?: return false
+        if (isOtherSmallWord(first.first.letters)) return false
+        val next = found.getOrNull(1)
+        return next == null || first.second.count >= meant.rule.nameMargin * next.second.count
     }
 
     /** The answer as it is under a rule without [FixRule.names]. */
@@ -434,7 +477,7 @@ class PersonalEngine(
     ): Answer {
         val rule = meant.rule
         val restore = if (rule.restores) meant else null
-        val text = engine.normalized(typed) ?: return withTypedMark(answer, typed, rule, restore)
+        val text = engine.normalized(typed) ?: return withTypedMark(answer, typed, rule, restore, isOtherWord)
         if (typed.length != text.length) return answer
         synchronized(lock) {
             if (table.isLeftAlone(text) || engine.knows(text)) return answer
@@ -531,8 +574,12 @@ class PersonalEngine(
      * the typed text, by a capital or a restored letter, that form is a fix. Any other text is
      * answered as it is without names; no fix ever lacks the typed mark. A typed mark says that
      * the name is meant, so a name that is a word of another language is written all the same.
+     *
+     * No name is read where the user took the fix for this very text back (its key is left
+     * alone, [formKey]), or where the text in small letters, mark and all, is a word of another
+     * language ("can't" is not the name "Can").
      */
-    private fun withTypedMark(answer: Answer, typed: String, rule: FixRule, restore: Meant?): Answer {
+    private fun withTypedMark(answer: Answer, typed: String, rule: FixRule, restore: Meant?, isOtherWord: (String) -> Boolean): Answer {
         val mark = engine.names.mark ?: return answer
         val at = typed.indexOf(mark)
         if (at < SHORTEST_NAME || typed.indexOf(mark, at + 1) >= 0) return answer
@@ -547,16 +594,24 @@ class PersonalEngine(
         }
         val reads = nameReads(before + rest, at, shifted)
         if (reads.isEmpty()) return answer
-        val steps = reads.flatMap { engine.nameSteps(it.name, it.rest, typedMark = true) }
-        val fixes = nameFixes(reads, typed, typedMark = true).map { it.second }
-        if (fixes.isEmpty()) return Answer(withNameSteps(answer.suggestions, emptyList(), steps, typed), Source.NAME, answer.fixes, rule = rule)
-        return Answer(withNameSteps(answer.suggestions, fixes, steps, typed), Source.NAME, fixes + answer.fixes, rule = rule, withoutNames = answer)
+        val key = "$before$mark$rest"
+        synchronized(lock) {
+            if (table.isLeftAlone(key) || isOtherWord(key)) return answer
+            val steps = reads.flatMap { engine.nameSteps(it.name, it.rest, typedMark = true) }
+            val fixes = nameFixes(reads, typed, typedMark = true).map { it.second }
+            if (fixes.isEmpty()) return Answer(withNameSteps(answer.suggestions, emptyList(), steps, typed), Source.NAME, answer.fixes, rule = rule)
+            return Answer(withNameSteps(answer.suggestions, fixes, steps, typed), Source.NAME, fixes + answer.fixes, rule = rule, withoutNames = answer)
+        }
     }
 
     /**
      * The bar with names: [suggestions] as they were, and among them by score the names the typed
      * letters read as ([fixes]) and the next forms of those names ([steps]). What the bar had
      * keeps its order, and at an equal score it goes first.
+     *
+     * The forms the user wrote [USES_TO_TRUST] times or more stand before all of that, most used
+     * first, as the user's own words do in any bar; only the first of [fixes], the name the space
+     * is going to write, stays in front of them. Called under [lock].
      */
     private fun withNameSteps(suggestions: List<Suggestion>, fixes: List<Fix>, steps: List<Suggestion>, typed: String): List<Suggestion> {
         val ofNames = ArrayList<Suggestion>(fixes.size + steps.size)
@@ -565,6 +620,14 @@ class PersonalEngine(
         if (ofNames.isEmpty()) return suggestions
         ofNames.sortWith(compareByDescending<Suggestion> { it.score }.thenBy { it.text })
         val all = ArrayList<Suggestion>(suggestions.size + ofNames.size)
+        if (ownForms.isNotEmpty()) {
+            val mine = ofNames.mapNotNull { form -> formKey(form.text)?.let { ownForms[it] }?.takeIf { it.count >= USES_TO_TRUST }?.let { form to it.count } }
+            if (mine.isNotEmpty()) {
+                fixes.firstOrNull()?.let { first -> ofNames.firstOrNull { it.text == first.text }?.let(all::add) }
+                mine.sortedByDescending { it.second }.mapTo(all) { it.first }
+                ofNames.removeAll(all.toSet())
+            }
+        }
         var next = 0
         for (suggestion in suggestions) {
             while (next < ofNames.size && ofNames[next].score > suggestion.score) all.add(ofNames[next++])
@@ -1203,12 +1266,26 @@ class PersonalEngine(
      * one read as a word of another language with a suffix chain. A word whose restore was taken
      * back is always kept; a word that was left alone and has no letter to restore is kept or not
      * as without a [meant].
+     *
+     * With a [meant] whose rule reads names, a word that was left alone and reads as a name of the
+     * pack, alone or with a complete chain, is kept: its fix, the capital and the mark, was taken
+     * back. That holds for joined letters and for text with the mark.
      */
     fun keepsAsTyped(
         word: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant? = null, packSentence: Boolean = false,
     ): Boolean {
-        val text = engine.normalized(word) ?: return false
+        val names = meant != null && meant.rule.names && engine.names.size > 0
+        val text = engine.normalized(word)
+        if (text == null) {
+            // Text with the mark: kept if its fix, the name's capital, was taken back.
+            val key = (if (names) formKey(word) else null) ?: return false
+            synchronized(lock) { return table.isLeftAlone(key) }
+        }
         synchronized(lock) {
+            if (names && table.isLeftAlone(text)) {
+                val reads = nameReads(text, -1, meant?.takeIf { it.rule.restores })
+                if (reads.any { engine.nameForm(it.name, it.rest, typedMark = false) != null }) return true
+            }
             if (meant != null && meant.rule.restores) {
                 // Only a word the keyboard could restore: for any other, the mark says what it says today.
                 if (table.isLeftAlone(text) && (meant.keptLetters.coerceAtLeast(0) until text.length).any { meant.restoresOf(text[it]).isNotEmpty() }) return true
@@ -1226,6 +1303,36 @@ class PersonalEngine(
         }
     }
 
+    /**
+     * True if [word] is what the rule writes for a name of the pack: a name's spelling alone, or a
+     * name with a complete chain, with the mark where the chain takes it and without it where it
+     * does not ("Ankara", "Ankara'ya", "Ahmetler", "Can'ın"). The capital of the spelling is
+     * required, further capitals are allowed ("ANKARA'YA"). False for "ankara", "Ankaraya" and
+     * "Ankara'lar", for a name that is read only behind a typed mark when it stands alone, and on
+     * a pack without names.
+     */
+    fun isNameForm(word: String): Boolean {
+        val names = engine.names
+        if (names.size == 0) return false
+        fun isWrittenAs(written: String): Boolean =
+            word.length == written.length && word.indices.all { word[it] == written[it] || word[it] == engine.capital(written[it]) }
+        val mark = names.mark
+        val at = if (mark == null) -1 else word.indexOf(mark)
+        if (at >= 0) {
+            if (at == word.length - 1) return false
+            val before = engine.normalized(word.substring(0, at)) ?: return false
+            val rest = engine.normalized(word.substring(at + 1)) ?: return false
+            val name = names.find(before) ?: return false
+            return engine.nameForm(name, rest, typedMark = true)?.let { isWrittenAs(it.written) } == true
+        }
+        val text = engine.normalized(word) ?: return false
+        for (cut in text.length downTo SHORTEST_NAME) {
+            val name = names.find(text.substring(0, cut)) ?: continue
+            if (engine.nameForm(name, text.substring(cut), typedMark = false)?.let { isWrittenAs(it.written) } == true) return true
+        }
+        return false
+    }
+
     /** The user's most used words, as the user writes them, most used first. */
     fun topWords(count: Int): List<String> {
         synchronized(lock) {
@@ -1239,14 +1346,18 @@ class PersonalEngine(
     // ---- learning ----------------------------------------------------------------------------
 
     /**
-     * The user wrote [word]. Words with anything but letters and single letters are ignored.
+     * The user wrote [word]. Words with anything but letters and single letters are ignored,
+     * except a name's form with the mark as the engine itself reads it ("Ankara'da", [formKey]):
+     * that is counted as the user's form of the name, teaches no stem and is not one of
+     * [topWords].
      *
      * @param inPackLanguage true when the sentence is in the pack's language; only then does a
      *     word from elsewhere followed by a suffix chain teach a new stem
      */
     fun learn(word: String, inPackLanguage: Boolean, isOtherWord: (String) -> Boolean) {
-        val text = engine.normalized(word) ?: return
-        if (text.length < SHORTEST_WORD) return
+        val text = engine.normalized(word)
+        val key = text ?: formKey(word) ?: return
+        if (key.length < SHORTEST_WORD) return
         synchronized(lock) {
             // Room is made before the new word comes in, so that it is not the one to go.
             if (table.wordCount >= MOST_WORDS) {
@@ -1254,11 +1365,11 @@ class PersonalEngine(
                 recent.clear() // a trimmed word must not be taken back a second time
                 rebuildIndex()
             }
-            if (engine.formsThrough(text).isEmpty()) noteStem(text, inPackLanguage, isOtherWord)
+            if (text != null && engine.formsThrough(text).isEmpty()) noteStem(text, inPackLanguage, isOtherWord)
             table.add(word, 1)
-            index(word, text, 1)
+            indexUnder(word, key, 1)
             val now = clock()
-            recent.addLast(Recent(word, text, now))
+            recent.addLast(Recent(word, key, now))
             while (recent.size > RECENT_WORDS || now - recent.first().at > UNLEARN_MILLIS) recent.removeFirst()
             changed()
         }
@@ -1269,13 +1380,13 @@ class PersonalEngine(
      * that editing old text does not eat what was learned.
      */
     fun unlearn(word: String) {
-        val text = engine.normalized(word) ?: return
+        val text = tableKey(word) ?: return
         synchronized(lock) {
             val now = clock()
             val entry = recent.lastOrNull { it.normal == text && now - it.at <= UNLEARN_MILLIS } ?: return
             recent.remove(entry)
             table.add(entry.word, -1)
-            index(entry.word, text, -1)
+            indexUnder(entry.word, text, -1)
             changed()
         }
     }
@@ -1286,13 +1397,13 @@ class PersonalEngine(
      * learned as a stem, that goes too; stems it taught by carrying suffixes stay.
      */
     fun forget(word: String) {
-        val text = engine.normalized(word) ?: return
+        val text = tableKey(word) ?: return
         synchronized(lock) {
             var forgotten = false
             for ((written, count) in table.words()) {
-                if (engine.normalized(written) != text) continue
+                if (tableKey(written) != text) continue
                 table.add(written, -count)
-                index(written, text, -count)
+                indexUnder(written, text, -count)
                 forgotten = true
             }
             recent.removeAll { it.normal == text }
@@ -1308,10 +1419,12 @@ class PersonalEngine(
 
     /**
      * The user took back a fix that changed the word [word] into another word: from now on it
-     * is kept as typed. Removing the word from the bar ([forget]) ends this.
+     * is kept as typed. Removing the word from the bar ([forget]) ends this. Text that is a
+     * name's form with the mark ([formKey]) is marked under that key: the fix taken back was the
+     * name's capital, and the same letters typed joined are another word to the table.
      */
     fun leaveAlone(word: String) {
-        val text = engine.normalized(word) ?: return
+        val text = tableKey(word) ?: return
         synchronized(lock) {
             if (table.isLeftAlone(text)) return
             table.leaveAlone(text)
@@ -1321,13 +1434,13 @@ class PersonalEngine(
 
     /** True if [word] is kept as typed because a fix for it was taken back. */
     fun isLeftAlone(word: String): Boolean {
-        val text = engine.normalized(word) ?: return false
+        val text = tableKey(word) ?: return false
         synchronized(lock) { return table.isLeftAlone(text) }
     }
 
     /** The user deleted the automatic space behind [form] and went on with the word. */
     fun spaceWasWrong(form: String) {
-        val text = engine.normalized(form) ?: return
+        val text = tableKey(form) ?: return
         synchronized(lock) {
             table.addContinued(text)
             changed()
@@ -1372,12 +1485,41 @@ class PersonalEngine(
 
     private fun rebuildIndex() {
         own.clear()
+        ownForms.clear()
         passes.clear()
         topWords = null
-        for ((word, count) in table.words()) {
-            val text = engine.normalized(word) ?: continue
-            index(word, text, count)
-        }
+        for ((word, count) in table.words()) indexUnder(word, tableKey(word) ?: continue, count)
+    }
+
+    /**
+     * The key of [word] as a name's form with the mark: the pack's mark exactly once, before it a
+     * name of the pack of either kind, behind it a complete chain that takes the mark
+     * ("ankara'ya" for "Ankara'ya"). Null for any other text, also for other text with the mark
+     * ("merge'i", "Ankara'lar"): that is ignored everywhere, as before names were read.
+     */
+    private fun formKey(word: String): String? {
+        val mark = engine.names.mark ?: return null
+        val at = word.indexOf(mark)
+        if (at < SHORTEST_NAME || at == word.length - 1 || word.indexOf(mark, at + 1) >= 0) return null
+        val before = engine.normalized(word.substring(0, at)) ?: return null
+        val rest = engine.normalized(word.substring(at + 1)) ?: return null
+        if (before.length != at || rest.length != word.length - at - 1) return null
+        val name = engine.names.find(before) ?: return null
+        return if (engine.nameForm(name, rest, typedMark = true) == null) null else "$before$mark$rest"
+    }
+
+    /** The key of [word] in the table's maps: its letters as the pack writes them, or [formKey]; null for any other text. */
+    private fun tableKey(word: String): String? = engine.normalized(word) ?: formKey(word)
+
+    /** [index] for a word of letters, and the count of a name's form with the mark: [key] is the word's [tableKey]. */
+    private fun indexUnder(word: String, key: String, delta: Int) {
+        val mark = engine.names.mark
+        if (mark == null || mark !in key) return index(word, key, delta)
+        var entry = ownForms[key]
+        if (entry == null && delta > 0) entry = Own(0, word).also { ownForms[key] = it }
+        if (entry == null) return
+        entry.count += delta
+        if (entry.count <= 0) ownForms.remove(key) else if (table.count(word) >= table.count(entry.written)) entry.written = word
     }
 
     private fun index(word: String, text: String, delta: Int) {

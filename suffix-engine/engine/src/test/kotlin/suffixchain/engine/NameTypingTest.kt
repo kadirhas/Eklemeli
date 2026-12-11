@@ -539,4 +539,126 @@ class NameTypingTest {
         assertEquals(FixRule.KEYBOARD, rule.copy(names = false, namesInTypos = false, typoBeforeName = false))
         assertEquals(3.0, FixRule.PLAIN.withNames().restoreMargin)
     }
+
+    // ---- a name's form in the table of the user's words ------------------------------------------
+
+    private val noOther: (String) -> Boolean = { false }
+
+    @Test
+    fun aNameTakenBackIsLeftAlone() {
+        val engine = engine()
+        assertEquals("Ankara'ya", engine.written("ankaraya"))
+        engine.leaveAlone("ankaraya")
+        assertNull(engine.written("ankaraya"))
+        assertTrue(engine.keepsAsTyped("ankaraya", true, noOther, meant(FixRule.KEYBOARD.withNames())))
+        // Under a rule without names the mark says what it said before: nothing about this word.
+        assertFalse(engine.keepsAsTyped("ankaraya", true, noOther, meant(FixRule.KEYBOARD)))
+        engine.forget("ankaraya")
+        assertEquals("Ankara'ya", engine.written("ankaraya"))
+        assertFalse(engine.keepsAsTyped("ankaraya", true, noOther, meant(FixRule.KEYBOARD.withNames())))
+    }
+
+    @Test
+    fun aCapitalTakenBackBehindATypedMarkIsLeftAlone() {
+        val engine = engine()
+        assertEquals("Ankara'ya", engine.written("ankara'ya"))
+        engine.leaveAlone("ankara'ya")
+        assertTrue(engine.isLeftAlone("Ankara'ya"))
+        assertNull(engine.written("ankara'ya"))
+        assertTrue(engine.keepsAsTyped("ankara'ya", true, noOther, meant(FixRule.KEYBOARD.withNames())))
+        assertEquals("Ankara'ya", engine.written("ankaraya")) // the joined letters are another word to the table
+        engine.forget("ankara'ya")
+        assertEquals("Ankara'ya", engine.written("ankara'ya"))
+    }
+
+    @Test
+    fun theUsersFormsOfANameComeFirst() {
+        val engine = engine()
+        val before = engine.bar("ankara")
+        assertTrue(before.indexOf("Ankara'ya") < before.indexOf("Ankara'da"))
+        repeat(2) { engine.learn("Ankara'da", true, noOther) }
+        val after = engine.bar("ankara")
+        assertTrue(after.indexOf("Ankara'da") < after.indexOf("Ankara'ya"))
+        assertEquals("Ankara", after.first()) // the name the space is going to write keeps its place
+        assertEquals("Ankara'da", engine.bar("ankara'").first())
+        engine.forget("Ankara'da")
+        assertEquals(before, engine.bar("ankara"))
+    }
+
+    @Test
+    fun aWordWithTheMarkThatIsNoNameFormIsNotLearned() {
+        val engine = engine()
+        val changes = engine.changes
+        engine.learn("merge'i", true, noOther)
+        engine.learn("Ankara'lar", true, noOther)
+        engine.leaveAlone("merge'i")
+        assertEquals(changes, engine.changes)
+    }
+
+    @Test
+    fun aLearnedFormIsTakenBackWithinTheMinute() {
+        val engine = engine()
+        engine.learn("Ankara'da", true, noOther)
+        engine.learn("Ankara'da", true, noOther)
+        engine.unlearn("Ankara'da")
+        val bar = engine.bar("ankara")
+        assertTrue(bar.indexOf("Ankara'ya") < bar.indexOf("Ankara'da"))
+    }
+
+    @Test
+    fun aNamesFormTeachesNoStemAndIsNoTopWord() {
+        val engine = engine()
+        repeat(3) { engine.learn("Ankara'da", true, { it == "ankara" }) }
+        assertEquals(emptyList(), engine.topWords(5))
+        // "ankara" was not taught as a stem: its plural is still no word the engine knows.
+        assertFalse(engine.knows("ankaralar"))
+    }
+
+    @Test
+    fun aJoinedSpellingLearnedBeforeIsNotOffered() {
+        val engine = engine()
+        repeat(3) { engine.learn("ankaraya", true, noOther) } // what every phone learned before names were read
+        assertEquals("Ankara'ya", engine.written("ankaraya"))
+        assertFalse("ankaraya" in engine.bar("ankar"))
+        assertTrue("Ankara'ya" in engine.bar("ankara"))
+        // Under a rule without names the user's word is offered as before.
+        assertTrue("ankaraya" in engine.bar("ankar", FixRule.KEYBOARD))
+    }
+
+    @Test
+    fun aStepOfATaughtStemThatTheRuleWritesAsANameIsNotOffered() {
+        // A phone used before names were read, with English added: its list has "Ankara", so "ankara" was taught as a stem.
+        val knowsAnkara: (String) -> Boolean = { it == "ankara" }
+        val engine = engine()
+        repeat(2) { engine.learn("ankaraya", true, knowsAnkara) }
+        // Without names the bar goes on with the stem's step; a short bar, so that nothing is pushed out of it.
+        assertEquals(listOf("ankaraya"), engine.ask("ankaray", FixRule.KEYBOARD, isOtherWord = knowsAnkara).suggestions.map { it.text })
+        val bar = engine.ask("ankaray", isOtherWord = knowsAnkara, isOtherSmallWord = noOther).suggestions.map { it.text }
+        assertTrue("Ankara'ya" in bar, bar.toString())
+        assertTrue(bar.none { it.startsWith("ankara") }, bar.toString())
+        assertEquals("Ankara'ya", engine.ask("ankaraya", isOtherWord = knowsAnkara, isOtherSmallWord = noOther).clearFix()?.text)
+    }
+
+    @Test
+    fun textWithTheMarkThatIsAWordOfAnotherLanguageHasNoName() {
+        val english: (String) -> Boolean = { it == "can't" || it == "can" || it == "he'd" || it == "he" }
+        val engine = engine()
+        assertNull(engine.ask("can't", isOtherWord = english).clearFix())
+        assertTrue(engine.ask("can't", isOtherWord = english).suggestions.none { it.text.startsWith("Can'") })
+        assertEquals("Can'ın", engine.ask("can'ın", isOtherWord = english).clearFix()?.text)
+        // "he'd" begins a form of a name "He" ("He'de"); as a word of English it is left to English.
+        val withHe = engine(NamePack.names + Name("he", "He", 50, false))
+        assertTrue(withHe.ask("he'd", isOtherWord = noOther).suggestions.any { it.text.startsWith("He'") })
+        assertTrue(withHe.ask("he'd", isOtherWord = english).suggestions.none { it.text.startsWith("He'") })
+        assertEquals("He'de", withHe.ask("he'de", isOtherWord = english).clearFix()?.text)
+        assertNull(withHe.ask("he'de", isOtherWord = { it == "he'de" }).clearFix())
+    }
+
+    @Test
+    fun whatTheRuleWritesIsANameForm() {
+        val engine = engine()
+        for (word in listOf("Ankara", "Ankara'ya", "Ahmetler", "Can'ın", "İstanbul'a", "ANKARA'YA")) assertTrue(engine.isNameForm(word), word)
+        for (word in listOf("ankara", "ankara'ya", "Ankaraya", "Ankara'lar", "Can", "masa", "merge'i", "Ankara'", "Ankara'ya'")) assertFalse(engine.isNameForm(word), word)
+        assertFalse(engineOf(NamePack.packWithoutNames()).isNameForm("Ankara"))
+    }
 }

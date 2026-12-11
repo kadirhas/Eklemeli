@@ -1508,4 +1508,28 @@ class PersonalEngineTest {
             assertEquals(before.clearFix()?.text, now.clearFix()?.text, typed)
         }
     }
+
+    @Test
+    fun aTableWithNameFormsIsWrittenAndReadAgain() {
+        fun withNames(table: PersonalTable = PersonalTable()) =
+            PersonalEngine(SuffixEngine(NamePack.pack(), EngineOptions(slots = 6)), table, slots = 6, clock = { now })
+        fun PersonalEngine.bar(typed: String) = suggest(typed, true, { false }, meant(FixRule.KEYBOARD.withNames())).suggestions.map { it.text }
+        val first = withNames()
+        repeat(2) { first.learn("Ankara'da", true) { false } }
+        first.leaveAlone("ankara'ya")
+        val file = java.io.ByteArrayOutputStream()
+        first.write(file)
+        val text = file.toString(Charsets.UTF_8)
+        assertTrue("w\tAnkara'da\t2\n" in text, text)
+        assertTrue("k\tankara'ya\t1\n" in text, text)
+        val again = withNames(PersonalTable.read(file.toByteArray().inputStream()))
+        assertTrue(again.isLeftAlone("ankara'ya"))
+        assertTrue(again.bar("ankara").let { it.indexOf("Ankara'da") < it.indexOf("Ankara'ya") })
+        // A table as 0.10.1 wrote it, lines of letters only, reads as it did; and its engine reads the new lines without harm.
+        val old = "#suffixchain-personal 1\nw\tankaraya\t3\ns\tbranch\t1\nc\tyaptı\t1\nk\tsimdi\t1\n"
+        val reread = java.io.ByteArrayOutputStream().also { PersonalTable.read(old.byteInputStream()).write(it) }.toString(Charsets.UTF_8)
+        assertEquals(old, reread)
+        val withoutNames = personal(PersonalTable.read(file.toByteArray().inputStream()))
+        assertEquals(emptyList(), withoutNames.topWords(5))
+    }
 }
