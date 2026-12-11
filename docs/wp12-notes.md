@@ -138,10 +138,16 @@ Date: 2026-12-11. Built on the branch `wp12-apostrophe-names`. **Nothing is merg
 - **A rare small word of English or Swedish no longer holds a name back** (the number 100 the owner chose): of the names typed joined, 85.5% are now written right by estimated use, against 64.8% before; written otherwise 0.11%.
 - **The app's pack carries the names** (9,271 plain names, 2,091 double words); every ordinary word in it is what it was, and the reports print what they printed before.
 - **Nobody has typed with it on a phone.** The emulator's taps land in the middle of the keys.
-- **The review** of the whole branch is in its own section at the end.
+- **The review** of the whole branch found no fault that loses what was typed. Three faults in the code were fixed with a test first. One finding is about the list of names and waits for the owner: about 1,100 of its names are everyday English words (`With`, `Hotel`, `Online`, `Review`). It is the first point below, and the section "The review" at the end has the rest.
 
 ## For the owner
 
+0. **Everyday English words in the list of names** (found by the review, counted on the app's pack). The list was made from capitals in film subtitles, and 1,102 of its 9,271 names are common words of English that the English list has in small letters only: `With`, `This`, `Have`, `What`, `Hotel`, `Online`, `Review`, `Build`, `City`, `Love` (5.4% of the list's use). Real surnames and one Turkish city are among them (`Black`, `Hill`, `Fox`, `Van`). Another 263 are common English words that the English list has with a capital too (`Bill`, `Jack`, `Rose`, `Grace`); those are names.
+   - What that does **with English added** (the owner's phone): alone and joined nothing, because a common small word holds its name back. Behind a typed apostrophe the capital is written: `review'i` → `Review'i`, `sprint'i` → `Sprint'i`, `hotel'de` → `Hotel'de`. `merge'i` stays only because the list lacks `merge`. One backspace takes it back, for that one form.
+   - What it does **with Turkish only:** `hotel` → `Hotel`, `with` → `With`, `online` → `Online` typed alone, and `hotelde` → `Hotel'de`. 0.10.1 leaves all of these.
+   - A. Leave the list. A typed apostrophe keeps saying "this is a name".
+   - B. *(recommended, before 0.11.0 is released)* The builder takes out the names that are common words of English or Swedish and that the list of that language has in small letters only, and a short list kept by hand puts back the few that matter in Turkish (`Van`). `review'i`, `hotel` and `with` then stay as typed on every keyboard; `fox'u` and `hill'e` keep their small letters too. It needs the pack built again, the reports and a short run on the emulator.
+   - C. Keep them, but read them only behind a typed apostrophe. That cures `hotel` → `Hotel` on a keyboard with Turkish only; `review'i` → `Review'i` stays.
 1. **A name typed alone, with English and Swedish added.** The new rule gives `ahmet`, `londra`, `ayşe` their capital. It leaves `ankara`, `istanbul`, `mehmet`, `mustafa`, `paris` alone, because HeliBoard's English or Swedish list holds them with a capital, and the design says that letters which are a word of another enabled language stay that word. The keyboard's own correction then writes some of them (`İstanbul`, `Paris`, `Berlin`, `İzmir`) and not others (`ankara`, `mehmet`, `mustafa`), exactly as 0.10.1 does. With a suffix all of them are written (`ankaraya` → `Ankara'ya`).
    - A. Leave it as designed. `ankara` alone stays `ankara`; the capital is one tap on the shift key.
    - B. *(recommended, as a small follow-up with a measurement first)* Where the other language's list has the word only with a capital and the pack lists it as a name, write the name's capital. `ankara` → `Ankara`, `mehmet` → `Mehmet`. The risk to measure: a word of English that is a name there and something else in Turkish typing.
@@ -154,7 +160,7 @@ Date: 2026-12-11. Built on the branch `wp12-apostrophe-names`. **Nothing is merg
 - **The small-word number.** A name that is a word of another enabled language in small letters is held back only if that word counts at least 100 (of 255) in its list. The keyboard asks its main dictionaries for the number; the bench reads it from the dictionary files; the names report counts what 60, 80, 100 and 120 would let through.
 - **The engine keeps a name's form.** A form with the apostrophe is a word the table of learned words can hold: counted when written, first on the bar once written twice, forgotten from the bar, left alone when its fix was taken back. Text with an apostrophe that is a word of another language (`can't`) is no name. A joined spelling that a phone learned before names were read (`ankaraya`) is no longer offered on the bar.
 - **A tapped form** knows how often the word ends there (`Ankara'da` against `Ankara'daki`), which decides the automatic space, and goes on with its name's chain.
-- **At the space** a name is written under the conditions of a restored word: the keyboard's own correction and a suggestion that continues the letters do not hold it back; the setting, the field, a reopened word and capitals do. A wrong key in a name stays a typo fix. A correction of the keyboard's own that only takes a typed apostrophe out is no correction, for every word.
+- **At the space** a name is written under the conditions of a restored word: the keyboard's own correction and a suggestion that continues the letters do not hold it back; the setting, the field, a reopened word and capitals do. A wrong key in a name stays a typo fix. A correction of the keyboard's own with fewer apostrophes than were typed is no correction, for every word.
 - **Taking back.** One backspace after a name was written puts the typed letters back and marks the word as left alone: for joined letters, for a capital added before a typed apostrophe, and for a name whose letters were restored. A long press on the word in the bar and the bin forget it. Nothing is marked in incognito mode or with personalised suggestions off.
 - **The spell checker** accepts a name as the rule writes it.
 - **The recording** says when a fix is a name (`name`) and which small words were asked about (`small`); the reader, the replay and the tables by kind know both, and a made-up session of 0.11.0 typed by the keyboard's own test is replayed by the bench.
@@ -194,15 +200,15 @@ The development pack was built again with the eight names struck on 2026-12-11 (
 
 ## Tests
 
-Run on the final code, every app test class alone:
+Run on the final code, after the review's fixes, every app test class alone:
 
 | Where | Tests | Failed |
 |---|---|---|
-| The engine, the bench and the model builder (`suffix-engine`) | 611 | 0 |
-| The app, 32 test classes | 640 | 7, HeliBoard's own that fail in every version: `insertLetterIntoWordHangulFails`, `firstGraphemeFails`, `lastGraphemeFails`, `detectEmojiAtStartFails` and three of `XLinkTest`, which fetch web pages |
+| The engine, the bench and the model builder (`suffix-engine`) | 613 | 0 |
+| The app, 32 test classes | 641 | 7, HeliBoard's own that fail in every version: `insertLetterIntoWordHangulFails`, `firstGraphemeFails`, `lastGraphemeFails`, `detectEmojiAtStartFails` and three of `XLinkTest`, which fetch web pages |
 | The emulator helpers (`test_type_marks.py`, `test_type_list.py`) | 24 | 0 |
 
-Of the app's classes this half added to or changed: `InputLogicTest` (227, with the one known failure), `SuggestTest` (77), `SuffixChainTest` (47), `SuffixBarTest` (29), `RecordingTest` (61), `RecordingLinesTest` (12), `KeyboardLettersTest` (15), `KeyboardPagesTest` (4). The spell checker's case is in `SuffixChainTest`. The release APK and the recording APK of 0.11.0 were built and signed on this PC; `.github/check-apks.sh` passed (the normal APK has no recorder, the recording APK has it, same certificate, version code 17).
+Of the app's classes this half added to or changed: `InputLogicTest` (227, with the one known failure), `SuggestTest` (77), `SuffixChainTest` (47), `SuffixBarTest` (30), `RecordingTest` (61), `RecordingLinesTest` (12), `KeyboardLettersTest` (15), `KeyboardPagesTest` (4). The spell checker's case is in `SuffixChainTest`. The release APK and the recording APK of 0.11.0 were built and signed on this PC; `.github/check-apks.sh` passed (the normal APK has no recorder, the recording APK has it, same certificate, version code 17).
 
 ## The app's pack
 
@@ -260,6 +266,9 @@ The same with names in the typo search and a clear typo fix before a name: 0 and
 | **US layout** | 32 | 7 / 0 / 25 | – | – | 32 / 0 / 0 |
 
 - **No line that 0.10.1 wrote right came out otherwise in the new build,** in any of the runs. So there was no finding to fix.
+- Eight lines cannot show a difference between the builds: their expectation is what both write where the keyboard's own correction decides (`istanbul`, `izmir`, `paris`, `berlin`, `buyrun`, `billi` on the Turkish layout, `istanbul` and `cinde` on the US layout). "169 of 169" and "32 of 32" include them.
+- The list has no everyday English word that the list of names holds (`review'i`, `hotel`), and every run had English and Swedish added. So the runs could not show the first point of "For the owner". Lines for it belong in the list once that point is decided.
+- The runs were made before the review's three fixes (section "The review"). Those are covered by unit tests; the emulator was not run again after them.
 - **The words 0.10.1 wrote as another word are gone:** the split ones (`Türkiye de`, `Almanya daki`, `Londra ya`, `Rusya daki`), the ones corrected into another word (`fatmaya` → `tatmaya`, `mervenin` → `meyvenin`, `hüseyinle` → `Hüseyinler`, `maldivlere` → `Maldivler`), and the typed apostrophe that was taken out (`Ankara'ya` → `Ankaraya`, `Almanya'dan` → `Almanyadan`).
 - **English and Swedish are untouched:** all ten sentences in every run, `I can't come` and `He's here` among them.
 - **A phone that was used with 0.10.1** (the review's first point). After the two runs of 0.10.1 the table of learned words held the joined spellings as the user's own words (`ankaraya` six times) and the names as taught stems (`ankara`), and HeliBoard's history held the same. The new build installed over that wrote every joined name with its apostrophe all the same. Four lines differ from a clean start, all of one kind: `istanbul`, `izmir`, `paris` and `berlin` typed alone stay in small letters, because 0.10.1 had kept them twice and a word kept twice is the user's own. On a clean start the keyboard's own correction gives these four their capital (below).
@@ -290,4 +299,27 @@ The emulator is several times slower than a phone, and a build is slower right a
 - `kemal'in` keeps its small letters: the name takes its endings with the front vowels against its last vowel, and a name's chains are read by that vowel. Typed as `kemal'ın` it would get its capital. Other names of this kind (`Bilal`, `Celal`) will do the same.
 - `ahmetim` is written as `Ahmet'im`: "I am Ahmet" is an ending of "to be" and takes the mark; the possessive "my Ahmet" is spelled the same.
 - Not checked on the emulator: the bar and the space in an app other than the messaging app, and sliding.
+
+## The review
+
+One reviewer with a fresh context read the whole half (14 commits) against the plan, the design and the builder's calls. No fault that loses or spoils what a person typed. What came of it:
+
+**Fixed, each with a test that failed first.**
+
+- **On a keyboard without the Turkish keys, a word of the user's with its letters restored was written under the wrong conditions** where a name that is only offered stood before it (`danin` → `danın` with `dan` a common word of English and a listed name). It was treated as a guess about a wrong key, which the keyboard's own correction can hold back; 0.10.1 always wrote it. The keyboard and the bench now ask the engine (`Answer.isRestore`). Tests `aRestoreWrittenWhereANameIsOnlyOfferedIsARestore` (engine), `aRestoreBehindANameThatIsOnlyOfferedIsARestore` (`SuffixBarTest`).
+- **On such a keyboard a joined word written before held the name back** (`gokhanin` → `gökhanın` where `gökhanın` had been written twice), against the rule that it does not, which held on the Turkish layout. Only a word with a wrong key comes before a name now. Test `aWordOfTheUsersWithLettersRestoredDoesNotHoldTheNameBack`.
+- **A correction of the keyboard's own that dropped a typed apostrophe and changed a letter too was still written** (`merge'i` → `merge`). The plan and the changelog say "never, by any correction"; the code followed the narrower sentence of the design. Now any correction with fewer apostrophes than were typed is refused. Tests `aCorrectionThatTakesTheMarkOutIsKnown` (`SuffixChainTest`), `` `a correction that drops the mark is not written` `` (`SuggestTest`).
+
+After the fixes the five reports were printed again: each is line for line what it was on `main` before the package, times and the pack-size line aside, and of the 935 and 412 words of the two recordings none would be written differently.
+
+**Not fixed, for the owner:** the everyday English words in the list of names, the first point of "For the owner". The code does what the design says (a listed name behind a typed apostrophe gets its capital; a name alone gets its capital); the fault is in the list, and what to take out of it is the owner's call.
+
+**Small points, not acted on.**
+
+- A joined form typed in an English stretch with 0.10.1 may sit in HeliBoard's typing history for English; the name is then offered and not written. Not seen on the emulator, where every line began with a Turkish word.
+- The bench replays a session of 0.11.0 without `--names` with the any-word question where a small-word answer was not recorded.
+- Two tests are weaker than their names: `` `a typed apostrophe is kept` `` hands in no correction of the keyboard's own (the case is covered in `SuggestTest`), and the test of a joined form learned before does not check that `ankara` was taught as a stem.
+- The bar in an English sentence shows a name's forms behind a typed apostrophe (`can'` → `Can'ı`, `john's` → `John'sun`). Nothing is written.
+- A comment in `Meant.kt` still says no keyboard uses the rule with names.
+- The engine asks the other languages' lists while it holds its lock, once per bar entry. Not timed apart; the time per key on the emulator is in "On the emulator".
 
