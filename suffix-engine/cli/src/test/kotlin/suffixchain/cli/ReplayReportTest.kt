@@ -252,6 +252,40 @@ class ReplayReportTest {
         assertTrue(report.lines().none { "RESTORE" in it }, report)
     }
 
+    // ---- a recording of 0.11.0, which reads names itself ---------------------------------------
+
+    @Test
+    fun namesHaveARowOfTheirOwnAndNoBlockOfWhatWouldChange() {
+        val named = MadeUpReplay.replay11()
+        val settings = listOf(Setting("of the session", FixRule.KEYBOARD, ofTheSession = true))
+        val text = ReplayReport.of(named, settings, names = true)
+        assertHas(text, "Rules, NAME", "Rules, NEIGHBOUR", "of 8 engine lines", "(100.0%)")
+        // the session read names itself: nothing "would" be written differently
+        assertTrue("With names" !in text, text)
+        // a recording without a name written has no such row
+        assertTrue(report.lines().none { "NAME" in it }, report)
+        assertTrue(ReplayReport.of(MadeUpReplay.replay09(), settings).lines().none { "NAME" in it })
+        // The same keys from an older keyboard are counted in the block, as before.
+        val before = MadeUpReplay.replay11(MadeUpReplay.lines11As("0.10.1-recording"))
+        val old = ReplayReport.of(before, settings, names = true)
+        assertHas(old, "With names\n", "A typed mark ends a word for the reader")
+        assertTrue(old.lines().none { "Rules, NAME" in it }, old)
+        for (word in listOf("ankara", "Ankara", "istanbul", "ahmet")) assertTrue(word !in text && word !in old, "the report holds \"$word\"")
+    }
+
+    @Test
+    fun aSessionThatReadNamesIsLeftOutOfWhatWouldChange() {
+        val lines = MadeUpReplay.lines11As("0.10.1-recording") + MadeUpReplay.lines11
+        val both = MadeUpReplay.replay11(lines)
+        val alone = MadeUpReplay.replay11(MadeUpReplay.lines11As("0.10.1-recording"))
+        val counted = both.withNames(both.cases.cases)
+        val before = alone.withNames(alone.cases.cases)
+        assertEquals(listOf(before.words, before.differently, before.capitalAlone, before.capitalAndMark), listOf(counted.words, counted.differently, counted.capitalAlone, counted.capitalAndMark))
+        assertTrue(before.differently > 0)
+        val text = ReplayReport.of(both, listOf(Setting("of the session", FixRule.KEYBOARD, ofTheSession = true)), names = true)
+        assertHas(text, "With names\n", "sessions that read names themselves, left out here: 1 of 2")
+    }
+
     // ---- with names ------------------------------------------------------------------------------
 
     /** A session of 0.8.0 on the made-up keyboard in which [words] are typed, each tap in the middle of its key, and left as typed. */

@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import suffixchain.engine.DrawnKey
 import suffixchain.engine.KeyGrid
+import suffixchain.engine.Names
 import suffixchain.engine.PlainLetters
 import java.util.IdentityHashMap
 import java.util.Locale
@@ -28,13 +29,18 @@ class TypedLetter(val char: Char, val x: Int, val y: Int)
  *     older than 0.8.0
  * @param restore the fix only restores letters the keyboard has no key for; null for a recording
  *     older than 0.9.0
+ * @param name the fix is a name of the pack that the typed letters are read as, with its capital
+ *     and its mark; null for a recording older than 0.11.0
+ * @param askedSmall the names the phone's engine asked "is this, in small letters, a common word
+ *     of another language" about and the answers it got, as [asked]; empty for a recording older
+ *     than 0.11.0
  */
 class RecordedFacts(
     val typed: String, val fix: String?, val forStart: Boolean, val source: String, val inPackDicts: Boolean,
     val inOtherLanguage: Boolean, val packSentence: Boolean, val barSentence: Boolean, val mayWrite: Boolean, val continued: Boolean,
     val stockCorrection: Boolean = false, val fixes: List<String> = emptyList(), val offer: String? = null,
     val continuedPack: Boolean? = null, val continuedOther: Boolean? = null, val asked: Map<String, Boolean> = emptyMap(),
-    val restore: Boolean? = null,
+    val restore: Boolean? = null, val name: Boolean? = null, val askedSmall: Map<String, Boolean> = emptyMap(),
 )
 
 /** What a `bar` line says. [willWrite]: the place in [words] of the word the space would write, or -1. [stock]: that word is the keyboard's own correction. */
@@ -60,6 +66,12 @@ enum class Kind {
 
     /** Only letters the keyboard has no key for, typed as their plain letters (since 0.9.0, on a keyboard that lacks letters). */
     RESTORE,
+
+    /**
+     * Only the capital and the mark of a name of the pack, typed in one piece without them (since
+     * 0.11.0, which reads names). In a session of an older keyboard the same word is a [MISSING], as it was.
+     */
+    NAME,
 }
 
 /**
@@ -138,8 +150,15 @@ object ReplayCases {
     /** Lines that come between two things the owner did and say nothing about what the owner did. */
     private val BETWEEN = setOf("engine", "bar", "table", "keyboard", "space")
 
-    fun of(sessions: List<RecSession>, partners: Map<Char, Char>, locale: Locale): CaseList {
-        val walk = Walk(partners, locale)
+    /**
+     * [names]: the names of the pack the recording is replayed with. In a session of a keyboard
+     * that reads names (0.11.0 or later, [Replay.ruleOf]) their mark typed behind a letter belongs
+     * to the word, as it does for that keyboard, and a name written with its mark is a
+     * [Kind.NAME]. In an older session, and without names, a word ends at the mark as it always
+     * did here, so that what is counted for an old recording does not change.
+     */
+    fun of(sessions: List<RecSession>, partners: Map<Char, Char>, locale: Locale, names: Names? = null): CaseList {
+        val walk = Walk(partners, locale, names?.takeIf { it.mark != null && it.size > 0 })
         sessions.forEachIndexed { index, session -> walk.session(index, session) }
         return CaseList(walk.cases, walk.notFromKeys, walk.unclear, walk.digitsFirst, walk.asked, walk.leftOut)
     }
@@ -149,11 +168,19 @@ object ReplayCases {
      * aside, or differ in another way. [grid] must have been built with its digits. [lacks]: the
      * letters the keyboard has no key for, under the plain letter typed instead; a letter typed
      * as its plain letter is then no wrong key, and a word that differs only so is a [Kind.RESTORE].
+     * [names]: the names of the pack, for a session that read them; [meant] that is a name of
+     * theirs with the mark behind it, and the typed letters but for the mark and capitals, is a [Kind.NAME].
      */
     fun kindOf(
         typed: String, meant: String, grid: KeyGrid, partners: Map<Char, Char>, locale: Locale, lacks: Map<Char, String> = emptyMap(),
+        names: Names? = null,
     ): Kind? {
         if (sameButCapitals(typed, meant, locale)) return null
+        val mark = names?.mark
+        if (mark != null && mark in meant && mark !in typed) {
+            val isName = names.find(meant.substringBefore(mark).lowercase(locale)) != null
+            if (isName && sameButCapitals(typed, meant.replaceFirst(mark.toString(), ""), locale)) return Kind.NAME
+        }
         val t = typed.lowercase(locale)
         val m = meant.lowercase(locale)
         return when {
@@ -252,7 +279,10 @@ object ReplayCases {
     /** The text of the field [name] of an object inside a line. */
     internal fun JsonObject.field(name: String): String = (getValue(name) as JsonPrimitive).content
 
-    private class Walk(private val partners: Map<Char, Char>, private val locale: Locale) {
+    private class Walk(private val partners: Map<Char, Char>, private val locale: Locale, private val names: Names?) {
+        /** [names] while the walk is in a session whose keyboard read them. */
+        private var namesHere: Names? = null
+
         val cases = ArrayList<Case>()
         val asked = ArrayList<Asked>()
         var notFromKeys = 0
@@ -272,10 +302,11 @@ object ReplayCases {
         private fun lacks(keys: List<DrawnKey>): Map<Char, String> = says[keys]?.lacks ?: emptyMap()
 
         private fun kind(typed: String, meant: String, keys: List<DrawnKey>): Kind? =
-            kindOf(typed, meant, grid(keys), partners, locale, lacks(keys))
+            kindOf(typed, meant, grid(keys), partners, locale, lacks(keys), namesHere)
 
         fun session(index: Int, session: RecSession) {
             val lines = session.lines
+            namesHere = names?.takeIf { Replay.ruleOf(session.version).names }
             val keyboards = HashMap<Long, List<DrawnKey>>()
             // The same keys under what another line says about them (since 0.9.0), each as a list of its own.
             val told = HashMap<Triple<Long, Map<Char, String>, Boolean>, List<DrawnKey>>()
@@ -309,8 +340,17 @@ object ReplayCases {
                     "key" -> {
                         val out = line.text("out")
                         val char = out.singleOrNull()
+                        val going = open?.takeIf { !it.ended }
                         when {
                             out.isEmpty() -> Unit // shift and the like write nothing and end nothing
+                            // Since 0.11.0: the mark of a name behind a letter goes on with the word. Its key is on
+                            // another page or in a popup, so it has no place among the keys of the word.
+                            going != null && char != null && char == namesHere?.mark && going.letters.lastOrNull()?.char?.isLetter() == true -> {
+                                going.letters.add(TypedLetter(char, -1, -1))
+                                going.inRun = false
+                                going.changed()
+                                digitBefore = false
+                            }
                             char == null || !(char.isLetter() || char.isDigit()) -> {
                                 open?.ended = true
                                 digitBefore = false
@@ -463,9 +503,12 @@ object ReplayCases {
             if (line.has("offer")) line.textOrNull("offer") else null,
             if (line.has("continuedPack")) line.flag("continuedPack") else null,
             if (line.has("continuedOther")) line.flag("continuedOther") else null,
-            if (line.has("asked")) line.list("asked").associate { it.field("w") to (it.field("other") == "true") } else emptyMap(),
+            if (line.has("asked")) line.list("asked").filter { "other" in it }.associate { it.field("w") to (it.field("other") == "true") } else emptyMap(),
             // since 0.9.0
             if (line.has("restore")) line.flag("restore") else null,
+            // since 0.11.0
+            if (line.has("name")) line.flag("name") else null,
+            if (line.has("asked")) line.list("asked").filter { "small" in it }.associate { it.field("w") to (it.field("small") == "true") } else emptyMap(),
         )
 
         private fun case(

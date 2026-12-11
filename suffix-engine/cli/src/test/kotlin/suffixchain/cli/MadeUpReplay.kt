@@ -66,4 +66,31 @@ object MadeUpReplay {
     val TURKISH_PAIRS = mapOf('c' to "ç", 'g' to "ğ", 'i' to "ı", 'o' to "ö", 's' to "ş", 'u' to "ü")
 
     fun replay09(lines: List<String> = lines09): Replay = Replay(engine09(), RecordingFile.read(lines.asSequence()), tr, TurkishQ.partners)
+
+    // ---- a recording of 0.11.0 (`made-up-recording-0.11.txt`), every word invented as well --------
+
+    /**
+     * One session on the Turkish keys with English added, as 0.11.0 writes it, typed in the
+     * keyboard's own tests (`InputLogicTest`, "the made-up recording of names for the bench is
+     * what the keyboard writes") and written by its recorder: a name with a suffix typed in one
+     * piece, a name alone, a plural, a name typed with its mark, a name held back by a word of
+     * English, a name taken back, an ordinary word with a wrong key, and the name taken back once more.
+     */
+    val lines11: List<String> =
+        javaClass.getResource("/made-up-recording-0.11.txt")!!.readText(Charsets.UTF_8).lines().filter { it.isNotEmpty() }
+
+    /** The pack that session was typed with: the text of the pack of the keyboard's tests (`made-up-pack-0.11.txt`, which that test checks). */
+    fun engine11(): SuffixEngine {
+        val packed = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(packed).use { it.write(javaClass.getResource("/made-up-pack-0.11.txt")!!.readBytes()) }
+        return SuffixEngine(LanguagePack.load(packed.toByteArray().inputStream()), EngineOptions(slots = 6))
+    }
+
+    fun replay11(lines: List<String> = lines11, otherSmallWords: ((String) -> Boolean)? = null): Replay =
+        Replay(engine11(), RecordingFile.read(lines.asSequence()), tr, TurkishQ.partners, null, otherSmallWords)
+
+    /** [lines11] as if an older keyboard had written them: its version, and no line says a name or asks about a small word. */
+    fun lines11As(version: String): List<String> = lines11.map { line ->
+        line.replace("0.11.0-recording", version).replace(Regex(""","name":(true|false)"""), "").replace(Regex(""",?\{"w":"[^"]*","small":(true|false)\}"""), "")
+    }
 }

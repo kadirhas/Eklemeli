@@ -140,7 +140,7 @@ class Replay(
     private val otherWords: ((String) -> Boolean)? = null,
     private val otherSmallWords: ((String) -> Boolean)? = null,
 ) {
-    val cases: CaseList = ReplayCases.of(sessions, partners, locale)
+    val cases: CaseList = ReplayCases.of(sessions, partners, locale, engine.names)
 
     /**
      * The file's answers to "is this a word of another language", by the string in small letters:
@@ -148,6 +148,12 @@ class Replay(
      * engine asked about.
      */
     private val answered = HashMap<String, Boolean>()
+
+    /**
+     * The file's answers to "is this, in small letters as it stands, a common word of another
+     * language", which the phone's engine asks about a name of the pack (since 0.11.0).
+     */
+    private val answeredSmall = HashMap<String, Boolean>()
 
     /** How many strings the file answered both ways at different times. */
     var answeredBothWays = 0
@@ -180,7 +186,12 @@ class Replay(
                             if (before != null && before != isOtherWord) bothWays.add(word)
                         }
                         answer(line.text("typed").lowercase(locale), line.flag("inOtherLanguage"))
-                        if (line.has("asked")) for (asked in line.list("asked")) answer(asked.field("w"), asked.field("other") == "true")
+                        if (line.has("asked")) {
+                            for (asked in line.list("asked")) {
+                                if ("small" in asked) answeredSmall[asked.field("w")] = asked.field("small") == "true"
+                                else answer(asked.field("w"), asked.field("other") == "true")
+                            }
+                        }
                     }
                     // Sessions follow each other on one clock: the table takes a word back only within a minute.
                     "table" -> tableLines.add(TableLine(line.text("what"), line.text("w"), barSentence, index * SESSION_GAP + line.t))
@@ -200,6 +211,12 @@ class Replay(
             false
         }
     }
+
+    /**
+     * Answers the question about a small word: the file first, as for [Asking], then
+     * [otherSmallWords], and without them what [asking] says about the word.
+     */
+    private fun smallAsking(asking: Asking): (String) -> Boolean = { word -> answeredSmall[word] ?: otherSmallWords?.invoke(word) ?: asking(word) }
 
     // ---- the table of learned words, as it was before a given `table` line ---------------------
 
@@ -310,7 +327,7 @@ class Replay(
             grid.reading(xs, ys, keptLetters, typed, rule)
         }
         val started = System.nanoTime()
-        val answer = table.suggest(typed, barSentence, asking, meant, packSentence, inDictionary, otherSmallWords ?: asking)
+        val answer = table.suggest(typed, barSentence, asking, meant, packSentence, inDictionary, smallAsking(asking))
         val mayHaveFix = answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown || answer.typedIsWord || answer.restored ||
             answer.fixes.firstOrNull()?.isName == true
         val fix = if (mayHaveFix) answer.clearFix() else null
@@ -362,7 +379,9 @@ class Replay(
     fun sameWord(a: String, b: String): Boolean = ReplayCases.sameButCapitals(a, b, locale)
 
     /** The kind of change from the typed letters of [case] to [written]; null if they are the same or differ in another way. */
-    fun kindOf(case: Case, written: String): Kind? = ReplayCases.kindOf(case.typed, written, gridWithDigits(case.keys), partners, locale)
+    fun kindOf(case: Case, written: String): Kind? = ReplayCases.kindOf(
+        case.typed, written, gridWithDigits(case.keys), partners, locale, names = engine.names.takeIf { recordedRule(case.session).names },
+    )
 
     /** For every typed letter of [case] how far it was touched from the middle of its key, as [KeyGrid.offsets] gives it. */
     fun offsets(case: Case): List<String> {
@@ -390,6 +409,8 @@ class Replay(
     }
 
     private fun agrees(facts: RecordedFacts, typed: String, said: Said, correctionOn: Boolean, reopened: Boolean): Boolean {
+        // Since 0.11.0 the line says whether its fix is a name the typed letters are read as.
+        if (facts.name != null && facts.name != said.isName) return false
         if (said.answer.restored) {
             // Letters with a reading: the line says whether the fix is a restore, and names the reading it offered if none is written.
             if (!same(said.restoreOffered, facts.offer) || (facts.restore ?: said.isRestore) != said.isRestore) return false
@@ -457,8 +478,9 @@ class Replay(
      * session and keyboard and again under that rule with the names of the pack read
      * ([withNames] says how: with the names alone, or with their further switches too).
      *
-     * A typed mark is no part of any word here: the reader of a recording ends a word at every
-     * key that is no letter and no digit.
+     * A typed mark is no part of any word here: in a session of a keyboard that does not read
+     * names, the reader of a recording ends a word at every key that is no letter and no digit.
+     * A session whose keyboard read names itself is left out: its rule already is the rule with names.
      */
     fun withNames(among: List<Case>, withNames: (FixRule) -> FixRule = { it.copy(names = true) }): WithNames {
         val mark = engine.names.mark
@@ -469,8 +491,9 @@ class Replay(
         var otherwise = 0
         for (case in among) {
             if (case.sort != Sort.WHOLE) continue
-            words++
             val rule = recordedRule(case.session)
+            if (rule.names) continue
+            words++
             val before = outcome(case, rule).writes
             val after = outcome(case, withNames(rule)).writes
             if (after == before) continue

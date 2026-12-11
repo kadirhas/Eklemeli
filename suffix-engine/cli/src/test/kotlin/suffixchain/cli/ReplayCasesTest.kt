@@ -225,6 +225,80 @@ class ReplayCasesTest {
         assertEquals("geldin", afterOnlyTheSpaceOfGeldin().meant)
     }
 
+    // ---- a recording of 0.11.0, with names ----------------------------------------------------------
+
+    private val names = MadeUpReplay.engine11().names
+
+    private fun namesCases(lines: List<String> = MadeUpReplay.lines11) = ReplayCases.of(RecordingFile.read(lines.asSequence()), partners, tr, names)
+
+    private fun CaseList.whole(typed: String) = cases.filter { it.sort == Sort.WHOLE && it.typed == typed }
+
+    @Test
+    fun aTypedMarkBelongsToItsWordSince011() {
+        val now = namesCases()
+        val word = now.whole("ankara'ya").single()
+        assertEquals("Ankara'ya", word.phoneWrote)
+        assertEquals("Ankara'ya", word.meant)
+        assertNull(word.kind) // the capital alone
+        assertEquals(true, word.facts?.name)
+        assertEquals(9, word.letters.size)
+        // the mark came from a popup: it has no touch point, and the word keeps the keyboard of its letters
+        assertEquals(-1, word.letters[6].x)
+        assertEquals(now.whole("ankaraya").single().keys, word.keys)
+        assertEquals(1, now.notFromKeys) // only the word that came back when its fix was taken back
+        // The same keys in a session of an older keyboard: the word ends at the mark, as it always did there.
+        val before = namesCases(MadeUpReplay.lines11As("0.10.1-recording"))
+        assertTrue(before.whole("ankara'ya").isEmpty())
+        assertEquals(2, before.notFromKeys)
+        assertEquals(1, before.leftOut[ReplayCases.LETTERS_DIFFER])
+        // ... and without the names of a pack nothing changes for a new session either
+        val noNames = ReplayCases.of(RecordingFile.read(MadeUpReplay.lines11.asSequence()), partners, tr)
+        assertTrue(noNames.whole("ankara'ya").isEmpty())
+    }
+
+    @Test
+    fun aMarkThatFollowsNoLetterEndsTheWord() {
+        // "ankara" + "''" + "ya": the second mark follows a mark
+        val at = MadeUpReplay.lines11.indexOfFirst { """"out":"'"""" in it }
+        val twice = MadeUpReplay.lines11.toMutableList().also { it.add(at, it[at]) }
+        assertTrue(namesCases(twice).whole("ankara'ya").isEmpty())
+    }
+
+    @Test
+    fun aNameWrittenWithItsMarkIsAKindOfItsOwn() {
+        val now = namesCases()
+        assertEquals(Kind.NAME, now.whole("ankaraya").single().kind)
+        assertNull(now.whole("ankara").single().kind) // a capital is no difference
+        assertNull(now.whole("ahmetler").single().kind)
+        assertEquals("istanbulda", now.whole("istanbulda").first().meant) // taken back
+        assertNull(now.whole("istanbulda").first().kind)
+        assertEquals(Kind.NEIGHBOUR, now.whole("yaoacak").single().kind)
+        val grid = MadeUpReplay.grid(now)
+        assertEquals(Kind.NAME, ReplayCases.kindOf("istanbulda", "İstanbul'da", grid, partners, tr, names = names))
+        // a word with the mark that is no name of the pack, and a name with a wrong letter, are what they were
+        assertEquals(Kind.MISSING, ReplayCases.kindOf("masaya", "masa'ya", grid, partners, tr, names = names))
+        assertEquals(Kind.MISSING, ReplayCases.kindOf("ankaraya", "Ankara'ya", grid, partners, tr))
+        assertNull(ReplayCases.kindOf("ankaroya", "Ankara'ya", grid, partners, tr, names = names))
+        // In a session of an older keyboard the kind is the one it had.
+        assertEquals(Kind.MISSING, namesCases(MadeUpReplay.lines11As("0.10.1-recording")).whole("ankaraya").single().kind)
+    }
+
+    @Test
+    fun theFactsOfALineOf011AreRead() {
+        val asked = namesCases().asked
+        fun facts(typed: String) = asked.first { it.facts.typed == typed }.facts
+        assertEquals(true, facts("ankaraya").name)
+        assertEquals(false, facts("billi").name)
+        assertEquals(mapOf("bill" to true), facts("billi").askedSmall)
+        assertEquals(mapOf("billi" to false, "bill" to true, "bil" to false), facts("billi").asked)
+        assertEquals(mapOf("ankara" to false), facts("ankaraya").askedSmall)
+        // an older recording has neither
+        for (line in ReplayCases.of(RecordingFile.read(MadeUpReplay.lines09.asSequence()), partners, tr).asked) {
+            assertNull(line.facts.name)
+            assertTrue(line.facts.askedSmall.isEmpty())
+        }
+    }
+
     // ---- a recording of 0.8.0 ----------------------------------------------------------------------
 
     @Test

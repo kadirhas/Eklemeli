@@ -73,6 +73,32 @@ class RecordingFileTest {
     }
 
     @Test
+    fun aRecordingOf011SaysWhichFixIsANameAndWhatWasAskedAboutASmallWord() {
+        val session = read(MadeUpReplay.lines11).single()
+        assertEquals("0.11.0-recording", session.version)
+        val engine = session.lines.filter { it.kind == "engine" }
+        assertTrue(engine.all { it.has("name") })
+        assertEquals(listOf("ankaraya", "ankara", "ahmetler", "ankara'ya", "istanbulda"), engine.filter { it.flag("name") }.map { it.text("typed") })
+        val small = engine.flatMap { it.list("asked") }.filter { "small" in it }.map { it.getValue("w").toString() to it.getValue("small").toString() }
+        assertEquals(listOf("\"ankara\"" to "false", "\"ahmet\"" to "false", "\"bill\"" to "true", "\"istanbul\"" to "false"), small)
+        // an older recording has neither, and is read as before
+        for (older in listOf(MadeUpReplay.lines09, MadeUpReplay.lines08, madeUp)) {
+            val lines = read(older).flatMap { it.lines }.filter { it.kind == "engine" }
+            assertTrue(lines.none { it.has("name") })
+            assertTrue(lines.none { line -> line.has("asked") && line.list("asked").any { "small" in it } })
+        }
+    }
+
+    @Test
+    fun aQuestionThatIsNeitherKindIsRefusedWithItsLine() {
+        val at = MadeUpReplay.lines11.indexOfFirst { """{"w":"bill","small":true}""" in it }
+        for (broken in listOf("""{"w":"bill"}""", """{"small":true}""", """{"w":"bill","small":true,"other":true}""")) {
+            val lines = MadeUpReplay.lines11.map { it.replace("""{"w":"bill","small":true}""", broken) }
+            assertEquals(at + 1, assertFailsWith<RecordingFormatException> { read(lines) }.lineNumber, broken)
+        }
+    }
+
+    @Test
     fun lettersAKeyboardCannotLackAreRefusedWithTheirLine() {
         val broken = MadeUpReplay.lines09.map { it.replace(""""lacks":"c:ç g:ğ i:ı o:ö s:ş u:ü"""", """"lacks":"c"""") }
         assertEquals(2, assertFailsWith<RecordingFormatException> { read(broken) }.lineNumber)

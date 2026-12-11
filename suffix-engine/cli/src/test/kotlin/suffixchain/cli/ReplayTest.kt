@@ -508,6 +508,68 @@ class ReplayTest {
         assertEquals(Kind.NEIGHBOUR, plainCases(plain, "gub").single().kind)
     }
 
+    // ---- a recording of 0.11.0, with names --------------------------------------------------------
+
+    private val named = MadeUpReplay.replay11()
+
+    @Test
+    fun everyLineOfARecordingOf011IsAnsweredAsThePhoneDid() {
+        val proof = named.proof()
+        assertEquals(8, proof.lines)
+        assertEquals(proof.lines, proof.decidable)
+        assertEquals(proof.lines, proof.agree, proof.causes.toString())
+        assertEquals(6, proof.withFix) // every line but the name that is held back and the name that was taken back
+        assertEquals(proof.withFix, proof.withFixAgree)
+        assertEquals(proof.words, proof.wordsAgree)
+        assertEquals(8, proof.words) // every word but the one that came back when its fix was taken back
+    }
+
+    @Test
+    fun aNameTheSpaceWroteIsWrittenByTheBench() {
+        assertEquals(listOf("Ankara'ya"), writes(named, "ankaraya"))
+        assertEquals(listOf("Ankara"), writes(named, "ankara"))
+        assertEquals(listOf("Ahmetler"), writes(named, "ahmetler"))
+        assertEquals(listOf("Ankara'ya"), writes(named, "ankara'ya"))
+        assertEquals(listOf("yapacak"), writes(named, "yaoacak"))
+        // The rule of the session is the keyboard's with names; under the rule of 0.10 the same keys write no name.
+        assertTrue(named.recordedRule(0).names)
+        val before = MadeUpReplay.replay11(MadeUpReplay.lines11As("0.10.1-recording"))
+        assertEquals(listOf("ankaraya"), writes(before, "ankaraya"))
+    }
+
+    @Test
+    fun aNameHeldBackByASmallWordStaysBecauseTheFileSaysSo() {
+        assertEquals(listOf("billi"), writes(named, "billi"))
+        // The file's answer comes before a word list ...
+        assertEquals(listOf("billi"), writes(MadeUpReplay.replay11(otherSmallWords = { false }), "billi"))
+        // ... and a file that does not answer leaves it to the list, and without a list to what was asked about the word.
+        val silent = MadeUpReplay.lines11.map { it.replace(""",{"w":"bill","small":true}""", "") }
+        assertEquals(listOf("Bill'i"), writes(MadeUpReplay.replay11(silent) { false }, "billi"))
+        assertEquals(listOf("billi"), writes(MadeUpReplay.replay11(silent) { it == "bill" }, "billi"))
+        assertEquals(listOf("billi"), writes(MadeUpReplay.replay11(silent), "billi")) // "bill" is a word of another language there
+    }
+
+    @Test
+    fun aNameTakenBackIsLeftAloneFromThenOn() {
+        val (first, again) = plainCases(named, "istanbulda")
+        assertEquals("İstanbul'da", named.outcome(first, named.recordedRule(0)).writes)
+        assertEquals("istanbulda", first.meant)
+        assertEquals("istanbulda", named.outcome(again, named.recordedRule(0)).writes)
+        // without the line that marks the word, the bench would write the name again: the last line then disagrees
+        val unmarked = MadeUpReplay.replay11(MadeUpReplay.lines11.filter { "\"leaveAlone\"" !in it })
+        assertEquals(7, unmarked.proof().agree)
+    }
+
+    @Test
+    fun aLineThatSaysANameDisagreesWithABenchThatWritesNone() {
+        // the file says the fix of the wrong key was a name: the bench names the same fix, and no name
+        val at = MadeUpReplay.lines11.indexOfFirst { """"typed":"yaoacak","fix":"yapacak"""" in it }
+        val lines = MadeUpReplay.lines11.toMutableList().also { it[at] = it[at].replace(""""name":false""", """"name":true""") }
+        val proof = MadeUpReplay.replay11(lines).proof()
+        assertEquals(7, proof.agree)
+        assertEquals(5, proof.withFixAgree)
+    }
+
     @Test
     fun theRuleOfAVersion() {
         assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("0.11.0-recording"))

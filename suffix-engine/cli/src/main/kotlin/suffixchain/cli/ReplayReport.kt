@@ -63,13 +63,16 @@ object ReplayReport {
                 append('\n')
                 append(counted.sheet())
             }
-            if (names) {
+            // A session that read names itself has nothing that "would" change: the block is for the others.
+            val readNames = replay.sessions.indices.count { (half == null || it % 2 == half) && replay.recordedRule(it).names }
+            if (names && readNames < sessions) {
                 append('\n')
                 append(withNames("With names", replay.withNames(cases)))
                 append("\n")
                 val switched = replay.withNames(cases) { it.copy(names = true, namesInTypos = true, typoBeforeName = true) }
                 append(withNames("With names, also in the typo search, and a clear typo fix before a name", switched))
                 append("  A typed mark ends a word for the reader of a recording, so no word here was typed with one.\n")
+                if (readNames > 0) append("  sessions that read names themselves, left out here: $readNames of $sessions\n")
             }
         }
     }
@@ -318,7 +321,8 @@ object ReplayReport {
             for (kind in Kind.values().map { it as Kind? } + null) {
                 val rows = all.map { it.byKind[kind] ?: Row() }
                 // A restore only exists on a keyboard that lacks letters: a recording without one gets no table for it.
-                if ((kind == null || kind == Kind.RESTORE) && all.none { kind in it.byKind }) continue
+                // A name is only written by a keyboard that reads names (since 0.11.0): the same.
+                if ((kind == null || kind == Kind.RESTORE || kind == Kind.NAME) && all.none { kind in it.byKind }) continue
                 append(ruleTable("Rules, ${label(kind)}", rows, withTypedRight = false))
                 if (kind != Kind.DIGIT) continue
                 for (place in listOf(BETWEEN_LETTERS, AFTER_LAST_LETTER)) {

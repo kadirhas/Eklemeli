@@ -57,7 +57,10 @@ class RecSession(val lines: List<RecLine>, val autoCorrection: Boolean, val vers
  * `changes`, `continuedPack`, `continuedOther` and `asked`; an older line lacks them. Since 0.9.0
  * a `keyboard` line says which letters the keyboard has no key for (`lacks`) and whether its own
  * language is the pack's (`ownLanguage`), and an `engine` line whether its fix only restores such
- * letters (`restore`); a keyboard of an older recording lacks nothing. A real
+ * letters (`restore`); a keyboard of an older recording lacks nothing. Since 0.11.0 an `engine`
+ * line says whether its fix is a name of the pack (`name`), and its `asked` list also holds the
+ * questions about a name, "is this, in small letters, a common word of another language", each
+ * with `small` in place of `other`. A real
  * recording is the owner's private text: it is read where the owner keeps it, never copied into
  * the repository.
  */
@@ -125,6 +128,13 @@ object RecordingFile {
                     line.number("n") !in keyboards -> throw RecordingFormatException(
                         number, "a keyboard line names keyboard ${line.number("n")}, which this session has not written in full",
                     )
+                }
+            }
+            if (kind == "engine" && line.has("asked")) {
+                for (asked in line.list("asked")) {
+                    if ("w" !in asked || ("other" in asked) == ("small" in asked)) {
+                        throw RecordingFormatException(number, "an engine line asked something that is not \"w\" with either \"other\" or \"small\"")
+                    }
                 }
             }
             session.add(line)
