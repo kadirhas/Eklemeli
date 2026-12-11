@@ -115,11 +115,13 @@ class NameEvalTest {
             listOf(
                 "## 1. The list", "## 2. Ordinary text", "## 3. Names typed joined", "## 4. With a finger", "## 5. Plain letters",
                 "## 6. The keyboard's lists", "## 7. Time per answer", "## 8. How common the small word is",
+                "## 9. Everyday words of English",
             ),
             headings,
         )
         assertEquals(
-            setOf("names-top.txt", "names-double.txt", "names-joined.txt", "names-in-tr-list.txt", "names-freed.txt"), eval().report().files.keys,
+            setOf("names-top.txt", "names-double.txt", "names-joined.txt", "names-in-tr-list.txt", "names-freed.txt", "names-everyday.txt"),
+            eval().report().files.keys,
         )
     }
 
@@ -176,5 +178,24 @@ class NameEvalTest {
         ).report().text
         val heldRight = section(held, 3).first { it.startsWith("| written right |") }.split('|').map { it.trim() }.filter { it.endsWith("%") }
         assertEquals(heldRight[0], heldRight[1], held)
+    }
+
+    @Test
+    fun theReportListsTheNamesThatAreEverydayWordsOfEnglish() {
+        // "ahmet" stands for an everyday word: common in the English list, and there in small letters only. "bill" is
+        // common too, but the list has "Bill": a name. "hayri" is rare, "ban" is common in the Swedish list only,
+        // and "naber" is such a word that is struck already.
+        val english = mapOf("bill" to 131, "Bill" to 90, "ahmet" to 140, "hayri" to 60, "naber" to 120)
+        val report = eval(otherLists = listOf("en-US" to english, "sv" to mapOf("ban" to 120))).report()
+        val nine = section(report.text, 9).joinToString("\n")
+        // Use by the names' counts: Ahmet 1300 of 4640.
+        assertTrue("1 of the 9 plain names of the pack is such a word (28.0% of all name use)" in nine, nine)
+        assertTrue("Ahmet (1300)" in nine, nine)
+        assertTrue("Struck for it already: 1." in nine, nine)
+        assertEquals(listOf("ahmet\tAhmet\t1300"), report.files.getValue("names-everyday.txt").trim().lines())
+        // Without the English list there is nothing to say.
+        val none = eval(otherLists = listOf("sv" to mapOf("ban" to 120))).report()
+        assertTrue("no list of English" in section(none.text, 9).joinToString("\n"))
+        assertEquals("", none.files.getValue("names-everyday.txt"))
     }
 }

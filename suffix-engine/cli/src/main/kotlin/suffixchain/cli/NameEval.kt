@@ -177,6 +177,7 @@ class NameEval(
         listsSection(out, files)
         timeSection(out, forms)
         smallWordSection(out, files)
+        everydaySection(out, files)
         return Report(out.toString(), files)
     }
 
@@ -716,6 +717,41 @@ class NameEval(
         files[FREED_FILE] = small.filter { it.second < smallFrom }.take(FREED_LISTED).joinToString("") { "${it.first.spelling}\t${it.first.count}\t${numbersOf(it.first)}\n" }
     }
 
+    /**
+     * The names that are everyday words of English: common in the English list in small letters,
+     * which does not have them with a capital ("with", "hotel", "review"; "bill" is there as
+     * "Bill" too and stays a name). Subtitles write such a word with a capital often enough to
+     * be listed; the owner's decision of 2026-12-11 is to strike them (`names-struck.txt`). What
+     * is still listed here is kept by hand, or new and to be struck. The Swedish list writes no
+     * name with a capital, so it cannot tell a name from a word and is not asked.
+     */
+    private fun everydaySection(out: StringBuilder, files: MutableMap<String, String>) {
+        out.appendLine("## 9. Everyday words of English")
+        out.appendLine()
+        val english = otherLists.firstOrNull { it.first == EVERYDAY_LIST }?.second
+        if (english == null) {
+            out.appendLine("There is no list of English ($EVERYDAY_LIST) to ask.")
+            out.appendLine()
+            files[EVERYDAY_FILE] = ""
+            return
+        }
+        fun isEveryday(letters: String) =
+            (english[letters] ?: 0) >= smallFrom && letters.replaceFirstChar { it.titlecase(Locale.ROOT) } !in english
+        val listed = plainNames.filter { isEveryday(it.letters) }
+        val struck = candidates.count { it.plain && it.struck && isEveryday(it.letters) }
+        val allUse = plainNames.sumOf { it.count }
+        out.appendLine("A word that the English list counts at least $smallFrom in small letters and does not have with a capital is an")
+        out.appendLine("everyday word there and no name (`with`, `hotel`); a name is in that list with its capital too (`Bill`).")
+        out.appendLine("${listed.size} of the ${plainNames.size} plain names of the pack ${if (listed.size == 1) "is such a word" else "are such words"} (${percent(listed.sumOf { it.count }, allUse)} of all name use).")
+        out.appendLine("Struck for it already: $struck.")
+        if (listed.isNotEmpty()) {
+            out.appendLine("Still listed, the ${minOf(OTHER_LISTED, listed.size)} most frequent: ${listed.take(OTHER_LISTED).joinToString(", ") { "${it.spelling} (${it.count})" }}")
+        }
+        out.appendLine("File: $EVERYDAY_FILE, every such name that is still listed: letters, spelling, count.")
+        out.appendLine()
+        files[EVERYDAY_FILE] = listed.joinToString("") { "${it.letters}\t${it.spelling}\t${it.count}\n" }
+    }
+
     /** The median and the slowest of one answer for each of [texts], after one pass to warm up. */
     private fun times(texts: List<String>, ask: (String) -> Unit): String {
         if (texts.isEmpty()) return "nothing to time"
@@ -734,6 +770,10 @@ class NameEval(
         const val JOINED_FILE = "names-joined.txt"
         const val OWN_LIST_FILE = "names-in-tr-list.txt"
         const val FREED_FILE = "names-freed.txt"
+        const val EVERYDAY_FILE = "names-everyday.txt"
+
+        /** The list that tells an everyday word from a name: it writes names with a capital. */
+        private const val EVERYDAY_LIST = "en-US"
 
         /** The numbers the small-word section counts for. */
         private val SMALL_FROM = listOf(60, 80, 100, 120)
