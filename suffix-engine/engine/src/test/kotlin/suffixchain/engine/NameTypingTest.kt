@@ -531,4 +531,12 @@ class NameTypingTest {
         assertEquals("ahret", ask("ahmet", typoFirst).clearFix()?.text)
         assertEquals("ahret", ask("Ahmet", typoFirst).clearFix()?.text?.lowercase())
     }
+
+    @Test
+    fun theKeyboardsRuleHasBothSwitches() {
+        val rule = FixRule.KEYBOARD.withNames()
+        assertTrue(rule.names && rule.namesInTypos && rule.typoBeforeName)
+        assertEquals(FixRule.KEYBOARD, rule.copy(names = false, namesInTypos = false, typoBeforeName = false))
+        assertEquals(3.0, FixRule.PLAIN.withNames().restoreMargin)
+    }
 }

@@ -581,14 +581,16 @@ class Replay(
         private const val SESSION_GAP = 100_000_000L
 
         /**
-         * The rule of the keyboard that says it is [version] ("0.8.0-recording"). A version that
-         * cannot be read is taken as a newer one.
+         * The rule of the keyboard that says it is [version] ("0.8.0-recording"): since 0.11.0
+         * the names of the pack are read, from 0.8.0 on it is [FixRule.KEYBOARD], before that
+         * [FixRule.TAPS]. A version that cannot be read is taken as the newest.
          */
         fun ruleOf(version: String): FixRule {
+            val newest = FixRule.KEYBOARD.withNames()
             val numbers = version.takeWhile { it.isDigit() || it == '.' }.split('.').map { it.toIntOrNull() }
-            val major = numbers.getOrNull(0) ?: return FixRule.KEYBOARD
-            val minor = numbers.getOrNull(1) ?: return FixRule.KEYBOARD
-            return if (major > 0 || minor >= 8) FixRule.KEYBOARD else FixRule.TAPS
+            val major = numbers.getOrNull(0) ?: return newest
+            val minor = numbers.getOrNull(1) ?: return newest
+            return if (major > 0 || minor >= 11) newest else if (minor >= 8) FixRule.KEYBOARD else FixRule.TAPS
         }
         private val DEFAULT_PICTURE = Picture(TapModel.SPREAD, 0.0, 0.0)
     }

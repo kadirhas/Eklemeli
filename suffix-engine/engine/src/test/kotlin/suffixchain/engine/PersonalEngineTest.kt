@@ -1498,4 +1498,14 @@ class PersonalEngineTest {
         // a word they do not have is fixed as before
         assertEquals("yapacak", personal().suggest("ya8acak", true, isEnglish, eightAt(2, FixRule.KEYBOARD)).clearFix()?.text)
     }
+
+    @Test
+    fun aPackWithoutNamesAnswersAsBeforeUnderTheRuleWithNames() {
+        for (typed in listOf("yap", "yapacak", "yapacsk", "branchte", "ankaraya", "Ankara'ya", "x")) {
+            val before = personal().suggest(typed, true, isEnglish, meant(FixRule.KEYBOARD))
+            val now = personal().suggest(typed, true, isEnglish, meant(FixRule.KEYBOARD.withNames()))
+            assertEquals(before.suggestions.map { it.text }, now.suggestions.map { it.text }, typed)
+            assertEquals(before.clearFix()?.text, now.clearFix()?.text, typed)
+        }
+    }
 }

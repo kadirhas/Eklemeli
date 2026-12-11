@@ -507,4 +507,14 @@ class ReplayTest {
         assertTrue(restored.ownLanguage)
         assertEquals(Kind.NEIGHBOUR, plainCases(plain, "gub").single().kind)
     }
+
+    @Test
+    fun theRuleOfAVersion() {
+        assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("0.11.0-recording"))
+        assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("1.0.0"))
+        assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("a version that cannot be read"))
+        assertEquals(FixRule.KEYBOARD, Replay.ruleOf("0.10.1"))
+        assertEquals(FixRule.KEYBOARD, Replay.ruleOf("0.8.0-recording"))
+        assertEquals(FixRule.TAPS, Replay.ruleOf("0.7.1"))
+    }
 }

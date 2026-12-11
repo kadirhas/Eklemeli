@@ -46,13 +46,15 @@ class KeyboardPicture internal constructor(private val grid: KeyGrid, internal v
      * The rule this keyboard asks under. With a key for every letter it is [FixRule.KEYBOARD],
      * as before letters were restored. Without, [FixRule.PLAIN]; and if the keyboard's own
      * language is not the pack's, a word of another language always stays outside a sentence of
-     * the pack's language: whoever sets English first writes English sentences.
+     * the pack's language: whoever sets English first writes English sentences. Since 0.11.0
+     * every one of them also reads the names of the pack ([FixRule.withNames]); a pack without
+     * names answers as before.
      */
     val rule: FixRule = when {
         grid.lacking.isEmpty() -> FixRule.KEYBOARD
         ownLanguage -> FixRule.PLAIN
         else -> FixRule.PLAIN.copy(restoreOtherFrom = Long.MAX_VALUE)
-    }
+    }.withNames()
 
     /**
      * What the letters of [typed] may have been meant as, from where each was touched, under

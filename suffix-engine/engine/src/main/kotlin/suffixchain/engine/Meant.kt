@@ -114,6 +114,13 @@ data class FixRule(
     /** True if plain letters are read as the letters the keyboard lacks ([Meant.restoresOf]). */
     val restores: Boolean get() = restoreMargin != Double.POSITIVE_INFINITY
 
+    /**
+     * This rule as a keyboard asks under it since 0.11.0: the names of the pack are read, also
+     * where a wrong key is looked for, and a clear typo fix is written before a name; the
+     * owner's decisions of 2026-12-11.
+     */
+    fun withNames(): FixRule = copy(names = true, namesInTypos = true, typoBeforeName = true)
+
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1
 
