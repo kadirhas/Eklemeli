@@ -135,19 +135,15 @@ Date: 2026-12-11. Built on the branch `wp12-apostrophe-names`. **Nothing is merg
 - **One backspace takes a fix back for good;** removing the word from the bar forgets that.
 - **On the emulator the new build writes 169 of 169 made-up lines as the list expects on the Turkish layout and 32 of 32 on the US layout; 0.10.1 writes 67 and 7.** No line that 0.10.1 wrote right came out otherwise. English and Swedish sentences are untouched.
 - **On the owner's two recordings nothing changes:** 0 of 935 and 0 of 412 words would be written differently.
-- **A rare small word of English or Swedish no longer holds a name back** (the number 100 the owner chose): of the names typed joined, 85.5% are now written right by estimated use, against 64.8% before; written otherwise 0.11%.
-- **The app's pack carries the names** (9,271 plain names, 2,091 double words); every ordinary word in it is what it was, and the reports print what they printed before.
+- **A rare small word of English or Swedish no longer holds a name back** (the number 100 the owner chose): of the names typed joined, 85.5% were written right by estimated use, against 64.8% before; written otherwise 0.11%. On the list after the strike it is 89.7%, 0.11% otherwise.
+- **The app's pack carries the names** (8,170 plain names after the strike of everyday English words, 2,091 double words); every ordinary word in it is what it was, and the reports print what they printed before.
 - **Nobody has typed with it on a phone.** The emulator's taps land in the middle of the keys.
-- **The review** of the whole branch found no fault that loses what was typed. Three faults in the code were fixed with a test first. One finding is about the list of names and waits for the owner: about 1,100 of its names are everyday English words (`With`, `Hotel`, `Online`, `Review`). It is the first point below, and the section "The review" at the end has the rest.
+- **The review** of the whole branch found no fault that loses what was typed. Three faults in the code were fixed with a test first. One finding was about the list of names: about 1,100 of its names were everyday English words (`With`, `Hotel`, `Online`, `Review`). The owner decided the same day to take them out, and they are out (last section). 264 more that are both an English word and a name (`Bill`, but also `Good`, `House`) are decided and not done yet.
 
 ## For the owner
 
-0. **Everyday English words in the list of names** (found by the review, counted on the app's pack). The list was made from capitals in film subtitles, and 1,102 of its 9,271 names are common words of English that the English list has in small letters only: `With`, `This`, `Have`, `What`, `Hotel`, `Online`, `Review`, `Build`, `City`, `Love` (5.4% of the list's use). Real surnames and one Turkish city are among them (`Black`, `Hill`, `Fox`, `Van`). Another 263 are common English words that the English list has with a capital too (`Bill`, `Jack`, `Rose`, `Grace`); those are names.
-   - What that does **with English added** (the owner's phone): alone and joined nothing, because a common small word holds its name back. Behind a typed apostrophe the capital is written: `review'i` → `Review'i`, `sprint'i` → `Sprint'i`, `hotel'de` → `Hotel'de`. `merge'i` stays only because the list lacks `merge`. One backspace takes it back, for that one form.
-   - What it does **with Turkish only:** `hotel` → `Hotel`, `with` → `With`, `online` → `Online` typed alone, and `hotelde` → `Hotel'de`. 0.10.1 leaves all of these.
-   - A. Leave the list. A typed apostrophe keeps saying "this is a name".
-   - B. *(recommended, before 0.11.0 is released)* The builder takes out the names that are common words of English or Swedish and that the list of that language has in small letters only, and a short list kept by hand puts back the few that matter in Turkish (`Van`). `review'i`, `hotel` and `with` then stay as typed on every keyboard; `fox'u` and `hill'e` keep their small letters too. It needs the pack built again, the reports and a short run on the emulator.
-   - C. Keep them, but read them only behind a typed apostrophe. That cures `hotel` → `Hotel` on a keyboard with Turkish only; `review'i` → `Review'i` stays.
+0. **Everyday English words in the list of names: decided on 2026-12-11, the first part done.** The review found that 1,102 of the 9,271 names were common words of English that the English list has in small letters only (`With`, `This`, `Hotel`, `Online`, `Review`). The owner chose to take them out before 0.11.0 is released; 1,101 are struck, `Van` is kept by hand (last section of this page).
+   - **Decided and not done ("I'll do the recommended step, but later"):** 264 more names are common English words that the English list has with a capital too. They are a mix of names (`Bill`, `Jack`, `Rose`, `Brown`, `King`) and plain words (`Good`, `More`, `Right`, `House`, `Best`, `Page`, `Branch`). With Turkish only `good` → `Good`, `more` → `More`, `house` → `House` (typed on the emulator); with English added only behind a typed apostrophe (`branch'ı` → `Branch'ı`). The decision: strike them too, except about 30 first names picked by hand. It waits for the owner's word.
 1. **A name typed alone, with English and Swedish added.** The new rule gives `ahmet`, `londra`, `ayşe` their capital. It leaves `ankara`, `istanbul`, `mehmet`, `mustafa`, `paris` alone, because HeliBoard's English or Swedish list holds them with a capital, and the design says that letters which are a word of another enabled language stay that word. The keyboard's own correction then writes some of them (`İstanbul`, `Paris`, `Berlin`, `İzmir`) and not others (`ankara`, `mehmet`, `mustafa`), exactly as 0.10.1 does. With a suffix all of them are written (`ankaraya` → `Ankara'ya`).
    - A. Leave it as designed. `ankara` alone stays `ankara`; the capital is one tap on the shift key.
    - B. *(recommended, as a small follow-up with a measurement first)* Where the other language's list has the word only with a capital and the pack lists it as a name, write the name's capital. `ankara` → `Ankara`, `mehmet` → `Mehmet`. The risk to measure: a word of English that is a name there and something else in Turkish typing.
@@ -200,11 +196,11 @@ The development pack was built again with the eight names struck on 2026-12-11 (
 
 ## Tests
 
-Run on the final code, after the review's fixes, every app test class alone:
+Run on the final code and the final pack, after the review's fixes and the strike of everyday English words, every app test class alone:
 
 | Where | Tests | Failed |
 |---|---|---|
-| The engine, the bench and the model builder (`suffix-engine`) | 613 | 0 |
+| The engine, the bench and the model builder (`suffix-engine`) | 614 | 0 |
 | The app, 32 test classes | 641 | 7, HeliBoard's own that fail in every version: `insertLetterIntoWordHangulFails`, `firstGraphemeFails`, `lastGraphemeFails`, `detectEmojiAtStartFails` and three of `XLinkTest`, which fetch web pages |
 | The emulator helpers (`test_type_marks.py`, `test_type_list.py`) | 24 | 0 |
 
@@ -230,6 +226,8 @@ What was checked on the new file, with a test that was not kept:
 - The eight names struck on 2026-12-11 (`herne`, `internet`, `sans`, `amina`, `sali`, `cope`, `katina`, `hatti`) are not in it. `ankara`, `istanbul` and `ahmet` are plain names; `can` is a double word.
 - The text form of both packs was compared in full: every line of an ordinary word is in both, with the same count. For 2,000 words drawn evenly from the old pack's word list, the count and the first three suggestions are the same in both compiled packs, for the whole word and for its first half, with three and with six suggestions asked for. No difference.
 - It has 9,271 plain names, as many as the development pack built in Task 2 of this half.
+
+**After the strike of everyday English words** (last section of this page) the file is built once more: 8,170 plain names, 1,173 struck, 2,091 double words, 5,412 name chains in 24 sets, 31,397,164 bytes. The table above is the file as Task 9 built it.
 
 **The reports with the new pack.** `SuffixChainTest` and `UpdateKeepsSettingsTest`, which open the shipped pack, pass. The replay of both recordings, the evaluation, the plain-typing report and the tap report print what they printed on `main`, apart from the times and the line with the pack's size.
 
@@ -267,7 +265,7 @@ The same with names in the typo search and a clear typo fix before a name: 0 and
 
 - **No line that 0.10.1 wrote right came out otherwise in the new build,** in any of the runs. So there was no finding to fix.
 - Eight lines cannot show a difference between the builds: their expectation is what both write where the keyboard's own correction decides (`istanbul`, `izmir`, `paris`, `berlin`, `buyrun`, `billi` on the Turkish layout, `istanbul` and `cinde` on the US layout). "169 of 169" and "32 of 32" include them.
-- The list has no everyday English word that the list of names holds (`review'i`, `hotel`), and every run had English and Swedish added. So the runs could not show the first point of "For the owner". Lines for it belong in the list once that point is decided.
+- In these runs the list had no everyday English word that the list of names held (`review'i`, `hotel`), and every run had English and Swedish added. Nine lines for it were added and typed after the strike (last section of this page).
 - The runs were made before the review's three fixes (section "The review"). Those are covered by unit tests; the emulator was not run again after them.
 - **The words 0.10.1 wrote as another word are gone:** the split ones (`Türkiye de`, `Almanya daki`, `Londra ya`, `Rusya daki`), the ones corrected into another word (`fatmaya` → `tatmaya`, `mervenin` → `meyvenin`, `hüseyinle` → `Hüseyinler`, `maldivlere` → `Maldivler`), and the typed apostrophe that was taken out (`Ankara'ya` → `Ankaraya`, `Almanya'dan` → `Almanyadan`).
 - **English and Swedish are untouched:** all ten sentences in every run, `I can't come` and `He's here` among them.
@@ -312,7 +310,7 @@ One reviewer with a fresh context read the whole half (14 commits) against the p
 
 After the fixes the five reports were printed again: each is line for line what it was on `main` before the package, times and the pack-size line aside, and of the 935 and 412 words of the two recordings none would be written differently.
 
-**Not fixed, for the owner:** the everyday English words in the list of names, the first point of "For the owner". The code does what the design says (a listed name behind a typed apostrophe gets its capital; a name alone gets its capital); the fault is in the list, and what to take out of it is the owner's call.
+**Not fixed in that pass, decided by the owner the same day:** the everyday English words in the list of names. The code does what the design says (a listed name behind a typed apostrophe gets its capital; a name alone gets its capital); the fault was in the list. What was done about it is the next section.
 
 **Small points, not acted on.**
 
@@ -322,4 +320,43 @@ After the fixes the five reports were printed again: each is line for line what 
 - The bar in an English sentence shows a name's forms behind a typed apostrophe (`can'` → `Can'ı`, `john's` → `John'sun`). Nothing is written.
 - A comment in `Meant.kt` still says no keyboard uses the rule with names.
 - The engine asks the other languages' lists while it holds its lock, once per bar entry. Not timed apart; the time per key on the emulator is in "On the emulator".
+
+## After the review: everyday words of English struck
+
+**The owner's decision (2026-12-11):** take the everyday English words out of the list of names before 0.11.0 is released, and keep by hand the few that matter in Turkish.
+
+**The rule.** A plain name is such a word if the keyboard's English list (en-US) counts its letters at least 100 in small letters and does not have them with a capital: `with`, `this`, `hotel`, `online`, `review`, `build`. A name is in that list with its capital too (`Bill`, `Jack`, `Rose`) and stays. Two changes against the wording of the option the owner chose:
+
+- **The Swedish list is not asked.** It writes no name with a capital, so by this rule `Hans`, `Axel`, `Fred`, `Bob` and `Rita` would have gone, and `İslam` and `Fas` with them.
+- **The British list is not asked** either: it has `jack` and `bill` in small letters only.
+
+**What was done.** The names report (`suffix-engine/names.sh`) has a section 9 that counts these names and writes them to a file; its 1,101 lines are in `suffix-engine/names-struck.txt` under a heading of their own, most frequent first. `Van` (the city) is the one name the rule finds that is kept by hand. Both packs were built again. Nothing in the engine or the keyboard changed.
+
+| | before | after |
+|---|---|---|
+| plain names | 9,271 | 8,170 |
+| names struck | 72 | 1,173 |
+| double words, name chains, word forms, class chains | 2,091; 5,412; 537,358; 8,490 | the same |
+| the app's pack | 31,438,936 bytes | 31,397,164 bytes |
+| names that are small words of English or Swedish | 2,983 (33.9% of name use) | 1,882 (30.2%) |
+| of those, let through by the number 100 | 1,530 | 1,530 |
+| names typed joined: right / otherwise / left | 85.5% / 0.11% / 14.4% | 89.7% / 0.11% / 10.2% |
+
+The share written right rises mostly because the struck words were held back almost throughout and are no longer counted: the list only got shorter.
+
+**Checked.**
+
+- Every line of the pack of 0.10.1 is in the new pack's text form with the same count; what the new one has beyond it is the mark, 10,261 names and 5,412 name chains.
+- The five reports print what they printed on `main`, times and the pack-size line aside; on the two recordings 0 of 935 and 0 of 412 words would be written differently.
+- Section 9 of the names report on the new pack: one such name is still listed, `Van`.
+- On the emulator, the new build from cleared data, Turkish layout:
+  - With English and Swedish added: `review'i`, `hotel'de`, `build'i`, `team'i`, `online` and `hotel` stay as typed; `bill'i` → `Bill'i`, `robin'i` → `Robin'i`, `van'a` → `Van'a`; `ankaraya` → `Ankara'ya` and `merge'i` as before. These nine lines are in `suffix-engine/emulator/name-list.txt` now (178 lines for the Turkish layout).
+  - With Turkish as the only language: `hotel`, `with`, `online`, `hotelde` and `review'i` stay as typed, and `ankaraya` → `Ankara'ya`. `good` → `Good`, `more` → `More`, `house` → `House`: the 264 below.
+  - The whole list of 178 lines was not typed again.
+
+**What is left.**
+
+- **264 names that are common English words which the English list has with a capital too:** names (`Bill`, `Jack`, `Rose`, `Brown`, `King`) and plain words (`Good`, `More`, `Right`, `House`, `Best`, `Page`, `Branch`). The English list's numbers do not tell the two apart (`bill` 131 against `Bill` 20; `house` 152 against `House` 140). Decided by the owner, for later: strike them except about 30 first names picked by hand.
+- **A double word behind a typed apostrophe gets its capital, as designed** (`can'ın` → `Can'ın`). That also holds for a word such as `sprint` or `server`, which the pack has as an ordinary word and the lexicon as a name: `sprint'i` → `Sprint'i` (typed on the emulator).
+- **Seen on the way:** `jack'e` came out as `Jack's`. The engine reads no name there (the ending goes against the last vowel, as with `Kemal'in`), and the keyboard's own English correction changes the ending. Not compared with 0.10.1.
 
