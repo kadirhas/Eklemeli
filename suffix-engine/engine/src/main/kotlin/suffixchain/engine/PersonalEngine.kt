@@ -1237,21 +1237,29 @@ class PersonalEngine(
      * although nobody has taught its stem yet ("pushladım" tapped for the first time).
      */
     fun endShare(form: String, guessStems: Boolean = false, isOtherWord: (String) -> Boolean = { false }): Double {
-        val text = engine.normalized(form) ?: return 0.0
+        val text = tableKey(form) ?: return 0.0
+        val withMark = engine.normalized(form) == null // a name's form with the mark: no word of the pack, no stem's
         synchronized(lock) {
-            val general = if (engine.formsThrough(text).isNotEmpty()) {
+            val general = if (!withMark && engine.formsThrough(text).isNotEmpty()) {
                 engine.endShare(text)
             } else {
-                val reading = stemReading(text) ?: (if (guessStems) guessedReading(text, isOtherWord) else null)
-                if (reading == null) {
-                    // A word that cannot be taken apart ("figma"): only the user's own use says
-                    // anything, and nothing can be built on it.
-                    val uses = own[text]?.count ?: return 0.0
-                    return uses.toDouble() / (uses + table.continuedAfterSpace(text))
+                val learned = if (withMark) null else stemReading(text)
+                // A name's form as the rule writes it ("Ankara'da", "Ankara"), unless the user taught the letters as a stem.
+                val asName = if (learned == null) nameAsWritten(form) else null
+                if (asName != null) {
+                    engine.nameEndShare(asName.name, asName.rest, asName.typedMark)
+                } else {
+                    val reading = learned ?: (if (guessStems && !withMark) guessedReading(text, isOtherWord) else null)
+                    if (reading == null) {
+                        // A word that cannot be taken apart ("figma"): only the user's own use says
+                        // anything, and nothing can be built on it.
+                        val uses = own[text]?.count ?: return 0.0
+                        return uses.toDouble() / (uses + table.continuedAfterSpace(text))
+                    }
+                    engine.stemEndShare(reading.stem, reading.rest, reading.harmony)
                 }
-                engine.stemEndShare(reading.stem, reading.rest, reading.harmony)
             }
-            val ended = own[text]?.count ?: 0
+            val ended = (if (withMark) ownForms[text] else own[text])?.count ?: 0
             val through = maxOf(passes[text] ?: 0, ended)
             return (general * PRIOR_WEIGHT + ended) / (PRIOR_WEIGHT + through + table.continuedAfterSpace(text))
         }
@@ -1311,26 +1319,33 @@ class PersonalEngine(
      * "Ankara'lar", for a name that is read only behind a typed mark when it stands alone, and on
      * a pack without names.
      */
-    fun isNameForm(word: String): Boolean {
+    fun isNameForm(word: String): Boolean = nameAsWritten(word) != null
+
+    /** A name with the chain behind it, and whether the chain is read as behind a typed mark. */
+    private class NameReading(val name: Name, val rest: String, val typedMark: Boolean)
+
+    /** [word] as the name and chain it is the written form of, by the rules of [isNameForm]; null if it is none. */
+    private fun nameAsWritten(word: String): NameReading? {
         val names = engine.names
-        if (names.size == 0) return false
+        if (names.size == 0) return null
         fun isWrittenAs(written: String): Boolean =
             word.length == written.length && word.indices.all { word[it] == written[it] || word[it] == engine.capital(written[it]) }
         val mark = names.mark
         val at = if (mark == null) -1 else word.indexOf(mark)
         if (at >= 0) {
-            if (at == word.length - 1) return false
-            val before = engine.normalized(word.substring(0, at)) ?: return false
-            val rest = engine.normalized(word.substring(at + 1)) ?: return false
-            val name = names.find(before) ?: return false
-            return engine.nameForm(name, rest, typedMark = true)?.let { isWrittenAs(it.written) } == true
+            if (at == word.length - 1) return null
+            val before = engine.normalized(word.substring(0, at)) ?: return null
+            val rest = engine.normalized(word.substring(at + 1)) ?: return null
+            val name = names.find(before) ?: return null
+            return if (engine.nameForm(name, rest, typedMark = true)?.let { isWrittenAs(it.written) } == true) NameReading(name, rest, true) else null
         }
-        val text = engine.normalized(word) ?: return false
+        val text = engine.normalized(word) ?: return null
         for (cut in text.length downTo SHORTEST_NAME) {
             val name = names.find(text.substring(0, cut)) ?: continue
-            if (engine.nameForm(name, text.substring(cut), typedMark = false)?.let { isWrittenAs(it.written) } == true) return true
+            val rest = text.substring(cut)
+            if (engine.nameForm(name, rest, typedMark = false)?.let { isWrittenAs(it.written) } == true) return NameReading(name, rest, false)
         }
-        return false
+        return null
     }
 
     /** The user's most used words, as the user writes them, most used first. */
@@ -1464,10 +1479,14 @@ class PersonalEngine(
         copy.write(out)
     }
 
-    /** True if the picked word [longer] is one of the forms offered as a continuation of [form]. */
-    fun continues(form: String, longer: String, guessStems: Boolean, isOtherWord: (String) -> Boolean): Boolean {
-        val wanted = engine.normalized(longer) ?: return false
-        return suggest(form, guessStems, isOtherWord).suggestions.any { engine.normalized(it.text) == wanted }
+    /**
+     * True if the picked word [longer] is one of the forms offered as a continuation of [form].
+     * With a [meant] whose rule reads names, a name's form with the mark continues its name
+     * ("Ankara'ya" after "Ankara", "Ankara'daki" after "Ankara'da").
+     */
+    fun continues(form: String, longer: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant? = null): Boolean {
+        val wanted = tableKey(longer) ?: return false
+        return suggest(form, guessStems, isOtherWord, meant).suggestions.any { tableKey(it.text) == wanted }
     }
 
     // ---- inside ------------------------------------------------------------------------------

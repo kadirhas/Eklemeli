@@ -180,6 +180,19 @@ class SuffixEngine(
         return NameForm(name.spelling + chainAsWritten(name, pack.surface(surface).substring(1), typedMark), count)
     }
 
+    /**
+     * Share of the uses of [name] in which the word ended at exactly the form [nameForm] reads
+     * from [rest], among those that pass through it: read from the chains of the name's class, as
+     * [stemEndShare] reads a learned stem's. For the name alone, the share of all words of its
+     * class that carry no chain. 0.0 if [rest] is no complete chain.
+     */
+    fun nameEndShare(name: Name, rest: String, typedMark: Boolean): Double {
+        if (!typedMark && name.onlyTypedMark) return 0.0
+        if (rest.isNotEmpty()) return endShareOfSurface(nameChain(name, rest, typedMark))
+        val marks = nameMarks(name) ?: return 0.0
+        return endShareOfSurface(pack.findSurface(marks.first.toString()))
+    }
+
     /** True if a chain that [nameForm] would accept begins with [rest]. */
     fun nameChainBegins(name: Name, rest: String, typedMark: Boolean): Boolean {
         if (!typedMark && name.onlyTypedMark) return false

@@ -661,4 +661,36 @@ class NameTypingTest {
         for (word in listOf("ankara", "ankara'ya", "Ankaraya", "Ankara'lar", "Can", "masa", "merge'i", "Ankara'", "Ankara'ya'")) assertFalse(engine.isNameForm(word), word)
         assertFalse(engineOf(NamePack.packWithoutNames()).isNameForm("Ankara"))
     }
+
+    @Test
+    fun aNamesFormEndsTheWordAsOftenAsItsChainDoes() {
+        val engine = engine()
+        assertEquals(1.0, engine.endShare("Ankara'ya"), 0.001)          // nothing is built on it
+        assertEquals(300.0 / 360.0, engine.endShare("Ankara'da"), 0.001) // "Ankara'daki" goes on
+        assertTrue(engine.endShare("Ankara") in 0.4..0.6)                // the name alone against all its chains
+        assertEquals(0.0, engine.endShare("Ankara'd"), 0.001)
+        assertEquals(0.0, engine.endShare("ankara"), 0.001)             // not as the rule writes it: no name's form
+        assertEquals(0.0, engineOf(NamePack.packWithoutNames()).endShare("Ankara'ya"), 0.001)
+    }
+
+    @Test
+    fun aNamesFormEndsTheWordMoreOrLessOftenForItsUser() {
+        val engine = engine()
+        val general = engine.endShare("Ankara'da")
+        engine.spaceWasWrong("Ankara'da")
+        assertTrue(engine.endShare("Ankara'da") < general)
+        val other = engine()
+        repeat(3) { other.learn("Ankara'da", true, noOther) }
+        assertTrue(other.endShare("Ankara'da") > general)
+    }
+
+    @Test
+    fun aFormWithTheMarkContinuesItsName() {
+        val engine = engine()
+        val names = meant(FixRule.KEYBOARD.withNames())
+        assertTrue(engine.continues("Ankara", "Ankara'ya", true, noOther, names))
+        assertTrue(engine.continues("Ankara'da", "Ankara'daki", true, noOther, names))
+        assertFalse(engine.continues("Ankara", "Ahmet'in", true, noOther, names))
+        assertFalse(engine.continues("Ankara", "Ankara'ya", true, noOther)) // without the rule, as before
+    }
 }
