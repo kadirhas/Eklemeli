@@ -23,24 +23,28 @@ import java.util.Locale
  *
  * @param testWords the held-back words with their counts
  * @param fullList every word of the text collection with its count, the ones the pack lacks included
- * @param otherLists the keyboard's dictionaries of the other languages, each under its language tag, as spelled there
+ * @param otherLists the keyboard's dictionaries of the other languages, each under its language tag: every word as
+ *     spelled there, with the number the list gives it for how common it is (0 to 255)
  * @param ownList the words of the keyboard's own dictionary of the pack's language, as spelled there
  * @param candidates every word the model builder took for a name, with its count
  * @param leastFormCount a name's form is typed in sections 3 to 5 if it is counted at least this often
  * @param fingerSample how many of the most frequent words, and of the most frequent forms, the finger types
  * @param plainSample how many of the most frequent forms are typed plain
+ * @param smallFrom a name that is a word of another language in small letters is held back if that word's number
+ *     is at least this; a rarer word lets the name through
  */
 class NameEval(
     pack: CompiledPack,
     private val testWords: List<Pair<String, Long>>,
     private val fullList: List<Pair<String, Long>>,
-    private val otherLists: List<Pair<String, Set<String>>>,
+    private val otherLists: List<Pair<String, Map<String, Int>>>,
     private val ownList: Set<String>,
     private val candidates: List<Candidate>,
     private val locale: Locale = Locale.forLanguageTag("tr"),
     private val leastFormCount: Long = 2,
     private val fingerSample: Int = 40_000,
     private val plainSample: Int = 100_000,
+    private val smallFrom: Int = Names.SMALL_WORD_HOLDS_FROM,
 ) {
     /** A word the model builder took for a name: [plain] if it is read from joined letters, [struck] if it was struck by hand. */
     class Candidate(val letters: String, val spelling: String, val count: Long, val plain: Boolean, val struck: Boolean)
@@ -56,20 +60,25 @@ class NameEval(
     private val mark = names.mark
     private val allNames: List<Name> = names.encode().split('\n').drop(1).filter { it.isNotEmpty() }.map(Names::decodeName)
     private val plainNames: List<Name> = allNames.filter { !it.onlyTypedMark }.sortedWith(compareByDescending<Name> { it.count }.thenBy { it.letters })
-    private val isOtherWord: (String) -> Boolean = DictWords.asker(otherLists.map { it.second })
-    private val isOtherSmallWord: (String) -> Boolean = { word -> otherLists.any { word in it.second } }
+    private val isOtherWord: (String) -> Boolean = DictWords.asker(otherLists.map { it.second.keys })
+
+    /** As the keyboard asks since 0.11.0: only a small word counted at least [smallFrom] holds its name back. */
+    private val isOtherSmallWord: (String) -> Boolean = DictWords.smallAsker(otherLists.map { it.second }, smallFrom)
+
+    /** As the first half measured: any small word of another language holds its name back. */
+    private val isAnySmallWord: (String) -> Boolean = { word -> otherLists.any { word in it.second } }
 
     /** What the space writes: null if it leaves the typed letters; [isName] if what it writes is a name of the pack or a form of one. */
     private class Written(val text: String?, val isName: Boolean)
 
-    /** A keyboard with the keys of [layout], asking the engine under [rule]. */
-    private inner class Keyboard(val layout: Layout, val rule: FixRule) {
+    /** A keyboard with the keys of [layout], asking the engine under [rule]; [small] says which small words hold a name back. */
+    private inner class Keyboard(val layout: Layout, val rule: FixRule, val small: (String) -> Boolean = isOtherSmallWord) {
         private val model = layout.tapModel(plainLetters = plainLetters, partners = if (layout === Layout.TURKISH_Q) TurkishQ.partners else emptyMap())
 
         /** The engine's answer for [typed], small letters of this layout; without [taps] each is tapped in the middle of its key. */
         fun ask(typed: String, taps: List<Tap?>? = null): PersonalEngine.Answer {
             val at = taps ?: typed.map { letter -> layout.centres[letter]?.let { Tap(it.first, it.second) } }
-            return personal.suggest(typed, true, isOtherWord, model.reading(at, rule), true, inOwnList(typed), isOtherSmallWord)
+            return personal.suggest(typed, true, isOtherWord, model.reading(at, rule), true, inOwnList(typed), small)
         }
 
         /** A restored word and a name by the rule's margins; any other fix as the rule has it, and never for typed letters that are a word. */
@@ -87,6 +96,7 @@ class NameEval(
 
     private val turkish = Keyboard(Layout.TURKISH_Q, FixRule.KEYBOARD)
     private val turkishNames = Keyboard(Layout.TURKISH_Q, FixRule.NAMES)
+    private val turkishAnySmall = Keyboard(Layout.TURKISH_Q, FixRule.NAMES, isAnySmallWord)
     private val turkishSwitch = Keyboard(Layout.TURKISH_Q, FixRule.NAMES.copy(namesInTypos = true))
     private val turkishTypoFirst = Keyboard(Layout.TURKISH_Q, FixRule.NAMES.copy(namesInTypos = true, typoBeforeName = true))
     private val us = Keyboard(Layout.US, FixRule.PLAIN)
@@ -166,6 +176,7 @@ class NameEval(
         plainSection(out, forms)
         listsSection(out, files)
         timeSection(out, forms)
+        smallWordSection(out, files)
         return Report(out.toString(), files)
     }
 
@@ -387,10 +398,12 @@ class NameEval(
         // (b) every name with every chain that takes the mark
         val (forms, below) = markedForms()
         val tally = Tally()
+        val anySmall = Tally()
         val otherwise = ArrayList<Line>()
         val left = ArrayList<Line>()
         val reasons = LinkedHashMap<String, Long>()
         for (form in forms) {
+            anySmall.add(outcomeOf(turkishAnySmall.write(form.typed), form.written), form.count)
             val written = turkishNames.write(form.typed)
             val outcome = outcomeOf(written, form.written)
             tally.add(outcome, form.count)
@@ -402,7 +415,7 @@ class NameEval(
                     val reason = when {
                         engine.knows(form.typed) -> "the joined letters are a word or form of the pack"
                         isOtherWord(form.typed) -> "the joined letters are a word of another language"
-                        isOtherSmallWord(form.name.letters) -> "the name is a word of another language in small letters"
+                        isOtherSmallWord(form.name.letters) -> "the name is a word of another language in small letters, counted at least $smallFrom there"
                         else -> "another reading is as likely, or the form without the mark is more frequent"
                     }
                     reasons[reason] = (reasons[reason] ?: 0L) + form.count
@@ -412,11 +425,14 @@ class NameEval(
         out.appendLine("(b) Every name with every chain of its class that takes the mark, typed joined: ${forms.size} forms counted at least")
         out.appendLine("$leastFormCount times ($below rarer forms are left out). Each form weighs as often as it is estimated to be written, ${tally.all} in all.")
         out.appendLine()
-        out.appendLine("| | share |")
-        out.appendLine("|---|---|")
-        out.appendLine("| written right | ${percent(tally[Outcome.RIGHT], tally.all)} |")
-        out.appendLine("| written otherwise | ${percent(tally[Outcome.WRONG], tally.all)} |")
-        out.appendLine("| left | ${percent(tally[Outcome.LEFT], tally.all)} |")
+        out.appendLine("A name that is a word of another language in small letters is held back: in the first column only if that")
+        out.appendLine("word is counted at least $smallFrom in its list (the keyboard's rule), in the second whatever its number.")
+        out.appendLine()
+        out.appendLine("| | a small word counted $smallFrom or more holds | any small word holds |")
+        out.appendLine("|---|---|---|")
+        out.appendLine("| written right | ${percent(tally[Outcome.RIGHT], tally.all)} | ${percent(anySmall[Outcome.RIGHT], anySmall.all)} |")
+        out.appendLine("| written otherwise | ${percent(tally[Outcome.WRONG], tally.all, 2)} | ${percent(anySmall[Outcome.WRONG], anySmall.all, 2)} |")
+        out.appendLine("| left | ${percent(tally[Outcome.LEFT], tally.all)} | ${percent(anySmall[Outcome.LEFT], anySmall.all)} |")
         if (reasons.isNotEmpty()) {
             out.appendLine()
             out.appendLine("Why a form is left, as shares of all:")
@@ -627,11 +643,12 @@ class NameEval(
         out.appendLine()
         files[OWN_LIST_FILE] = changed.mostFrequent(OWN_LISTED).joinToString("") { "${it.typed}\t${it.written}\t${it.count}\n" }
         out.appendLine("Names that are a word of another language in small letters: such a name is offered and never written by")
-        out.appendLine("itself, and neither are its forms.")
+        out.appendLine("itself, and neither are its forms, when the word is counted at least $smallFrom in its list (section 8).")
         for ((tag, words) in otherLists) {
             val found = plainNames.filter { it.letters in words }
+            val held = found.count { (words[it.letters] ?: 0) >= smallFrom }
             out.appendLine()
-            out.appendLine("$tag: ${found.size} of the ${plainNames.size} plain names. The ${minOf(OTHER_LISTED, found.size)} most frequent: ${found.take(OTHER_LISTED).joinToString(", ") { "${it.spelling} (${it.count})" }}")
+            out.appendLine("$tag: ${found.size} of the ${plainNames.size} plain names, $held of them counted at least $smallFrom. The ${minOf(OTHER_LISTED, found.size)} most frequent: ${found.take(OTHER_LISTED).joinToString(", ") { "${it.spelling} (${it.count})" }}")
         }
         out.appendLine()
     }
@@ -661,6 +678,44 @@ class NameEval(
         both("The ${longestForms.size} longest forms of names of section 3 (b), typed joined, and every start of them:", starts(longestForms))
     }
 
+    // ---- 8 -----------------------------------------------------------------------------------
+
+    /** The numbers the lists give [name] in small letters, each with its list's tag: "en-US 131, sv 78". */
+    private fun numbersOf(name: Name): String =
+        otherLists.mapNotNull { (tag, words) -> words[name.letters]?.let { "$tag $it" } }.joinToString(", ")
+
+    /**
+     * The owner's decision 7: a name that is a small word of another language is held back only
+     * if that word is common in its list. How many names each number lets through, by the
+     * names' own counts, and the most frequent names the keyboard's number lets through, for reading.
+     */
+    private fun smallWordSection(out: StringBuilder, files: MutableMap<String, String>) {
+        // For every plain name that is a small word of some list: the highest number a list gives it.
+        val small = plainNames.mapNotNull { name -> otherLists.mapNotNull { it.second[name.letters] }.maxOrNull()?.let { name to it } }
+        val heldUse = small.sumOf { it.first.count }
+        val allUse = plainNames.sumOf { it.count }
+        out.appendLine("## 8. How common the small word is")
+        out.appendLine()
+        out.appendLine("The keyboard's lists give every word a number from 0 to 255 for how common it is. A name that is a word of")
+        out.appendLine("another language in small letters is held back only if that word is counted at least a number in one of the")
+        out.appendLine("lists; the keyboard's number is $smallFrom. ${small.size} of the ${plainNames.size} plain names are such words; by the names' counts they")
+        out.appendLine("carry ${percent(heldUse, allUse)} of all name use.")
+        out.appendLine()
+        out.appendLine("| the word holds from | names let through | share of the held-back use | share of all name use |")
+        out.appendLine("|---|---|---|---|")
+        for (from in SMALL_FROM) {
+            val freed = small.filter { it.second < from }
+            val use = freed.sumOf { it.first.count }
+            out.appendLine("| $from | ${freed.size} | ${percent(use, heldUse)} | ${percent(use, allUse)} |")
+        }
+        out.appendLine()
+        val held = small.filter { it.second >= smallFrom }.map { it.first }
+        out.appendLine("Still held back at $smallFrom, the ${minOf(OTHER_LISTED, held.size)} most frequent: ${held.take(OTHER_LISTED).joinToString(", ") { "${it.spelling} (${it.count}; ${numbersOf(it)})" }}")
+        out.appendLine("File: $FREED_FILE, the $FREED_LISTED most frequent names that $smallFrom lets through, each with its count and its number in each list.")
+        out.appendLine()
+        files[FREED_FILE] = small.filter { it.second < smallFrom }.take(FREED_LISTED).joinToString("") { "${it.first.spelling}\t${it.first.count}\t${numbersOf(it.first)}\n" }
+    }
+
     /** The median and the slowest of one answer for each of [texts], after one pass to warm up. */
     private fun times(texts: List<String>, ask: (String) -> Unit): String {
         if (texts.isEmpty()) return "nothing to time"
@@ -678,6 +733,11 @@ class NameEval(
         const val DOUBLE_FILE = "names-double.txt"
         const val JOINED_FILE = "names-joined.txt"
         const val OWN_LIST_FILE = "names-in-tr-list.txt"
+        const val FREED_FILE = "names-freed.txt"
+
+        /** The numbers the small-word section counts for. */
+        private val SMALL_FROM = listOf(60, 80, 100, 120)
+        private const val FREED_LISTED = 100
 
         private val NOTHING = Written(null, false)
         private val LEAST_COUNTS = listOf(20L, 50L, 200L)

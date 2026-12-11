@@ -2374,6 +2374,7 @@ class InputLogicTest {
         recordingMarkOnScreen = true
         keyboardCapsMode = CapsMode.OFF
         wordsByLanguage = null
+        frequenciesByLanguage = null
         sentenceLocale = null
 
         // reset settings
@@ -2591,6 +2592,8 @@ class InputLogicTest {
 private var currentScript = ScriptUtils.SCRIPT_LATIN
 private var keyboardCapsMode = CapsMode.OFF // Eklemeli: what the keyboard's shift key shows
 private var wordsByLanguage: Map<String, Set<String>>? = null // Eklemeli: stands in for the dictionaries
+// Eklemeli: how common a word of wordsByLanguage is in its list (0 to 255); a word without a number counts 150
+private var frequenciesByLanguage: Map<String, Map<String, Int>>? = null
 private var sentenceLocale: Locale? = null // Eklemeli: the language the sentence is in, if not the layout's
 private val messages = mutableListOf<Message>() // for latinIME / ShadowInputMethodService
 private val delayedMessages = mutableListOf<Message>() // for latinIME / ShadowInputMethodService
@@ -2640,6 +2643,14 @@ class ShadowFacilitator2 {
             real, DictionaryFacilitatorImpl::class.java, "isValidWord",
             ClassParameter.from(String::class.java, word), ClassParameter.from(Locale::class.java, locale))
         return words[locale.language]?.contains(word) == true
+    }
+    @Implementation
+    fun mainDictionaryFrequency(word: String, locale: Locale): Int {
+        val words = wordsByLanguage ?: return Shadow.directlyOn<Int, DictionaryFacilitatorImpl>(
+            real, DictionaryFacilitatorImpl::class.java, "mainDictionaryFrequency",
+            ClassParameter.from(String::class.java, word), ClassParameter.from(Locale::class.java, locale))
+        frequenciesByLanguage?.get(locale.language)?.get(word)?.let { return it }
+        return if (words[locale.language]?.contains(word) == true) 150 else Dictionary.NOT_A_PROBABILITY
     }
     @Implementation
     fun isValidSpellingWord(word: String): Boolean = wordsByLanguage?.values?.any { word in it } ?: false

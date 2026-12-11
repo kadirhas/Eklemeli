@@ -84,6 +84,14 @@ class Names(val mark: Char?, names: List<Name>) {
         private const val FIELD = '\t'
         private const val LINE = '\n'
 
+        /**
+         * A name that is a word of another enabled language in small letters is offered and not
+         * written when that language's list counts the word at least this common, on the lists'
+         * scale of 0 to 255. A rarer word does not hold its name back: the owner's decision of
+         * 2026-12-11, with the counts in docs/wp12-notes.md.
+         */
+        const val SMALL_WORD_HOLDS_FROM = 100
+
         /** No names and no mark: what a pack without names has. */
         val NONE = Names(null, emptyList())
 

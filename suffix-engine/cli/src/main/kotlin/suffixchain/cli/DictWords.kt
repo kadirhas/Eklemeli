@@ -1,5 +1,6 @@
 package suffixchain.cli
 
+import suffixchain.engine.Names
 import java.util.Locale
 
 /**
@@ -25,11 +26,17 @@ object DictWords {
     private const val LINK_ADDRESS_MASK = 0x30
 
     /** Every word of the dictionary in [bytes], as it is spelled there. */
-    fun read(bytes: ByteArray): Set<String> {
+    fun read(bytes: ByteArray): Set<String> = readCounted(bytes).keys
+
+    /**
+     * Every word of the dictionary in [bytes], as it is spelled there, with the number the list
+     * gives it for how common it is: 0 to 255, and 0 for a word the keyboard does not suggest.
+     */
+    fun readCounted(bytes: ByteArray): Map<String, Int> {
         fun byte(at: Int) = bytes[at].toInt() and 0xFF
         fun number(at: Int, size: Int): Int = (0 until size).fold(0) { sum, i -> (sum shl 8) or byte(at + i) }
         require(bytes.size > HEADER_SIZE_AT + 4 && number(0, 4) == MAGIC) { "not a dictionary of the keyboard" }
-        val words = HashSet<String>()
+        val words = HashMap<String, Int>()
         // node arrays still to read: where each starts and the letters that lead to it
         val open = ArrayDeque<Pair<Int, String>>()
         open.add(number(HEADER_SIZE_AT, 4) to "")
@@ -57,7 +64,7 @@ object DictWords {
                         }
                     } while (flags and SEVERAL_LETTERS != 0)
                     val ends = flags and IS_A_WORD_END != 0
-                    if (ends) at++ // how common the word is
+                    val number = if (ends) byte(at++) else 0 // how common the word is
                     val size = when (flags and CHILDREN_MASK) {
                         CHILDREN_ONE_BYTE -> 1
                         CHILDREN_TWO_BYTES -> 2
@@ -75,7 +82,7 @@ object DictWords {
                             at += (link and LINK_ADDRESS_MASK) shr 4
                         } while (link and LINK_HAS_NEXT != 0)
                     }
-                    if (ends && flags and NOT_A_WORD == 0) words.add(letters.toString())
+                    if (ends && flags and NOT_A_WORD == 0) words[letters.toString()] = number
                 }
             }
         } catch (e: IndexOutOfBoundsException) {
@@ -91,5 +98,14 @@ object DictWords {
     fun asker(lists: List<Set<String>>): (String) -> Boolean = { word ->
         val capital = word.replaceFirstChar { it.titlecase(Locale.ROOT) }
         lists.any { word in it || capital in it }
+    }
+
+    /**
+     * Answers as the keyboard does for a name that is a word of another language in small
+     * letters: the word as it stands is in one of [lists] with a number of at least [from]. A
+     * rarer word no longer holds its name back (the owner's decision of 2026-12-11).
+     */
+    fun smallAsker(lists: List<Map<String, Int>>, from: Int = Names.SMALL_WORD_HOLDS_FROM): (String) -> Boolean = { word ->
+        lists.any { list -> list[word]?.let { it >= from } == true }
     }
 }

@@ -603,6 +603,15 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         return isValidWord(word, DICTIONARY_TYPES_WITHOUT_HISTORY, group)
     }
 
+    // Eklemeli: how common the main dictionary of one language says a word is; the group is found as above
+    override fun mainDictionaryFrequency(word: String, locale: Locale): Int {
+        val group = dictionaryGroups.firstOrNull { it.locale == locale }
+            ?: dictionaryGroups.firstOrNull { it.locale.language == locale.language }
+            ?: return Dictionary.NOT_A_PROBABILITY
+        if (word.isEmpty() || group.isBlacklisted(word)) return Dictionary.NOT_A_PROBABILITY
+        return group.getDict(Dictionary.TYPE_MAIN)?.getFrequency(word) ?: Dictionary.NOT_A_PROBABILITY
+    }
+
     // todo: move into dictionaryGroup?
     private fun isValidWord(word: String, dictionariesToCheck: Array<String>, dictionaryGroup: DictionaryGroup): Boolean {
         if (word.isEmpty() || dictionaryGroup.isBlacklisted(word)) return false

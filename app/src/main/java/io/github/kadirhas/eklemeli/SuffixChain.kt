@@ -17,6 +17,7 @@ import io.github.kadirhas.eklemeli.recording.Recording
 import suffixchain.engine.CompiledPack
 import suffixchain.engine.EngineOptions
 import suffixchain.engine.LetterSwaps
+import suffixchain.engine.Names
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.PersonalTable
 import suffixchain.engine.PlainLetters
@@ -83,6 +84,18 @@ object SuffixChain {
     /** The questions asked since the last call, with their answers; they are handed over once. */
     fun takeAsked(): List<Pair<String, Boolean>> = synchronized(asked) {
         asked.toList().also { asked.clear() }
+    }
+
+    /**
+     * As [asked], for the engine's other question about a word of another enabled language: is
+     * it, in small letters as it stands, a common word there ([otherSmallWords])? Asked about a
+     * name of the pack, to decide whether the space writes the name.
+     */
+    private val askedSmall = LinkedHashMap<String, Boolean>()
+
+    /** As [takeAsked], for the questions "is this a common word of another language in small letters". */
+    fun takeAskedSmall(): List<Pair<String, Boolean>> = synchronized(asked) {
+        askedSmall.toList().also { askedSmall.clear() }
     }
 
     /** For tests: a picture that the keyboard does not replace. */
@@ -220,7 +233,9 @@ object SuffixChain {
             if (points != null && DebugFlags.DEBUG_ENABLED) Log.d(TAG, "tap offsets: " + picture.offsets(points, typed))
             picture.reading(points, typed)
         }
-        return current.personal.suggest(typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence, inDictionary)
+        return current.personal.suggest(
+            typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence, inDictionary, otherSmallWords(current),
+        )
     }
 
     /**
@@ -538,6 +553,25 @@ object SuffixChain {
             val isWord = locales.any { facilitator.isValidWord(word, it) || facilitator.isValidWord(StringUtils.capitalizeFirstCodePoint(word, it), it) }
             if (forRecording && Recording.live()) synchronized(asked) { asked[word] = isWord }
             isWord
+        }
+    }
+
+    /**
+     * Says whether a word, given in small letters, is a common word of another enabled language
+     * as it stands: the main dictionary of one of them counts it at least
+     * [Names.SMALL_WORD_HOLDS_FROM] on its scale of 0 to 255. A name of the pack that is such a
+     * word ("bill") is offered and not written; a rare word ("nick") no longer holds its name
+     * back, and a word the list has only with a capital ("London") never did. Recorded as
+     * [otherWords] is, for [takeAskedSmall].
+     */
+    private fun otherSmallWords(current: Loaded, forRecording: Boolean = true): (String) -> Boolean {
+        val facilitator = dictionaries ?: return NO_WORD
+        val locales = otherLocales(current, facilitator)
+        if (locales.isEmpty()) return NO_WORD
+        return { word ->
+            val isCommon = locales.any { facilitator.mainDictionaryFrequency(word, it) >= Names.SMALL_WORD_HOLDS_FROM }
+            if (forRecording && Recording.live()) synchronized(asked) { askedSmall[word] = isCommon }
+            isCommon
         }
     }
 

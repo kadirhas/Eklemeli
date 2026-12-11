@@ -148,6 +148,15 @@ public interface DictionaryFacilitator {
         return isValidWord(word, locale);
     }
 
+    /**
+     * Eklemeli: the number the main dictionary of this one language has for the word, written
+     * exactly like this: how common it is, 0 to 255. {@link Dictionary#NOT_A_PROBABILITY} if it
+     * does not have the word.
+     */
+    default int mainDictionaryFrequency(final String word, final Locale locale) {
+        return Dictionary.NOT_A_PROBABILITY;
+    }
+
     void clearUserHistoryDictionary(final Context context);
 
     @NonNull List<DictionaryStats> getDictionaryStats(final Context context);

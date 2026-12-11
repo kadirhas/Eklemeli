@@ -15,10 +15,10 @@ class DictWordsTest {
         0x9B, 0xC1, 0x3A, 0xFE, 0x00, 0xCA, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, // header of 12 bytes
         0x03, // three nodes
         0x70, 'a'.code, 't'.code, 0x1F, 0x50, 0x12, // several letters, a word, children 18 bytes on
-        0x34, 'B'.code, 'o'.code, 0x1F, 0x50, 0x12, 0x07, // a word with one link to a next word
+        0x34, 'B'.code, 'o'.code, 0x1F, 0x83, 0x12, 0x07, // a word with one link to a next word
         0x18, 0x00, 0x01, 0x5F, 0x50, 0x00, 0x05, 0x01, 0x02, 0x03, // a letter of three bytes, a word with a shortcut list of 5 bytes
         0x02, // the children of `at`
-        0x10, 'e'.code, 0x50,
+        0x10, 'e'.code, 0x3C,
         0x12, 'x'.code, 0x50,
     )
 
@@ -36,5 +36,17 @@ class DictWordsTest {
         assertTrue(isWord("at"))
         assertTrue(isWord("bo"))
         assertFalse(isWord("ta"))
+    }
+
+    @Test
+    fun aWordComesWithItsNumber() {
+        assertEquals(mapOf("at" to 80, "ate" to 60, "Bo" to 131, "ş" to 80), DictWords.readCounted(dict))
+        val isSmall = DictWords.smallAsker(listOf(mapOf("bill" to 131, "nick" to 83)))
+        assertTrue(isSmall("bill"))
+        assertFalse(isSmall("nick"))
+        assertFalse(isSmall("Bill"))
+        assertFalse(isSmall("london"))
+        // Asked with another number: from 80 on "nick" holds its name back too.
+        assertTrue(DictWords.smallAsker(listOf(mapOf("bill" to 131), mapOf("nick" to 83)), from = 80)("nick"))
     }
 }

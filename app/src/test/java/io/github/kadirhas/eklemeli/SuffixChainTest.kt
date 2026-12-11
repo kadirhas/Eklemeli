@@ -535,4 +535,42 @@ class SuffixChainTest {
             file.delete()
         }
     }
+
+    // ---- names ----------------------------------------------------------------------------------
+
+    /**
+     * Dictionaries of English, in a Turkish sentence: [words] with the number the list gives
+     * each for how common it is (0 to 255).
+     */
+    private fun englishWith(vararg words: Pair<String, Int>): DictionaryFacilitator {
+        val numbers = mapOf(*words)
+        val mock = Mockito.mock(DictionaryFacilitator::class.java)
+        Mockito.`when`(mock.mainLocale).thenReturn(Locale.ENGLISH) // the other language is the keyboard's own, as in the tests above
+        Mockito.`when`(mock.currentLocale).thenReturn(turkish)
+        Mockito.`when`(mock.isValidWord(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            it.arguments[0] in numbers && (it.arguments[1] as Locale).language == "en"
+        }
+        Mockito.`when`(mock.mainDictionaryFrequency(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            if ((it.arguments[1] as Locale).language == "en") numbers[it.arguments[0]] ?: Dictionary.NOT_A_PROBABILITY else Dictionary.NOT_A_PROBABILITY
+        }
+        return mock
+    }
+
+    /** The pack with names on the Turkish keys, with English beside it if [english] has words. */
+    private fun withNames(vararg english: Pair<String, Int>) {
+        SuffixChain.setEngineForTest(TestPack.engineForNames())
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        if (english.isNotEmpty()) SuffixChain.setDictionaries(englishWith(*english))
+    }
+
+    @Test
+    fun aRareSmallWordDoesNotHoldItsNameBack() {
+        withNames("bill" to 131, "mike" to 60)
+        assertEquals("Mike'ye", SuffixChain.answer("mikeye").clearFix()?.text)
+        val common = SuffixChain.answer("billi")
+        assertNull(common.clearFix())
+        assertTrue("Bill'i" in common.suggestions.map { it.text }, common.suggestions.toString())
+        // A word the list has with a capital only ("London") was never in question: here "ankara" is no word of English at all.
+        assertEquals("Ankara'ya", SuffixChain.answer("ankaraya").clearFix()?.text)
+    }
 }

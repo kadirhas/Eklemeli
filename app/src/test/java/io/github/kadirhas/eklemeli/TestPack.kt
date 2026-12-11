@@ -8,6 +8,8 @@ import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import suffixchain.engine.EngineOptions
 import suffixchain.engine.LanguagePack
+import suffixchain.engine.Name
+import suffixchain.engine.Names
 import suffixchain.engine.PackEntry
 import suffixchain.engine.StemRule
 import suffixchain.engine.SuffixEngine
@@ -99,6 +101,79 @@ object TestPack {
     )
 
     fun engine(): SuffixEngine = SuffixEngine(LanguagePack.of("tr", entries, rule, plainLetters), EngineOptions(slots = 6))
+
+    /** The mark between a name and its suffixes in the pack of [engineForNames]. */
+    const val MARK = '\''
+
+    /**
+     * The names of the engine's own test pack (`NamePack`, which the app's tests do not see), and
+     * three more: "mike" and "kitty" stand for names that are words of English, "gökhan" needs
+     * letters restored on a plain keyboard. "can" is a double word: a name only behind a typed mark.
+     */
+    val names: List<Name> = listOf(
+        Name("ankara", "Ankara", 600, false),
+        Name("istanbul", "İstanbul", 1900, false),
+        Name("ahmet", "Ahmet", 1300, false),
+        Name("hayri", "Hayri", 90, false),
+        Name("hayriye", "Hayriye", 60, false),
+        Name("bill", "Bill", 500, false),
+        Name("ng", "Ng", 80, false),
+        Name("ban", "Ban", 70, false),
+        Name("ana", "Ana", 40, false),
+        Name("can", "Can", 700, true),
+        Name("mike", "Mike", 300, false),
+        Name("gökhan", "Gökhan", 200, false),
+        Name("kitty", "Kitty", 100, false),
+    )
+
+    /**
+     * The ordinary words that go with the names: "bana" is a form of "ben" and would also read as
+     * the name "Ban" with a suffix; "canın" is a form of "can"; "ama" is one key away from the
+     * name "Ana"; "kitap" of [entries] begins like the name "Kitty".
+     */
+    private val nameWords = listOf(
+        entry("masa", "masa", 500),
+        entry("masa|Dat", "masaya", 100),
+        entry("ben", "ben", 900),
+        entry("ben|Dat", "bana", 800),
+        entry("can", "can", 700),
+        entry("can|Gen", "canın", 80),
+        entry("can|Acc", "canı", 90),
+        entry("ama", "ama", 2000),
+    ) + chains(rule.nounMark(0, 0), Triple("", "", 1000), Triple("Dat", "ya", 400))
+
+    /** The chains of one class of names: spelled with the mark, without it, and those read only behind a typed mark. */
+    private fun nameChains(
+        harmony: Int, ending: Int, marked: List<Triple<String, String, Long>>, unmarked: List<Triple<String, String, Long>> = emptyList(),
+        typed: List<Triple<String, String, Long>> = emptyList(),
+    ): List<PackEntry> =
+        chains(rule.nameMark(harmony, ending), Triple("", "", 1000)) +
+            chains(rule.nameMark(harmony, ending), *marked.map { Triple(it.first, MARK + it.second, it.third) }.toTypedArray()) +
+            chains(rule.nameMark(harmony, ending), *unmarked.toTypedArray()) +
+            chains(rule.typedNameMark(harmony, ending), *typed.map { Triple(it.first, MARK + it.second, it.third) }.toTypedArray())
+
+    private val nameChains =
+        nameChains( // ankara, ana
+            0, 0,
+            marked = listOf(Triple("Dat", "ya", 400), Triple("Loc", "da", 300), Triple("Loc|Rel", "daki", 60), Triple("Acc", "yı", 100), Triple("Gen", "nın", 100)),
+            unmarked = listOf(Triple("A3pl", "lar", 30), Triple("With", "lı", 10)),
+            typed = listOf(Triple("P1sg", "m", 20), Triple("P2sg", "n", 10)),
+        ) + nameChains( // istanbul
+            2, 2, marked = listOf(Triple("Dat", "a", 300), Triple("Loc", "da", 250), Triple("Acc", "u", 100)), unmarked = listOf(Triple("A3pl", "lar", 20)),
+        ) + nameChains( // ahmet
+            1, 1, marked = listOf(Triple("Gen", "in", 300), Triple("Dat", "e", 250), Triple("Loc", "te", 100)), unmarked = listOf(Triple("A3pl", "ler", 40)),
+            typed = listOf(Triple("P1sg", "im", 20), Triple("P2sg", "in", 15)),
+        ) + nameChains( // hayri, hayriye, mike
+            1, 0, marked = listOf(Triple("Dat", "ye", 400), Triple("Loc", "de", 300)), unmarked = listOf(Triple("A3pl", "ler", 50)),
+        ) + nameChains( // bill, kitty
+            1, 2, marked = listOf(Triple("Gen", "in", 300), Triple("Dat", "e", 200), Triple("Acc", "i", 100)),
+        ) + nameChains( // can, ban, gökhan
+            0, 2, marked = listOf(Triple("Gen", "ın", 300), Triple("Dat", "a", 250), Triple("Acc", "ı", 100)), unmarked = listOf(Triple("A3pl", "lar", 30)),
+        )
+
+    /** [engine] with names: the pack a keyboard gets since 0.11.0, small enough to read. */
+    fun engineForNames(): SuffixEngine =
+        SuffixEngine(LanguagePack.of("tr", entries + nameWords + nameChains, rule, plainLetters, Names(MARK, names)), EngineOptions(slots = 6))
 
     /** [engine] with the words for typing without the Turkish letters. */
     fun engineForPlainTyping(): SuffixEngine = SuffixEngine(LanguagePack.of("tr", entries + plainEntries, rule, plainLetters), EngineOptions(slots = 6))

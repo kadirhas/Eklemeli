@@ -18,9 +18,12 @@ class NameEvalTest {
         fullList: List<Pair<String, Long>> = listOf(
             "masa" to 50L, "ankaraya" to 7L, "ankara" to 9L, "ahmetler" to 3L, "istanbulda" to 2L, "zzz" to 1L, "kalem" to 4L,
         ),
+        otherLists: List<Pair<String, Map<String, Int>>> = listOf(
+            "en-US" to mapOf("bill" to 131, "London" to 150, "table" to 140), "sv" to mapOf("ban" to 120, "Anna" to 100),
+        ),
     ) = NameEval(
         pack, testWords, fullList,
-        otherLists = listOf("en-US" to setOf("bill", "London", "table"), "sv" to setOf("ban", "Anna")),
+        otherLists = otherLists,
         ownList = setOf("masa", "ankaraya", "Ankara", "ahmetler"),
         candidates = listOf(
             NameEval.Candidate("ankara", "Ankara", 600, plain = true, struck = false),
@@ -111,11 +114,13 @@ class NameEvalTest {
         assertEquals(
             listOf(
                 "## 1. The list", "## 2. Ordinary text", "## 3. Names typed joined", "## 4. With a finger", "## 5. Plain letters",
-                "## 6. The keyboard's lists", "## 7. Time per answer",
+                "## 6. The keyboard's lists", "## 7. Time per answer", "## 8. How common the small word is",
             ),
             headings,
         )
-        assertEquals(setOf("names-top.txt", "names-double.txt", "names-joined.txt", "names-in-tr-list.txt"), eval().report().files.keys)
+        assertEquals(
+            setOf("names-top.txt", "names-double.txt", "names-joined.txt", "names-in-tr-list.txt", "names-freed.txt"), eval().report().files.keys,
+        )
     }
 
     @Test
@@ -143,5 +148,33 @@ class NameEvalTest {
         val seven = section(text, 7)
         assertEquals(3, seven.count { it.startsWith("- with names and both switches: median") }, seven.joinToString("\n"))
         assertEquals(3, seven.count { it.startsWith("- plain letters") }, seven.joinToString("\n"))
+    }
+
+    @Test
+    fun theReportSaysWhatARareSmallWordLetsThrough() {
+        // "bill" is a common word of English, "ahmet" stands for a rare one, "ban" is common in the Swedish list.
+        val report = eval(otherLists = listOf("en-US" to mapOf("bill" to 131, "ahmet" to 60), "sv" to mapOf("ban" to 120))).report()
+        val eight = section(report.text, 8).joinToString("\n")
+        assertTrue("3 of the 9 plain names are such words" in eight, eight)
+        // Use by the names' counts: Ahmet 1300 of the held-back 1870, and of 4640 in all.
+        assertTrue("| 60 | 0 | 0.0% | 0.0% |" in eight, eight)
+        assertTrue("| 80 | 1 | 69.5% | 28.0% |" in eight, eight)
+        assertTrue("| 100 | 1 | 69.5% | 28.0% |" in eight, eight)
+        assertTrue("| 120 | 1 | 69.5% | 28.0% |" in eight, eight)
+        assertTrue("Bill (500; en-US 131)" in eight && "Ban (70; sv 120)" in eight, eight)
+        assertEquals(listOf("Ahmet\t1300\ten-US 60"), report.files.getValue("names-freed.txt").trim().lines())
+        // The forms of the rare word's name are written under the keyboard's number, and held back where any small word holds.
+        val three = section(report.text, 3)
+        val right = three.first { it.startsWith("| written right |") }.split('|').map { it.trim().removeSuffix("%").toDoubleOrNull() }.filterNotNull()
+        assertEquals(2, right.size, three.joinToString("\n"))
+        assertTrue(right[0] > right[1], three.joinToString("\n"))
+        assertTrue(three.none { "ahmetin → left" in it }, three.joinToString("\n"))
+        // With a number that the rare word reaches, both columns are the same.
+        val held = NameEval(
+            pack, emptyList(), emptyList(), otherLists = listOf("en-US" to mapOf("bill" to 131, "ahmet" to 60)), ownList = emptySet(),
+            candidates = emptyList(), smallFrom = 60,
+        ).report().text
+        val heldRight = section(held, 3).first { it.startsWith("| written right |") }.split('|').map { it.trim() }.filter { it.endsWith("%") }
+        assertEquals(heldRight[0], heldRight[1], held)
     }
 }

@@ -143,12 +143,13 @@ private fun run(args: Array<String>) {
                     ReplayArgs.otherLanguages(sessions, pack.language).mapNotNull { tag ->
                         val dictionary = ReplayArgs.dictionary(folder, tag)
                         if (dictionary == null) println("no word list for the language $tag in the folder of dictionaries")
-                        dictionary?.let { DictWords.read(it.readBytes()) }
+                        dictionary?.let { DictWords.readCounted(it.readBytes()) }
                     }
                 }
-                val otherWords = lists?.takeIf { it.isNotEmpty() }?.let(DictWords::asker)
-                // A name is held back only by a word of another language in small letters, as it stands in the list.
-                val otherSmallWords = lists?.takeIf { it.isNotEmpty() && replayArgs.names }?.let { all -> { word: String -> all.any { word in it } } }
+                val otherWords = lists?.takeIf { it.isNotEmpty() }?.let { all -> DictWords.asker(all.map { it.keys }) }
+                // A name is held back only by a word of another language in small letters, as it stands in the list
+                // and counted common enough there, as the keyboard asks since 0.11.0.
+                val otherSmallWords = lists?.takeIf { it.isNotEmpty() && replayArgs.names }?.let { DictWords.smallAsker(it) }
                 val replay = Replay(engine, sessions, Locale.forLanguageTag(pack.language), TurkishQ.partners, otherWords, otherSmallWords)
                 print(ReplayReport.of(replay, replaySettings, replayArgs.half, replayArgs.sheet, replayArgs.names))
             }
@@ -198,13 +199,13 @@ private fun run(args: Array<String>) {
             val packFile = File(args[1])
             val pack = Eval.openPack(packFile)
             val folder = File(args[5])
-            fun words(tag: String) = DictWords.read(
+            fun words(tag: String) = DictWords.readCounted(
                 (ReplayArgs.dictionary(folder, tag) ?: throw IllegalArgumentException("no word list for the language $tag in $folder")).readBytes(),
             )
             val candidates = File(packFile.absoluteFile.parentFile, "names.tsv").takeIf { it.isFile }?.let(NameEval::readCandidates) ?: emptyList()
             val report = NameEval(
                 pack, Eval.readTestWords(File(args[2])), NameEval.readFullList(File(args[3])),
-                otherLists = NAMES_OTHER_LANGUAGES.map { it to words(it) }, ownList = words(pack.language), candidates = candidates,
+                otherLists = NAMES_OTHER_LANGUAGES.map { it to words(it) }, ownList = words(pack.language).keys, candidates = candidates,
                 locale = Locale.forLanguageTag(pack.language),
             ).report()
             print(report.text)
