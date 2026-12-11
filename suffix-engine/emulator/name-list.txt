@@ -221,6 +221,17 @@ yarın_ankaraya_gidiyorum_	Yarın Ankara'ya gidiyorum\s
 ahmetin_evi_istanbulda_	Ahmet'in evi İstanbul'da\s
 mehmet_bugün_izmirden_geldi_	Mehmet bugün İzmir'den geldi\s
 #
+# ---- everyday words of English that subtitles write with a capital are no names (struck on 2026-12-11)
+bugün_review'i_	Bugün review'i\s
+bugün_team'i_	Bugün team'i\s
+bugün_hotel'de_	Bugün hotel'de\s
+bugün_build'i_	Bugün build'i\s
+bugün_online_	Bugün online\s
+bugün_hotel_	Bugün hotel\s
+# a name that is also a word of English stays a name behind a typed apostrophe, and so does Van
+bugün_bill'i_	Bugün Bill'i\s
+bugün_robin'i_	Bugün Robin'i\s
+bugün_van'a_	Bugün Van'a\s
 #layout us
 # ---- Turkish on a keyboard without the Turkish keys: a name gets its letters, its capital and its apostrophe
 bugun_istanbula_	Bugün İstanbul'a\s
