@@ -681,4 +681,14 @@ class SuffixChainTest {
         assertFalse(SuffixChain.continues("Ankara", "Ahmet'in"))
         assertFalse(SuffixChain.continues("Ankara'ya", "Ankara'da"))
     }
+
+    @Test
+    fun aNameAsTheRuleWritesItIsSpelledRight() {
+        withNames()
+        for (word in listOf("Ankara", "Ankara'ya", "Ahmetler", "İstanbul'da", "ANKARA'YA")) assertTrue(SuffixChain.acceptsSpelling(word, turkish), word)
+        for (word in listOf("Ankara'lar", "zzxqwk", "ankara'ya", "Ankaraya")) assertFalse(SuffixChain.acceptsSpelling(word, turkish), word)
+        assertFalse(SuffixChain.acceptsSpelling("Ankara'ya", Locale.GERMAN)) // the engine is not in use for that language
+        SuffixChain.setEngineForTest(TestPack.engine())
+        assertFalse(SuffixChain.acceptsSpelling("Ankara'ya", turkish))
+    }
 }

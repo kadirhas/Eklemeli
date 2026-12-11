@@ -316,8 +316,9 @@ object SuffixChain {
     /**
      * For the spell checker, which by itself only asks the dictionary of [locale]: true if
      * [word] is right all the same. That is a word of the pack, a word or a form of a stem the
-     * user has taught, and, when [locale] is the language the keyboard types, a word of any
-     * other language added to that keyboard.
+     * user has taught, a name of the pack as the rule writes it ("Ankara'ya", design 7.16), and,
+     * when [locale] is the language the keyboard types, a word of any other language added to
+     * that keyboard.
      */
     @JvmStatic
     fun acceptsSpelling(word: String, locale: Locale): Boolean {
@@ -331,7 +332,8 @@ object SuffixChain {
         }
         if (facilitator != null && typed.size > 1 && facilitator.isValidSpellingWord(word)) return true
         if (!isActiveFor(typed, settings?.mSuffixSuggestionsEnabled ?: true)) return false
-        return current.engine.knows(word) || current.personal.keepsAsTyped(word, false, NO_WORD)
+        // A name of the pack as the rule writes it, with its capital and its mark ("Ankara'ya"), is spelled right.
+        return current.engine.knows(word) || current.personal.keepsAsTyped(word, false, NO_WORD) || current.personal.isNameForm(word)
     }
 
     /** True when the word usually ends at [form], so the keyboard should add the space itself. */
