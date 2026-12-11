@@ -35,4 +35,4 @@ counts only; it contains no text from the collection.
 
 ## The pack in the app
 
-`../app/src/main/assets/suffixchain/tr.pack` is built by `./build-release-pack.sh`: the same sources and minimum count, but from all occurrences, with nothing held back for testing (format 4 since 0.9.0: 545,831 forms, 30.7 MB, SHA-256 `a3720c4277dd58c2028b240c9e0dcba8eff976dd4da08cee1fe10b589edc1e33`).
+`../app/src/main/assets/suffixchain/tr.pack` is built by `./build-release-pack.sh`: the same sources and minimum count, but from all occurrences, with nothing held back for testing. Since 0.11.0 it carries the names, under the same switches as `./build-pack.sh` (format 5: 537,358 word forms and 8,490 class chains, every line of them as in the pack of 0.10.1; 9,271 plain names, 2,091 double words and 5,412 name chains in 24 sets, with 72 names struck; 31.4 MB, SHA-256 `078309f31f7ae85afb7d9ee6b2f05363bca06a8c8dee672eba4c4253868fb9cc`). The pack of 0.9.0 to 0.10.1 was format 4, 30.7 MB, SHA-256 `a3720c4277dd58c2028b240c9e0dcba8eff976dd4da08cee1fe10b589edc1e33`.

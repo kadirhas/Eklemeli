@@ -119,3 +119,40 @@ The points as they were put, each with the recommendation that was taken:
 7. **Names that are small words of English or Swedish** (as designed: offered on the bar, never written by the space). This holds back 32.0% of name use, and not only `bill` and `mark`: the Swedish list has `amerika`, `isa` and `rus`, the English list `john` and `peter`. *Recommendation: keep the rule for this version, and in the keyboard half read how common the small word is in its list,* so that a rare one stops holding a name back. That needs a measurement of its own.
 8. **The bar.** A name's form can take one of the three slots from an ordinary word (815 of 685,276 starts; saving 0.002 points lower). The design ranks them by count and also asks for an unchanged saving; both cannot hold exactly. Where the bar holds guesses at other words, a name the letters are or begin comes first, behind a guess the space is going to write; on three slots a name with its forms can push the other guesses out. *Recommendation: accept it as built, and look at it on the phone in the keyboard half.*
 9. **Which names take no apostrophe.** Built: only "-ce" and "-li" make a name that takes none (`Türkçenin`, `Çinliler`). Two groups are judgement calls. `Osmanlı` follows the rule and is written `Osmanlının`, though `Osmanlı'nın` is common. Names that end in the plural are places and keep the apostrophe (`Sovyetler'de`, `Alpler'in`, `Maldivler'e`). *Recommendation: keep both as built;* each is one line in a list to change, and a typed apostrophe is always kept.
+
+---
+
+# The keyboard half (version 0.11.0)
+
+## The app's pack
+
+The pack the app ships (`app/src/main/assets/suffixchain/tr.pack`) is built again by `suffix-engine/build-release-pack.sh`, which now passes the three switches of the names (`--name-min-count 50`, the struck names, the names with a mark of their own). It is built from all of the text; the development pack holds back a tenth for testing.
+
+| | pack of 0.10.1 | pack of 0.11.0 |
+|---|---|---|
+| format | 4 | 5 |
+| word forms and class chains | 537,358 and 8,490 | the same, line for line |
+| plain names (written 50 times or more) | none | 9,271 |
+| double words (read as a name only behind a typed apostrophe) | none | 2,091 |
+| names struck by hand | – | 72 |
+| name chains | none | 5,412 in 24 sets |
+| size of the file | 30,717,572 bytes | 31,438,936 bytes |
+
+What was checked on the new file, with a test that was not kept:
+
+- It opens, its format is 5 and its mark is the apostrophe.
+- The eight names struck on 2026-12-11 (`herne`, `internet`, `sans`, `amina`, `sali`, `cope`, `katina`, `hatti`) are not in it. `ankara`, `istanbul` and `ahmet` are plain names; `can` is a double word.
+- The text form of both packs was compared in full: every line of an ordinary word is in both, with the same count. For 2,000 words drawn evenly from the old pack's word list, the count and the first three suggestions are the same in both compiled packs, for the whole word and for its first half, with three and with six suggestions asked for. No difference.
+- It has 9,271 plain names, as many as the development pack built in Task 2 of this half.
+
+**The reports with the new pack.** `SuffixChainTest` and `UpdateKeepsSettingsTest`, which open the shipped pack, pass. The replay of both recordings, the evaluation, the plain-typing report and the tap report print what they printed on `main`, apart from the times and the line with the pack's size.
+
+**What the rule of 0.11.0 would write differently on the two recordings.** Both were typed with 0.8.0 to 0.10.1, so they are answered once under the rule of their session and once under that rule with names, with the small-word number 100:
+
+| recording | words that ended at a separator | written differently with names |
+|---|---|---|
+| 2026-12-06 | 935 | 0 |
+| 2026-12-10 | 412 | 0 |
+
+The same with names in the typo search and a clear typo fix before a name: 0 and 0. So on what the owner typed in those two recordings, 0.11.0 changes no word. That is the anti-goal holding (no capital and no apostrophe in an ordinary word); it also says that neither recording holds a listed name typed in one piece that the rule may write. A recording of 0.11.0 no longer needs `--names`: the bench answers it under the rule with names by itself and leaves it out of this count.
+
