@@ -1,0 +1,109 @@
+#suffixchain-pack 1 tr
+#stem-rule harmony=aı:0,ei:1,ou:2,öü:3;alternate=1,0,3,2;ending=aeiouöüı:0,fhkpstçş:1;other=2;verb=la,le,la,le;show=ladım,ledim,ladım,ledim
+#plain-letters c:ç g:ğ i:ı o:ö s:ş u:ü
+#names-mark '
+#name ahmet	Ahmet	1300	0
+#name ana	Ana	40	0
+#name ankara	Ankara	600	0
+#name ban	Ban	70	0
+#name bill	Bill	500	0
+#name can	Can	700	1
+#name gökhan	Gökhan	200	0
+#name hayri	Hayri	90	0
+#name hayriye	Hayriye	60	0
+#name istanbul	İstanbul	1900	0
+#name kitty	Kitty	100	0
+#name mike	Mike	300	0
+#name ng	Ng	80	0
+		1000
+|Dat	a	400
+|Acc	ı	300
+|Loc	ta	200
+|A3pl	lar	250
+		1000
+|Dat	e	400
+|Acc	i	300
+|Loc	te	200
+|Abl	ten	150
+|A3pl	ler	250
+		500
+|Acc	u	200
+|Dat	a	150
+	la	300
+|Past	ladı	200
+|Past|A1sg	ladım	150
+	le	300
+|Past	ledi	200
+|Past|A1sg	ledim	150
+	la	300
+|Past	ladı	200
+|Past|A1sg	ladım	250
+yap	yap	1000
+yap|Fut	yapacak	300
+yap|Fut|A3pl	yapacaklar	80
+yap|Fut|A1sg	yapacağım	120
+yap|Aor	yapar	250
+yap|Past	yaptı	400
+yap|Past|A1sg	yaptım	350
+kitap	kitap	500
+kitap|Acc	kitabı	200
+ışık	ışık	60
+ışık|Acc	ışığı	20
+gel	gel	50
+gel|Prog	geliyor	100
+gel|Prog|A1sg	geliyorum	400
+iyi	iyi	300
+iyi|A1sg	iyiyim	50
+in	in	200
+iste	iste	100
+iste|Prog	istiyor	200
+bir	bir	40
+bienal	bienal	2
+kalın	kalın	30
+kalım	kalım	2
+gekko|Prog|A1sg|Acc	gekkolarımda	2
+masa	masa	500
+masa|Dat	masaya	100
+ben	ben	900
+ben|Dat	bana	800
+can	can	700
+can|Gen	canın	80
+can|Acc	canı	90
+ama	ama	2000
+		1000
+|Dat	ya	400
+		1000
+|Dat	'ya	400
+|Loc	'da	300
+|Loc|Rel	'daki	60
+|Acc	'yı	100
+|Gen	'nın	100
+|A3pl	lar	30
+|With	lı	10
+|P1sg	'm	20
+|P2sg	'n	10
+		1000
+|Dat	'a	300
+|Loc	'da	250
+|Acc	'u	100
+|A3pl	lar	20
+		1000
+|Gen	'in	300
+|Dat	'e	250
+|Loc	'te	100
+|A3pl	ler	40
+|P1sg	'im	20
+|P2sg	'in	15
+		1000
+|Dat	'ye	400
+|Loc	'de	300
+|A3pl	ler	50
+		1000
+|Gen	'in	300
+|Dat	'e	200
+|Acc	'i	100
+		1000
+|Gen	'ın	300
+|Dat	'a	250
+|Acc	'ı	100
+|A3pl	lar	30

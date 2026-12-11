@@ -208,7 +208,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             }
             if (Recording.live()) Recording.engine( // Eklemeli: the recording mode
                 typedWordString, fix?.word, fixIsForStart, packSentence, engineFix != null, stockHasAutoCorrection,
-                continuedInPackLanguage, continuedInOtherLanguage, offer?.word, fixIsRestore,
+                continuedInPackLanguage, continuedInOtherLanguage, offer?.word, fixIsRestore, fixIsName,
             )
             if (engineFix != null) hasAutoCorrection = true
             val merged = SuffixBar.merge(typedWordString, suggestionsContainer, continuations, hasAutoCorrection && engineFix == null,

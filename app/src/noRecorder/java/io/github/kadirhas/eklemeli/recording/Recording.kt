@@ -33,6 +33,7 @@ object Recording {
     @JvmStatic fun engine(
         typed: String, fix: String?, forStart: Boolean, packSentence: Boolean, mayWrite: Boolean,
         stockCorrection: Boolean, continuedPack: Boolean, continuedOther: Boolean, offer: String?, restore: Boolean,
+        name: Boolean,
     ) = Unit
     @JvmStatic fun bar(words: SuggestedWords) = Unit
     @JvmStatic fun pick(words: SuggestedWords, picked: SuggestedWordInfo, open: Boolean, autoSpace: Boolean) = Unit

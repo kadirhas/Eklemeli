@@ -257,6 +257,8 @@ object Recording {
     @Volatile private var engineFix: String? = null
     /** What this session has written about "is this a word of another language": every string once, and again if its answer changes. */
     private val askedWritten = HashMap<String, Boolean>()
+    /** The same for "is this, in small letters, a common word of another language", which is asked about a name of the pack. */
+    private val askedSmallWritten = HashMap<String, Boolean>()
     private var lastWritten: String? = null
     private var lastSeparator = ""
     private var openView: String? = null
@@ -278,7 +280,9 @@ object Recording {
         lastKeyAt = -1
         engineFix = null
         synchronized(askedWritten) { askedWritten.clear() }
+        synchronized(askedSmallWritten) { askedSmallWritten.clear() }
         SuffixChain.takeAsked() // what was asked before this session is not its own
+        SuffixChain.takeAskedSmall()
         lastWritten = null
         lastSeparator = ""
         openView = null
@@ -401,12 +405,14 @@ object Recording {
      * [continuedPack], [continuedOther]: a suggestion of a dictionary of the pack's language, of
      * another dictionary, continues the typed letters. [offer]: the word offered for typed letters
      * that are a word. [restore]: [fix] is the typed letters with letters restored that the keyboard
-     * has no key for. Comes from the thread that looks up suggestions.
+     * has no key for. [name]: [fix] is a name of the pack that the typed letters are read as, with
+     * its capital and its mark. Comes from the thread that looks up suggestions.
      */
     @JvmStatic
     fun engine(
         typed: String, fix: String?, forStart: Boolean, packSentence: Boolean, mayWrite: Boolean,
         stockCorrection: Boolean, continuedPack: Boolean, continuedOther: Boolean, offer: String?, restore: Boolean,
+        name: Boolean,
     ) {
         if (!live()) return
         engineFix = fix.takeIf { mayWrite }
@@ -417,13 +423,14 @@ object Recording {
             answer?.fixes.orEmpty().take(FIXES_KEPT).map { FixScore(it.text, it.score) }, (answer?.source ?: PersonalEngine.Source.NONE).name,
             inPackDicts, inOtherLanguage, packSentence, barSentence, mayWrite, stockCorrection, continuedPack || continuedOther,
             offer, answer?.fixes?.firstOrNull()?.changes.orEmpty().map { it.name }.sorted(), continuedPack, continuedOther,
-            newlyAsked(SuffixChain.takeAsked()), restore,
+            newlyAsked(SuffixChain.takeAsked(), askedWritten, small = false) + newlyAsked(SuffixChain.takeAskedSmall(), askedSmallWritten, small = true),
+            restore, name,
         ))
     }
 
-    /** Of [asked], what this session has not written yet, or wrote with another answer. */
-    private fun newlyAsked(asked: List<Pair<String, Boolean>>): List<Asked> = synchronized(askedWritten) {
-        asked.filter { (word, other) -> askedWritten.put(word, other) != other }.map { (word, other) -> Asked(word, other) }
+    /** Of [asked], what this session has not written yet, or wrote with another answer; [written] keeps what it wrote. */
+    private fun newlyAsked(asked: List<Pair<String, Boolean>>, written: HashMap<String, Boolean>, small: Boolean): List<Asked> = synchronized(written) {
+        asked.filter { (word, answer) -> written.put(word, answer) != answer }.map { (word, answer) -> Asked(word, answer, small) }
     }
 
     /** The bar was given [words] to show. */

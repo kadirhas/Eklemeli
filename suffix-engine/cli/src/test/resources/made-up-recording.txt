@@ -3,7 +3,7 @@
 {"e":"field","t":1,"kind":"text","inputType":1,"before":"","after":""}
 {"e":"key","t":900,"c":121,"out":"y","x":588,"y":70,"repeat":false,"popup":false}
 {"e":"key","t":1100,"c":97,"out":"a","x":50,"y":220,"repeat":false,"popup":false}
-{"e":"engine","t":1105,"typed":"ya","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":true,"offer":null,"changes":[],"continuedPack":true,"continuedOther":false,"asked":[{"w":"ya","other":false}],"restore":false}
+{"e":"engine","t":1105,"typed":"ya","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":true,"offer":null,"changes":[],"continuedPack":true,"continuedOther":false,"asked":[{"w":"ya","other":false}],"restore":false,"name":false}
 {"e":"bar","t":1121,"words":[{"w":"ya","kind":"typed","own":false},{"w":"yap","kind":"continuation","own":false},{"w":"yapıyorum","kind":"continuation","own":true}],"of":3,"willWrite":-1,"stock":false,"ms":21}
 {"e":"pick","t":2000,"slot":2,"w":"yapıyorum","kind":"continuation","open":true,"autoSpace":true}
 {"e":"backspace","t":2600,"deleted":" ","what":"letter","repeat":false}

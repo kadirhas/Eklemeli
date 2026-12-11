@@ -54,7 +54,7 @@ class RecordingLinesTest {
             inPackDicts = false, inOtherLanguage = false, packSentence = false, barSentence = true,
             mayWrite = false, stockCorrection = false, continued = true,
             offer = null, changes = emptyList(), continuedPack = true, continuedOther = false, asked = listOf(Asked("ya", false)),
-            restore = false,
+            restore = false, name = false,
         ),
         "bar" to RecordingLines.bar(
             1121,
@@ -112,10 +112,30 @@ class RecordingLinesTest {
             inPackDicts = false, inOtherLanguage = false, packSentence = true, barSentence = true,
             mayWrite = true, stockCorrection = false, continued = false,
             offer = null, changes = listOf("RESTORED"), continuedPack = false, continuedOther = false, asked = emptyList(),
-            restore = true,
+            restore = true, name = false,
         )
         assertTrue(parse(line)["restore"]!!.jsonPrimitive.boolean)
-        assertEquals(""""asked":[],"restore":true}""", line.takeLast(26))
+        assertEquals(""""asked":[],"restore":true,"name":false}""", line.takeLast(39))
+    }
+
+    @Test fun `an engine line says that its fix is a name, and what the engine was told about a small word`() {
+        fun line(name: Boolean, asked: List<Asked>) = RecordingLines.engine(
+            5, "billi", null, forStart = false, fixes = listOf(FixScore("Bill'i", 100.0)), source = "NAME",
+            inPackDicts = false, inOtherLanguage = false, packSentence = true, barSentence = true,
+            mayWrite = name, stockCorrection = false, continued = false,
+            offer = null, changes = listOf("NAME"), continuedPack = false, continuedOther = false, asked = asked,
+            restore = false, name = name,
+        )
+        val told = parse(line(false, listOf(Asked("billi", false), Asked("bill", true, small = true))))
+        assertFalse(told["name"]!!.jsonPrimitive.boolean)
+        val asked = told["asked"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(setOf("w", "other"), asked[0].keys)
+        assertEquals(setOf("w", "small"), asked[1].keys) // a question of its own: is it a common word there, in small letters
+        assertEquals("bill", asked[1]["w"]!!.jsonPrimitive.content)
+        assertTrue(asked[1]["small"]!!.jsonPrimitive.boolean)
+        val written = line(true, emptyList())
+        assertTrue(parse(written)["name"]!!.jsonPrimitive.boolean)
+        assertEquals(""""asked":[],"restore":false,"name":true}""", written.takeLast(39))
     }
 
     @Test fun `a key without a touch point has no place and is marked as a popup letter`() {
@@ -134,7 +154,7 @@ class RecordingLinesTest {
             inPackDicts = false, inOtherLanguage = false, packSentence = true, barSentence = true,
             mayWrite = true, stockCorrection = false, continued = false,
             offer = null, changes = listOf("NEIGHBOUR"), continuedPack = false, continuedOther = false, asked = emptyList(),
-            restore = false,
+            restore = false, name = false,
         )
         val engine = parse(line)
         assertEquals("yapacak", engine["fix"]!!.jsonPrimitive.content)
@@ -149,7 +169,7 @@ class RecordingLinesTest {
             5, "geli5or", fix, forStart = false, fixes = emptyList(), source = "CORRECTED",
             inPackDicts = false, inOtherLanguage = false, packSentence = true, barSentence = true,
             mayWrite = fix != null, stockCorrection = false, continued = true,
-            offer = offer, changes = changes, continuedPack = true, continuedOther = false, asked = asked, restore = false,
+            offer = offer, changes = changes, continuedPack = true, continuedOther = false, asked = asked, restore = false, name = false,
         ))
         val fixed = line("geliyor", null, listOf("DIGIT"), listOf(Asked("geli", false), Asked("gel", true)))
         assertEquals(kotlinx.serialization.json.JsonNull, fixed["offer"])

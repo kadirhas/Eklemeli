@@ -1,0 +1,113 @@
+{"e":"session","t":40,"at":"2026-05-11T20:15:00","version":"0.11.0-recording","versionCode":17,"app":"com.example.chat","languages":["tr","en"],"settings":{"autoCorrection":true,"autoSpaceShare":50,"autospaceAfterPunctuation":false,"personalised":true,"oneHanded":false,"landscape":false}}
+{"e":"keyboard","t":0,"id":"alphabet","width":1080,"height":495,"n":1,"lacks":"","ownLanguage":true,"keys":[{"c":113,"l":"q","x":0,"y":1603,"w":90,"h":164},{"c":119,"l":"w","x":90,"y":1603,"w":90,"h":164},{"c":101,"l":"e","x":180,"y":1603,"w":90,"h":164},{"c":114,"l":"r","x":270,"y":1603,"w":90,"h":164},{"c":116,"l":"t","x":360,"y":1603,"w":90,"h":164},{"c":121,"l":"y","x":450,"y":1603,"w":90,"h":164},{"c":117,"l":"u","x":540,"y":1603,"w":90,"h":164},{"c":305,"l":"ı","x":630,"y":1603,"w":90,"h":164},{"c":111,"l":"o","x":720,"y":1603,"w":90,"h":164},{"c":112,"l":"p","x":810,"y":1603,"w":90,"h":164},{"c":287,"l":"ğ","x":900,"y":1603,"w":90,"h":164},{"c":252,"l":"ü","x":990,"y":1603,"w":90,"h":164},{"c":97,"l":"a","x":5,"y":1768,"w":90,"h":164},{"c":115,"l":"s","x":103,"y":1768,"w":90,"h":164},{"c":100,"l":"d","x":201,"y":1768,"w":90,"h":164},{"c":102,"l":"f","x":299,"y":1768,"w":90,"h":164},{"c":103,"l":"g","x":397,"y":1768,"w":90,"h":164},{"c":104,"l":"h","x":495,"y":1768,"w":90,"h":164},{"c":106,"l":"j","x":593,"y":1768,"w":90,"h":164},{"c":107,"l":"k","x":691,"y":1768,"w":90,"h":164},{"c":108,"l":"l","x":789,"y":1768,"w":90,"h":164},{"c":351,"l":"ş","x":887,"y":1768,"w":90,"h":164},{"c":105,"l":"i","x":985,"y":1768,"w":90,"h":164},{"c":122,"l":"z","x":135,"y":1933,"w":90,"h":164},{"c":120,"l":"x","x":225,"y":1933,"w":90,"h":164},{"c":99,"l":"c","x":315,"y":1933,"w":90,"h":164},{"c":118,"l":"v","x":405,"y":1933,"w":90,"h":164},{"c":98,"l":"b","x":495,"y":1933,"w":90,"h":164},{"c":110,"l":"n","x":585,"y":1933,"w":90,"h":164},{"c":109,"l":"m","x":675,"y":1933,"w":90,"h":164},{"c":246,"l":"ö","x":765,"y":1933,"w":90,"h":164},{"c":231,"l":"ç","x":855,"y":1933,"w":90,"h":164}]}
+{"e":"key","t":200,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":360,"c":110,"out":"n","x":630,"y":2015,"repeat":false,"popup":false}
+{"e":"key","t":520,"c":107,"out":"k","x":736,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":680,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":840,"c":114,"out":"r","x":315,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":1000,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":1160,"c":121,"out":"y","x":495,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":1320,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"engine","t":2040,"typed":"ankaraya","fix":"Ankara'ya","forStart":false,"fixes":[{"w":"Ankara'ya","score":118.0}],"source":"NAME","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":true,"stockCorrection":false,"continued":false,"offer":null,"changes":["NAME"],"continuedPack":false,"continuedOther":false,"asked":[{"w":"ankaraya","other":false},{"w":"ankaray","other":false},{"w":"ankara","other":false},{"w":"ankar","other":false},{"w":"anka","other":false},{"w":"ank","other":false},{"w":"ankara","small":false}],"restore":false,"name":true}
+{"e":"bar","t":2160,"words":[{"w":"ankaraya","kind":"typed","own":false},{"w":"Ankara'ya","kind":"fix","own":false},{"w":"ankaraya","kind":"typed","own":false}],"of":3,"willWrite":1,"stock":false,"ms":840}
+{"e":"key","t":2320,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":2440,"typed":"ankaraya","written":"Ankara'ya","by":"engine","sep":" "}
+{"e":"table","t":2520,"what":"learn","w":"Ankara'ya"}
+{"e":"key","t":2680,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":2840,"c":110,"out":"n","x":630,"y":2015,"repeat":false,"popup":false}
+{"e":"key","t":3000,"c":107,"out":"k","x":736,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":3160,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":3320,"c":114,"out":"r","x":315,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":3480,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"engine","t":4040,"typed":"ankara","fix":"Ankara","forStart":false,"fixes":[{"w":"Ankara","score":600.0}],"source":"NAME","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":true,"stockCorrection":false,"continued":false,"offer":null,"changes":["NAME"],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":true}
+{"e":"bar","t":4160,"words":[{"w":"ankara","kind":"typed","own":false},{"w":"Ankara","kind":"fix","own":false},{"w":"ankara","kind":"typed","own":false},{"w":"Ankara'ya","kind":"continuation","own":false},{"w":"Ankara'da","kind":"continuation","own":false},{"w":"Ankara'nın","kind":"continuation","own":false}],"of":8,"willWrite":1,"stock":false,"ms":680}
+{"e":"key","t":4320,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":4440,"typed":"ankara","written":"Ankara","by":"engine","sep":" "}
+{"e":"table","t":4680,"what":"learn","w":"Ankara"}
+{"e":"key","t":4840,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":5000,"c":104,"out":"h","x":540,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":5160,"c":109,"out":"m","x":720,"y":2015,"repeat":false,"popup":false}
+{"e":"key","t":5320,"c":101,"out":"e","x":225,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":5480,"c":116,"out":"t","x":405,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":5640,"c":108,"out":"l","x":834,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":5800,"c":101,"out":"e","x":225,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":5960,"c":114,"out":"r","x":315,"y":1685,"repeat":false,"popup":false}
+{"e":"engine","t":6680,"typed":"ahmetler","fix":"Ahmetler","forStart":false,"fixes":[{"w":"Ahmetler","score":30.0}],"source":"NAME","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":true,"stockCorrection":false,"continued":false,"offer":null,"changes":["NAME"],"continuedPack":false,"continuedOther":false,"asked":[{"w":"ahmetler","other":false},{"w":"ahmetle","other":false},{"w":"ahmetl","other":false},{"w":"ahmet","other":false},{"w":"ahme","other":false},{"w":"ahm","other":false},{"w":"ahmet","small":false}],"restore":false,"name":true}
+{"e":"bar","t":6800,"words":[{"w":"ahmetler","kind":"typed","own":false},{"w":"Ahmetler","kind":"fix","own":false},{"w":"ahmetler","kind":"typed","own":false}],"of":3,"willWrite":1,"stock":false,"ms":840}
+{"e":"key","t":6960,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":7080,"typed":"ahmetler","written":"Ahmetler","by":"engine","sep":" "}
+{"e":"table","t":7400,"what":"learn","w":"Ahmetler"}
+{"e":"key","t":7560,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":7720,"c":110,"out":"n","x":630,"y":2015,"repeat":false,"popup":false}
+{"e":"key","t":7880,"c":107,"out":"k","x":736,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":8040,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":8200,"c":114,"out":"r","x":315,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":8360,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":8520,"c":39,"out":"'","repeat":false,"popup":true}
+{"e":"key","t":8680,"c":121,"out":"y","x":495,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":8840,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"engine","t":9000,"typed":"ankara'ya","fix":"Ankara'ya","forStart":false,"fixes":[{"w":"Ankara'ya","score":118.0}],"source":"NAME","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":true,"stockCorrection":false,"continued":false,"offer":null,"changes":["NAME"],"continuedPack":false,"continuedOther":false,"asked":[{"w":"ankara'ya","other":false}],"restore":false,"name":true}
+{"e":"bar","t":9120,"words":[{"w":"ankara'ya","kind":"typed","own":false},{"w":"Ankara'ya","kind":"fix","own":false},{"w":"ankara'ya","kind":"typed","own":false}],"of":3,"willWrite":1,"stock":false,"ms":280}
+{"e":"key","t":9280,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":9400,"typed":"ankara'ya","written":"Ankara'ya","by":"engine","sep":" "}
+{"e":"table","t":9480,"what":"learn","w":"Ankara'ya"}
+{"e":"key","t":9640,"c":98,"out":"b","x":540,"y":2015,"repeat":false,"popup":false}
+{"e":"key","t":9800,"c":105,"out":"i","x":1030,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":9960,"c":108,"out":"l","x":834,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":10120,"c":108,"out":"l","x":834,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":10280,"c":105,"out":"i","x":1030,"y":1850,"repeat":false,"popup":false}
+{"e":"engine","t":10760,"typed":"billi","fix":null,"forStart":false,"fixes":[{"w":"Bill'i","score":31.0}],"source":"NAME","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":["NAME"],"continuedPack":false,"continuedOther":false,"asked":[{"w":"billi","other":false},{"w":"bill","other":true},{"w":"bil","other":false},{"w":"bill","small":true}],"restore":false,"name":false}
+{"e":"bar","t":10880,"words":[{"w":"billi","kind":"typed","own":false},{"w":"Bill'in","kind":"continuation","own":false},{"w":"Bill'i","kind":"continuation","own":false}],"of":3,"willWrite":-1,"stock":false,"ms":600}
+{"e":"key","t":11040,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":11160,"typed":"billi","written":"billi","by":"typed","sep":" "}
+{"e":"table","t":11360,"what":"learn","w":"billi"}
+{"e":"key","t":11520,"c":105,"out":"i","x":1030,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":11680,"c":115,"out":"s","x":148,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":11840,"c":116,"out":"t","x":405,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":12000,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":12160,"c":110,"out":"n","x":630,"y":2015,"repeat":false,"popup":false}
+{"e":"key","t":12320,"c":98,"out":"b","x":540,"y":2015,"repeat":false,"popup":false}
+{"e":"key","t":12480,"c":117,"out":"u","x":585,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":12640,"c":108,"out":"l","x":834,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":12800,"c":100,"out":"d","x":246,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":12960,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"engine","t":13840,"typed":"istanbulda","fix":"İstanbul'da","forStart":false,"fixes":[{"w":"İstanbul'da","score":284.0}],"source":"NAME","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":true,"stockCorrection":false,"continued":false,"offer":null,"changes":["NAME"],"continuedPack":false,"continuedOther":false,"asked":[{"w":"istanbulda","other":false},{"w":"istanbuld","other":false},{"w":"istanbul","other":false},{"w":"istanbu","other":false},{"w":"istanb","other":false},{"w":"istan","other":false},{"w":"ista","other":false},{"w":"ist","other":false},{"w":"istanbul","small":false}],"restore":false,"name":true}
+{"e":"bar","t":13960,"words":[{"w":"istanbulda","kind":"typed","own":false},{"w":"İstanbul'da","kind":"fix","own":false},{"w":"istanbulda","kind":"typed","own":false}],"of":3,"willWrite":1,"stock":false,"ms":1000}
+{"e":"key","t":14120,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":14240,"typed":"istanbulda","written":"İstanbul'da","by":"engine","sep":" "}
+{"e":"table","t":14320,"what":"learn","w":"İstanbul'da"}
+{"e":"table","t":14560,"what":"leaveAlone","w":"istanbulda"}
+{"e":"table","t":14640,"what":"unlearn","w":"İstanbul'da"}
+{"e":"backspace","t":14720,"deleted":"İstanbul'da ","what":"word","repeat":false}
+{"e":"undo","t":14480,"what":"fix","back":"istanbulda"}
+{"e":"key","t":14920,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":15040,"typed":"istanbulda","written":"istanbulda","by":"typed","sep":" "}
+{"e":"table","t":15440,"what":"learn","w":"istanbulda"}
+{"e":"key","t":15600,"c":121,"out":"y","x":495,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":15760,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":15920,"c":111,"out":"o","x":806,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":16080,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":16240,"c":99,"out":"c","x":360,"y":2015,"repeat":false,"popup":false}
+{"e":"key","t":16400,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":16560,"c":107,"out":"k","x":736,"y":1850,"repeat":false,"popup":false}
+{"e":"engine","t":17160,"typed":"yaoacak","fix":"yapacak","forStart":false,"fixes":[{"w":"yapacak","score":147.3294688506469}],"source":"CORRECTED","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":true,"stockCorrection":false,"continued":false,"offer":null,"changes":["NEIGHBOUR"],"continuedPack":false,"continuedOther":false,"asked":[{"w":"yaoacak","other":false},{"w":"yaoaca","other":false},{"w":"yaoac","other":false},{"w":"yaoa","other":false},{"w":"yao","other":false}],"restore":false,"name":false}
+{"e":"bar","t":17280,"words":[{"w":"yaoacak","kind":"typed","own":false},{"w":"yapacak","kind":"fix","own":false},{"w":"yaoacak","kind":"typed","own":false},{"w":"yapacağım","kind":"continuation","own":false},{"w":"yapacaklar","kind":"continuation","own":false}],"of":5,"willWrite":1,"stock":false,"ms":720}
+{"e":"key","t":17440,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":17560,"typed":"yaoacak","written":"yapacak","by":"engine","sep":" "}
+{"e":"table","t":17640,"what":"learn","w":"yapacak"}
+{"e":"key","t":17800,"c":105,"out":"i","x":1030,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":17960,"c":115,"out":"s","x":148,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":18120,"c":116,"out":"t","x":405,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":18280,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":18440,"c":110,"out":"n","x":630,"y":2015,"repeat":false,"popup":false}
+{"e":"key","t":18600,"c":98,"out":"b","x":540,"y":2015,"repeat":false,"popup":false}
+{"e":"key","t":18760,"c":117,"out":"u","x":585,"y":1685,"repeat":false,"popup":false}
+{"e":"key","t":18920,"c":108,"out":"l","x":834,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":19080,"c":100,"out":"d","x":246,"y":1850,"repeat":false,"popup":false}
+{"e":"key","t":19240,"c":97,"out":"a","x":50,"y":1850,"repeat":false,"popup":false}
+{"e":"engine","t":20040,"typed":"istanbulda","fix":null,"forStart":false,"fixes":[],"source":"GUESSED_WHOLE","inPackDicts":false,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false}
+{"e":"bar","t":20160,"words":[{"w":"istanbulda","kind":"typed","own":false},{"w":"istanbuldaya","kind":"continuation","own":false},{"w":"istanbuldaladım","kind":"continuation","own":false},{"w":"istanbuldaledim","kind":"continuation","own":false},{"w":"istanbuldale","kind":"continuation","own":false},{"w":"istanbuldala","kind":"continuation","own":false}],"of":7,"willWrite":-1,"stock":false,"ms":920}
+{"e":"key","t":20320,"c":32,"out":" ","repeat":false,"popup":true}
+{"e":"word","t":20440,"typed":"istanbulda","written":"istanbulda","by":"typed","sep":" "}
+{"e":"table","t":20840,"what":"learn","w":"istanbulda"}
+{"e":"end","t":20880,"why":"key"}

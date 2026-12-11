@@ -568,7 +568,7 @@ class RecordingTest {
 
     @Test fun `a fix taken back follows its backspace line`() {
         start()
-        Recording.engine("yaoacak", "yapacak", false, true, true, false, false, false, null, false)
+        Recording.engine("yaoacak", "yapacak", false, true, true, false, false, false, null, false, false)
         Recording.word("yaoacak", "yapacak", false, " ")
         assertEquals("engine", last("word").text("by"))
         lines.clear()
@@ -584,11 +584,11 @@ class RecordingTest {
 
     @Test fun `who decided a word`() {
         start()
-        Recording.engine("yaoacak", "yapacak", false, true, false, false, false, false, null, false) // named, but the space may not write it
+        Recording.engine("yaoacak", "yapacak", false, true, false, false, false, false, null, false, false) // named, but the space may not write it
         Recording.word("yaoacak", "yapacak", false, " ")
         assertEquals("heliboard", last("word").text("by"))
 
-        Recording.engine("yaoacak", "yapacak", false, true, true, false, false, false, null, false)
+        Recording.engine("yaoacak", "yapacak", false, true, true, false, false, false, null, false, false)
         Recording.word("yaoacak", "yapacak", false, " ")
         assertEquals("engine", last("word").text("by"))
 
@@ -608,7 +608,7 @@ class RecordingTest {
         SuffixChain.setEngineForTest(TestPack.engine())
         try {
             SuffixBar.answer("yap", CapsMode.OFF)
-            Recording.engine("yap", null, false, false, false, true, true, false, null, false)
+            Recording.engine("yap", null, false, false, false, true, true, false, null, false, false)
             val engine = last("engine")
             assertEquals("yap", engine.text("typed"))
             assertEquals(JsonNull, engine["fix"])
@@ -635,16 +635,53 @@ class RecordingTest {
         try {
             SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
             SuffixBar.answer("geli5or", CapsMode.OFF, TurkishKeys.points("geli5or", low = setOf(4)))
-            Recording.engine("geli5or", "geliyor", false, false, true, false, false, false, null, false)
+            Recording.engine("geli5or", "geliyor", false, false, true, false, false, false, null, false, false)
             assertEquals(listOf("DIGIT"), last("engine")["changes"]!!.jsonArray.map { it.jsonPrimitive.content })
             val offer = SuffixBar.answer("kalım", CapsMode.OFF, TurkishKeys.points("kalım", 4 to 'n')).offer
-            Recording.engine("kalım", null, false, false, false, false, false, false, offer?.word, false)
+            Recording.engine("kalım", null, false, false, false, false, false, false, offer?.word, false, false)
             val engine = last("engine")
             assertEquals("kalın", engine.text("offer"))
             assertEquals(JsonNull, engine["fix"])
             assertEquals("false", engine.text("mayWrite"))
             assertEquals(listOf("NEIGHBOUR"), engine["changes"]!!.jsonArray.map { it.jsonPrimitive.content })
         } finally {
+            SuffixChain.setEngineForTest(null)
+        }
+    }
+
+    @Test fun `the engine line says a name, and what the engine was told about a small word`() {
+        start()
+        val english = Mockito.mock(DictionaryFacilitator::class.java)
+        Mockito.`when`(english.mainLocale).thenReturn(Locale.ENGLISH)
+        Mockito.`when`(english.currentLocale).thenReturn(Locale.forLanguageTag("tr"))
+        Mockito.`when`(english.isValidWord(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer { it.arguments[0] == "bill" }
+        Mockito.`when`(english.mainDictionaryFrequency(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            if (it.arguments[0] == "bill") 131 else Dictionary.NOT_A_PROBABILITY
+        }
+        SuffixChain.setEngineForTest(TestPack.engineForNames())
+        SuffixChain.setDictionaries(english)
+        try {
+            SuffixChain.setPictureForTest(TurkishKeys.picture)
+            val name = SuffixBar.answer("ankaraya", CapsMode.OFF, TurkishKeys.points("ankaraya"))
+            Recording.engine("ankaraya", name.fix?.word, name.fixIsForStart, false, true, false, false, false, name.offer?.word, name.fixIsRestore, name.fixIsName)
+            val written = last("engine")
+            assertEquals("Ankara'ya", written.text("fix"))
+            assertEquals("true", written.text("name"))
+            assertEquals(listOf("NAME"), written["changes"]!!.jsonArray.map { it.jsonPrimitive.content })
+
+            val held = SuffixBar.answer("billi", CapsMode.OFF, TurkishKeys.points("billi"))
+            Recording.engine("billi", held.fix?.word, held.fixIsForStart, false, false, false, false, false, held.offer?.word, held.fixIsRestore, held.fixIsName)
+            val offered = last("engine")
+            assertEquals(JsonNull, offered["fix"])
+            assertEquals("false", offered.text("name"))
+            val small = offered["asked"]!!.jsonArray.map { it.jsonObject }.filter { "small" in it }
+            assertEquals(listOf("bill" to "true"), small.map { it["w"]!!.jsonPrimitive.content to it["small"]!!.jsonPrimitive.content })
+            // each once in a session, as the other questions
+            SuffixBar.answer("billi", CapsMode.OFF, TurkishKeys.points("billi"))
+            Recording.engine("billi", null, false, false, false, false, false, false, null, false, false)
+            assertEquals(0, last("engine")["asked"]!!.jsonArray.size)
+        } finally {
+            SuffixChain.setDictionaries(null)
             SuffixChain.setEngineForTest(null)
         }
     }
@@ -670,7 +707,7 @@ class RecordingTest {
     /** The questions the engine line for [typed] carries. */
     private fun askedAt(typed: String): List<Pair<String, Boolean>> {
         SuffixBar.answer(typed, CapsMode.OFF)
-        Recording.engine(typed, null, false, false, false, false, false, false, null, false)
+        Recording.engine(typed, null, false, false, false, false, false, false, null, false, false)
         return last("engine")["asked"]!!.jsonArray.map { it.jsonObject }
             .map { it["w"]!!.jsonPrimitive.content to (it["other"]!!.jsonPrimitive.content == "true") }
     }
@@ -847,7 +884,7 @@ class RecordingTest {
         fun everything() {
             Recording.key('y'.code, Event.NOT_A_KEY_CODE, 588, 70, false)
             Recording.backspace("ya", "y", null, false, false)
-            Recording.engine("ya", null, false, false, false, false, false, false, null, false)
+            Recording.engine("ya", null, false, false, false, false, false, false, null, false, false)
             Recording.bar(suggestions(info("ya", SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED)))
             Recording.pick(suggestions(info("ya", 0, SuffixChain.SOURCE)), info("ya", 0, SuffixChain.SOURCE), true, false)
             Recording.word("ya", "ya", false, " ")

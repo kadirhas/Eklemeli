@@ -1327,6 +1327,16 @@ class InputLogicTest {
         assertEquals("Ankara'da ", typePlain("ankarada")) // only that word
     }
 
+    @Test fun `a name whose capital is another letter is taken back whole`() {
+        typeTurkishWithNames()
+        assertEquals("İstanbul'da ", typePlain("istanbulda"))
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("istanbulda", text)
+        press(' ')
+        assertEquals("istanbulda ", typePlain("istanbulda"))
+        assertEquals("istanbulda istanbulda ", text)
+    }
+
     @Test fun `a capital taken back behind a typed apostrophe is left alone from then on`() {
         typeTurkishWithNames()
         assertEquals("Ankara'ya ", typePlain("ankara'ya"))
@@ -2025,11 +2035,60 @@ class InputLogicTest {
             0, "alphabet", 1080, 495, 1,
             UsKeys.keys.map { KeyRect(it.code, it.code.toChar().toString(), it.centreX - 54, it.centreY - 82, 108, 164) }, lacks, ownLanguage,
         )
-        val written = recordedLines.toList().toMutableList().also { it.add(1, keyboard) }
+        // 0.9.0 did not say whether a fix is a name (since 0.11.0): its lines end with "restore".
+        val written = recordedLines.toList().map { it.replace(""","name":false}""", "}") }.toMutableList().also { it.add(1, keyboard) }
         // What differs from run to run or from version to version is made up as well.
         written[0] = written[0].replace(Regex(""""at":"[^"]*","version":"[^"]*","versionCode":\d+"""), """"at":"2026-03-09T20:15:00","version":"0.9.0-recording","versionCode":14""")
         java.io.File("build/made-up-recording-0.9.txt").writeText(written.joinToString("\n", postfix = "\n"))
         assertEquals(java.io.File(resources, "made-up-recording-0.9.txt").readLines().filter { it.isNotEmpty() }, written)
+    }
+
+    /**
+     * The made-up recording of 0.11.0 that the bench on the PC replays (`MadeUpReplay` in
+     * `suffix-engine/cli`): a session on the Turkish keys with English added, typed here with the
+     * pack of [TestPack.engineForNames] and written by the recorder. The bench reads the same pack
+     * from `made-up-pack-0.11.txt`, which must be that pack's text. The keyboard's line is made
+     * here, as for the recording of 0.9.0.
+     */
+    @Test fun `the made-up recording of names for the bench is what the keyboard writes`() {
+        val resources = java.io.File("../suffix-engine/cli/src/test/resources")
+        java.io.File("build/made-up-pack-0.11.txt").writeText(TestPack.namesPackText())
+        assertEquals(java.io.File(resources, "made-up-pack-0.11.txt").readText(), TestPack.namesPackText())
+        typeNamesBeside("en", "bill") // a common word of English in small letters: its name is offered, not written
+        var clock = 0L
+        Recording.startForTest(recordedLines, { clock.also { clock += 40 } }, { true }, timer = false)
+        latinIME.prefs().edit { putBoolean(Recording.PREF_MODE, true) }
+        Recording.toggle(EditorInfo().apply { packageName = "com.example.chat"; inputType = InputType.TYPE_CLASS_TEXT })
+        barIsRecorded = true
+
+        typePlain("ankaraya") // a name with its suffix, typed in one piece
+        typePlain("ankara") // a name alone: the capital
+        typePlain("ahmetler") // a plural takes no mark
+        typePlain("ankara'ya") // the mark was typed: the capital
+        typePlain("billi") // held back by the word of English
+        typePlain("istanbulda")
+        functionalKeyPress(KeyCode.DELETE) // the name is taken back ...
+        press(' ')
+        typePlain("yaoacak", 2 to 'p') // an ordinary word with a wrong key
+        typePlain("istanbulda") // ... and not written again
+        assertEquals("Ankara'ya Ankara Ahmetler Ankara'ya billi istanbulda yapacak istanbulda ", text)
+        Recording.stop(StopReason.KEY)
+
+        val (lacks, ownLanguage) = SuffixChain.keyboardForRecording(Keyboard(KeyboardParams().apply {
+            GRID_HEIGHT = 1
+            GRID_WIDTH = 1
+            mId = KeyboardLayoutSet.getFakeKeyboardId(KeyboardElement.ALPHABET)
+        }))
+        assertEquals("" to true, lacks to ownLanguage)
+        val keyboard = RecordingLines.keyboard(
+            0, "alphabet", 1080, 495, 1,
+            TurkishKeys.keys.map { KeyRect(it.code, it.code.toChar().toString(), it.centreX - 45, it.centreY - 82, 90, 164) }, lacks, ownLanguage,
+        )
+        val written = recordedLines.toList().toMutableList().also { it.add(1, keyboard) }
+        // What differs from run to run or from version to version is made up as well.
+        written[0] = written[0].replace(Regex(""""at":"[^"]*","version":"[^"]*","versionCode":\d+"""), """"at":"2026-05-11T20:15:00","version":"0.11.0-recording","versionCode":17""")
+        java.io.File("build/made-up-recording-0.11.txt").writeText(written.joinToString("\n", postfix = "\n"))
+        assertEquals(java.io.File(resources, "made-up-recording-0.11.txt").readLines().filter { it.isNotEmpty() }, written)
     }
 
     @Test fun `a tapped form with its automatic space, and the space deleted, are recorded`() {

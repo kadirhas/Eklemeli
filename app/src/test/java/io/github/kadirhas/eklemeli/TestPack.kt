@@ -11,6 +11,7 @@ import suffixchain.engine.LanguagePack
 import suffixchain.engine.Name
 import suffixchain.engine.Names
 import suffixchain.engine.PackEntry
+import suffixchain.engine.PackWriter
 import suffixchain.engine.StemRule
 import suffixchain.engine.SuffixEngine
 
@@ -170,6 +171,17 @@ object TestPack {
         ) + nameChains( // can, ban, gökhan
             0, 2, marked = listOf(Triple("Gen", "ın", 300), Triple("Dat", "a", 250), Triple("Acc", "ı", 100)), unmarked = listOf(Triple("A3pl", "lar", 30)),
         )
+
+    /**
+     * The pack of [engineForNames] as the text of a pack file. The bench on the PC reads it from
+     * its test resources (`made-up-pack-0.11.txt`) to replay the made-up recording of 0.11.0:
+     * the app's tests and the bench's do not see each other's code, so the pack is shared as text.
+     */
+    fun namesPackText(): String {
+        val bytes = java.io.ByteArrayOutputStream()
+        PackWriter.write("tr", (entries + nameWords + nameChains).asSequence(), bytes, rule, plainLetters, Names(MARK, names))
+        return java.util.zip.GZIPInputStream(bytes.toByteArray().inputStream()).readBytes().toString(Charsets.UTF_8)
+    }
 
     /** [engine] with names: the pack a keyboard gets since 0.11.0, small enough to read. */
     fun engineForNames(): SuffixEngine =

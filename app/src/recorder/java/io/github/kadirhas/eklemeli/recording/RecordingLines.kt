@@ -19,8 +19,12 @@ class BarWord(val word: String, val kind: String, val own: Boolean)
 /** A candidate of the engine for a fix, with its score. */
 class FixScore(val word: String, val score: Double)
 
-/** A string the engine asked about, and the answer it got: [other] if it is a word of another enabled language. */
-class Asked(val word: String, val other: Boolean)
+/**
+ * A string the engine asked about, and the answer it got: [other] if it is a word of another
+ * enabled language. With [small] the question was another one, asked about a name of the pack
+ * (since 0.11.0): is it, in small letters as it stands, a common word of another enabled language.
+ */
+class Asked(val word: String, val other: Boolean, val small: Boolean = false)
 
 /**
  * The text of each line of a recording (design 7.12): one JSON object per line, with `e` (the
@@ -122,13 +126,16 @@ object RecordingLines {
      * which language a suggestion continues the typed letters; [asked], the strings the engine asked
      * about that this session has not written yet. Since 0.9.0 also: [restore], the fix is the
      * typed letters with letters restored that the keyboard has no key for, and nothing else.
+     * Since 0.11.0 also: [name], the fix is a name of the pack that the typed letters are read as,
+     * with its capital and its mark and no letter changed; and in [asked] the questions about a
+     * small word, each with `small` in place of `other`.
      */
     fun engine(
         t: Long, typed: String, fix: String?, forStart: Boolean, fixes: List<FixScore>, source: String,
         inPackDicts: Boolean, inOtherLanguage: Boolean, packSentence: Boolean, barSentence: Boolean,
         mayWrite: Boolean, stockCorrection: Boolean, continued: Boolean,
         offer: String?, changes: List<String>, continuedPack: Boolean, continuedOther: Boolean, asked: List<Asked>,
-        restore: Boolean,
+        restore: Boolean, name: Boolean,
     ) = line("engine", t) {
         put("typed", typed)
         put("fix", fix?.let { JsonPrimitive(it) } ?: JsonNull)
@@ -157,11 +164,12 @@ object RecordingLines {
             asked.forEach { question ->
                 add(buildJsonObject {
                     put("w", question.word)
-                    put("other", question.other)
+                    put(if (question.small) "small" else "other", question.other)
                 })
             }
         }
         put("restore", restore)
+        put("name", name)
     }
 
     /** [willWrite]: the index of the word the space would write, or -1. [stock]: that word is HeliBoard's own correction. */
