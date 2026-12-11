@@ -156,3 +156,58 @@ What was checked on the new file, with a test that was not kept:
 
 The same with names in the typo search and a clear typo fix before a name: 0 and 0. So on what the owner typed in those two recordings, 0.11.0 changes no word. That is the anti-goal holding (no capital and no apostrophe in an ordinary word); it also says that neither recording holds a listed name typed in one piece that the rule may write. A recording of 0.11.0 no longer needs `--names`: the bench answers it under the rule with names by itself and leaves it out of this count.
 
+## On the emulator
+
+**What was typed.** `suffix-engine/emulator/name-list.txt`: 169 short made-up lines for the Turkish layout and 32 for the US layout, each with what the field should hold in 0.11.0 on a keyboard that has learned nothing yet. `type_marks.py` types a line key by key into an empty field and reads the field back; it got a key for shift (`S`) and the option `--layout us`, and a list can now hold a part for each layout (`#layout us`). A line counts as right if the field holds exactly what the list expects.
+
+**Where.** Emulator `eklemeli` (Android 15), the debug build of `main` (0.10.1) and of this branch with the new pack, Turkish with English and Swedish added, the number row shown, the message field of the messaging app. Six runs: 0.10.1 from cleared app data, and once more on what that left; the new build installed over it with the same data; the new build from cleared app data; and the US part into both builds from cleared app data.
+
+**The result.** In each cell: right / left as typed / written as another word.
+
+| Group of the list | Lines | 0.10.1, nothing learned | 0.10.1, again | 0.11.0 on that data | 0.11.0, nothing learned |
+|---|---|---|---|---|---|
+| The lines of the design's baseline table | 32 | 12 / 15 / 5 | 12 / 15 / 5 | 31 / 1 / 0 | 32 / 0 / 0 |
+| More joined names with a suffix | 43 | 1 / 36 / 6 | 1 / 39 / 3 | 43 / 0 / 0 | 43 / 0 / 0 |
+| Names alone | 15 | 5 / 10 / 0 | 4 / 11 / 0 | 12 / 3 / 0 | 15 / 0 / 0 |
+| With the plural or a word-building suffix | 18 | 2 / 14 / 2 | 2 / 15 / 1 | 18 / 0 / 0 | 18 / 0 / 0 |
+| Ordinary words that also read as a name with a suffix | 20 | 15 / 5 / 0 | 15 / 5 / 0 | 20 / 0 / 0 | 20 / 0 / 0 |
+| Names that are words of English or Swedish | 10 | 5 / 5 / 0 | 5 / 5 / 0 | 10 / 0 / 0 | 10 / 0 / 0 |
+| Typed apostrophes that must stay | 12 | 11 / 1 / 0 | 11 / 0 / 1 | 12 / 0 / 0 | 12 / 0 / 0 |
+| A typo fix before a name | 1 | 1 / 0 / 0 | 1 / 0 / 0 | 1 / 0 / 0 | 1 / 0 / 0 |
+| Sentences of English and Swedish | 10 | 10 / 0 / 0 | 10 / 0 / 0 | 10 / 0 / 0 | 10 / 0 / 0 |
+| Turkish sentences with an English word, and with names | 8 | 5 / 3 / 0 | 5 / 3 / 0 | 8 / 0 / 0 | 8 / 0 / 0 |
+| **All, Turkish layout** | 169 | 67 / 89 / 13 | 66 / 93 / 10 | 165 / 4 / 0 | 169 / 0 / 0 |
+| **US layout** | 32 | 7 / 0 / 25 | – | – | 32 / 0 / 0 |
+
+- **No line that 0.10.1 wrote right came out otherwise in the new build,** in any of the runs. So there was no finding to fix.
+- **The words 0.10.1 wrote as another word are gone:** the split ones (`Türkiye de`, `Almanya daki`, `Londra ya`, `Rusya daki`), the ones corrected into another word (`fatmaya` → `tatmaya`, `mervenin` → `meyvenin`, `hüseyinle` → `Hüseyinler`, `maldivlere` → `Maldivler`), and the typed apostrophe that was taken out (`Ankara'ya` → `Ankaraya`, `Almanya'dan` → `Almanyadan`).
+- **English and Swedish are untouched:** all ten sentences in every run, `I can't come` and `He's here` among them.
+- **A phone that was used with 0.10.1** (the review's first point). After the two runs of 0.10.1 the table of learned words held the joined spellings as the user's own words (`ankaraya` six times) and the names as taught stems (`ankara`), and HeliBoard's history held the same. The new build installed over that wrote every joined name with its apostrophe all the same. Four lines differ from a clean start, all of one kind: `istanbul`, `izmir`, `paris` and `berlin` typed alone stay in small letters, because 0.10.1 had kept them twice and a word kept twice is the user's own. On a clean start the keyboard's own correction gives these four their capital (below).
+
+**A name alone, with English added.** The engine leaves letters that are a word of another enabled language alone, in small letters or with a capital (design 7.16), and HeliBoard's English list holds many Turkish names with a capital. So for `ankara`, `istanbul`, `mehmet`, `paris` typed alone the new rule writes nothing, and the keyboard's own correction decides, as it did: it writes `İstanbul`, `İzmir`, `Paris`, `Berlin` and leaves `ankara`, `mehmet`, `mustafa`. A clean 0.10.1 does exactly the same (typed by hand: `Bugün Paris bugün ankara bugün İstanbul bugün Berlin bugün mustafa bugün İzmir`); a recording of the new build shows no fix of the engine and a correction of the keyboard's own for the three it writes. Names the English and Swedish lists lack get their capital from the new rule (`ahmet`, `londra`, `almanya`, `türkiye`, `zeynep`, `ayşe`, `fatma`, `gökhan`). This is put to the owner as an open point.
+
+**By hand, new build, Turkish layout** (pictures in `/home/kadirhas/.local/share/eklemeli-wp12-emulator/shots/`, outside the repository):
+
+- *The bar.* `ahme` shows `Ahmed` and `Ahmet`; `ahmet` shows `Ahmet` and `Ahmet'i`; `ahmetin` shows `Ahmet'in` in the middle, marked as what the space writes. With an apostrophe typed, `ankara'` shows `Ankara'n`, `Ankara'sı` and HeliBoard's `Ankara's`, and `ankara'y` shows `Ankara'yı`, `Ankara'ya`, `Ankara'yla`.
+- *The bar for `ankar` and `ankara` does not show the name* while English and Swedish are added: `ankar` is a word of Swedish and `Ankara` one of English, so the bar shows what package 5 builds for a foreign word (`ankarladım`, `ankarası`, `ankaraladım`). After a form of the name was written once, `ankara` shows `Ankara` and `Ankara'sı`. The owner judges the bar on the phone (decision of 2026-12-11).
+- *A tap goes on with the chain.* `londra`, a tap on `Londra'sı`: the bar offers `Londra'sında` and `Londra'sını`; a tap on that offers `Londra'sınız` and `Londra'sının`.
+- *One backspace, for good.* `ankaraya` and the space give `Ankara'ya`; one backspace gives `ankaraya`; typed again twice it stays. After a long press on `ankaraya` in the bar and a tap on the bin, `ankaraya` is written as `Ankara'ya` again.
+- *English.* While `can'` is typed in `I can't come` the bar holds the keyboard's `can't` in the middle, with `Can'ı` and `Can'a` beside it; `he'` shows only HeliBoard's words. The sentence comes out as typed.
+- *The spell checker,* with Eklemeli selected as the system's: `Ankara'ya`, `Ahmetler` and `Ayşe'nin` get no red line; `zzxqwk` gets one, and so does `merge'i` (a foreign word with an apostrophe; not compared with 0.10.1).
+
+**Time per key** (the bar's update as the debug build logs it, median of the keys of a line, three times each, US layout, one emulator session):
+
+| | `istanbuldakilerden` | `degerlendirilemeyeceklerinden` |
+|---|---|---|
+| 0.10.1, just installed | 133 to 153 ms | 129 to 141 ms |
+| 0.11.0, just installed | 84 to 94 ms | 103 to 122 ms |
+| 0.11.0, installed for an hour | 64 to 69 ms | 68 to 82 ms |
+
+The emulator is several times slower than a phone, and a build is slower right after it is installed. What the numbers say: the names add nothing a finger notices.
+
+**Seen on the way.**
+- `istanbuldakilerden` is left as typed by both builds (`istanbuldakiler` is written as `İstanbul'dakiler`). Not looked into.
+- `kemal'in` keeps its small letters: the name takes its endings with the front vowels against its last vowel, and a name's chains are read by that vowel. Typed as `kemal'ın` it would get its capital. Other names of this kind (`Bilal`, `Celal`) will do the same.
+- `ahmetim` is written as `Ahmet'im`: "I am Ahmet" is an ending of "to be" and takes the mark; the possessive "my Ahmet" is spelled the same.
+- Not checked on the emulator: the bar and the space in an app other than the messaging app, and sliding.
+
