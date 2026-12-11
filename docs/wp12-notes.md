@@ -14,7 +14,7 @@ This is the first of two halves. **The keyboard on the phone is unchanged:** no 
 - **Two faults showed on the first lists and are fixed,** each with a test that failed first: the plural after a name got an apostrophe (`türkleri` → `Türk'leri`, now `Türkleri`), and a name that the lexicon spells with a circumflex was missing (`hollanda` → `Holland'a`, now `Hollanda`).
 - **An independent review of the whole branch found no critical fault and six important points; all six are fixed,** each with a test that failed first. The largest: a name that is itself another name with "-ce" or "-li" got an apostrophe (`türkçenin` → `Türkçe'nin`, now `Türkçenin`); the bar lost a name's forms whenever the typo search had a guess, which under real taps is nearly always; and the typo search wrote names that the direct reading deliberately holds back. The last one lowers a number: names typed with one wrong key are fixed right 54.9% of the time, not 82.0%.
 - **One cost showed that the design had no rule for:** a wrong key in an ordinary word can leave letters that read as a name (`tani` for `yani` → `Tani`). It hits 0.31% of the words typed with one wrong key. A switch that writes a clear typo fix first brings that to 0.03%; it is built, measured, and off until the owner decides (decision 6).
-- **Nine decisions are the owner's,** each with a recommendation, at the end.
+- **The owner decided all nine points as recommended on 2026-12-11** (last section).
 
 ## What was built
 
@@ -101,7 +101,14 @@ Six words of the second kind are also real names and were left for the owner: `a
 - The bench treats a name as the design says the keyboard will: written as a restored word is, not held back by the keyboard's own correction. If the second half decides otherwise, the recording's count changes with it.
 - A name that is a small word of another language is decided by the word lists as they stand. The lists also say how common a word is; that number is not read yet (decision 7).
 
-## The decisions for the owner
+## The decisions
+
+**Decided by the owner on 2026-12-11: every point as recommended.** In short: the least count stays at 50; `herne`, `internet` and the six plain-typed words (`amina`, `sali`, `cope`, `sans`, `hatti`, `katina`) are struck; no double word becomes a plain name; a name alone gets its capital; names join the typo search; a clear typo fix comes before a name; names that are small words of English or Swedish stay offered only, and the keyboard half reads how common the small word is so that a rare one stops holding a name back; the bar stays as built and is judged on the phone; `Osmanlının` without the apostrophe, and names that end in the plural with it (`Sovyetler'de`).
+
+What this changed in the repository: the eight names are in `suffix-engine/names-struck.txt` (72 struck now). **The numbers on this page were measured before those eight were struck;** the pack is built again in the keyboard half, and the list then has 9,271 plain names. The two switches stay switches of the rule: the keyboard half turns them on where it sets the keyboard's rule.
+
+The points as they were put, each with the recommendation that was taken:
+
 
 1. **The least count.** At 50 the list has 9,279 names; at 200 it has 5,169 and loses 6.3% of name use; at 20 it gains 2,115 names and 1%. The rare names are where the wrong readings came from (`Tani` 88, `Zeng` 85, `Herne` 79), and also where Turkish names sit in a list made from film subtitles (`Günay` 82). *Recommendation: stay at 50,* with decision 6 switched on, which removes most of the harm of rare names.
 2. **Names to strike.** *Recommendation: strike `herne`* (it turns the joined `herneyse` into `Herne'yse`) *and `internet`* (the lexicon writes `İnternet`). The six plain-typed words that are also names (`amina`, `sali`, `cope`, `sans`, `hatti`, `katina`) could go the same way. Beyond that, `names-top.txt` is the list to read: entries such as Rock, City, Black, White, Young, King, and short ones such as Mo, Ba, Box, God, are names in films and words of English. While English is switched on they are held back; on a keyboard with Turkish alone they would get a capital.

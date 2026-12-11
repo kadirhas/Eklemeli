@@ -70,3 +70,13 @@ halki      # typed plain: halkı
 örnegin    # typed plain: örneğin
 basim      # typed plain: başım
 kuba       # typed plain: küba
+
+# Struck at the owner's word (2026-12-11).
+herne      # turns the joined "herneyse" into a name with a suffix
+internet   # an ordinary word; the lexicon writes it with a capital
+sans       # typed plain: şans
+amina      # typed plain: amına
+sali       # typed plain: salı
+cope       # typed plain: çöpe
+katina     # typed plain: katına
+hatti      # typed plain: hattı
