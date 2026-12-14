@@ -136,7 +136,7 @@ Date: 2026-12-11. Built on the branch `wp12-apostrophe-names`. **Nothing is merg
 - **On the emulator the new build writes 169 of 169 made-up lines as the list expects on the Turkish layout and 32 of 32 on the US layout; 0.10.1 writes 67 and 7.** No line that 0.10.1 wrote right came out otherwise. English and Swedish sentences are untouched.
 - **On the owner's two recordings nothing changes:** 0 of 935 and 0 of 412 words would be written differently.
 - **A rare small word of English or Swedish no longer holds a name back** (the number 100 the owner chose): of the names typed joined, 85.5% were written right by estimated use, against 64.8% before; written otherwise 0.11%. On the list after the strike it is 89.7%, 0.11% otherwise.
-- **The app's pack carries the names** (8,170 plain names after the strike of everyday English words, 2,091 double words); every ordinary word in it is what it was, and the reports print what they printed before.
+- **The app's pack carries the names** (8,170 plain names after the strike of everyday English words, 7,936 since 0.11.1; 2,091 double words); every ordinary word in it is what it was, and the reports print what they printed before.
 - **Nobody has typed with it on a phone.** The emulator's taps land in the middle of the keys.
 - **The review** of the whole branch found no fault that loses what was typed. Three faults in the code were fixed with a test first. One finding was about the list of names: about 1,100 of its names were everyday English words (`With`, `Hotel`, `Online`, `Review`). The owner decided the same day to take them out, and they are out (last section). 264 more that are both an English word and a name (`Bill`, but also `Good`, `House`) are decided and not done yet.
 
@@ -360,3 +360,46 @@ The share written right rises mostly because the struck words were held back alm
 - **A double word behind a typed apostrophe gets its capital, as designed** (`can'ın` → `Can'ın`). That also holds for a word such as `sprint` or `server`, which the pack has as an ordinary word and the lexicon as a name: `sprint'i` → `Sprint'i` (typed on the emulator).
 - **Seen on the way:** `jack'e` came out as `Jack's`. The engine reads no name there (the ending goes against the last vowel, as with `Kemal'in`), and the keyboard's own English correction changes the ending. Not compared with 0.10.1.
 
+## 0.11.1: words that are a word and a name at once
+
+**The owner's decision (2026-12-11, built on 2026-12-14):** strike the names that are common English words which the English list has with a capital too, except first names picked by hand. Version 0.11.1, version code 18. No line of the keyboard's code changed: the list of names got shorter, and the names report got a second list.
+
+**What was done.**
+
+- **The names report lists this second group** in section 9 (file `names-everyday-capital.txt`, each name with the English list's number in small letters and the one with a capital). On the pack of 0.11.0 it listed 263; one more had been struck by hand before.
+- **233 of them are struck** in `suffix-engine/names-struck.txt` under a heading of their own, most frequent first: `Lord`, `Brown`, `Young`, `King`, `White`, `House`, `Good`, `More`, `Right`, `Best`, `Page`, `Branch`.
+- **30 first names are kept by hand,** chosen as the ones a writer meets as a person's first name, by how often the subtitles have them: `Jack`, `Bill`, `Will`, `Rose`, `Grace`, `Dean`, `Robin`, `Angel`, `Miles`, `Grant`, `Clay`, `Sandy`, `Chase`, `Drew`, `Duke`, `Hunter`, `Hope`, `Ally`, `Rocky`, `Dawn`, `Cliff`, `Chip`, `Crystal`, `Faith`, `Candy`, `Olive`, `Cherry`, `Abbey`, `Melody`, `Coral`. Surnames (`Brown`, `King`, `Stone`, `Bell`) and names of things (`Apple`, `Windows`, `Visa`) are struck with the rest: the decision kept first names only.
+- **`Whit` is struck by hand with them** (the builder's call). With `White` gone, a keyboard with Turkish only read `white` as the name `Whit` with the ending `-e` and wrote `Whit'e`; 0.11.0 wrote `White` there. With `Whit` struck the word stays as typed. What it costs: `whit'e` typed with an apostrophe gets no capital.
+
+| | 0.11.0 | 0.11.1 |
+|---|---|---|
+| plain names | 8,170 | 7,936 |
+| names struck | 1,173 | 1,407 |
+| double words, name chains, word forms, class chains | 2,091; 5,412; 537,358; 8,490 | the same |
+| the app's pack | 31,397,164 bytes | 31,388,500 bytes |
+| names that are small words of English or Swedish | 1,882 (30.2% of name use) | 1,648 (27.8%) |
+| of those, let through by the number 100 | 1,530 | 1,529 |
+| names typed joined: right / otherwise / left | 89.7% / 0.11% / 10.2% | 92.8% / 0.11% / 7.1% |
+| the 233 words struck now, typed alone with Turkish only: changed by the engine | 233 (229 to their capital) | 4 |
+| common English words (11,160) typed alone with Turkish only: changed by the engine | 303 | 71 |
+| of those, by the name rule alone | 273 | 39 |
+| common English words changed by the name rule with English added | not measured | 0 |
+
+As before, the share written right rises because struck words were held back and are no longer counted. The "common English words" are the 11,160 words of two letters or more that the keyboard's English list counts at least 100 in small letters. "Changed by the engine" asks the engine with the keyboard's own rule and every key touched in its middle; the engine of 0.10.1 changes 19 of the 11,160 and the same 4 of the 233 (`banks` → `banka`, `fair` → `dair`: the fix for a wrong key, which takes a word the keyboard does not know to a Turkish one).
+
+**Checked.**
+
+- Every line of the pack of 0.10.1 is in the new pack's text form with the same count; beyond it the new one has the mark, 10,027 names and 5,412 name chains.
+- The five reports print what they printed on `main` before package 12, times and the pack-size line aside; on the two recordings 0 of 935 and 0 of 412 words would be written differently.
+- Section 9 of the names report on the new pack: `Van` is the one everyday word still listed, and the 30 kept first names are the whole second list.
+- Every suite once more on the final pack: 614 tests of the engine, the bench and the model builder, 0 failed; 641 tests of the app in 32 classes, 7 failed, HeliBoard's own as in the table above; 24 of the emulator helpers. Both signed APKs build, and `.github/check-apks.sh` passes them with version code 18.
+- The engine was asked directly with the new pack, by tests that are not kept. None of the 1,407 struck words is a name in the pack. With Turkish only and with English added alike: `good`, `house`, `white`, `apple`, `windows`, `branch'ı`, `good'u`, `king'in` and `brown'un` stay as typed; `bill'i` → `Bill'i`, `robin'i` → `Robin'i`, `van'a` → `Van'a`, `ankaraya` → `Ankara'ya`, `ahmetin` → `Ahmet'in`. `bill` alone becomes `Bill` with Turkish only and stays `bill` with English added, as in 0.11.0. This asks the engine alone: the keyboard's own English correction and typing history take no part in it.
+- On the emulator, the new build from cleared data, Turkish layout:
+  - With English and Swedish added, 13 of 13 lines as expected: `branch'ı`, `good'u`, `king'in`, `brown'un`, `house`, `good`, `white` and `review'i` stay as typed; `bill'i` → `Bill'i`, `robin'i` → `Robin'i`, `van'a` → `Van'a`, `ankaraya` → `Ankara'ya`, `ahmetin` → `Ahmet'in`. The first three are in `suffix-engine/emulator/name-list.txt` now (181 lines for the Turkish layout).
+  - With Turkish as the only language: `good`, `house`, `branch`, `windows`, `white` and `hotel` stay as typed; `bill` → `Bill`, `ankaraya` → `Ankara'ya`; `little` → `Litt'le` and `police` → `Police` (below). `more` came out as `Kore`, `king` as `Ming` and `apple` as `Apple`: the engine leaves all three as typed when asked directly, as the engine of 0.10.1 does, so this is the keyboard's own correction from its Turkish word list, which takes a word it does not know to one it knows. 0.10.1 was not typed beside it.
+  - The whole list of 181 lines was not typed again.
+
+**What is left.**
+
+- **With Turkish as the only language, the name rule still changes 39 of the 11,160 common English words typed alone.** 31 are names kept on purpose and get their capital (the 30 first names and `Van`). The other 8 are read as another listed name with an ending: `arise` → `Aris'e`, `fringe` → `Fring'e`, `gentle` → `Gent'le`, `little` → `Litt'le`, and with an ending that takes no apostrophe `basal` → `Basal`, `chicken` → `Chicken`, `choice` → `Choice`, `police` → `Police`. All 8 were so in 0.11.0 (which had `triple` → `Trip'le` too; `Trip` is struck now). Striking the name behind each by hand would cost real names (`Gent` is a city, `Choi` a surname), and a rule for it is not designed. With English added none of the 11,160 is changed.
+- The other open points of the section above stand: a double word behind a typed apostrophe (`sprint'i` → `Sprint'i`), and `jack'e` → `Jack's`.

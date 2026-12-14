@@ -2,6 +2,12 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.11.1
+
+- **A word of English that is also a name is no longer taken for a name.** 0.11.0 still had some 260 common English words in its list of names, because the keyboard's English list has them with a capital too. On a keyboard with Turkish only, `good` became `Good` and `house` became `House`; with English added, `branch'ı` became `Branch'ı`. All but thirty of them are out of the list now, and the keyboard treats them as it did before 0.11.0.
+- **Thirty first names stay names** although they are English words too (`Bill`, `Jack`, `Will`, `Rose`, `Grace`, `Robin`): `bill'i` still becomes `Bill'i`. A surname that is also a word is no name any more: `brown'un` and `king'in` keep their small letter unless you type the capital.
+- **Not done.** On a keyboard with Turkish as its only language, a handful of English words are still read as a listed name with an ending: `little` becomes `Litt'le` and `police` becomes `Police`. With English added to the keyboard none of them is touched.
+
 ## 0.11.0
 
 - **A name typed in one piece gets its capital and its apostrophe.** The space writes `ankaraya` as `Ankara'ya`, `ahmetin` as `Ahmet'in`, `istanbulda` as `İstanbul'da` and `almanyadaki` as `Almanya'daki`; 0.10.1 left such a word as typed or split it (`Türkiye de`). The apostrophe comes before a case ending, a possessive and the endings of "to be" (`Ahmet'ti`, `Ankara'dır`); the plural and word-building suffixes take none (`Ahmetler`, `Ankaralı`), and names built with a suffix take none either (`Türkçenin`). A name typed alone gets its capital (`ahmet` becomes `Ahmet`). This needs auto-correction to be on.
