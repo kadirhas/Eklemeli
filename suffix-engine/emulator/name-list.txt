@@ -228,7 +228,11 @@ bugün_hotel'de_	Bugün hotel'de\s
 bugün_build'i_	Bugün build'i\s
 bugün_online_	Bugün online\s
 bugün_hotel_	Bugün hotel\s
-# a name that is also a word of English stays a name behind a typed apostrophe, and so does Van
+# a word of English that is a word and a name at once is no name either (struck for 0.11.1)
+bugün_branch'ı_	Bugün branch'ı\s
+bugün_good'u_	Bugün good'u\s
+bugün_king'in_	Bugün king'in\s
+# a first name kept by hand stays a name behind a typed apostrophe, and so does Van
 bugün_bill'i_	Bugün Bill'i\s
 bugün_robin'i_	Bugün Robin'i\s
 bugün_van'a_	Bugün Van'a\s
