@@ -120,7 +120,10 @@ class NameEvalTest {
             headings,
         )
         assertEquals(
-            setOf("names-top.txt", "names-double.txt", "names-joined.txt", "names-in-tr-list.txt", "names-freed.txt", "names-everyday.txt"),
+            setOf(
+                "names-top.txt", "names-double.txt", "names-joined.txt", "names-in-tr-list.txt", "names-freed.txt", "names-everyday.txt",
+                "names-everyday-capital.txt",
+            ),
             eval().report().files.keys,
         )
     }
@@ -193,9 +196,17 @@ class NameEvalTest {
         assertTrue("Ahmet (1300)" in nine, nine)
         assertTrue("Struck for it already: 1." in nine, nine)
         assertEquals(listOf("ahmet\tAhmet\t1300"), report.files.getValue("names-everyday.txt").trim().lines())
+        // "bill" is a common word that the list has with a capital too: a word and a name at once, listed apart
+        // with the list's two numbers. "ankara" is there with a capital only, "naber" is struck already.
+        assertTrue("1 more is a common word there that the list has with a capital too (10.8% of all name use)" in nine, nine)
+        assertTrue("Bill (500; 131 against 90)" in nine, nine)
+        assertEquals(listOf("bill\tBill\t500\t131\t90"), report.files.getValue("names-everyday-capital.txt").trim().lines())
+        val struckToo = eval(otherLists = listOf("en-US" to (english + mapOf("Naber" to 80)))).report()
+        assertTrue("Struck among them already: 1." in section(struckToo.text, 9).joinToString("\n"), struckToo.text)
         // Without the English list there is nothing to say.
         val none = eval(otherLists = listOf("sv" to mapOf("ban" to 120))).report()
         assertTrue("no list of English" in section(none.text, 9).joinToString("\n"))
         assertEquals("", none.files.getValue("names-everyday.txt"))
+        assertEquals("", none.files.getValue("names-everyday-capital.txt"))
     }
 }

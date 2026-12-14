@@ -733,6 +733,7 @@ class NameEval(
             out.appendLine("There is no list of English ($EVERYDAY_LIST) to ask.")
             out.appendLine()
             files[EVERYDAY_FILE] = ""
+            files[EVERYDAY_CAPITAL_FILE] = ""
             return
         }
         fun isEveryday(letters: String) =
@@ -750,6 +751,21 @@ class NameEval(
         out.appendLine("File: $EVERYDAY_FILE, every such name that is still listed: letters, spelling, count.")
         out.appendLine()
         files[EVERYDAY_FILE] = listed.joinToString("") { "${it.letters}\t${it.spelling}\t${it.count}\n" }
+        // A word and a name at once: the list's numbers do not tell which ("bill" 131 against "Bill" 20, "house"
+        // 152 against "House" 140). The owner's decision of 2026-12-11: struck but for first names kept by hand.
+        fun capitalOf(letters: String) = english[letters.replaceFirstChar { it.titlecase(Locale.ROOT) }]
+        fun isBoth(letters: String) = (english[letters] ?: 0) >= smallFrom && capitalOf(letters) != null
+        val both = plainNames.filter { isBoth(it.letters) }
+        val bothStruck = candidates.count { it.plain && it.struck && isBoth(it.letters) }
+        out.appendLine("${both.size} more ${if (both.size == 1) "is a common word" else "are common words"} there that the list has with a capital too (${percent(both.sumOf { it.count }, allUse)} of all name use):")
+        out.appendLine("a word and a name at once, kept by hand where the name is a first name. Struck among them already: $bothStruck.")
+        if (both.isNotEmpty()) {
+            out.appendLine("Still listed, the ${minOf(BOTH_LISTED, both.size)} most frequent, each with the list's number in small letters against the one with a capital:")
+            out.appendLine(both.take(BOTH_LISTED).joinToString(", ") { "${it.spelling} (${it.count}; ${english[it.letters]} against ${capitalOf(it.letters)})" })
+        }
+        out.appendLine("File: $EVERYDAY_CAPITAL_FILE, every such name that is still listed: letters, spelling, count, and the two numbers.")
+        out.appendLine()
+        files[EVERYDAY_CAPITAL_FILE] = both.joinToString("") { "${it.letters}\t${it.spelling}\t${it.count}\t${english[it.letters]}\t${capitalOf(it.letters)}\n" }
     }
 
     /** The median and the slowest of one answer for each of [texts], after one pass to warm up. */
@@ -771,6 +787,8 @@ class NameEval(
         const val OWN_LIST_FILE = "names-in-tr-list.txt"
         const val FREED_FILE = "names-freed.txt"
         const val EVERYDAY_FILE = "names-everyday.txt"
+        const val EVERYDAY_CAPITAL_FILE = "names-everyday-capital.txt"
+        private const val BOTH_LISTED = 40
 
         /** The list that tells an everyday word from a name: it writes names with a capital. */
         private const val EVERYDAY_LIST = "en-US"
