@@ -1137,7 +1137,7 @@ The owner approved approach 1 with the design below on 2026-12-15 ("package 13 s
 **The design.**
 
 - **When.** The typed text has letters and at least one digit, is at least as long as 0.8.0 asks, is no word of a list as it stands (`mp3`), and the reading of 0.8.0 towards the pack's language names nothing. The sentence's language does not matter: an English word in a Turkish sentence is read the same way.
-- **The readings.** Every digit is replaced by a letter under it (at most two per digit), and only by a letter the tap speaks for as 0.8.0 demands: a digit touched in the middle of its key was meant. A reading counts if a list of another enabled language has it, in small letters or with a capital.
+- **The readings.** Every digit is replaced by a letter under it (at most two per digit), and only by a letter the tap speaks for as strongly as a fix at the start of a word needs (a support of 0.3, the builder's call; the bench also reports lower values): a digit touched in the middle of its key was meant. A reading counts if a list of another enabled language has it, in small letters or with a capital.
 - **One reading counts:** it is the fix.
 - **Two readings count** (`ca4`: `cat` and `car`): the tap decides when it speaks clearly for one letter; when it does not, the reading the lists count far higher is the fix. When neither decides, nothing is written and both stand on the bar. The two margins are the builder's, set on the bench.
 - **At the space** the fix is written under the conditions of a fix for unknown letters (`SpaceRule`), with the sentence's language taken out of them for this kind. It leads the bar as a Turkish digit fix does. The word is written the way it was typed (a capital stays).
