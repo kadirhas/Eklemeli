@@ -53,4 +53,24 @@ class UpdateKeepsSettingsTest {
         assertEquals(additional, after[Settings.PREF_ADDITIONAL_SUBTYPES])
         assertEquals(turkishWithTwoMore, after[Settings.PREF_SELECTED_SUBTYPE])
     }
+
+    // design 7.18: the three switches are on where nobody touched them; a switch that was set stays
+    private val switches = listOf(Settings.PREF_MORE_AUTO_CORRECTION, Settings.PREF_ALWAYS_SHOW_SUGGESTIONS,
+        Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT, Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION)
+
+    @Test fun `an update keeps a switch that was set by hand`() {
+        latinIME.prefs().edit {
+            clear()
+            putInt(Settings.PREF_VERSION_CODE, 18)
+            switches.forEach { putBoolean(it, false) }
+        }
+        checkVersionUpgrade(latinIME)
+        val after = latinIME.prefs().all
+        switches.forEach { assertEquals(false, after[it], it) }
+    }
+
+    @Test fun `an update writes none of the switches that nobody touched`() {
+        val after = settingsAfterUpdateFrom(versionCode = 18)
+        switches.forEach { assertEquals(false, after.containsKey(it), it) }
+    }
 }

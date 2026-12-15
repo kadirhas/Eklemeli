@@ -243,6 +243,7 @@ class InputLogicTest {
     }
 
     @Test fun autospace() {
+        markSpaceOff()
         setText("hello")
         input('.')
         input('a')
@@ -255,6 +256,7 @@ class InputLogicTest {
     }
 
     @Test fun autospaceButWithTextAfter() {
+        markSpaceOff()
         setText("hello there")
         setCursorPosition(5) // after hello
         input('.')
@@ -316,16 +318,19 @@ class InputLogicTest {
 
     @Test fun urlDetectionThings() {
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
+        markSpaceOff()
         chainInput("...h")
         assertEquals("...h", text)
         assertEquals("h", composingText)
         reset()
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
+        markSpaceOff()
         chainInput("bla..")
         assertEquals("bla..", text)
         assertEquals("", composingText)
         reset()
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
+        markSpaceOff()
         chainInput("bla.c")
         assertEquals("bla.c", text)
         assertEquals("bla.c", composingText)
@@ -342,6 +347,7 @@ class InputLogicTest {
     }
 
     @Test fun stripSeparatorsBeforeAddingToHistoryWithURLDetection() {
+        markSpaceOff()
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
         chainInput("example.com.")
         assertEquals("example.com.", composingText)
@@ -350,6 +356,7 @@ class InputLogicTest {
     }
 
     @Test fun dontSelectConsecutiveSeparatorsWithURLDetection() {
+        markSpaceOff()
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
         chainInput("bla..")
         assertEquals("", composingText)
@@ -449,6 +456,7 @@ class InputLogicTest {
     }
 
     @Test fun `intermediate commit in text field without protocol and with URL detection`() {
+        markSpaceOff()
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
         chainInput("bla.com/img.jpg")
         assertEquals("bla", lastAddedWord)
@@ -840,6 +848,7 @@ class InputLogicTest {
     }
 
     @Test fun `punctuation after the automatic space attaches to the word`() {
+        markSpaceOff()
         chainInput("yap")
         pickContinuation("yapacak")
         press('.')
@@ -1116,6 +1125,24 @@ class InputLogicTest {
         assertEquals("yapacak ", text)
     }
 
+    // design 7.18: "More auto-correction" is on where nobody touched it, so the field need not ask
+    @Test fun `with untouched settings a wrong letter is fixed in a field that asks for no correction`() {
+        typeTurkish()
+        SuffixChain.setLetterSwapsForTest(LetterSwaps(mapOf('o' to "p")))
+        typeWord("yaoacak")
+        press(' ')
+        assertEquals("yapacak ", text)
+    }
+
+    @Test fun `with more auto-correction switched off such a field is left as typed`() {
+        moreCorrectionOff()
+        typeTurkish()
+        SuffixChain.setLetterSwapsForTest(LetterSwaps(mapOf('o' to "p")))
+        typeWord("yaoacak")
+        press(' ')
+        assertEquals("yaoacak ", text)
+    }
+
     @Test fun `backspace right after a fix puts the typed letters back`() {
         typeTurkishWithWrongLetters()
         typeWord("yaoacak")
@@ -1305,6 +1332,7 @@ class InputLogicTest {
     }
 
     @Test fun `no name where corrections are off`() {
+        moreCorrectionOff()
         typeTurkish() // the field does not ask for corrections
         SuffixChain.setEngineForTest(TestPack.engineForNames())
         SuffixChain.setPictureForTest(TurkishKeys.picture)
@@ -2010,6 +2038,7 @@ class InputLogicTest {
         var clock = 0L
         Recording.startForTest(recordedLines, { clock.also { clock += 40 } }, { true }, timer = false)
         latinIME.prefs().edit { putBoolean(Recording.PREF_MODE, true) }
+        markSpaceOff() // as a recording of that version says, unless the switch was set
         Recording.toggle(EditorInfo().apply { packageName = "com.example.chat"; inputType = InputType.TYPE_CLASS_TEXT })
         barIsRecorded = true
 
@@ -2058,6 +2087,7 @@ class InputLogicTest {
         var clock = 0L
         Recording.startForTest(recordedLines, { clock.also { clock += 40 } }, { true }, timer = false)
         latinIME.prefs().edit { putBoolean(Recording.PREF_MODE, true) }
+        markSpaceOff() // as a recording of that version says, unless the switch was set
         Recording.toggle(EditorInfo().apply { packageName = "com.example.chat"; inputType = InputType.TYPE_CLASS_TEXT })
         barIsRecorded = true
 
@@ -2230,6 +2260,11 @@ class InputLogicTest {
     // ---- package 10: a space next to a mark (design 7.15) -----------------------------------------
 
     private fun markSpaceOn() = latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, true) }
+    // Eklemeli (design 7.18): the three switches are on where nobody touched them. A test that was written
+    // for one of them off says so.
+    private fun markSpaceOff() = latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, false) }
+    private fun moreCorrectionOff() = latinIME.prefs().edit { putBoolean(Settings.PREF_MORE_AUTO_CORRECTION, false) }
+    private fun barOnlyWhereAsked() = latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, false) }
 
     @Test fun `with the setting off every row is as before`() {
         for ((typed, held) in listOf(
@@ -2237,7 +2272,7 @@ class InputLogicTest {
             "hello..." to "hello...", "ne?!" to "ne?!", "(geldim.)" to "(geldim.)", "geldim.:)" to "geldim.:)", "3,5" to "3,5",
             "http://" to "http://", "tamam:)" to "tamam:)", "tamam,  " to "tamam,  ",
         )) {
-            reset()
+            reset(); markSpaceOff()
             chainInput(typed)
             assertEquals(held, text, typed)
         }
@@ -2422,12 +2457,24 @@ class InputLogicTest {
 
     @Test fun `a field that takes no suggestions is left as before`() {
         // HeliBoard's remembered space needs a word that was being typed, and in such a field (user names,
-        // file names, code) none is: 0.9.0 writes no space there, and a typed space stays where it is
+        // file names, code) none is: 0.9.0 writes no space there, and a typed space stays where it is.
+        // Since 0.11.2 that is a field where "Always show suggestions" was switched off (design 7.18).
         for (typed in listOf("ali.veli", "rapor.pdf", "a,b:c", "ali ,veli", "tamam.")) {
-            reset(); markSpaceOn()
+            reset(); markSpaceOn(); barOnlyWhereAsked()
             setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
             typed.forEach { press(it) }
             assertEquals(typed, text, typed)
+        }
+    }
+
+    @Test fun `a field that takes no suggestions is treated as any text field when the bar shows there`() {
+        // design 7.18: with untouched settings the bar shows in such a field too, so a word is tracked
+        // there and a mark gets its space, also inside a file name or a user name
+        for ((typed, written) in listOf("ali.veli" to "ali. veli", "rapor.pdf" to "rapor. pdf", "tamam." to "tamam. ")) {
+            reset()
+            setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+            typed.forEach { press(it) }
+            assertEquals(written, text, typed)
         }
     }
 
@@ -2577,6 +2624,7 @@ class InputLogicTest {
     }
 
     @Test fun `with the setting off a correction by a mark is taken back as before`() {
+        markSpaceOff()
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
         chainInput("hullo")
         autocorrectedBy("hello", "hullo", ',')
@@ -2623,7 +2671,7 @@ class InputLogicTest {
 
     @Test fun `with the setting off no space line is recorded`() {
         for (typed in listOf("hello,you", "hello .", "tamam...", "(geldim.)")) {
-            reset(); startRecording()
+            reset(); markSpaceOff(); startRecording()
             chainInput(typed)
             assertEquals(emptyList(), recorded("space"), typed)
         }
