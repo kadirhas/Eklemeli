@@ -1085,6 +1085,75 @@ The owner chose 1.
 - **Everyday words of English are no names** (found by the review, the owner's decision of 2026-12-11). A plain name whose letters the keyboard's English list (en-US) counts at least 100 in small letters and does not have with a capital is struck: 1,101 names (`With`, `Hotel`, `Review`), in `suffix-engine/names-struck.txt`; `Van` is kept by hand. The Swedish and the British list are not asked: they write names in small letters. Section 9 of the names report lists what the rule still finds. **A word and a name at once** (the owner's decision of 2026-12-11, built as 0.11.1 on 2026-12-14): 264 more names are common English words that the English list has with a capital too (`Bill`, `Jack`, but also `Good`, `House`), and its numbers do not tell the two apart. They are struck except 30 first names kept by hand, which are listed in `suffix-engine/names-struck.txt`; `Whit` is struck with them, because `white` would otherwise be read as `Whit'e` on a keyboard with Turkish only. **Known and not settled:** with Turkish as the only language, 8 of 11,160 common English words are still read as a listed name with an ending (`little` → `Litt'le`, `police` → `Police`); with English added, none is. Results in `docs/wp12-notes.md`, last section.
 - **Not built:** names that take their endings against their last vowel (`Kemal'in`); a take-back of a fix behind a typed mark that also restored letters.
 
+### 7.17 A digit hit for a letter in a word of another language, and an offer that can be seen (owner's decision, 2026-12-15)
+
+**Intent.** Since 0.8.0 a digit of the number row hit for the letter under it is fixed at the space when the word is Turkish (`yapı5or` → `yapıyor`). The owner also writes English, and some Swedish, on the same keyboard, and there the same slip is left standing: they delete and retype. They called a fix for it "small and important" on 2026-12-10 and asked for it on 2026-12-15, after the third recording. The same recording showed that the offer of 0.8.0 (a typed word that may be a slip of a far more common word is shown on the bar, 7.13) never stood where it could be seen on the owner's phone; putting it there is part of this package.
+
+**What 0.11.1 does today.**
+
+- The engine reads a word with digits only towards the pack's language: `PersonalEngine.withDigits` looks for a Turkish word, a word of the user's or a form of a learned stem, and answers nothing in a sentence that is not known to be Turkish. HeliBoard's own correction never changes a word with a digit (`Suggest.kt`, the `hasDigits()` condition).
+- The pieces a fix needs are there: the picture of the keys knows which letters lie under each digit and what the tap says for each (`KeyGrid.lettersUnder`, `TapModel`), the keyboard can ask the word lists of the other enabled languages whether letters are a word and how common it is (`SuffixChain.otherWords`, `mainDictionaryFrequency`), and the space writes an engine fix that leaves no digit in the word (`SpaceRule.mayWrite`).
+- The offer is put third in the list the engine and HeliBoard share (`SuffixBar.withOffer`). After that `Suggest.kt` puts the typed word in front of the list, and under some conditions a second time behind it (a correction is pending, the typed word has a capital, or HeliBoard's setting that shows the typed word in the middle). The strip shows three words. Read from the code, not yet tried: with the typed word in the list twice the offer is the fourth word behind it and is not shown. The emulator check of 0.8.0 ran with that setting off.
+
+**What the recordings show** (counts only; the owner's text is never quoted).
+
+| Recording | Words | Digit slips in a sentence not read as Turkish | Fixed by the keyboard | Saved by a tap on the bar |
+|---|---|---|---|---|
+| 2026-12-10 | 446 | 8 | 0 | 0 |
+| 2026-12-15 | 1,147 | 15 | 0 | 3 |
+
+- In the third recording the Turkish fix wrote 7 words, of which the owner took 1 back. Two more words with a digit in English text were meant with it; both were touched in the upper part of the digit's key (0.46 and 0.80 key heights from its top), and each of the 15 slips at 1.05 or further down, below the key's lower edge. In the second recording 7 of the 8 slips were touched between 1.09 and 1.19, and one at 0.71.
+- The offer was named on 14 lines of the second and third recording. HeliBoard itself had the word second in the list on 2. On the other 12 the offer was the fifth entry of the list. It stood at the end of a word 5 times and was never tapped; in 2 of the 4 hidden ones the owner then wrote the offered word by hand.
+
+**Goals.**
+
+1. **A digit hit for a letter in a word of another enabled language is fixed at the space:** `toge4her` → `together`, `myck3t` → `mycket` (on the Turkish layout `4` lies over `t` and `r`, `3` over `e` and `r`).
+2. **A digit that was meant stays:** `mp3`, `win10`, `b2b`, `h264`, a number, a word with the digit touched in the middle of its key.
+3. **One backspace** after the fix puts the typed letters back, and the same letters are then left alone.
+4. **The offer of 7.13 is one of the three words the strip shows,** however the typed word is shown beside it.
+
+**Non-goals.**
+
+- A digit as the first character of a word (HeliBoard never makes it part of the word, 7.13).
+- A word with a digit and a second mistake (`toge4jer`): the lists answer "is this a word", they are not searched for near words.
+- A fix shown before the word is complete: while letters are still missing the lists have nothing to say, and the bar stays as today.
+- Two-character words (`t5`): too short to tell from what was meant, as in 0.8.0.
+
+**Anti-goals.**
+
+- A wanted word with a digit is changed.
+- Anything changes for a keyboard with Turkish as its only language, or for the Turkish fix of 0.8.0: the three recordings come out word for word as on the phone for every case this section does not name.
+
+**Approaches.**
+
+| | Approach | Trade-off |
+|---|---|---|
+| 1 | **Chosen.** Each digit is read as a letter under it, and the result is asked of the other languages' word lists, which the keyboard already holds | A few questions per word; the tap guard of 0.8.0 carries over; the bench can replay it with the same lists on the PC. Only a whole word is found |
+| 2 | Let HeliBoard's own correction change a word with a digit | One condition less in `Suggest.kt`, but no look at where the digit was touched, so `win10` is at risk, and its corrector does not run on the PC, so the recordings could not judge it |
+| 3 | English and Swedish word data inside the engine | The engine could search near words too, but the pack grows and repeats lists the keyboard already ships |
+
+The owner approved approach 1 with the design below on 2026-12-15 ("package 13 sounds good").
+
+**The design.**
+
+- **When.** The typed text has letters and at least one digit, is at least as long as 0.8.0 asks, is no word of a list as it stands (`mp3`), and the reading of 0.8.0 towards the pack's language names nothing. The sentence's language does not matter: an English word in a Turkish sentence is read the same way.
+- **The readings.** Every digit is replaced by a letter under it (at most two per digit), and only by a letter the tap speaks for as 0.8.0 demands: a digit touched in the middle of its key was meant. A reading counts if a list of another enabled language has it, in small letters or with a capital.
+- **One reading counts:** it is the fix.
+- **Two readings count** (`ca4`: `cat` and `car`): the tap decides when it speaks clearly for one letter; when it does not, the reading the lists count far higher is the fix. When neither decides, nothing is written and both stand on the bar. The two margins are the builder's, set on the bench.
+- **At the space** the fix is written under the conditions of a fix for unknown letters (`SpaceRule`), with the sentence's language taken out of them for this kind. It leads the bar as a Turkish digit fix does. The word is written the way it was typed (a capital stays).
+- **Taking back** works as for any engine fix. If 0.8.0 does not yet remember a taken-back digit word as left alone, this package adds that for both languages.
+- **The offer.** It is placed so that it is among the three entries the strip shows in each of the cases above: typed word hidden, typed word in the middle, a correction pending, a typed capital. The builder first reproduces the hidden offer on the emulator with the strip set as on the owner's phone, then fixes it at the place the typed word is added.
+- **The recording** says that a fix came from another language's list, keeps the questions asked for it like any other, names in the session line the setting that shows the typed word, and says on each bar line which entries the strip shows.
+- **The bench** answers a session of 0.12.0 or later under the new rule and an older one under its own. It gets a row for the new kind and a count of words with a digit that the rule changes although the owner kept them. The rows other than `today` start from the rule of the session's keyboard (owed since 0.8.0; without it they count every digit fix and every name as broken).
+
+**Proof, before the keyboard is touched.** The three recordings are replayed with the app's word lists. Reported: of the known digit slips outside Turkish sentences, how many come out as the owner meant, how many otherwise; how many kept words with a digit would be changed; and that every other word is written as before. The kind goes into the keyboard at 3 newly right for each newly broken and 5 newly right in all, the line of 7.13. Below it the owner decides.
+
+**Tests and the emulator.** Engine tests with made-up words for each goal, non-goal and anti-goal; tests in the style of `InputLogicTest` and `SuggestTest` for the fix written and taken back and for the offer's place in each of its four cases. On the emulator (Turkish layout with English and Swedish, the number row shown, taps at exact pixels) a short list is typed on 0.11.1 and on the new build: the examples of goals 1 and 2 with the digit touched at its lower edge and in its middle, `ca4`, the Turkish `yapı5or`, a keyboard with Turkish alone, and one offer with the strip set each way.
+
+**Version.** Package 13, version 0.12.0 (versionCode 19), built in one piece: bench and engine first, then the keyboard, one independent review of the whole branch. Merge, push and release each wait for the owner's word.
+
+**The builder's calls in this section** (the owner has not spoken to them one by one): every enabled language other than the pack's is asked, not English and Swedish by name; the readings are tried in any sentence; the bar is unchanged until the word is complete; the recording's new fields.
+
 ### 7.18 Settings that help from the first word (owner's decision, 2026-12-15)
 
 **Intent.** A new user who installed Eklemeli and changed no setting saw nothing fixed and went back to their old keyboard. The owner asked on 2026-12-15 for the settings a fresh install starts with to be the most helpful ones. Much of what 0.5.0 to 0.11.1 added hangs on three of HeliBoard's switches that are off until someone finds them; the owner has all three on.
@@ -1220,9 +1289,10 @@ Each is a stopping point. The detailed plan is written separately.
 | 9 | Turkish letters from plain typing (7.14; owner's decision, 2026-12-07), for people who write Turkish on a US layout. Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | `ogre` on a US layout offers `öğret`, `öğren` and `öğrenci`, and the space writes `yapacaklarindan` as `yapacaklarından`; a Turkish layout behaves as before |
 | 10 | A comma or a dot sits behind the word, and a space follows it (7.15; owner's decision, 2026-12-08). Built in one piece | `Gelirken ` and a comma give `Gelirken, ` on the screen at once, also after a word tapped from the bar; with HeliBoard's setting off nothing changes |
 | 12 | Names with an apostrophe before the suffix (7.16; owner's decision, 2026-12-10). Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | `ankaraya` and a space give `Ankara'ya`; after `Ankara` the bar offers `Ankara'ya · Ankara'da · Ankara'nın`; a typed `Ankara'ya` keeps its apostrophe |
+| 13 | A digit hit for a letter in a word of another language, and an offer that can be seen (7.17; owner's decision, 2026-12-15). Built in one piece: bench and engine first, then the keyboard | `toge4her` and a space give `together` while `win10` stays; a typed word that may be a slip of a far more common word shows that word among the three on the bar |
 | 17 | Settings that help from the first word (7.18; owner's decision, 2026-12-15). Built in one piece | On a phone where no setting was touched, a typo in a search field is fixed at the space, the bar shows words in the browser, and `gelirken,` shows its space at once |
 
-**State on 2026-12-11:** packages 1 to 10 and R are built and released. Package 8 is version 0.8.0; its next step is the owner's second recording, which the bench compares with the first. Package 9 (7.14) is version 0.9.0, released on 2026-12-08: the engine, measured in the terminal, and the keyboard, typed on the emulator against 0.8.0 (`docs/wp9-notes.md`). Package 10 (7.15) is version 0.10.0, released on 2026-12-09 and typed on the emulator against 0.9.0 (`docs/wp10-notes.md`). Version 0.10.1 (2026-12-10) gives Eklemeli its own icon (`docs/superpowers/specs/2026-12-10-app-icon-design.md`). Proposed next, not started: package 11, Eklemeli's own store listing (`docs/wp11-store-listing-proposal.md`). Package 12 (7.16), names with an apostrophe before the suffix, is built as version 0.11.0 on 2026-12-11 on its branch, typed on the emulator against 0.10.1 (`docs/wp12-notes.md`); merging, pushing and the release wait for the owner's word. Package 12 was released as 0.11.0 on 2026-12-11; 0.11.1 (2026-12-14) strikes the words of English that are a word and a name at once. Package 17 (7.18), settings that help from the first word, is built as version 0.11.2 on 2026-12-15 and typed on the emulator against an untouched 0.11.1 (`docs/wp17-notes.md`).
+**State on 2026-12-11:** packages 1 to 10 and R are built and released. Package 8 is version 0.8.0; its next step is the owner's second recording, which the bench compares with the first. Package 9 (7.14) is version 0.9.0, released on 2026-12-08: the engine, measured in the terminal, and the keyboard, typed on the emulator against 0.8.0 (`docs/wp9-notes.md`). Package 10 (7.15) is version 0.10.0, released on 2026-12-09 and typed on the emulator against 0.9.0 (`docs/wp10-notes.md`). Version 0.10.1 (2026-12-10) gives Eklemeli its own icon (`docs/superpowers/specs/2026-12-10-app-icon-design.md`). Proposed next, not started: package 11, Eklemeli's own store listing (`docs/wp11-store-listing-proposal.md`). Package 12 (7.16), names with an apostrophe before the suffix, is built as version 0.11.0 on 2026-12-11 on its branch, typed on the emulator against 0.10.1 (`docs/wp12-notes.md`); merging, pushing and the release wait for the owner's word. Package 12 was released as 0.11.0 on 2026-12-11; 0.11.1 (2026-12-14) strikes the words of English that are a word and a name at once. Package 17 (7.18), settings that help from the first word, is built as version 0.11.2 on 2026-12-15 and typed on the emulator against an untouched 0.11.1 (`docs/wp17-notes.md`). Package 13 (7.17) was designed on 2026-12-15 and is not built.
 
 **Order: engine first (builder's call).** The engine is the only part that might not work well, it needs no Android tooling, and the owner can judge the suggestions in a terminal before any effort goes into the phone side.
 
@@ -1241,6 +1311,8 @@ Each is a stopping point. The detailed plan is written separately.
 - Language packs for Finnish, Hungarian, Estonian.
 - F-Droid listing: proposed as package 11 (`docs/wp11-store-listing-proposal.md`).
 - Designed as package 12 (7.16): proper nouns with an apostrophe before the suffix (`Ankara'ya`), from a built-in list. Left for later there: names the list lacks, abbreviations and numbers before a suffix (`TBMM'de`, `5'te`).
+- Proposed as package 14 (owner's wish, 2026-12-15; not designed): next-word guesses from a model of the language, in place of the lists of 7.9, which know only the user's own word pairs and most used words. It starts with a measurement on the recordings: how often a model built from a text collection would have shown the next word among three. Offline and without cost, as everything here.
+- Proposed as package 15 (owner's wish, 2026-12-15; not designed): suffix suggestions that fit the sentence. Today a word's continuations are ranked by the word alone (7.3), so after `ben bunu yap` the bar may show `yaparsın` beside `yaparım`. It starts with a count on the recordings of how often the words before say which person is meant.
 - Learning the user's own tapping habits for fixing wrong letters, possibly with a heat map of where keys are really hit (7.10). It was planned as package 8, on the numbers per key of 7.11, until the first recording showed it would break about twice as many words as it fixes; package 8 was re-aimed at the corrections the keyboard missed (7.13).
 - Missing, extra or swapped letters, and a missed space bar (left out of 7.11).
 - Proposed as package 18 (owner's wish, 2026-12-15; not designed): the first start. A short page that says what the keyboard does and lets the user pick languages, and Turkish with the phone's languages added to it as the first keyboard where nobody chose languages (left out of 7.18).
