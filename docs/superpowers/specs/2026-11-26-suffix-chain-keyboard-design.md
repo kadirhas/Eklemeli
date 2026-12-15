@@ -1085,6 +1085,45 @@ The owner chose 1.
 - **Everyday words of English are no names** (found by the review, the owner's decision of 2026-12-11). A plain name whose letters the keyboard's English list (en-US) counts at least 100 in small letters and does not have with a capital is struck: 1,101 names (`With`, `Hotel`, `Review`), in `suffix-engine/names-struck.txt`; `Van` is kept by hand. The Swedish and the British list are not asked: they write names in small letters. Section 9 of the names report lists what the rule still finds. **A word and a name at once** (the owner's decision of 2026-12-11, built as 0.11.1 on 2026-12-14): 264 more names are common English words that the English list has with a capital too (`Bill`, `Jack`, but also `Good`, `House`), and its numbers do not tell the two apart. They are struck except 30 first names kept by hand, which are listed in `suffix-engine/names-struck.txt`; `Whit` is struck with them, because `white` would otherwise be read as `Whit'e` on a keyboard with Turkish only. **Known and not settled:** with Turkish as the only language, 8 of 11,160 common English words are still read as a listed name with an ending (`little` → `Litt'le`, `police` → `Police`); with English added, none is. Results in `docs/wp12-notes.md`, last section.
 - **Not built:** names that take their endings against their last vowel (`Kemal'in`); a take-back of a fix behind a typed mark that also restored letters.
 
+### 7.18 Settings that help from the first word (owner's decision, 2026-12-15)
+
+**Intent.** A new user who installed Eklemeli and changed no setting saw nothing fixed and went back to their old keyboard. The owner asked on 2026-12-15 for the settings a fresh install starts with to be the most helpful ones. Much of what 0.5.0 to 0.11.1 added hangs on three of HeliBoard's switches that are off until someone finds them; the owner has all three on.
+
+**What 0.11.1 does with untouched settings** (read from the code; the first step of the build tries it on an install that was never touched, which no earlier package did: every emulator run wrote its settings by file).
+
+- **"More auto-correction" is off.** The space fixes a word only where the app's field asks for correction, or is a field of several lines that is no web, address or e-mail field and takes suggestions (`InputAttributes.mInputTypeShouldAutoCorrect`). Everywhere else the word stays as typed, and the engine's own fixes stay away with it (wrong key, digit, Turkish letters, names: `correctionOn` in `Suggest.kt`). Search fields and most one-line fields are of that kind.
+- **"Always show suggestions" is off,** and its switch for web fields is on. Where the app asks for no suggestions the bar stays empty and no word is tracked, so nothing is offered and nothing is fixed (`SettingsValues.needsToLookupSuggestions`).
+- **"Autospace after punctuation" is off.** All of 7.15 (a comma or a dot directly behind the word, its space on the screen at once) is for that setting on, so a fresh install has none of it.
+- On already: auto-correction, suggestions, the suffix bar, automatic capitals, personalised suggestions. The strength of the correction ("modest") is not part of this package: no number says it should change.
+
+**The change.** Four values in `Defaults.kt`, nothing else in the app:
+
+| Setting | 0.11.1 | From this package |
+|---|---|---|
+| More auto-correction (`PREF_MORE_AUTO_CORRECTION`) | off | on |
+| Always show suggestions (`PREF_ALWAYS_SHOW_SUGGESTIONS`) | off | on |
+| Don't always show suggestions for web edit fields (`PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT`) | on | off |
+| Autospace after punctuation (`PREF_AUTOSPACE_AFTER_PUNCTUATION`) | off | on |
+
+The third line belongs to the second switch: with it the bar also shows in a browser's text fields, as on the owner's phone.
+
+**An update.** A setting nobody touched is not stored, so it reads the new value: the update switches the three on for every phone where they were never touched, with no reinstall. A setting that was chosen, on or off, is stored and stays. The keyboard cannot tell "never looked at it" from "saw it and left it off"; for the second kind the changelog says where to switch it back (Settings, Text correction).
+
+**What a field can still refuse.** These do not depend on the three switches and stay as they are:
+
+- A password field shows no suggestions, tracks no word and is never corrected, in an app or on a web page.
+- A field for a web address or an e-mail address is not corrected (HeliBoard's "URL detection" is off) and gets no automatic space. Its bar now shows words.
+- A field that is no text field (numbers, a phone number, a date) has no bar.
+- Incognito mode and a field that asks for no learning learn nothing.
+
+**What changes besides the wanted.** A field that asked for no suggestions and is none of the above (a user name, a file name, many search fields) is now treated like any text field: the bar shows words, the space corrects, and a mark gets its space. Section 7.15 left such fields alone (`rapor.pdf` stayed `rapor.pdf`) because no word was tracked there; that reason is gone once the bar shows, so `rapor.pdf` typed in such a field is expected to come out as `rapor. pdf`, as it does today on a phone with the three switches on. One backspace after the dot takes the space back. HeliBoard marks "Always show suggestions" as "may cause issues" and names web fields as their most common place: an app that handles its text in its own way can misbehave when a word is underlined while it is typed. The owner's phone has run so since 2026-12-11 with no such report; the build tries a browser and a few fields of this kind on the emulator and writes down what it sees, and the size of this cost is put to the owner with those results before a release. Words typed in fields that ask for no correction now also count towards HeliBoard's personal dictionary, which skipped them (`DictionaryFacilitatorImpl`).
+
+**Not in this package.** The first keyboard's languages: a fresh install takes the phone's languages, one keyboard each, so a phone that is not in Turkish starts without Turkish, and no language is added to another. That, and a short page at first start, is proposed as package 18. The strength of the correction. A switch of Eklemeli's own.
+
+**Tests.** A unit test reads the settings as an untouched install has them, per kind of field (plain, no suggestions, web text, password, web address, e-mail address), and an update from 0.11.1 with the three switched off by hand keeps them off. The tests of 7.15 for a field without suggestions say which setting they stand for. On the emulator: an install that was never touched, on a phone in Turkish, typed before and after the change in a message field, a search field, a browser's address bar and a web page with a text, a user-name, an e-mail and a password field; and a short run with the phone in English and in Swedish.
+
+**Version.** 0.11.2, version code 19.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -1170,6 +1209,7 @@ Each is a stopping point. The detailed plan is written separately.
 | 9 | Turkish letters from plain typing (7.14; owner's decision, 2026-12-07), for people who write Turkish on a US layout. Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | `ogre` on a US layout offers `öğret`, `öğren` and `öğrenci`, and the space writes `yapacaklarindan` as `yapacaklarından`; a Turkish layout behaves as before |
 | 10 | A comma or a dot sits behind the word, and a space follows it (7.15; owner's decision, 2026-12-08). Built in one piece | `Gelirken ` and a comma give `Gelirken, ` on the screen at once, also after a word tapped from the bar; with HeliBoard's setting off nothing changes |
 | 12 | Names with an apostrophe before the suffix (7.16; owner's decision, 2026-12-10). Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | `ankaraya` and a space give `Ankara'ya`; after `Ankara` the bar offers `Ankara'ya · Ankara'da · Ankara'nın`; a typed `Ankara'ya` keeps its apostrophe |
+| 17 | Settings that help from the first word (7.18; owner's decision, 2026-12-15). Built in one piece | On a phone where no setting was touched, a typo in a search field is fixed at the space, the bar shows words in the browser, and `gelirken,` shows its space at once |
 
 **State on 2026-12-11:** packages 1 to 10 and R are built and released. Package 8 is version 0.8.0; its next step is the owner's second recording, which the bench compares with the first. Package 9 (7.14) is version 0.9.0, released on 2026-12-08: the engine, measured in the terminal, and the keyboard, typed on the emulator against 0.8.0 (`docs/wp9-notes.md`). Package 10 (7.15) is version 0.10.0, released on 2026-12-09 and typed on the emulator against 0.9.0 (`docs/wp10-notes.md`). Version 0.10.1 (2026-12-10) gives Eklemeli its own icon (`docs/superpowers/specs/2026-12-10-app-icon-design.md`). Proposed next, not started: package 11, Eklemeli's own store listing (`docs/wp11-store-listing-proposal.md`). Package 12 (7.16), names with an apostrophe before the suffix, is built as version 0.11.0 on 2026-12-11 on its branch, typed on the emulator against 0.10.1 (`docs/wp12-notes.md`); merging, pushing and the release wait for the owner's word. Package 12 was released as 0.11.0 on 2026-12-11; 0.11.1 (2026-12-14) strikes the words of English that are a word and a name at once.
 
@@ -1192,3 +1232,4 @@ Each is a stopping point. The detailed plan is written separately.
 - Designed as package 12 (7.16): proper nouns with an apostrophe before the suffix (`Ankara'ya`), from a built-in list. Left for later there: names the list lacks, abbreviations and numbers before a suffix (`TBMM'de`, `5'te`).
 - Learning the user's own tapping habits for fixing wrong letters, possibly with a heat map of where keys are really hit (7.10). It was planned as package 8, on the numbers per key of 7.11, until the first recording showed it would break about twice as many words as it fixes; package 8 was re-aimed at the corrections the keyboard missed (7.13).
 - Missing, extra or swapped letters, and a missed space bar (left out of 7.11).
+- Proposed as package 18 (owner's wish, 2026-12-15; not designed): the first start. A short page that says what the keyboard does and lets the user pick languages, and Turkish with the phone's languages added to it as the first keyboard where nobody chose languages (left out of 7.18).
