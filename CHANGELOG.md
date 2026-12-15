@@ -2,6 +2,15 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.11.2
+
+- **Correction, the bar and the comma's space are on from the start.** Three of HeliBoard's settings were off until someone found them: "More auto-correction", "Always show suggestions" and "Autospace after punctuation" (Settings, Text correction). Without them a fresh install fixed a mistyped word only where the app's text field asked for it, showed an empty bar in fields that asked for no suggestions, and had none of 0.10.0's comma and dot. All three are on now. Typed on an emulator where no setting was touched, in six kinds of text field: `gelirkem` and a space became `gelirken` in two of them before and in all six now, and `gelirken,sonra` came out as `gelirken, sonra` in none before and in all six now.
+- **An update switches them on too, where they were never touched.** No reinstall is needed. A switch you set yourself, on or off, stays as it is. If you had left one off on purpose without ever tapping it, switch it off under Settings, Text correction: "More auto-correction", "Always show suggestions" (its switch "Don't always show suggestions for web edit fields" is off now, so the bar also shows in a browser's text fields) and "Autospace after punctuation".
+- **Fields that still refuse.** A password field shows no words and is never corrected. A field for a web address or an e-mail address is not corrected and gets no space after a dot; a browser's address bar behaves as before.
+- **The price.** A field that asked for no suggestions or no correction is now treated like any other text field. In a box for a user name or a file name, `rapor.pdf` comes out as `rapor. pdf`, and a word can be corrected at the space. One backspace after the dot deletes the space, and one backspace after a correction puts your letters back. In a message `rapor.pdf` comes out as `Rapor. Pdf`, as it has since 0.10.0 with the setting on.
+- **No capital inside an address.** With "Autospace after punctuation" on, an e-mail address typed in a message came out as `ali@ornek.Com`: the capital was chosen for a space that is never written there. It stays `ali@ornek.com` now, and so does `http://ornek.com`.
+- **Not done.** The first keyboard still follows the phone's language alone: a phone in English starts with an English keyboard and without Turkish. Languages are added under Settings, Languages & Layouts.
+
 ## 0.11.1
 
 - **A word of English that is also a name is no longer taken for a name.** 0.11.0 still had some 260 common English words in its list of names, because the keyboard's English list has them with a capital too. On a keyboard with Turkish only, `good` became `Good` and `house` became `House`; with English added, `branch'ı` became `Branch'ı`. All but thirty of them are out of the list now, and the keyboard treats them as it did before 0.11.0.

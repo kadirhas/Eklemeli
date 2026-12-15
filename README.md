@@ -38,13 +38,15 @@ I wanted a keyboard that follows the word as it grows. Nobody makes one, so I'm 
 
 **Turkish letters without Turkish keys.** For writing Turkish on an English layout: the space writes `yaptim` as `yaptım` and `bugun` as `bugün`, and `ogre` offers `öğret`, `öğren` and `öğrenci`. The Turkish layout behaves as before.
 
-**A comma or a dot with its space.** With HeliBoard's "Autospace after punctuation" on, `gelirken,` shows its space at once, also after a word tapped from the bar, and a comma or dot takes the place of a space in front of it.
+**A comma or a dot with its space.** `gelirken,` shows its space at once, also after a word tapped from the bar, and a comma or dot takes the place of a space in front of it. (HeliBoard's "Autospace after punctuation", on from the start since 0.11.2.)
+
+**It helps before you find the settings.** Correction, the bar and the comma's space work in every text field from the first word, also where the app did not ask for them; password and address fields are left alone.
 
 **Names with their capital and their apostrophe.** The space writes `ankaraya` as `Ankara'ya` and `ahmetin` as `Ahmet'in`; the plural takes no apostrophe (`Ahmetler`). An apostrophe you type yourself always stays. The list holds well-known names only, and one backspace takes a fix back for good.
 
 **Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard)** 4.3-beta2, which Eklemeli is a fork of: fully offline, themes, layouts and typing in several languages at once.
 
-The project is early. The suffix bar arrived in 0.2, the capital I in 0.3, learning and foreign stems in 0.4, the fixes for a wrong key in 0.5, 0.6 and 0.8, Turkish letters without Turkish keys in 0.9, the comma and dot in 0.10, and names with their apostrophe in 0.11.
+The project is early. The suffix bar arrived in 0.2, the capital I in 0.3, learning and foreign stems in 0.4, the fixes for a wrong key in 0.5, 0.6 and 0.8, Turkish letters without Turkish keys in 0.9, the comma and dot in 0.10, and names with their apostrophe in 0.11. Since 0.11.2 the settings that all of this needs are on from the start.
 
 <br clear="right">
 

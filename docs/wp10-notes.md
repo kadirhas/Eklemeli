@@ -2,7 +2,7 @@
 
 Date: 2026-12-09. Design: section 7.15 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md`. Plan: `docs/superpowers/plans/2026-12-08-wp10-punctuation.md`. Version 0.10.0, version code 15.
 
-Everything here is for HeliBoard's setting "Autospace after punctuation" (Settings, Text correction) switched on. It is off unless the user switched it on.
+Everything here is for HeliBoard's setting "Autospace after punctuation" (Settings, Text correction) switched on. It was off unless the user switched it on; since 0.11.2 (package 17, `docs/wp17-notes.md`) it is on unless the user switched it off.
 
 ## In short
 
