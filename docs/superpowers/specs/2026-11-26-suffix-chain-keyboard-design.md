@@ -1131,7 +1131,8 @@ The third line belongs to the second switch: with it the bar also shows in a bro
 - **An update in place** from an untouched 0.11.1 switches the three on and stores nothing; from a 0.11.1 with the three stored as off they stay off.
 - **A phone in English or Swedish** starts with that language's keyboard alone, and the three switches do the same there.
 - **One change beyond the four values,** found by the run: with the mark's space on, the letter after a dot was made a capital as if the space were coming, also inside an address, where none is written (`ali@ornek.Com`). `InputLogic.getCurrentAutoCapsState` now counts the owed space only where it will be written. This was HeliBoard's behaviour with the setting on; the new default would have given it to everyone.
-- **A web-address field** is kept free of automatic spaces by the input logic, not by its settings (`InputLogicTest`, `noAutospaceInUrlField`); the sentence above about such a field holds for what is written, and the emulator's address bar shows it.
+- **A web-address field** is kept free of automatic spaces by the input logic, not by its settings, and only while its text has no space in it (`InputLogicTest`, `noAutospaceInUrlField` and `autospace works in URL field when input isn't URL`): an address typed there stays as typed, a search of several words gets the mark's space. The sentence above about such a field holds for an address only.
+- **Found by the independent review,** in `docs/wp17-notes.md`: what the new values reach beyond the list that was typed (learning in fields that asked for no suggestions, an e-mail address with a dot before its `@`, HeliBoard's guard for some of Firefox's web fields, "URL detection" set by hand).
 - **Decided by the owner (2026-12-15), with the before and after in hand:** the price in fields that asked for no suggestions is accepted, and 0.11.2 goes out as it is.
 
 ## 8. How it plugs into HeliBoard

@@ -40,7 +40,7 @@ I wanted a keyboard that follows the word as it grows. Nobody makes one, so I'm 
 
 **A comma or a dot with its space.** `gelirken,` shows its space at once, also after a word tapped from the bar, and a comma or dot takes the place of a space in front of it. (HeliBoard's "Autospace after punctuation", on from the start since 0.11.2.)
 
-**It helps before you find the settings.** Correction, the bar and the comma's space work in every text field from the first word, also where the app did not ask for them; password and address fields are left alone.
+**It helps before you find the settings.** Correction, the bar and the comma's space work in every text field from the first word, also where the app did not ask for them; a password field is left alone, and a field for a web or e-mail address is not corrected.
 
 **Names with their capital and their apostrophe.** The space writes `ankaraya` as `Ankara'ya` and `ahmetin` as `Ahmet'in`; the plural takes no apostrophe (`Ahmetler`). An apostrophe you type yourself always stays. The list holds well-known names only, and one backspace takes a fix back for good.
 

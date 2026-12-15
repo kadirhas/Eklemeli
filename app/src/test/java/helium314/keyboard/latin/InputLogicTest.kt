@@ -2373,7 +2373,8 @@ class InputLogicTest {
     }
 
     // design 7.18: the mark's space is on from the start, so an address typed in a message must not
-    // come out as ali@ornek.Com or http://ornek.Com: no capital where no space will be written
+    // come out as ali@ornek.Com: no capital where no space will be written (the http row passed before
+    // the fix too, its word is still being typed; it stays as a guard)
     @Test fun `no capital after a dot inside an address`() {
         for (typed in listOf("ali@ornek.", "http://ornek.")) {
             reset()

@@ -7,7 +7,7 @@ Design: section 7.18 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard
 - **Three of HeliBoard's switches are on where nobody touched them:** "More auto-correction", "Always show suggestions" (also in web fields) and "Autospace after punctuation". Four values in `Defaults.kt`.
 - **On an install that was never touched,** the same four lines typed in nine fields before and after: a wrong key is fixed at the space in 6 of 6 fields that can be corrected (before: 2), a comma gets its space in 6 of 6 (before: 0), the bar is empty only in a password field (before: also in the system settings' search).
 - **The price, measured:** in the same 6 fields `rapor.pdf` now comes out as `rapor. pdf`, also in a web page's user-name box, which 0.11.1 left alone in every line. The owner accepted it on 2026-12-15 with these results in hand.
-- **Unchanged in every line:** the browser's address bar, an e-mail box, a password box.
+- **Unchanged in every line that was typed:** the browser's address bar, an e-mail box, a password box. (An address bar whose text has a space in it does get the mark's space; see "Found by the independent review".)
 - **An update needs no reinstall:** an untouched 0.11.1 updated in place has the three on; one with the three stored as off keeps them off.
 - **One fix beyond the four values:** no capital after a dot inside an address (`ali@ornek.Com` → `ali@ornek.com`).
 
@@ -83,7 +83,7 @@ The first run of the new build wrote `Ali@ornek.Com` in the three fields with au
 - `UpdateKeepsSettingsTest`: an update keeps a switch that was set by hand, and writes none that nobody touched.
 - `InputLogicTest`: a wrong letter is fixed with untouched settings in a field that asks for no correction, and left with "More auto-correction" switched off; a field that takes no suggestions is treated as any text field when the bar shows there (`ali. veli`, `rapor. pdf`), and left as before with "Always show suggestions" off; no capital after a dot inside an address.
 - Fifteen older tests were written for one of the three switches off without saying so (fourteen in `InputLogicTest`, one in `SuggestTest`). Each now stores the value it was written for; none changed what it asserts. Among them the two made-up recordings for the bench: a recording of 0.9.0 or 0.11.0 says the mark's space is off unless it was set.
-- Run on 2026-12-15: `InputLogicTest` 231 with HeliBoard's one known failure (`insertLetterIntoWordHangulFails`); `SuggestTest`, `io.github.kadirhas.eklemeli.*` and `SubtypeTest` 322, none failed. Before the package: 549 in the same classes, the same one failure.
+- Run on 2026-12-15: `InputLogicTest` 231 with HeliBoard's one known failure (`insertLetterIntoWordHangulFails`); `SuggestTest`, `io.github.kadirhas.eklemeli.*` and `SubtypeTest` 322, none failed. Before the package: 538 in the same classes, the same one failure (549 in the first run of the package, which already held the eleven new tests of `FriendlyDefaultsTest` and `UpdateKeepsSettingsTest`).
 
 ## Known limits
 
@@ -91,8 +91,19 @@ The first run of the new build wrote `Ali@ornek.Com` in the three fields with au
 - **"Always show suggestions" can make an app misbehave** that handles its text in its own way; HeliBoard marks the setting "may cause issues". Only Firefox, the SMS app and the system settings were tried here.
 - **Words typed where the app asks for no correction** now count towards HeliBoard's personal dictionary, which skipped them.
 - **Someone who had left a switch off on purpose without ever tapping it** gets it switched on by the update: the keyboard cannot tell that from never having looked.
-- **Not tried:** a real phone; apps other than the three above; a field that declares no type at all (it has no bar, before and after); landscape.
+- **Not tried:** a real phone; apps other than the three above; a web page's rich text box; a second word in the address bar; a field that declares no type at all (it has no bar, before and after); landscape.
 - **Languages** are not part of this package: a phone that is not in Turkish starts without Turkish (proposed as package 18).
+
+## Found by the independent review
+
+One review of the whole branch, by reading (2026-12-15). No defect in the code; six points, all about what the new values reach or what these pages claimed. The changelog, the README and this page were corrected for the first three.
+
+- **A web-address field takes the mark's space once its text has a space in it:** `whois ornek.com` in a browser's address bar comes out as `whois ornek. com`. Such a field is protected only while its text has no space, which HeliBoard wants (its tests `autospace works in URL field when input isn't URL`). The emulator typed each line into an empty address bar and did not see it.
+- **An e-mail address with a dot before its `@`,** typed outside an e-mail field, gets the space: `ali.veli@ornek.com` comes out as `Ali. Veli@ornek.com` in a message and as `ali. veli@ornek.com` in a user-name box of plain text. The check for an address needs the `@` before the cursor.
+- **A field that only asked for no suggestions also learns now:** a word typed there enters the typing history and the table of learned words, and can show on the bar in other apps. A word is corrected at any separator (`.`, `_`, `/`), not only at the space; the Next or Done key corrects nothing, so a user name of one word followed by Next stays as typed. This reaches apps that show a secret in a plain box that asks for no suggestions (a recovery code, a licence key). Password fields, incognito mode and the no-learning flag still hold.
+- **HeliBoard forces "no suggestions" on some of Firefox's web fields** (`AppWorkarounds.kt`: fields of several lines that ask for correction, because a page's script can disturb a word that is still underlined). With the bar on in web fields that guard no longer keeps the bar away. None of the six boxes typed here was of that kind (all showed a bar in 0.11.1 already), so the run did not try it.
+- **With HeliBoard's "URL detection" switched on by hand** (off unless set), the mark's space now comes first: `bla.com` in a message becomes `bla. com` where it stayed one word, and an address field is corrected. Five of the fifteen older tests are of this kind.
+- **The `http://` row of the test for the capital** passes with or without the fix: after `://` the word is still being typed. It stays as a guard. A row the fix is expected to change and that no test holds: `bak www.ornek.com` in a message.
 
 ## To run it again
 
