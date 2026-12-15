@@ -2404,8 +2404,11 @@ public final class InputLogic {
         final int inputType = ei.inputType;
         // Warning: this depends on mSpaceState, which may not be the most current value. If
         // mSpaceState gets updated later, whoever called this may need to be told about it.
+        // Eklemeli (design 7.18): a space that is still owed counts as written only where it will be
+        // written. Inside an address it never is, and the letter after the dot stays small
+        // (ali@ornek.com, not ali@ornek.Com).
         return mConnection.getCursorCapsMode(inputType, settingsValues.mSpacingAndPunctuations,
-                SpaceState.PHANTOM == mSpaceState);
+                SpaceState.PHANTOM == mSpaceState && automaticSpaceAllowed(settingsValues));
     }
 
     @Nullable

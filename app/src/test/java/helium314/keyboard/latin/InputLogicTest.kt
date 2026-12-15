@@ -2372,6 +2372,20 @@ class InputLogicTest {
         assertEquals("hello  .", text)
     }
 
+    // design 7.18: the mark's space is on from the start, so an address typed in a message must not
+    // come out as ali@ornek.Com or http://ornek.Com: no capital where no space will be written
+    @Test fun `no capital after a dot inside an address`() {
+        for (typed in listOf("ali@ornek.", "http://ornek.")) {
+            reset()
+            setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+            chainInput(typed)
+            assertEquals(typed, text)
+            assertEquals(0, latinIME.mInputLogic.getCurrentAutoCapsState(settingsValues), typed)
+            chainInput("com")
+            assertEquals(typed + "com", text)
+        }
+    }
+
     @Test fun `the next word starts with a capital after a dot and not after a comma`() {
         markSpaceOn()
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
