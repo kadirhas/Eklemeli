@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- A page of web fields for emulator runs (design 7.18): one field per kind a keyboard treats differently.
+     Serve this folder's copy with `python3 -m http.server 8765`, `adb reverse tcp:8765 tcp:8765`, and open
+     http://localhost:8765/fields.html in the browser. Every change of a field is asked from the server as
+     /v?f=<field>&t=<text>, so the server's log holds what each field contains, the password field too. -->
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fields</title>
+<style>
+  body { margin: 4px; font: 16px sans-serif; }
+  div { height: 56px; display: flex; align-items: center; }
+  label { width: 90px; }
+  input, textarea { flex: 1; height: 36px; font: 16px sans-serif; box-sizing: border-box; }
+</style>
+<div><label for="text">text</label><input id="text" type="text"></div>
+<div><label for="user">user</label><input id="user" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
+<div><label for="email">email</label><input id="email" type="email"></div>
+<div><label for="password">password</label><input id="password" type="password"></div>
+<div><label for="search">search</label><input id="search" type="search"></div>
+<div><label for="area">area</label><textarea id="area"></textarea></div>
+<script>
+  for (const field of document.querySelectorAll("input, textarea")) {
+    field.addEventListener("input", () =>
+      fetch("/v?f=" + field.id + "&t=" + encodeURIComponent(field.value)).catch(() => {}));
+  }
+</script>
+</html>
