@@ -148,3 +148,11 @@ The same four rows at the start of a field, with a capital (`Gelirin`, `Gelirim`
 - The offer takes the strip's right slot; the middle stays the typed word or HeliBoard's correction. The space writes what it wrote before.
 - Tests: the list for the four cases (typed word hidden, in the middle, a correction pending, a typed capital) holds the offer among the shown entries; a bar of two words with an offer is as before. In the three cases with a second typed word the offer stood at entry 4 before the change.
 - Pictures of the bar for the eight runs are kept outside the repository.
+
+### The owner's reading of the five words (2026-12-17)
+
+The owner read the five kept words that the row changes, each with the sentence around it, in a file outside the repository: **all five were slips left standing, and for each the word the row writes is the word that was meant.** Counted so, the row at support 0.3 has 13 newly right and none newly broken over the three recordings, and the gate is met. The bench cannot know this by itself: it has to take a word nobody touched again as meant, and for a digit touched at the lower edge of its key that reading is wrong more often than right (5 of 5 here).
+
+The one word of unclear meaning that the row changes was a spelling mistake of the typist's own in a language they are learning: the row writes the word as they typed it, without the digit, which is the most a keyboard can do there.
+
+The keyboard part is built on this.
