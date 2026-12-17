@@ -188,9 +188,12 @@ object SuffixBar {
             answer.restored && fix == null -> answer.fixes.firstOrNull { it.isRestore }?.text
             else -> null
         }
+        // Words of another language, read from typed text with a digit, get the capital of no language in particular:
+        // the pack's would write "İnto" for "into" (design 7.17).
+        val wordLocale = if (answer.otherLanguage) Locale.ROOT else locale
         return BarAnswer(
-            entries(answer.suggestions, capsMode, locale), answer.source,
-            fix?.let { entry(it.text, capsMode, locale, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION) },
+            entries(answer.suggestions, capsMode, wordLocale), answer.source,
+            fix?.let { entry(it.text, capsMode, wordLocale, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION) },
             fixIsForStart,
             offer?.let { entry(it, capsMode, locale, SuggestedWordInfo.MAX_SCORE - 1 - answer.suggestions.size, SuggestedWordInfo.KIND_CORRECTION) },
             fixIsRestore,

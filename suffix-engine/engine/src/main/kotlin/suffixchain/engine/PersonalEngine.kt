@@ -111,6 +111,9 @@ class PersonalEngine(
      *     letters
      * @param withoutNames with names among [fixes] ([Fix.isName], under a rule with
      *     [FixRule.names]): the answer as it is without them; the names stand first in [fixes]
+     * @param otherLanguage [suggestions] and [fixes] are words of another enabled language, read
+     *     from typed text with a digit (design 7.17): they are written as that language writes
+     *     them, a capital included
      */
     class Answer(
         val suggestions: List<Suggestion>,
@@ -124,6 +127,7 @@ class PersonalEngine(
         val restored: Boolean = false,
         val offerOnly: Boolean = false,
         val withoutNames: Answer? = null,
+        val otherLanguage: Boolean = false,
     ) {
         /**
          * The word the space may write instead of the typed letters: the first of [fixes] if its
@@ -534,7 +538,7 @@ class PersonalEngine(
 
     /** This answer with another bar, and with another source and other fixes where they are given. */
     private fun Answer.with(suggestions: List<Suggestion>, source: Source = this.source, fixes: List<Fix> = this.fixes) =
-        Answer(suggestions, source, fixes, unknownTail, rule, startIsKnown, typedIsWord, typedCount, restored, offerOnly, withoutNames)
+        Answer(suggestions, source, fixes, unknownTail, rule, startIsKnown, typedIsWord, typedCount, restored, offerOnly, withoutNames, otherLanguage)
 
     /** The name among [reads] whose form, written with the typed capitals, is the typed text itself; null if none is. */
     private fun nameAsWritten(reads: List<NameRead>, typed: String): Name? =
@@ -760,7 +764,7 @@ class PersonalEngine(
         return Answer(
             ordered.take(slots).map { Suggestion(it.text, 1, 0) }, Source.CORRECTED,
             if (fix == null) emptyList() else listOf(Fix(fix.text, 1, fix.support, held = false, changed = digitsAt.size, changes = DIGIT_OF_ANOTHER_LANGUAGE)),
-            unknownTail = text.length, rule = rule,
+            unknownTail = text.length, rule = rule, otherLanguage = true,
         )
     }
 

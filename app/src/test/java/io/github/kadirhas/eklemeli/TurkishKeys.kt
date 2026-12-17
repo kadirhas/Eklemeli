@@ -34,6 +34,15 @@ internal abstract class TestKeys(val rows: List<String>, private val plainLetter
     /** A point on the key of [digit] at its lower edge, 48% of the way to the letter row: there the tap speaks for the letter under it. */
     fun lowOn(digit: Char): Pair<Int, Int> = centre(digit).let { (x, y) -> x to (y + 0.48 * (rowY[0] - NUMBER_ROW_Y)).roundToInt() }
 
+    /**
+     * A point on the key of [digit] at its lower edge, straight above the key of [letter], which lies under it: where a finger
+     * lands that aimed at the letter and went too high. [depth] is the share of the way down to the letter row.
+     */
+    fun lowOver(digit: Char, letter: Char): Pair<Int, Int> = lowAt(digit, centre(letter).first)
+
+    /** A point at [x], [depth] of the way from the middle of the key of [digit] down to the letter row. */
+    fun lowAt(digit: Char, x: Int, depth: Double = 0.48): Pair<Int, Int> = x to (centre(digit).second + depth * (rowY[0] - NUMBER_ROW_Y)).roundToInt()
+
     /** The centre of the key of [letter]; a capital has the key of its small letter. */
     fun centre(letter: Char): Pair<Int, Int> {
         if (letter in DIGITS) return numberRow[DIGITS.indexOf(letter)].let { it.centreX to it.centreY }
@@ -53,12 +62,14 @@ internal abstract class TestKeys(val rows: List<String>, private val plainLetter
     /**
      * Touch points for [word]: every letter in the middle of its key, except the positions in
      * [towards], which lie towards the key of the given letter, and the digits at the positions
-     * in [low], which were touched at the lower edge of their key.
+     * in [low], which were touched at the lower edge of their key; a digit that is in both was
+     * touched there straight above the given letter ([lowOver]).
      */
     fun points(word: String, vararg towards: Pair<Int, Char>, keptLetters: Int = 0, low: Set<Int> = emptySet()): TouchPoints {
         val at = word.map { centre(it) }.toMutableList()
         for ((index, other) in towards) at[index] = towards(word[index], other)
-        for (index in low) at[index] = lowOn(word[index])
+        val over = towards.toMap()
+        for (index in low) at[index] = over[index]?.let { lowOver(word[index], it) } ?: lowOn(word[index])
         return TouchPoints(IntArray(at.size) { at[it].first }, IntArray(at.size) { at[it].second }, keptLetters)
     }
 

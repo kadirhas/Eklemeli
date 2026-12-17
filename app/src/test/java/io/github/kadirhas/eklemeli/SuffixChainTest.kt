@@ -519,6 +519,76 @@ class SuffixChainTest {
         assertEquals("yaptım", SuffixChain.answer("yaptim").clearFix()?.text)
     }
 
+    // ---- a digit fix that was taken back (design 7.17) -------------------------------------------
+
+    @Test
+    fun takingBackADigitFixLeavesTheWordAlone() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        val lists = englishWith("together" to 150)
+        SuffixChain.setDictionaries(lists)
+        // a word of English: "4" touched at its lower edge, straight above "t"
+        val english = TurkishKeys.points("toge4her", 4 to 't', low = setOf(4))
+        assertEquals("together", SuffixChain.answer("toge4her", english).clearFix()?.text)
+        SuffixChain.setDictionaries(null) // without a keyboard around, the test is allowed to learn
+        SuffixChain.fixTakenBack("Toge4her", "Together") // the capital that started the sentence changes nothing
+        SuffixChain.setDictionaries(lists)
+        assertNull(SuffixChain.answer("toge4her", english).clearFix())
+        SuffixChain.setDictionaries(null)
+        // a word of the pack: "5" touched at its lower edge, over "y"
+        val turkish = TurkishKeys.points("geli5or", low = setOf(4))
+        assertEquals("geliyor", SuffixChain.answer("geli5or", turkish).clearFix()?.text)
+        SuffixChain.fixTakenBack("geli5or", "geliyor")
+        assertNull(SuffixChain.answer("geli5or", turkish).clearFix())
+        // only these letters: another word with a digit is read as before
+        assertEquals("geliyorum", SuffixChain.answer("geli5orum", TurkishKeys.points("geli5orum", low = setOf(4))).clearFix()?.text)
+
+        SuffixChain.forget("toge4her")
+        SuffixChain.setDictionaries(lists)
+        assertEquals("together", SuffixChain.answer("toge4her", english).clearFix()?.text)
+    }
+
+    @Test
+    fun aDigitFixThatChangedALetterTooMarksNothing() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        val points = TurkishKeys.points("geli5or", low = setOf(4))
+        // what was written differs in a letter as well, or in its length: not the typed text with its digits read
+        SuffixChain.fixTakenBack("geli5or", "gelıyor")
+        SuffixChain.fixTakenBack("geli5or", "geliyorum")
+        SuffixChain.fixTakenBack("geli5or", "geli5or")
+        assertEquals("geliyor", SuffixChain.answer("geli5or", points).clearFix()?.text)
+    }
+
+    @Test
+    fun aChangedLetterTakenBackStillMarksNothing() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        val wrongKey = TurkishKeys.points("yaoacak", 2 to 'p')
+        assertEquals("yapacak", SuffixChain.answer("yaoacak", wrongKey).clearFix()?.text)
+        SuffixChain.fixTakenBack("yaoacak", "yapacak")
+        assertEquals("yapacak", SuffixChain.answer("yaoacak", wrongKey).clearFix()?.text)
+    }
+
+    /** [word] with the "4" at [index] touched just below its key, half way between "r" and "t": the tap speaks for both alike. */
+    private fun betweenRAndT(word: String, index: Int): TouchPoints {
+        val at = TurkishKeys.lowAt('4', (TurkishKeys.centre('r').first + TurkishKeys.centre('t').first) / 2, depth = 0.52)
+        return TurkishKeys.points(word).let { TouchPoints(it.xs.copyOf().also { xs -> xs[index] = at.first }, it.ys.copyOf().also { ys -> ys[index] = at.second }, it.keptLetters) }
+    }
+
+    @Test
+    fun theCountOfAWordIsTheHighestOfItsTwoSpellings() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        // "cat" far more common than "car": the lists decide between two readings the tap leaves open
+        SuffixChain.setDictionaries(englishWith("cat" to 180, "car" to 60, "Car" to 90))
+        val between = betweenRAndT("ca4", 2)
+        assertEquals("cat", SuffixChain.answer("ca4", between).clearFix()?.text)
+        // with a capital "car" counts 160: no longer 30 behind, and nothing is written
+        SuffixChain.setDictionaries(englishWith("cat" to 180, "car" to 60, "Car" to 160))
+        assertNull(SuffixChain.answer("ca4", between).clearFix())
+    }
+
     @Test
     fun theMarkOutlivesTheTablesFile() {
         val file = File.createTempFile("personal", ".tsv").also { it.delete() }

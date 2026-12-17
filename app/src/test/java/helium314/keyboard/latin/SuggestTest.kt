@@ -32,6 +32,7 @@ import helium314.keyboard.latin.suggestions.SuggestedWordInfo.Companion.KIND_WHI
 import helium314.keyboard.latin.suggestions.SuggestionResults
 import helium314.keyboard.latin.utils.prefs
 import org.junit.runner.RunWith
+import org.mockito.Mockito
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -1026,6 +1027,34 @@ class SuggestTest {
         assert(results.willAutoCorrect)
         assertEquals("kalıp", results.suggestedWordInfoList[1].word)
         assert("kalın" in words(results))
+    }
+
+    // ------- Eklemeli: a digit hit for a letter in a word of another language (7.17) ---------
+
+    @Test fun `two readings without a clear one are both offered`() {
+        typeWithTouchPoints()
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        // English beside Turkish: the engine asks these lists; each of the two words is counted 150 of 255
+        val english = Mockito.mock(DictionaryFacilitator::class.java)
+        Mockito.`when`(english.mainLocale).thenReturn(Locale.ENGLISH)
+        Mockito.`when`(english.currentLocale).thenReturn(turkish)
+        Mockito.`when`(english.isValidWord(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            it.arguments[0] in setOf("cat", "car") && (it.arguments[1] as Locale).language == "en"
+        }
+        Mockito.`when`(english.mainDictionaryFrequency(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            if (it.arguments[0] in setOf("cat", "car") && (it.arguments[1] as Locale).language == "en") 150 else Dictionary.NOT_A_PROBABILITY
+        }
+        SuffixChain.setDictionaries(english) // the next test's keyboard sets its own again
+        // "4" lies over "r" and "t": touched just below its key, half way between the two
+        val between = TurkishKeys.lowAt('4', (TurkishKeys.centre('r').first + TurkishKeys.centre('t').first) / 2, depth = 0.52)
+        val points = TurkishKeys.points("ca4").let { TouchPoints(it.xs.copyOf().also { xs -> xs[2] = between.first }, it.ys.copyOf().also { ys -> ys[2] = between.second }, 0) }
+        val results = getSuggestedWords(false, "ca4", CapsMode.OFF, false, points)
+        assert(!results.willAutoCorrect)
+        assert("cat" in words(results) && "car" in words(results)) { words(results) }
+        // touched straight above "t", the same lists: the tap decides
+        val clear = getSuggestedWords(false, "ca4", CapsMode.OFF, false, TurkishKeys.points("ca4", 2 to 't', low = setOf(2)))
+        assert(clear.willAutoCorrect)
+        assertEquals("cat", words(clear)[1])
     }
 
     // ------- Eklemeli: the offer stands where the strip shows it (7.17) ---------

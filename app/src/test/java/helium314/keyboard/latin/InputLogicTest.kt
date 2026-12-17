@@ -1195,14 +1195,15 @@ class InputLogicTest {
 
     /**
      * Types [word] with every letter in the middle of its key, except the positions in [towards], which lie towards that key,
-     * and the digits at the positions in [low], which are touched at the lower edge of their key.
+     * and the digits at the positions in [low], which are touched at the lower edge of their key; a digit that is in both is
+     * touched there straight above the given letter.
      */
     private fun typeTapped(word: String, vararg towards: Pair<Int, Char>, low: Set<Int> = emptySet()) {
         val other = towards.toMap()
         word.forEachIndexed { index, letter ->
             if (letter == '\'') return@forEachIndexed press(letter) // no key on the letters: it comes without a place
             tap(letter, when {
-                index in low -> keys.lowOn(letter)
+                index in low -> other[index]?.let { keys.lowOver(letter, it) } ?: keys.lowOn(letter)
                 else -> other[index]?.let { keys.towards(letter, it) } ?: keys.centre(letter)
             })
         }
@@ -1587,6 +1588,82 @@ class InputLogicTest {
         typeTapped("geli5or")
         press(' ')
         assertEquals("geli5or ", text)
+    }
+
+    // ------- Eklemeli: a digit hit for a letter in a word of another language (design 7.17) ---------
+
+    /**
+     * The Turkish keys with the number row and English beside Turkish; on them "4" lies over "r" and "t". A slip is typed as a
+     * finger makes it: on the digit's lower edge, straight above the letter that was meant.
+     */
+    private fun typeDigitsBesideEnglish() {
+        typeTwoLanguages("tr", "en")
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        wordsByLanguage = mapOf("en" to setOf("together", "cat", "car", "into", "mp3"))
+    }
+
+    @Test fun `a digit in a word of English is fixed and taken back`() {
+        typeDigitsBesideEnglish()
+        typeTapped("toge4her", 4 to 't', low = setOf(4))
+        press(' ')
+        assertEquals("together ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("toge4her", text)
+    }
+
+    @Test fun `a digit fix of English taken back is left alone`() {
+        typeDigitsBesideEnglish()
+        typeTapped("toge4her", 4 to 't', low = setOf(4))
+        press(' ')
+        functionalKeyPress(KeyCode.DELETE)
+        press(' ')
+        typeTapped("toge4her", 4 to 't', low = setOf(4))
+        press(' ')
+        assertEquals("toge4her toge4her ", text)
+    }
+
+    @Test fun `a digit touched in its middle stays in a word of English`() {
+        typeDigitsBesideEnglish()
+        typeTapped("toge4her")
+        press(' ')
+        assertEquals("toge4her ", text)
+    }
+
+    @Test fun `a listed word with a digit stays`() {
+        typeDigitsBesideEnglish()
+        typeTapped("mp3", 2 to 'e', low = setOf(2))
+        press(' ')
+        assertEquals("mp3 ", text)
+    }
+
+    @Test fun `a digit fix of English keeps the capital of its language`() {
+        typeDigitsBesideEnglish()
+        typeTapped("In4o", 2 to 't', low = setOf(2)) // the capital of the key "ı": in Turkish the small letter of "I" has no dot
+        press(' ')
+        assertEquals("Into ", text)
+    }
+
+    @Test fun `with Turkish alone a digit in an English word stays`() {
+        typeTurkishWithTouchPoints()
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        wordsByLanguage = mapOf("en" to setOf("together", "cat", "car", "into", "mp3"))
+        typeTapped("toge4her", 4 to 't', low = setOf(4))
+        press(' ')
+        assertEquals("toge4her ", text)
+    }
+
+    @Test fun `a reopened word with a digit is left`() {
+        typeDigitsBesideEnglish()
+        typeTapped("toge4her")
+        press(' ')
+        functionalKeyPress(KeyCode.DELETE)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("toge4he", text)
+        tap('r', keys.centre('r'))
+        handBarOver()
+        press(' ')
+        assertEquals("toge4her ", text)
     }
 
     @Test fun `two wrong letters near their borders are fixed at the space`() {

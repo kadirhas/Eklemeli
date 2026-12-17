@@ -1121,6 +1121,16 @@ class PersonalEngineTest {
     }
 
     @Test
+    fun anAnswerOfAnotherLanguageSaysSo() {
+        // the keyboard writes such words with the capitals of their language, also when two of them are only offered
+        assertTrue(personal().askOther("ca4", fourAt(2, forT = 0.6, forR = 0.5), counts = countsOf("cat" to 150, "car" to 160)).otherLanguage)
+        assertTrue(personal().askOther("toge4her", fourAt(4, forT = 0.9, forR = 0.4)).otherLanguage)
+        // a word of the pack, and letters nobody knows
+        assertFalse(personal().suggest("yap", true, { false }).otherLanguage)
+        assertFalse(personal().askOther("zzz4zzz", fourAt(3, forT = 0.9, forR = 0.4)).otherLanguage)
+    }
+
+    @Test
     fun withoutTheSwitchNothingChanges() {
         val asked = ArrayList<String>()
         val rule = FixRule.KEYBOARD.withNames()

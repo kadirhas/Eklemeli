@@ -98,6 +98,18 @@ object SuffixChain {
         askedSmall.toList().also { askedSmall.clear() }
     }
 
+    /**
+     * As [asked], for the engine's third question about a word of another enabled language: how
+     * common is it there ([otherWordCounts])? Asked about two readings of typed text with a digit
+     * that the tap leaves open (design 7.17).
+     */
+    private val askedCounts = LinkedHashMap<String, Int>()
+
+    /** As [takeAsked], for the questions "how common is this word in another language". */
+    fun takeAskedCounts(): List<Pair<String, Int>> = synchronized(asked) {
+        askedCounts.toList().also { askedCounts.clear() }
+    }
+
     /** For tests: a picture that the keyboard does not replace. */
     @Volatile
     private var pinnedPicture: KeyboardPicture? = null
@@ -235,6 +247,7 @@ object SuffixChain {
         }
         return current.personal.suggest(
             typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence, inDictionary, otherSmallWords(current),
+            otherWordCounts(current),
         )
     }
 
@@ -449,6 +462,9 @@ object SuffixChain {
      * restored letters the keyboard on screen has no key for; or [written] is a name of the pack
      * as the rule writes it, alone or with a chain, and its letters are those of [typed], as they
      * are or with such letters restored: only the capital and the mark were added (design 7.16).
+     * Since 0.12.0 in a third: [typed] has digits and [written] is [typed] with every digit read
+     * as a letter and nothing else changed, in the pack's language or another (design 7.17):
+     * whoever takes that back meant the digit.
      * A fix that changed a letter marks nothing: that one is trusted once the word was kept
      * twice, as on every keyboard. Where nothing is learned (personalised suggestions off; the
      * caller leaves incognito mode out), no mark is kept either: it is a word the user typed.
@@ -461,7 +477,9 @@ object SuffixChain {
         fun isRestore(plain: String, restored: String) = lacking != null && PlainLetters.isRestoreOf(plain, restored, lacking)
         val plain = current.engine.normalized(typed)
         val restored = current.engine.normalized(written)
-        val leaves = if (plain != null && restored != null && isRestore(plain, restored)) {
+        val leaves = if (readsOnlyDigits(typed, written, current.locale)) {
+            true
+        } else if (plain != null && restored != null && isRestore(plain, restored)) {
             true
         } else if (current.personal.isNameForm(written)) {
             // The letters on both sides, the mark left out: nothing but the capital and the mark may differ.
@@ -566,6 +584,16 @@ object SuffixChain {
         }
     }
 
+    /**
+     * True if [typed] has a digit and [written] is [typed] with every digit replaced by a letter: no letter differs but in its
+     * capital, as [locale] or no language in particular makes it ("i" and "ı" are two letters).
+     */
+    private fun readsOnlyDigits(typed: String, written: String, locale: Locale): Boolean {
+        if (typed.length != written.length || typed.none(Char::isDigit)) return false
+        fun same(a: Char, b: Char) = a == b || "$a".lowercase(locale) == "$b".lowercase(locale) || "$a".lowercase(Locale.ROOT) == "$b".lowercase(Locale.ROOT)
+        return typed.indices.all { if (typed[it].isDigit()) written[it].isLetter() else same(typed[it], written[it]) }
+    }
+
     // ---- what HeliBoard's dictionaries say ----------------------------------------------------
 
     private fun otherLocales(current: Loaded, facilitator: DictionaryFacilitator): List<Locale> {
@@ -608,12 +636,31 @@ object SuffixChain {
         }
     }
 
+    /**
+     * Says how common a word, given in small letters, is in another enabled language: the highest
+     * number a main dictionary of one of them has for it, as it stands or with a first capital,
+     * on the scale of 0 to 255; 0 if none has it. Recorded as [otherWords] is, for [takeAskedCounts].
+     */
+    private fun otherWordCounts(current: Loaded, forRecording: Boolean = true): (String) -> Int {
+        val facilitator = dictionaries ?: return NO_COUNT
+        val locales = otherLocales(current, facilitator)
+        if (locales.isEmpty()) return NO_COUNT
+        return { word ->
+            val count = locales.maxOf {
+                maxOf(facilitator.mainDictionaryFrequency(word, it), facilitator.mainDictionaryFrequency(StringUtils.capitalizeFirstCodePoint(word, it), it), 0)
+            }
+            if (forRecording && Recording.live()) synchronized(asked) { askedCounts[word] = count }
+            count
+        }
+    }
+
     private fun sentenceIsInPackLanguage(current: Loaded): Boolean {
         val facilitator = dictionaries ?: return true
         return facilitator.currentLocale.language == current.locale.language
     }
 
     private val NO_WORD: (String) -> Boolean = { false }
+    private val NO_COUNT: (String) -> Int = { 0 }
     private val NOTHING = PersonalEngine.Answer(emptyList(), PersonalEngine.Source.NONE)
 
     // ---- tests -------------------------------------------------------------------------------
