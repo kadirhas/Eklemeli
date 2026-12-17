@@ -2,6 +2,13 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.12.1
+
+- **Key vibration no longer stays dead after do-not-disturb.** With key vibration on, the keys are silent while the phone is in do-not-disturb mode, and they should vibrate again when it ends. The keyboard only heard about that mode when the ring mode changed with it. On a phone where a schedule or a mode switches do-not-disturb on and off without touching the ring mode, the keyboard missed the end: the keys stayed dead although the setting was on, until another keyboard was chosen and this one chosen again. Now the keyboard also listens to the phone's own announcement of do-not-disturb, and it looks at the phone's state again every time a text field opens.
+- **The start is noticed too.** On such a phone the keys could also go on vibrating after do-not-disturb had begun. They stop now, at once or at the latest in the next text field. The key sound follows the same state.
+- **The setting still decides.** With "Vibrate in do not disturb mode" on (Settings, Preferences) the keys vibrate during do-not-disturb as before. Whoever switched it on only to get the vibration back can switch it off again.
+- **How it was checked.** On an Android 15 emulator, with the ring mode's announcement silenced as on such a phone: 3 of 3 key presses vibrated with do-not-disturb off, 0 of 3 with it on, 3 of 3 after it ended. The same with both announcements silenced, once the text field was opened again. Without the change the keys stayed dead there after do-not-disturb ended.
+
 ## 0.12.0
 
 - **A digit hit for a letter is fixed in a word of English or Swedish too.** With the number row shown, a finger that reaches for the `t` and lands a little too high writes a `4`. Since 0.8.0 the space fixes that in a Turkish word (`yapı5or` becomes `yapıyor`). Now it does so in a word of any other language added to the keyboard: `toge4her` becomes `together`, `myck3t` becomes `mycket`. The word is looked up in that language's word list, so nothing but the digit changes, and it is written with the capital you typed.
