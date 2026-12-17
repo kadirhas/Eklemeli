@@ -783,14 +783,60 @@ class InputLogicTest {
         checkConnectionConsistency()
     }
 
-    @Test fun `continuation that rarely ends the word keeps the word open`() {
+    @Test fun `continuation that rarely ends the word gets the space too`() {
         chainInput("gel")
         pickContinuation("geliyor")
-        assertEquals("geliyor", text)
+        assertEquals("geliyor ", text)
+        assertEquals("", composingText)
+        input('b') // the next word stands apart
+        assertEquals("geliyor b", text)
+        assertEquals("b", composingText)
+    }
+
+    @Test fun `a mark after the space behind a form below the share attaches to the word`() {
+        markSpaceOff()
+        chainInput("gel")
+        pickContinuation("geliyor")
+        press('.')
+        assertEquals("geliyor.", text)
+    }
+
+    @Test fun `enter after the space behind a tapped form leaves no space`() {
+        ShadowInputMethodService.currentImeOptions = EditorInfo.IME_FLAG_NO_ENTER_ACTION // Enter writes a line break
+        chainInput("gel")
+        pickContinuation("geliyor")
+        press('\n')
+        assertEquals("geliyor\n", text)
+    }
+
+    @Test fun `a space typed after the space behind a form below the share is not doubled`() {
+        chainInput("gel")
+        pickContinuation("geliyor")
+        press(' ')
+        assertEquals("geliyor ", text)
+    }
+
+    @Test fun `a longer form tapped after the space behind a form below the share replaces both`() {
+        chainInput("gel")
+        pickContinuation("geliyor")
+        pickContinuation("geliyorum")
+        assertEquals("geliyorum ", text)
+    }
+
+    @Test fun `a form below the share stays open where HeliBoard adds no space`() {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        setText("example.com/")
+        chainInput("gel")
+        pickContinuation("geliyor")
+        assertEquals("example.com/geliyor", text)
         assertEquals("geliyor", composingText)
-        chainInput("um") // letters go on extending the same word
-        assertEquals("geliyorum", text)
-        assertEquals("geliyorum", composingText)
+    }
+
+    @Test fun `a held backspace after a tap deletes cleanly`() {
+        chainInput("gel")
+        pickContinuation("geliyor")
+        repeat(4) { functionalKeyPress(KeyCode.DELETE) }
+        assertEquals("geli", text)
     }
 
     @Test fun `continuation that usually ends the word gets a space at once`() {
@@ -813,9 +859,11 @@ class InputLogicTest {
     @Test fun `chain of taps from an open form to a final one`() {
         chainInput("ge")
         pickContinuation("gel")
-        assertEquals("gel", composingText)
+        assertEquals("gel ", text)
+        assertEquals("", composingText)
         pickContinuation("geliyor")
-        assertEquals("geliyor", composingText)
+        assertEquals("geliyor ", text)
+        assertEquals("", composingText)
         pickContinuation("geliyorum")
         assertEquals("geliyorum ", text)
         assertEquals("", composingText)
@@ -896,12 +944,12 @@ class InputLogicTest {
         assertEquals("", composingText)
     }
 
-    @Test fun `HeliBoard's own Turkish suggestion that rarely ends the word stays open`() {
+    @Test fun `HeliBoard's own Turkish suggestion that rarely ends the word gets the space too`() {
         typeTurkish()
         chainInput("gwliyor")
         pickSuggestion("geliyor")
-        assertEquals("geliyor", text)
-        assertEquals("geliyor", composingText)
+        assertEquals("geliyor ", text)
+        assertEquals("", composingText)
     }
 
     @Test fun `tapped next-word guess follows the same rule`() {
@@ -913,12 +961,12 @@ class InputLogicTest {
         assertEquals("ben yapacaklar ", text)
     }
 
-    @Test fun `tapped next-word guess that rarely ends the word stays open`() {
+    @Test fun `tapped next-word guess that rarely ends the word gets the space too`() {
         setText("ben ")
         typeTurkish()
         pickSuggestion("geliyor")
-        assertEquals("ben geliyor", text)
-        assertEquals("geliyor", composingText)
+        assertEquals("ben geliyor ", text)
+        assertEquals("", composingText)
     }
 
     @Test fun `suggestion from another language keeps HeliBoard's behaviour`() {
@@ -1020,19 +1068,19 @@ class InputLogicTest {
 
     @Test fun `a deleted automatic space is remembered for the form`() {
         typeTurkish()
-        assert(SuffixChain.endsWordAfter("yapacak"))
+        assert(SuffixChain.usuallyEndsAfter("yapacak"))
         chainInput("yap")
         tapContinuation("yapacak")
         assertEquals("yapacak ", text)
         functionalKeyPress(KeyCode.DELETE)
         chainInput("lar ")
         assertEquals("yapacaklar ", text)
-        assert(!SuffixChain.endsWordAfter("yapacak"))
-        // from now on the tap keeps the word open
+        assert(!SuffixChain.usuallyEndsAfter("yapacak"))
+        // that moves the bar's third slot behind the space; the tap still gets its space
         chainInput("yap")
         tapContinuation("yapacak")
-        assertEquals("yapacaklar yapacak", text)
-        assertEquals("yapacak", composingText)
+        assertEquals("yapacaklar yapacak ", text)
+        assertEquals("", composingText)
     }
 
     @Test fun `an automatic space deleted to delete the word says nothing about the space`() {
@@ -1043,7 +1091,7 @@ class InputLogicTest {
         functionalKeyPress(KeyCode.DELETE)
         chainInput("k ")
         assertEquals("yapacak ", text)
-        assert(SuffixChain.endsWordAfter("yapacak"))
+        assert(SuffixChain.usuallyEndsAfter("yapacak"))
     }
 
     @Test fun `a word of another language typed with a Turkish suffix teaches its stem`() {
@@ -1167,12 +1215,13 @@ class InputLogicTest {
         assertEquals("yaoacak ve yaoacak ve yaoacak ", text)
     }
 
-    @Test fun `a wrong letter typed after a tapped form that stays open is fixed at the space`() {
+    @Test fun `a wrong letter typed after a tap and a backspace is fixed at the space`() {
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
         typeTurkish()
         SuffixChain.setLetterSwapsForTest(LetterSwaps(mapOf('i' to "u")))
         chainInput("ge")
-        tapContinuation("geliyor") // rarely ends the word: it stays open
+        tapContinuation("geliyor")
+        functionalKeyPress(KeyCode.DELETE) // takes the tap's space away: the word is open again
         assertEquals("geliyor", composingText)
         typeWord("im")
         press(' ')
@@ -1472,7 +1521,8 @@ class InputLogicTest {
         typePlainTurkish()
         typeTapped("geli")
         tapContinuation("geliyor")
-        assertEquals("geliyor", text) // stays open: more is built on it
+        functionalKeyPress(KeyCode.DELETE) // takes the tap's space away
+        assertEquals("geliyor", text) // open again: more is built on it
         typePlain("mus")
         assertEquals("geliyormuş ", text)
     }
@@ -1741,7 +1791,8 @@ class InputLogicTest {
     @Test fun `letters typed after a tapped form are read by their taps`() {
         typeTurkishWithTouchPoints()
         chainInput("ge")
-        tapContinuation("geliyor") // rarely ends the word: it stays open
+        tapContinuation("geliyor")
+        functionalKeyPress(KeyCode.DELETE) // takes the tap's space away: the word is open again
         typeTapped("ım", 0 to 'u')
         press(' ')
         assertEquals("geliyorum ", text)
@@ -1777,10 +1828,12 @@ class InputLogicTest {
 
     // ------- Eklemeli: the letters of a tapped form are remembered as kept ---------
 
-    @Test fun `a tapped form that stays open counts its letters as kept`() {
+    @Test fun `a tapped form opened again by a backspace counts its letters as kept`() {
         typeTurkish()
         chainInput("ge")
         tapContinuation("geliyor")
+        functionalKeyPress(KeyCode.DELETE) // takes the tap's space away
+        assertEquals("geliyor", composingText)
         assertEquals(7, composer.keptLetters)
         chainInput("um")
         assertEquals(7, composer.keptLetters)
@@ -1790,6 +1843,7 @@ class InputLogicTest {
         typeTurkish()
         chainInput("ge")
         tapContinuation("geliyor")
+        functionalKeyPress(KeyCode.DELETE) // takes the tap's space away
         functionalKeyPress(KeyCode.DELETE)
         functionalKeyPress(KeyCode.DELETE)
         assertEquals(5, composer.keptLetters)
@@ -1938,7 +1992,8 @@ class InputLogicTest {
         sentenceLocale = english
         typeShifted("İ")
         assertEquals("I", text)
-        pickContinuation("İste") // stays open; English is said to know it too
+        pickContinuation("İste") // English is said to know it too
+        functionalKeyPress(KeyCode.DELETE) // takes the tap's space away: the word is open again
         inputLogic.decideAutomaticCapitalWhileTyping(settingsValues, SuggestedWords.emptyInstance)
         assertEquals("İste", text)
         assertEquals("İste", composingText)
@@ -2038,6 +2093,24 @@ class InputLogicTest {
         assertEquals("yapıyorumd", text)
         functionalKeyPress(KeyCode.DELETE)
         assertEquals("yapıyorum", text)
+    }
+
+    // Every tap gets its space (design 7.19), so a held backspace after a tap is an everyday
+    // case in such a field too: the space goes, the word is not marked again, the rest deletes.
+    @Test fun `held backspace after a tap in a field that drops the composing region deletes cleanly`() {
+        setText("ben ")
+        functionalKeyPress(KeyCode.DELETE)
+        appDropsComposingRegion() // the field has shown that it takes the mark off
+        press(' ')
+        chainInput("gel") // a newly typed word is marked as always
+        pickContinuation("geliyor")
+        assertEquals("ben geliyor ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("ben geliyor", text)
+        assertEquals("", composingText) // not marked again in this field
+        assertEquals(false, composer.isKeptOpenAfterTap)
+        repeat(3) { functionalKeyPress(KeyCode.DELETE) }
+        assertEquals("ben geli", text)
     }
 
     @Test fun `a new field marks words again`() {
@@ -2190,7 +2263,7 @@ class InputLogicTest {
         // 0.9.0 did not say whether a fix is a name (since 0.11.0): its lines end with "restore".
         val written = recordedLines.toList().map { withoutFieldsOf012(it).replace(""","name":false}""", "}") }.toMutableList().also { it.add(1, keyboard) }
         // What differs from run to run or from version to version is made up as well.
-        written[0] = written[0].replace(Regex(""""at":"[^"]*","version":"[^"]*","versionCode":\d+"""), """"at":"2026-03-09T20:15:00","version":"0.9.0-recording","versionCode":14""")
+        written[0] = withTheShareBefore013(written[0]).replace(Regex(""""at":"[^"]*","version":"[^"]*","versionCode":\d+"""), """"at":"2026-03-09T20:15:00","version":"0.9.0-recording","versionCode":14""")
         java.io.File("build/made-up-recording-0.9.txt").writeText(written.joinToString("\n", postfix = "\n"))
         assertEquals(java.io.File(resources, "made-up-recording-0.9.txt").readLines().filter { it.isNotEmpty() }, written)
     }
@@ -2240,10 +2313,13 @@ class InputLogicTest {
         // 0.11.0 did not say which words the strip shows, nor where the typed word stands (since 0.12.0).
         val written = recordedLines.toList().map { withoutFieldsOf012(it) }.toMutableList().also { it.add(1, keyboard) }
         // What differs from run to run or from version to version is made up as well.
-        written[0] = written[0].replace(Regex(""""at":"[^"]*","version":"[^"]*","versionCode":\d+"""), """"at":"2026-05-11T20:15:00","version":"0.11.0-recording","versionCode":17""")
+        written[0] = withTheShareBefore013(written[0]).replace(Regex(""""at":"[^"]*","version":"[^"]*","versionCode":\d+"""), """"at":"2026-05-11T20:15:00","version":"0.11.0-recording","versionCode":17""")
         java.io.File("build/made-up-recording-0.11.txt").writeText(written.joinToString("\n", postfix = "\n"))
         assertEquals(java.io.File(resources, "made-up-recording-0.11.txt").readLines().filter { it.isNotEmpty() }, written)
     }
+
+    /** A session line as a recorder before 0.13.0 wrote it: a tap got its space from an end share of 50%, since then every tap gets it. */
+    private fun withTheShareBefore013(line: String) = line.replace(""""autoSpaceShare":0,""", """"autoSpaceShare":50,""")
 
     /** A line as a recorder before 0.12.0 wrote it: without the entries the strip shows and without the typed word's place. */
     private fun withoutFieldsOf012(line: String) = line.replace(Regex(""","shown":\[[0-9,]*]"""), "").replace(""","typedWordShown":false""", "")
@@ -2301,7 +2377,7 @@ class InputLogicTest {
         )
         val written = recordedLines.toList().toMutableList().also { it.add(1, keyboard) }
         // What differs from run to run or from version to version is made up as well.
-        written[0] = written[0].replace(Regex(""""at":"[^"]*","version":"[^"]*","versionCode":\d+"""), """"at":"2026-06-08T20:15:00","version":"0.12.0-recording","versionCode":20""")
+        written[0] = withTheShareBefore013(written[0]).replace(Regex(""""at":"[^"]*","version":"[^"]*","versionCode":\d+"""), """"at":"2026-06-08T20:15:00","version":"0.12.0-recording","versionCode":20""")
         java.io.File("build/made-up-recording-0.12.txt").writeText(written.joinToString("\n", postfix = "\n"))
         assertEquals(java.io.File(resources, "made-up-recording-0.12.txt").readLines().filter { it.isNotEmpty() }, written)
     }
@@ -2326,13 +2402,13 @@ class InputLogicTest {
         assertEquals(listOf("spaceWrong", "yapacak"), listOf("what", "w").map { table.string(it) })
     }
 
-    @Test fun `a tapped form that stays open is recorded without an automatic space`() {
+    @Test fun `a tapped form below the share is recorded with its automatic space`() {
         typeTurkish()
         chainInput("gel")
         startRecording()
         pickContinuation("geliyor")
         val pick = recorded("pick").single()
-        assertEquals(listOf("geliyor", "true", "false"), listOf("w", "open", "autoSpace").map { pick.string(it) })
+        assertEquals(listOf("geliyor", "true", "true"), listOf("w", "open", "autoSpace").map { pick.string(it) })
     }
 
     @Test fun `HeliBoard's own tapped suggestion is recorded as a pick and a word`() {

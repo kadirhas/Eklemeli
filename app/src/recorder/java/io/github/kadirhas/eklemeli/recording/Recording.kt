@@ -628,7 +628,7 @@ object Recording {
             app = app,
             languages = languages,
             autoCorrection = settings.mAutoCorrectEnabled,
-            autoSpaceShare = (SuffixChain.AUTO_SPACE_END_SHARE * 100).toInt(),
+            autoSpaceShare = 0, // every tap gets its space since 0.13.0 (design 7.19)
             autospaceAfterPunctuation = settings.mAutospaceAfterPunctuation,
             personalised = settings.mUsePersonalizedDicts,
             oneHanded = settings.mOneHandedModeEnabled,

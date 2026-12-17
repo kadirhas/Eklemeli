@@ -223,10 +223,10 @@ public final class InputLogic {
     }
 
     /**
-     * Eklemeli: a tapped word that follows the chain rule. If the word usually ends at this form, it is
-     * committed and a space is added at once; otherwise the word stays open with the form as
-     * its text. A continuation tapped right after an automatic space replaces the form and
-     * that space.
+     * Eklemeli: a tapped word that follows the chain rule. It is committed and a space is added
+     * at once, wherever HeliBoard writes automatic spaces (design 7.19); elsewhere the word
+     * stays open with the form as its text. A continuation tapped right after an automatic
+     * space replaces the form and that space.
      */
     private InputTransaction onPickSuffixContinuation(final SettingsValues settingsValues,
             final SuggestedWordInfo suggestionInfo, final CapsMode keyboardCapsMode, final LatinIME.UIHandler handler) {
@@ -251,14 +251,13 @@ public final class InputLogic {
         // Where HeliBoard adds no automatic space (the setting is off, or the text looks like a
         // URL or an e-mail address), neither do we. Same conditions as
         // insertAutomaticSpaceIfOptionsAndTextAllow.
-        final boolean endsWord = SuffixChain.endsWordAfter(form)
-                && settingsValues.shouldInsertSpacesAutomatically()
+        final boolean spaceFollows = settingsValues.shouldInsertSpacesAutomatically()
                 && settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
                 && !textBeforeCursorMayBeUrlOrSimilar(settingsValues, true)
                 && !mConnection.textBeforeCursorLooksLikeURL()
                 && !(mConnection.getCodePointBeforeCursor() == Constants.CODE_PERIOD && mConnection.wordBeforeCursorMayBeEmail());
-        Recording.pick(mSuggestedWords, suggestionInfo, true, endsWord); // the recording mode (design 7.12)
-        if (endsWord) {
+        Recording.pick(mSuggestedWords, suggestionInfo, true, spaceFollows); // the recording mode (design 7.12)
+        if (spaceFollows) {
             // Committed as plain text, without the alternatives HeliBoard usually attaches: if the
             // space is deleted, the word must come back with fresh continuations, not old ones.
             final NgramContext ngramContext = mConnection.getNgramContextFromNthPreviousWord(
@@ -282,7 +281,7 @@ public final class InputLogic {
         mConnection.endBatchEdit();
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
         setInlineEmojiSearchAction(false);
-        handler.postUpdateSuggestionStrip(endsWord ? InputStyle.NONE : InputStyle.TYPING);
+        handler.postUpdateSuggestionStrip(spaceFollows ? InputStyle.NONE : InputStyle.TYPING);
         return inputTransaction;
     }
 
@@ -1759,6 +1758,14 @@ public final class InputLogic {
             unlearnWordBeingDeleted(inputTransaction.getSettingsValues());
         }
         restartSuggestionsAfterDelete(inputTransaction);
+        // Eklemeli: the backspace took the space of a tap away and the tapped form is open again.
+        // It counts as a form that stayed open, not as a word the cursor went back into: its
+        // letters are meant, and a wrong letter typed onto it is fixed at the space (design 7.19).
+        // In a field where words are not marked again nothing is open, and nothing is set.
+        if (mChainFormReopened != null && mWordComposer.isComposingWord()
+                && mChainFormReopened.equals(mWordComposer.getTypedWord())) {
+            mWordComposer.setKeptOpenAfterTap();
+        }
     }
 
     private void restartSuggestionsAfterDelete(InputTransaction inputTransaction) {

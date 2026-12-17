@@ -44,18 +44,18 @@ class SuffixChainTest {
     @Test
     fun theSpaceIsAutomaticWhenTheWordEndsThereAtLeastHalfTheTime() {
         SuffixChain.setEngineForTest(TestPack.engine())
-        assertTrue(SuffixChain.endsWordAfter("yapacak"))   // 300 of 500
-        assertTrue(SuffixChain.endsWordAfter("geliyorum")) // nothing is built on it
-        assertFalse(SuffixChain.endsWordAfter("geliyor"))  // 100 of 500
-        assertFalse(SuffixChain.endsWordAfter("yap"))      // 1000 of 2500
-        assertFalse(SuffixChain.endsWordAfter("zzz"))      // unknown
+        assertTrue(SuffixChain.usuallyEndsAfter("yapacak"))   // 300 of 500
+        assertTrue(SuffixChain.usuallyEndsAfter("geliyorum")) // nothing is built on it
+        assertFalse(SuffixChain.usuallyEndsAfter("geliyor"))  // 100 of 500
+        assertFalse(SuffixChain.usuallyEndsAfter("yap"))      // 1000 of 2500
+        assertFalse(SuffixChain.usuallyEndsAfter("zzz"))      // unknown
     }
 
     @Test
     fun withoutAnEngineEverythingIsEmpty() {
         SuffixChain.setEngineForTest(null)
         assertTrue(SuffixChain.suggest("yap").isEmpty())
-        assertFalse(SuffixChain.endsWordAfter("yapacak"))
+        assertFalse(SuffixChain.usuallyEndsAfter("yapacak"))
         assertFalse(SuffixChain.isActiveFor(listOf(turkish), enabledBySetting = true))
         assertNull(SuffixChain.locale)
     }
@@ -125,12 +125,12 @@ class SuffixChainTest {
         SuffixChain.unlearn("yapar")
         assertEquals("yaptı", texts("yap")[0])
 
-        assertTrue(SuffixChain.endsWordAfter("yapacak"))
+        assertTrue(SuffixChain.usuallyEndsAfter("yapacak"))
         SuffixChain.spaceWasWrong("yapacak")
         SuffixChain.learn("yapacaklar", false)
-        assertFalse(SuffixChain.endsWordAfter("yapacak"))
+        assertFalse(SuffixChain.usuallyEndsAfter("yapacak"))
         SuffixChain.clearPersonal()
-        assertTrue(SuffixChain.endsWordAfter("yapacak"))
+        assertTrue(SuffixChain.usuallyEndsAfter("yapacak"))
         assertEquals("yaptı", texts("yap")[0])
     }
 
@@ -181,7 +181,7 @@ class SuffixChainTest {
         SuffixChain.learn("slackte", false) // a word written before, now with a suffix: a stem
         assertTrue(SuffixChain.knows("slackten"))
         assertTrue(SuffixChain.handles(info("slackten", noLanguage), turkish, emptyList(), true))
-        assertTrue(SuffixChain.endsWordAfter("slackten"))
+        assertTrue(SuffixChain.usuallyEndsAfter("slackten"))
         assertFalse(SuffixChain.handles(info("yapacak", SuffixChain.FILL_SOURCE), turkish, emptyList(), true))
     }
 
@@ -747,8 +747,8 @@ class SuffixChainTest {
     @Test
     fun aTappedFormOfANameEndsTheWordOrGoesOn() {
         withNames()
-        assertTrue(SuffixChain.endsWordAfter("Ankara'ya"))  // nothing is built on it
-        assertTrue(SuffixChain.endsWordAfter("Ankara'da"))  // 300 of 360
+        assertTrue(SuffixChain.usuallyEndsAfter("Ankara'ya"))  // nothing is built on it
+        assertTrue(SuffixChain.usuallyEndsAfter("Ankara'da"))  // 300 of 360
         assertTrue(SuffixChain.continues("Ankara", "Ankara'ya"))
         assertTrue(SuffixChain.continues("Ankara'da", "Ankara'daki"))
         assertFalse(SuffixChain.continues("Ankara", "Ahmet'in"))

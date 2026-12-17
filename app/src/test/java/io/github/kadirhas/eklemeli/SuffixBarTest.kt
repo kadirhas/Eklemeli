@@ -196,10 +196,20 @@ class SuffixBarTest {
         val nextWords = listOf(info("ben", turkish), info("bir", turkish))
         assertEquals(
             listOf("yapacağım", "yapacaklar", "ben", "bir", "yapacaktı"),
-            words(SuffixBar.afterAutomaticSpace(continuations, nextWords)),
+            words(SuffixBar.afterAutomaticSpace(continuations, nextWords, usuallyEnds = true)),
         )
-        assertEquals(listOf("yapacağım", "ben", "bir"), words(SuffixBar.afterAutomaticSpace(continuations.take(1), nextWords)))
-        assertEquals(listOf("ben", "bir"), words(SuffixBar.afterAutomaticSpace(emptyList(), nextWords)))
+        assertEquals(listOf("yapacağım", "ben", "bir"), words(SuffixBar.afterAutomaticSpace(continuations.take(1), nextWords, usuallyEnds = true)))
+        assertEquals(listOf("ben", "bir"), words(SuffixBar.afterAutomaticSpace(emptyList(), nextWords, usuallyEnds = true)))
+    }
+
+    @Test
+    fun behindAFormThatUsuallyGoesOnThreeContinuationsThenTheNextWord() {
+        val continuations = engine("geliyorum", "geliyorsun", "geliyormuş", "geliyordu")
+        val nextWords = listOf(info("ben", turkish))
+        assertEquals(
+            listOf("geliyorum", "geliyorsun", "geliyormuş", "ben", "geliyordu"),
+            words(SuffixBar.afterAutomaticSpace(continuations, nextWords, usuallyEnds = false)),
+        )
     }
 
     @Test

@@ -39,8 +39,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * behaves like HeliBoard.
  */
 object SuffixChain {
-    /** After a tapped form the space is added automatically if the word ends there this often. */
-    const val AUTO_SPACE_END_SHARE = 0.5
+    /**
+     * A word "usually ends" at a form when it ends there this often. Every tap gets its space
+     * (design 7.19); the share decides what the bar's third slot shows behind that space.
+     */
+    const val USUALLY_ENDS_SHARE = 0.5
 
     /** Marks a suggestion as coming from the suffix engine. It is never asked for suggestions itself. */
     @JvmField
@@ -349,11 +352,15 @@ object SuffixChain {
         return current.engine.knows(word) || current.personal.keepsAsTyped(word, false, NO_WORD) || current.personal.isNameForm(word)
     }
 
-    /** True when the word usually ends at [form], so the keyboard should add the space itself. */
+    /**
+     * True when the word usually ends at [form]. Behind the space of a tap the bar then shows two
+     * longer forms and a guess for the next word; behind any other form it shows three longer
+     * forms. A space deleted to go on with the word lowers the share for that form.
+     */
     @JvmStatic
-    fun endsWordAfter(form: String): Boolean {
+    fun usuallyEndsAfter(form: String): Boolean {
         val current = loaded ?: return false
-        return current.personal.endShare(form, sentenceIsInPackLanguage(current), otherWords(current)) >= AUTO_SPACE_END_SHARE
+        return current.personal.endShare(form, sentenceIsInPackLanguage(current), otherWords(current)) >= USUALLY_ENDS_SHARE
     }
 
     /**

@@ -106,14 +106,18 @@ object SuffixBar {
 
     /**
      * The bar right after an automatic space: the word just tapped may still go on, or the
-     * next word may start. Two continuations of the word (centre and left) and the best guess
-     * for the next word (right).
+     * next word may start. Behind a form the word usually ends at ([usuallyEnds]): two
+     * continuations of the word (centre and left) and the best guess for the next word (right).
+     * Behind any other form the word usually goes on: three continuations, the guess behind them.
      */
     fun afterAutomaticSpace(
         continuations: List<SuggestedWordInfo>,
         nextWords: List<SuggestedWordInfo>,
+        usuallyEnds: Boolean,
     ): List<SuggestedWordInfo> =
-        (continuations.take(SLOTS - 1) + nextWords + continuations.drop(SLOTS - 1)).distinctBy { it.word }
+        (if (usuallyEnds) SLOTS - 1 else SLOTS).let { first ->
+            (continuations.take(first) + nextWords + continuations.drop(first)).distinctBy { it.word }
+        }
 
     /**
      * The whole bar after an automatic space behind [form]: [predictions] are HeliBoard's
@@ -123,7 +127,7 @@ object SuffixBar {
     fun barAfterAutomaticSpace(form: String, predictions: SuggestedWords): SuggestedWords {
         val continuations = continuations(form, capsModeOf(form))
         if (continuations.isEmpty()) return predictions
-        val entries = ArrayList(afterAutomaticSpace(continuations, predictions.suggestedWordInfoList))
+        val entries = ArrayList(afterAutomaticSpace(continuations, predictions.suggestedWordInfoList, SuffixChain.usuallyEndsAfter(form)))
         return SuggestedWords(entries, null, null, false, false, false, InputStyle.PREDICTION, predictions.sequenceNumber)
     }
 
