@@ -18,7 +18,7 @@
 - **The values of 7.17:** a digit is read as a letter only when the tap speaks for that letter with a support of at least 0.3 (the number a fix for the start of a word needs); two readings that are both words: the tap decides at the rule's margin (3.0), else the list's count decides when it is at least 30 points ahead on its scale of 0 to 255, else nothing is written and both are offered. The kind goes into the keyboard at 3 newly right for each newly broken and at least 5 newly right in all, counted over the three recordings (Task 4).
 - With `FixRule.KEYBOARD`, `FixRule.PLAIN` and their `withNames()` every answer of the engine stays what it is; no existing test is changed except where a signature gains a parameter with a default.
 - The engine module stays free of Android code, keyboard layouts and Turkish rules: JVM 11 bytecode, no dependency besides the Kotlin standard library.
-- Version 0.12.0, version code 19. No tag, no merge into `main` and no push in this plan: each needs the owner's word at the stop.
+- Version 0.12.0, version code 20. No tag, no merge into `main` and no push in this plan: each needs the owner's word at the stop.
 - Build and test the engine and cli from `suffix-engine/` after `. ./env.sh`: `./gradlew -q :engine:test :cli:test`; totals are read from `*/build/test-results/test/*.xml`. App tests from the repository root with `ANDROID_HOME=/home/kadirhas/.local/share/ekle-toolchain/android-sdk`: `./gradlew -q :app:testDebugUnitTest --tests '<class>'`, one class at a time. `InputLogicTest` has one known failure of HeliBoard's own (`insertLetterIntoWordHangulFails`).
 - Work goes on on the branch `wp13-digit-slips-other-languages`. Commit messages: conventional commits, plain sentences, ending with `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`. Commits use the repository's own identity; the `gh` tool is never used. Nothing personal or about anyone's workplace goes into any file or commit message.
 
@@ -237,7 +237,7 @@ Read from the code (7.17): `SuffixBar.withOffer` puts the offer third in the mer
 ### Task 9: Version 0.12.0 and the record
 
 **Files:**
-- Modify: `app/build.gradle.kts` (versionCode 19, versionName `0.12.0`), `CHANGELOG.md`, `README.md` (one paragraph under "What it does today"), `docs/wp13-notes.md`, the design document (7.17 gets "Set while building"; the state line of section 10)
+- Modify: `app/build.gradle.kts` (versionCode 20, versionName `0.12.0`), `CHANGELOG.md`, `README.md` (one paragraph under "What it does today"), `docs/wp13-notes.md`, the design document (7.17 gets "Set while building"; the state line of section 10)
 
 - [ ] **Step 1: Write the record.** The notes hold: what was built, the bench's counts of Task 4, the emulator's of Tasks 6 and 8, the totals of the test classes, what is not built (7.17's non-goals), and the calls made while building.
 - [ ] **Step 2: Build both APKs** signed as for a release and run `.github/check-apks.sh <release.apk> <recording.apk>`; expected: passes.
