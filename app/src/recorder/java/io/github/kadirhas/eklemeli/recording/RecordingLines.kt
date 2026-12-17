@@ -23,8 +23,10 @@ class FixScore(val word: String, val score: Double)
  * A string the engine asked about, and the answer it got: [other] if it is a word of another
  * enabled language. With [small] the question was another one, asked about a name of the pack
  * (since 0.11.0): is it, in small letters as it stands, a common word of another enabled language.
+ * With [count] it was a third one (since 0.12.0): how common is the word in another enabled
+ * language, on the lists' scale of 0 to 255; the line then holds the number and neither answer.
  */
-class Asked(val word: String, val other: Boolean, val small: Boolean = false)
+class Asked(val word: String, val other: Boolean, val small: Boolean = false, val count: Int? = null)
 
 /**
  * The text of each line of a recording (design 7.12): one JSON object per line, with `e` (the
@@ -45,7 +47,7 @@ object RecordingLines {
     fun session(
         t: Long, at: String, version: String, versionCode: Int, app: String, languages: List<String>,
         autoCorrection: Boolean, autoSpaceShare: Int, autospaceAfterPunctuation: Boolean,
-        personalised: Boolean, oneHanded: Boolean, landscape: Boolean,
+        personalised: Boolean, oneHanded: Boolean, landscape: Boolean, typedWordShown: Boolean,
     ) = line("session", t) {
         put("at", at)
         put("version", version)
@@ -59,6 +61,7 @@ object RecordingLines {
             put("personalised", personalised)
             put("oneHanded", oneHanded)
             put("landscape", landscape)
+            put("typedWordShown", typedWordShown) // since 0.12.0: the strip shows the typed word in the middle
         }
     }
 
@@ -128,7 +131,9 @@ object RecordingLines {
      * typed letters with letters restored that the keyboard has no key for, and nothing else.
      * Since 0.11.0 also: [name], the fix is a name of the pack that the typed letters are read as,
      * with its capital and its mark and no letter changed; and in [asked] the questions about a
-     * small word, each with `small` in place of `other`.
+     * small word, each with `small` in place of `other`. Since 0.12.0 also in [asked] the questions
+     * how common a word of another language is, each with `count`; and [changes] may hold
+     * `OTHER_LANGUAGE`, for a digit read as a letter of a word of another language.
      */
     fun engine(
         t: Long, typed: String, fix: String?, forStart: Boolean, fixes: List<FixScore>, source: String,
@@ -164,7 +169,8 @@ object RecordingLines {
             asked.forEach { question ->
                 add(buildJsonObject {
                     put("w", question.word)
-                    put(if (question.small) "small" else "other", question.other)
+                    if (question.count != null) put("count", question.count)
+                    else put(if (question.small) "small" else "other", question.other)
                 })
             }
         }
@@ -173,8 +179,11 @@ object RecordingLines {
     }
 
     /** [willWrite]: the index of the word the space would write, or -1. [stock]: that word is HeliBoard's own correction. */
-    /** [words]: the first words of the bar's list; [of]: how many words the list had. */
-    fun bar(t: Long, words: List<BarWord>, of: Int, willWrite: Int, stock: Boolean, ms: Long) = line("bar", t) {
+    /**
+     * [words]: the first words of the bar's list; [of]: how many words the list had. Since 0.12.0
+     * also [shown]: which of [words], by their place from 0, the strip shows.
+     */
+    fun bar(t: Long, words: List<BarWord>, of: Int, willWrite: Int, stock: Boolean, ms: Long, shown: List<Int>) = line("bar", t) {
         putJsonArray("words") {
             words.forEach { word ->
                 add(buildJsonObject {
@@ -188,6 +197,7 @@ object RecordingLines {
         put("willWrite", willWrite)
         put("stock", stock)
         put("ms", ms)
+        putJsonArray("shown") { shown.forEach { add(it) } }
     }
 
     fun pick(t: Long, slot: Int, word: String, kind: String, open: Boolean, autoSpace: Boolean) = line("pick", t) {

@@ -40,7 +40,7 @@ class RecordingLinesTest {
         "session" to RecordingLines.session(
             0, "2026-01-05T20:15:00", "0.7.0", 11, "com.example.chat", listOf("tr", "en", "sv"),
             autoCorrection = true, autoSpaceShare = 50, autospaceAfterPunctuation = false,
-            personalised = true, oneHanded = false, landscape = false,
+            personalised = true, oneHanded = false, landscape = false, typedWordShown = false,
         ),
         "keyboard" to RecordingLines.keyboard(
             0, "letters", 1080, 760, 1,
@@ -63,7 +63,7 @@ class RecordingLinesTest {
                 BarWord("yap", "continuation", false),
                 BarWord("yapıyorum", "continuation", true),
             ),
-            of = 3, willWrite = -1, stock = false, ms = 21,
+            of = 3, willWrite = -1, stock = false, ms = 21, shown = listOf(1, 2),
         ),
         "pick" to RecordingLines.pick(2000, 2, "yapıyorum", "continuation", open = true, autoSpace = true),
         "word" to RecordingLines.word(4000, "yaoacak", "yapacak", "engine", " "),
@@ -136,6 +136,44 @@ class RecordingLinesTest {
         val written = line(true, emptyList())
         assertTrue(parse(written)["name"]!!.jsonPrimitive.boolean)
         assertEquals(""""asked":[],"restore":false,"name":true}""", written.takeLast(39))
+    }
+
+    // ---- since 0.12.0 (design 7.17) ----
+
+    @Test fun `the session line says whether the typed word is shown in the middle`() {
+        fun settings(shown: Boolean) = parse(RecordingLines.session(
+            0, "2026-01-05T20:15:00", "0.12.0", 20, "com.example.chat", listOf("tr", "en"),
+            autoCorrection = true, autoSpaceShare = 50, autospaceAfterPunctuation = false,
+            personalised = true, oneHanded = false, landscape = false, typedWordShown = shown,
+        ))["settings"]!!.jsonObject
+        assertTrue(settings(true)["typedWordShown"]!!.jsonPrimitive.boolean)
+        assertFalse(settings(false)["typedWordShown"]!!.jsonPrimitive.boolean)
+    }
+
+    @Test fun `a bar line says which of its words the strip shows`() {
+        val words = listOf("kalım", "kalım", "kalımı", "kalın", "kalıma").mapIndexed { index, word -> BarWord(word, if (index < 2) "typed" else "continuation", false) }
+        val line = RecordingLines.bar(5, words, of = 5, willWrite = -1, stock = false, ms = 3, shown = listOf(1, 2, 3))
+        assertEquals(listOf(1, 2, 3), parse(line)["shown"]!!.jsonArray.map { it.jsonPrimitive.content.toInt() })
+        assertEquals(""""ms":3,"shown":[1,2,3]}""", line.takeLast(23))
+        // a bar that shows nothing but hides the typed word
+        assertEquals(""""shown":[]}""", RecordingLines.bar(5, words.take(1), of = 1, willWrite = -1, stock = false, ms = 3, shown = emptyList()).takeLast(11))
+    }
+
+    @Test fun `an engine line says how common a word was said to be`() {
+        val line = RecordingLines.engine(
+            5, "ca4", null, forStart = false, fixes = emptyList(), source = "CORRECTED",
+            inPackDicts = false, inOtherLanguage = false, packSentence = false, barSentence = true,
+            mayWrite = false, stockCorrection = false, continued = false,
+            offer = null, changes = listOf("DIGIT", "OTHER_LANGUAGE"), continuedPack = false, continuedOther = false,
+            asked = listOf(Asked("cat", true), Asked("cat", other = false, count = 180), Asked("car", other = false, count = 0)),
+            restore = false, name = false,
+        )
+        val asked = parse(line)["asked"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(setOf("w", "other"), asked[0].keys)
+        assertEquals(setOf("w", "count"), asked[1].keys) // a question of its own: how common is the word there
+        assertEquals("180", asked[1]["count"]!!.jsonPrimitive.content)
+        assertEquals("0", asked[2]["count"]!!.jsonPrimitive.content) // no list has it
+        assertEquals(listOf("DIGIT", "OTHER_LANGUAGE"), parse(line)["changes"]!!.jsonArray.map { it.jsonPrimitive.content })
     }
 
     @Test fun `a key without a touch point has no place and is marked as a popup letter`() {

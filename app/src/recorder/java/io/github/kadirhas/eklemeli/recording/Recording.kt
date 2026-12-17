@@ -16,6 +16,7 @@ import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.InputAttributes
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
+import helium314.keyboard.latin.InputStyle
 import helium314.keyboard.latin.suggestions.SuggestedWords
 import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.settings.DebugSettings
@@ -259,6 +260,8 @@ object Recording {
     private val askedWritten = HashMap<String, Boolean>()
     /** The same for "is this, in small letters, a common word of another language", which is asked about a name of the pack. */
     private val askedSmallWritten = HashMap<String, Boolean>()
+    /** The same for "how common is this word in another language", which is asked about two readings of a word with a digit. */
+    private val askedCountsWritten = HashMap<String, Int>()
     private var lastWritten: String? = null
     private var lastSeparator = ""
     private var openView: String? = null
@@ -281,8 +284,10 @@ object Recording {
         engineFix = null
         synchronized(askedWritten) { askedWritten.clear() }
         synchronized(askedSmallWritten) { askedSmallWritten.clear() }
+        synchronized(askedCountsWritten) { askedCountsWritten.clear() }
         SuffixChain.takeAsked() // what was asked before this session is not its own
         SuffixChain.takeAskedSmall()
+        SuffixChain.takeAskedCounts()
         lastWritten = null
         lastSeparator = ""
         openView = null
@@ -423,7 +428,8 @@ object Recording {
             answer?.fixes.orEmpty().take(FIXES_KEPT).map { FixScore(it.text, it.score) }, (answer?.source ?: PersonalEngine.Source.NONE).name,
             inPackDicts, inOtherLanguage, packSentence, barSentence, mayWrite, stockCorrection, continuedPack || continuedOther,
             offer, answer?.fixes?.firstOrNull()?.changes.orEmpty().map { it.name }.sorted(), continuedPack, continuedOther,
-            newlyAsked(SuffixChain.takeAsked(), askedWritten, small = false) + newlyAsked(SuffixChain.takeAskedSmall(), askedSmallWritten, small = true),
+            newlyAsked(SuffixChain.takeAsked(), askedWritten, small = false) + newlyAsked(SuffixChain.takeAskedSmall(), askedSmallWritten, small = true) +
+                newlyCounted(SuffixChain.takeAskedCounts()),
             restore, name,
         ))
     }
@@ -431,6 +437,11 @@ object Recording {
     /** Of [asked], what this session has not written yet, or wrote with another answer; [written] keeps what it wrote. */
     private fun newlyAsked(asked: List<Pair<String, Boolean>>, written: HashMap<String, Boolean>, small: Boolean): List<Asked> = synchronized(written) {
         asked.filter { (word, answer) -> written.put(word, answer) != answer }.map { (word, answer) -> Asked(word, answer, small) }
+    }
+
+    /** Of [counted], what this session has not written yet, or wrote with another number. */
+    private fun newlyCounted(counted: List<Pair<String, Int>>): List<Asked> = synchronized(askedCountsWritten) {
+        counted.filter { (word, count) -> askedCountsWritten.put(word, count) != count }.map { (word, count) -> Asked(word, other = false, count = count) }
     }
 
     /** The bar was given [words] to show. */
@@ -447,6 +458,8 @@ object Recording {
             // the bar shows three; the list behind it can hold some twenty more, on every key
             list.take(BAR_WORDS).mapIndexed { index, info -> BarWord(info.word, kindOf(info), index < OWN_ASKED && isOwn(info.word)) },
             list.size, willWrite, stock = willWrite >= 0 && list[willWrite].sourceDict !== SuffixChain.SOURCE, ms = ms,
+            // while a word is typed the strip leaves the typed word out; otherwise it shows the list from its start
+            shown = if (words.inputStyle == InputStyle.TYPING) SuffixBar.shownWhileTyping(list.size) else (0 until minOf(list.size, SuffixBar.SLOTS)).toList(),
         ))
     }
 
@@ -620,6 +633,7 @@ object Recording {
             personalised = settings.mUsePersonalizedDicts,
             oneHanded = settings.mOneHandedModeEnabled,
             landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
+            typedWordShown = settings.mCenterSuggestionTextToEnter,
         )
     }
 }

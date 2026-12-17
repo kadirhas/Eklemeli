@@ -160,6 +160,9 @@ class Replay(
      */
     private val answeredSmall = HashMap<String, Boolean>()
 
+    /** What the file says about "how common is this word in another language" (since 0.12.0). */
+    private val answeredCounts = HashMap<String, Int>()
+
     /** How many strings the file answered both ways at different times. */
     var answeredBothWays = 0
         private set
@@ -194,6 +197,7 @@ class Replay(
                         if (line.has("asked")) {
                             for (asked in line.list("asked")) {
                                 if ("small" in asked) answeredSmall[asked.field("w")] = asked.field("small") == "true"
+                                else if ("count" in asked) answeredCounts[asked.field("w")] = asked.field("count").toInt()
                                 else answer(asked.field("w"), asked.field("other") == "true")
                             }
                         }
@@ -223,9 +227,9 @@ class Replay(
      */
     private fun smallAsking(asking: Asking): (String) -> Boolean = { word -> answeredSmall[word] ?: otherSmallWords?.invoke(word) ?: asking(word) }
 
-    /** Answers how common a word of another language is from [otherWordCounts]; a question nobody can answer counts for [asking]. */
+    /** Answers how common a word of another language is from the file, then from [otherWordCounts]; a question nobody can answer counts for [asking]. */
     private fun counting(asking: Asking): (String) -> Int = { word ->
-        otherWordCounts?.invoke(word)?.also { asking.fromList++ } ?: run {
+        answeredCounts[word] ?: otherWordCounts?.invoke(word)?.also { asking.fromList++ } ?: run {
             asking.unknown++
             0
         }
@@ -622,16 +626,18 @@ class Replay(
         private const val SESSION_GAP = 100_000_000L
 
         /**
-         * The rule of the keyboard that says it is [version] ("0.8.0-recording"): since 0.11.0
-         * the names of the pack are read, from 0.8.0 on it is [FixRule.KEYBOARD], before that
-         * [FixRule.TAPS]. A version that cannot be read is taken as the newest.
+         * The rule of the keyboard that says it is [version] ("0.8.0-recording"): since 0.12.0
+         * a digit is read as a letter of a word of another language, since 0.11.0 the names of
+         * the pack are read, from 0.8.0 on it is [FixRule.KEYBOARD], before that [FixRule.TAPS].
+         * A version that cannot be read is taken as the newest.
          */
         fun ruleOf(version: String): FixRule {
-            val newest = FixRule.KEYBOARD.withNames()
+            val named = FixRule.KEYBOARD.withNames()
+            val newest = named.withOtherLanguageDigits()
             val numbers = version.takeWhile { it.isDigit() || it == '.' }.split('.').map { it.toIntOrNull() }
             val major = numbers.getOrNull(0) ?: return newest
             val minor = numbers.getOrNull(1) ?: return newest
-            return if (major > 0 || minor >= 11) newest else if (minor >= 8) FixRule.KEYBOARD else FixRule.TAPS
+            return if (major > 0 || minor >= 12) newest else if (minor >= 11) named else if (minor >= 8) FixRule.KEYBOARD else FixRule.TAPS
         }
         private val DEFAULT_PICTURE = Picture(TapModel.SPREAD, 0.0, 0.0)
     }

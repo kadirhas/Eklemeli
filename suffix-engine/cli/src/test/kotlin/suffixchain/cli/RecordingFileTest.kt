@@ -99,6 +99,41 @@ class RecordingFileTest {
     }
 
     @Test
+    fun anAskedCountIsRead() {
+        val session = read(MadeUpReplay.lines12).single()
+        assertEquals("0.12.0-recording", session.version)
+        val counts = session.lines.filter { it.kind == "engine" }.flatMap { it.list("asked") }.filter { "count" in it }
+            .map { it.getValue("w").toString() to it.getValue("count").toString() }
+        assertEquals(setOf("\"cat\"" to "150", "\"car\"" to "150"), counts.toSet())
+        // an older recording asks no such thing, and is read as before
+        for (older in listOf(MadeUpReplay.lines11, MadeUpReplay.lines09, MadeUpReplay.lines08)) {
+            assertTrue(read(older).flatMap { it.lines }.none { line -> line.kind == "engine" && line.has("asked") && line.list("asked").any { "count" in it } })
+        }
+    }
+
+    @Test
+    fun anAskedEntryWithTwoAnswersIsRefused() {
+        val entry = """{"w":"cat","count":150}"""
+        val at = MadeUpReplay.lines12.indexOfFirst { entry in it }
+        for (broken in listOf("""{"w":"cat","count":150,"other":true}""", """{"w":"cat","count":150,"small":true}""", """{"count":150}""", """{"w":"cat","count":"many"}""")) {
+            val lines = MadeUpReplay.lines12.map { it.replace(entry, broken) }
+            assertEquals(at + 1, assertFailsWith<RecordingFormatException> { read(lines) }.lineNumber, broken)
+        }
+    }
+
+    @Test
+    fun aBarLineWithoutShownIsStillRead() {
+        // since 0.12.0 a bar line says which of its words the strip shows, and the session where the typed word stands
+        val session = read(MadeUpReplay.lines12).single()
+        assertTrue(session.lines.filter { it.kind == "bar" }.all { it.has("shown") })
+        assertTrue("typedWordShown" in session.lines.first().json.getValue("settings").toString())
+        // an older file has neither
+        val older = read(MadeUpReplay.lines11).single()
+        assertTrue(older.lines.filter { it.kind == "bar" }.none { it.has("shown") })
+        assertEquals(MadeUpReplay.lines11.size, older.lines.size)
+    }
+
+    @Test
     fun lettersAKeyboardCannotLackAreRefusedWithTheirLine() {
         val broken = MadeUpReplay.lines09.map { it.replace(""""lacks":"c:ç g:ğ i:ı o:ö s:ş u:ü"""", """"lacks":"c"""") }
         assertEquals(2, assertFailsWith<RecordingFormatException> { read(broken) }.lineNumber)

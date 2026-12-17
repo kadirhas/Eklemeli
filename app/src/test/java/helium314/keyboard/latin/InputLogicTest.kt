@@ -2142,7 +2142,7 @@ class InputLogicTest {
             UsKeys.keys.map { KeyRect(it.code, it.code.toChar().toString(), it.centreX - 54, it.centreY - 82, 108, 164) }, lacks, ownLanguage,
         )
         // 0.9.0 did not say whether a fix is a name (since 0.11.0): its lines end with "restore".
-        val written = recordedLines.toList().map { it.replace(""","name":false}""", "}") }.toMutableList().also { it.add(1, keyboard) }
+        val written = recordedLines.toList().map { withoutFieldsOf012(it).replace(""","name":false}""", "}") }.toMutableList().also { it.add(1, keyboard) }
         // What differs from run to run or from version to version is made up as well.
         written[0] = written[0].replace(Regex(""""at":"[^"]*","version":"[^"]*","versionCode":\d+"""), """"at":"2026-03-09T20:15:00","version":"0.9.0-recording","versionCode":14""")
         java.io.File("build/made-up-recording-0.9.txt").writeText(written.joinToString("\n", postfix = "\n"))
@@ -2191,11 +2191,73 @@ class InputLogicTest {
             0, "alphabet", 1080, 495, 1,
             TurkishKeys.keys.map { KeyRect(it.code, it.code.toChar().toString(), it.centreX - 45, it.centreY - 82, 90, 164) }, lacks, ownLanguage,
         )
-        val written = recordedLines.toList().toMutableList().also { it.add(1, keyboard) }
+        // 0.11.0 did not say which words the strip shows, nor where the typed word stands (since 0.12.0).
+        val written = recordedLines.toList().map { withoutFieldsOf012(it) }.toMutableList().also { it.add(1, keyboard) }
         // What differs from run to run or from version to version is made up as well.
         written[0] = written[0].replace(Regex(""""at":"[^"]*","version":"[^"]*","versionCode":\d+"""), """"at":"2026-05-11T20:15:00","version":"0.11.0-recording","versionCode":17""")
         java.io.File("build/made-up-recording-0.11.txt").writeText(written.joinToString("\n", postfix = "\n"))
         assertEquals(java.io.File(resources, "made-up-recording-0.11.txt").readLines().filter { it.isNotEmpty() }, written)
+    }
+
+    /** A line as a recorder before 0.12.0 wrote it: without the entries the strip shows and without the typed word's place. */
+    private fun withoutFieldsOf012(line: String) = line.replace(Regex(""","shown":\[[0-9,]*]"""), "").replace(""","typedWordShown":false""", "")
+
+    /**
+     * The made-up recording of 0.12.0 that the bench on the PC replays (`MadeUpReplay` in
+     * `suffix-engine/cli`): a session on the Turkish keys with the number row and English added,
+     * typed here with the pack of [TestPack.engineForNames] (the bench reads it from
+     * `made-up-pack-0.11.txt`) and written by the recorder. A digit hit for a letter of an
+     * English word, a digit with two readings, a listed word with a digit, a digit in a word of
+     * the pack, a digit fix taken back and the word typed again, and an ordinary wrong key.
+     */
+    @Test fun `the made-up recording of digits for the bench is what the keyboard writes`() {
+        val resources = java.io.File("../suffix-engine/cli/src/test/resources")
+        typeDigitsBesideEnglish()
+        SuffixChain.setEngineForTest(TestPack.engineForNames())
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        var clock = 0L
+        Recording.startForTest(recordedLines, { clock.also { clock += 40 } }, { true }, timer = false)
+        latinIME.prefs().edit { putBoolean(Recording.PREF_MODE, true) }
+        Recording.toggle(EditorInfo().apply { packageName = "com.example.chat"; inputType = InputType.TYPE_CLASS_TEXT })
+        barIsRecorded = true
+
+        fun slip(word: String, at: Int, meant: Char) {
+            typeTapped(word, at to meant, low = setOf(at))
+            press(' ')
+        }
+        slip("toge4her", 4, 't') // a word of English
+        "ca".forEach { tap(it, keys.centre(it)) } // "cat" or "car": touched half way between the two, and the lists count them alike
+        tap('4', TurkishKeys.lowAt('4', (TurkishKeys.centre('r').first + TurkishKeys.centre('t').first) / 2, depth = 0.52))
+        handBarOver()
+        press(' ')
+        slip("mp3", 2, 'e') // a word a list has with its digit
+        slip("geli5or", 4, 'y') // a word of the pack, as since 0.8.0
+        slip("toge4her", 4, 't')
+        functionalKeyPress(KeyCode.DELETE) // the fix is taken back ...
+        press(' ')
+        slip("toge4her", 4, 't') // ... and not made again
+        typeTapped("yaoacak", 2 to 'p') // an ordinary word with a wrong key
+        press(' ')
+        assertEquals("together ca4 mp3 geliyor toge4her toge4her yapacak ", text)
+        Recording.stop(StopReason.KEY)
+
+        val (lacks, ownLanguage) = SuffixChain.keyboardForRecording(Keyboard(KeyboardParams().apply {
+            GRID_HEIGHT = 1
+            GRID_WIDTH = 1
+            mId = KeyboardLayoutSet.getFakeKeyboardId(KeyboardElement.ALPHABET)
+        }))
+        assertEquals("" to true, lacks to ownLanguage)
+        val keyboard = RecordingLines.keyboard(
+            0, "alphabet", 1080, 660, 1,
+            TurkishKeys.numberRow.map { KeyRect(it.code, it.code.toChar().toString(), it.centreX - 54, it.centreY - 82, 108, 164) } +
+                TurkishKeys.keys.map { KeyRect(it.code, it.code.toChar().toString(), it.centreX - 45, it.centreY - 82, 90, 164) },
+            lacks, ownLanguage,
+        )
+        val written = recordedLines.toList().toMutableList().also { it.add(1, keyboard) }
+        // What differs from run to run or from version to version is made up as well.
+        written[0] = written[0].replace(Regex(""""at":"[^"]*","version":"[^"]*","versionCode":\d+"""), """"at":"2026-06-08T20:15:00","version":"0.12.0-recording","versionCode":20""")
+        java.io.File("build/made-up-recording-0.12.txt").writeText(written.joinToString("\n", postfix = "\n"))
+        assertEquals(java.io.File(resources, "made-up-recording-0.12.txt").readLines().filter { it.isNotEmpty() }, written)
     }
 
     @Test fun `a tapped form with its automatic space, and the space deleted, are recorded`() {

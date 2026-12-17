@@ -617,11 +617,55 @@ class ReplayTest {
         assertEquals(5, proof.withFixAgree)
     }
 
+    // ---- a recording of 0.12.0: a digit hit for a letter of a word of another language (design 7.17) ----
+
+    private val digits12 = MadeUpReplay.replay12()
+
+    @Test
+    fun aSessionOfVersion012IsAnsweredWithDigitsOfOtherLanguages() {
+        assertTrue(digits12.recordedRule(0).otherLanguageDigits)
+        val proof = digits12.proof()
+        assertEquals(proof.lines, proof.decidable)
+        assertEquals(proof.lines, proof.agree, proof.causes.toString())
+        assertEquals(proof.withFix, proof.withFixAgree)
+        assertEquals(proof.words, proof.wordsAgree)
+        // the slip in the English word is written both times, the word of the pack and the wrong key as well
+        assertEquals(listOf("together", "together", "toge4her"), writes(digits12, "toge4her"))
+        assertEquals(listOf("geliyor"), writes(digits12, "geli5or"))
+        assertEquals(listOf("yapacak"), writes(digits12, "yaoacak"))
+        assertEquals(listOf("mp3"), writes(digits12, "mp3"))
+        // signed by 0.11.2 the same keys write no English word: the session's rule lacks the switch
+        val before = MadeUpReplay.replay12(MadeUpReplay.lines12As("0.11.2-recording"))
+        assertFalse(before.recordedRule(0).otherLanguageDigits)
+        assertEquals(listOf("toge4her", "toge4her", "toge4her"), writes(before, "toge4her"))
+        assertEquals(listOf("geliyor"), writes(before, "geli5or"))
+    }
+
+    @Test
+    fun twoReadingsAreDecidedByTheFilesCountBeforeAList() {
+        // the file says both words count 150: nothing is written, whatever a list says
+        assertEquals(listOf("ca4"), writes(digits12, "ca4"))
+        assertEquals(listOf("ca4"), writes(MadeUpReplay.replay12 { if (it == "cat") 200 else 10 }, "ca4"))
+        // a file that does not say leaves it to the list
+        val silent = MadeUpReplay.lines12.map { it.replace(""",{"w":"car","count":150},{"w":"cat","count":150}""", "") }
+        assertEquals(listOf("cat"), writes(MadeUpReplay.replay12(silent) { if (it == "cat") 200 else 10 }, "ca4"))
+        assertEquals(listOf("ca4"), writes(MadeUpReplay.replay12(silent) { 100 }, "ca4"))
+    }
+
+    @Test
+    fun ruleOfKnowsVersion012() {
+        val newest = FixRule.KEYBOARD.withNames().withOtherLanguageDigits()
+        assertEquals(newest, Replay.ruleOf("0.12.0"))
+        assertEquals(newest, Replay.ruleOf("0.12.0-recording"))
+        assertEquals(newest, Replay.ruleOf("1.0.0"))
+        assertEquals(newest, Replay.ruleOf("a version that cannot be read"))
+        assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("0.11.1"))
+        assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("0.11.2-recording"))
+    }
+
     @Test
     fun theRuleOfAVersion() {
         assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("0.11.0-recording"))
-        assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("1.0.0"))
-        assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("a version that cannot be read"))
         assertEquals(FixRule.KEYBOARD, Replay.ruleOf("0.10.1"))
         assertEquals(FixRule.KEYBOARD, Replay.ruleOf("0.8.0-recording"))
         assertEquals(FixRule.TAPS, Replay.ruleOf("0.7.1"))

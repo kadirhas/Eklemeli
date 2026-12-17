@@ -23,6 +23,7 @@ import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import io.github.kadirhas.eklemeli.SuffixBar
 import io.github.kadirhas.eklemeli.SuffixChain
 import io.github.kadirhas.eklemeli.TestPack
+import io.github.kadirhas.eklemeli.TouchPoints
 import io.github.kadirhas.eklemeli.TurkishKeys
 import io.github.kadirhas.eklemeli.UsKeys
 import helium314.keyboard.latin.DictionaryFacilitator
@@ -373,6 +374,72 @@ class RecordingTest {
         assertEquals(listOf("typed", "fix", "continuation", "fill", "heliboard"), words.map { it.text("kind") })
         assertEquals("1", bar.text("willWrite"))
         assertEquals("false", bar.text("stock"))
+    }
+
+    // ---- since 0.12.0 (design 7.17) ----
+
+    @Test fun `the bar line says which entries the strip shows`() {
+        start()
+        val heliboard = Dictionary.PhonyDictionary("main")
+        fun words(count: Int) = Array(count) { index ->
+            info("kalım$index", if (index == 0) SuggestedWordInfo.KIND_TYPED else SuggestedWordInfo.KIND_COMPLETION, if (index == 0) Dictionary.DICTIONARY_USER_TYPED else heliboard)
+        }
+        fun shown() = last("bar")["shown"]!!.jsonArray.map { it.jsonPrimitive.content.toInt() }
+        // while a word is typed the strip leaves the first entry out
+        Recording.bar(suggestions(*words(6)))
+        assertEquals(listOf(1, 2, 3), shown())
+        Recording.bar(suggestions(*words(3)))
+        assertEquals(listOf(1, 2), shown())
+        Recording.bar(suggestions(*words(1)))
+        assertEquals(emptyList(), shown())
+        // before a word, the guesses for the next one: the first three
+        val guesses = words(5)
+        Recording.bar(SuggestedWords(arrayListOf(*guesses), null, null, false, false, false, InputStyle.PREDICTION, 0))
+        assertEquals(listOf(0, 1, 2), shown())
+    }
+
+    @Test fun `the session line says whether the typed word is shown in the middle`() {
+        fun typedWordShown() = recorded().last { it.text("e") == "session" }["settings"]!!.jsonObject.text("typedWordShown")
+        Recording.toggle(info("a", text))
+        assertEquals("false", typedWordShown())
+        Recording.stop(StopReason.KEY)
+        prefs.edit { putBoolean(Settings.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER, true) }
+        Recording.toggle(info("a", text))
+        assertEquals("true", typedWordShown())
+    }
+
+    @Test fun `the engine line carries how common a word was said to be`() {
+        start()
+        val english = Mockito.mock(DictionaryFacilitator::class.java)
+        Mockito.`when`(english.mainLocale).thenReturn(Locale.ENGLISH)
+        Mockito.`when`(english.currentLocale).thenReturn(Locale.forLanguageTag("tr"))
+        Mockito.`when`(english.isValidWord(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            it.arguments[0] in setOf("cat", "car") && (it.arguments[1] as Locale).language == "en"
+        }
+        Mockito.`when`(english.mainDictionaryFrequency(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            if ((it.arguments[1] as Locale).language != "en") Dictionary.NOT_A_PROBABILITY else mapOf("cat" to 180, "car" to 60)[it.arguments[0]] ?: Dictionary.NOT_A_PROBABILITY
+        }
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        SuffixChain.setDictionaries(english)
+        try {
+            // "4" touched just below its key, half way between "r" and "t": the tap leaves it open, the lists are asked
+            val between = TurkishKeys.lowAt('4', (TurkishKeys.centre('r').first + TurkishKeys.centre('t').first) / 2, depth = 0.52)
+            val points = TurkishKeys.points("ca4").let { TouchPoints(it.xs.copyOf().also { xs -> xs[2] = between.first }, it.ys.copyOf().also { ys -> ys[2] = between.second }, 0) }
+            fun counts(): List<Pair<String, String>> {
+                val fix = SuffixBar.answer("ca4", CapsMode.OFF, points).fix?.word
+                Recording.engine("ca4", fix, false, false, fix != null, false, false, false, null, false, false)
+                return last("engine")["asked"]!!.jsonArray.map { it.jsonObject }.filter { "count" in it }.map { it.text("w") to it.text("count") }
+            }
+            assertEquals(setOf("cat" to "180", "car" to "60"), counts().toSet())
+            assertEquals("cat", last("engine").text("fix"))
+            assertEquals(listOf("DIGIT", "OTHER_LANGUAGE"), last("engine")["changes"]!!.jsonArray.map { it.jsonPrimitive.content })
+            // the same answers once more in this session: nothing is written twice
+            assertEquals(emptyList(), counts())
+        } finally {
+            SuffixChain.setDictionaries(null)
+            SuffixChain.setEngineForTest(null)
+        }
     }
 
     @Test fun `the bar line says when the space will write HeliBoard's own correction`() {

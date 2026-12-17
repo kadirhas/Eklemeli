@@ -16,7 +16,7 @@ import java.util.Locale
  * to the left, the third to the right; later entries are only visible in "more suggestions".
  */
 object SuffixBar {
-    private const val SLOTS = 3
+    const val SLOTS = 3
 
     /** Below every real next-word guess. */
     private const val FILL_SCORE = 100
