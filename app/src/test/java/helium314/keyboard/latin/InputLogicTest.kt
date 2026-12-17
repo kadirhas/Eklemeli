@@ -8,6 +8,7 @@ import io.github.kadirhas.eklemeli.SuffixChain
 import io.github.kadirhas.eklemeli.KeyboardPicture
 import io.github.kadirhas.eklemeli.TestKeys
 import io.github.kadirhas.eklemeli.TurkishKeys
+import io.github.kadirhas.eklemeli.WideTurkishKeys
 import io.github.kadirhas.eklemeli.UsKeys
 import suffixchain.engine.EngineOptions
 import suffixchain.engine.LanguagePack
@@ -1653,17 +1654,62 @@ class InputLogicTest {
         assertEquals("toge4her ", text)
     }
 
+    // The touches of `a digit in a word of English is fixed and taken back`, which writes "together": the 4 low,
+    // straight above the t. Here the word is left one letter short, opened again and completed. No fix was
+    // written on the way ("togethe" is no word), so nothing was taken back and no mark holds the word.
     @Test fun `a reopened word with a digit is left`() {
         typeDigitsBesideEnglish()
-        typeTapped("toge4her")
+        typeTapped("toge4he", 4 to 't', low = setOf(4))
         press(' ')
-        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("toge4he ", text)
         functionalKeyPress(KeyCode.DELETE)
         assertEquals("toge4he", text)
         tap('r', keys.centre('r'))
         handBarOver()
         press(' ')
         assertEquals("toge4her ", text)
+    }
+
+    @Test fun `with correction switched off a digit in a word of English stays`() {
+        typeDigitsBesideEnglish()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTO_CORRECTION, false) }
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        typeTapped("toge4her", 4 to 't', low = setOf(4))
+        press(' ')
+        assertEquals("toge4her ", text)
+    }
+
+    @Test fun `in a field that takes no suggestions a digit in a word of English stays`() {
+        typeDigitsBesideEnglish()
+        barOnlyWhereAsked()
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+        typeTapped("toge4her", 4 to 't', low = setOf(4))
+        press(' ')
+        assertEquals("toge4her ", text)
+    }
+
+    // A phone held sideways has wide, low keys: the lower part of the 4 lies nearer to the middle of the t than to
+    // its own. A touch there is on the digit's key, and the digit was meant.
+    @Test fun `a digit touched on its key stays on wide low keys`() {
+        typeDigitsBesideEnglish()
+        SuffixChain.setPictureForTest(WideTurkishKeys.pictureWithNumberRow)
+        keys = WideTurkishKeys
+        try {
+            fun typeWithFourAt(depth: Double) {
+                "toge4her".forEach { tap(it, if (it == '4') keys.lowAt('4', keys.centre('t').first, depth) else keys.centre(it)) }
+                handBarOver()
+            }
+            // below the key, almost half of the way down to the letters: a slip
+            typeWithFourAt(0.48)
+            press(' ')
+            assertEquals("together ", text)
+            // a third of the way down: on the key, and nearer to the middle of the t than to the 4's own
+            typeWithFourAt(0.33)
+            press(' ')
+            assertEquals("together toge4her ", text)
+        } finally {
+            keys = TurkishKeys
+        }
     }
 
     @Test fun `two wrong letters near their borders are fixed at the space`() {

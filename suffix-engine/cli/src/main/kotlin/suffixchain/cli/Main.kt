@@ -47,7 +47,7 @@ private const val USAGE = """usage:
  * The rules the replay compares; today's first. Every other row is a change to the rule of the
  * keyboard that wrote the session, but for the two that name a whole rule.
  */
-private val replaySettings: List<Setting> = run {
+internal val replaySettings: List<Setting> = run {
     // one letter too many or missing
     fun FixRule.length() = copy(extraSupport = 0.05, extraNearSupport = 0.2, missingSupport = 0.02, lengthChangeFrom = 5)
     listOf(
@@ -82,6 +82,11 @@ private val replaySettings: List<Setting> = run {
         Setting("digits, other languages", { it.withOtherLanguageDigits() }),
         Setting("digits, other languages, support 0.05", { it.withOtherLanguageDigits().copy(otherLanguageSupport = 0.05) }),
         Setting("digits, other languages, support 0.001", { it.withOtherLanguageDigits().copy(otherLanguageSupport = 0.001) }),
+        // the same as a keyboard since 0.12.0 asks it: the pack's language first. On a session of 0.8.0 or later this
+        // is the row above; on an older one, whose rule has no digits, it is that row and "digits" together
+        Setting("digits of both kinds", { it.copy(digits = true).withOtherLanguageDigits() }),
+        // a digit may also be read where it was touched on its own key (the bound of 0.12.0 taken away)
+        Setting("digits, other languages, on the key too", { it.withOtherLanguageDigits().copy(otherLanguageDepth = Double.NEGATIVE_INFINITY) }),
     ) +
         // a typo that is a word itself: the support its tap needs, and how many times more often the other word is written;
         // with a letter's partner, which is offered and never written

@@ -100,6 +100,11 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  * @param otherLanguageAhead where two such readings are words and the tap does not decide by
  *     [margin]: the one the lists count at least this many points higher than every other, on
  *     their scale of 0 to 255, is the fix
+ * @param otherLanguageDepth a digit is read for such a word only when it was touched at least
+ *     this many row gaps below the middle of its key ([Meant.digitDepth]), which is about where
+ *     the key ends: a digit touched on its own key was meant. The tap's support alone says so
+ *     only on keys about as wide as they are high; on wide, low keys (a phone held sideways) the
+ *     lower part of a digit's key lies nearer to the letter's middle than to its own
  */
 data class FixRule(
     val margin: Double = 3.0,
@@ -129,6 +134,7 @@ data class FixRule(
     val otherLanguageDigits: Boolean = false,
     val otherLanguageSupport: Double = 0.3,
     val otherLanguageAhead: Int = 30,
+    val otherLanguageDepth: Double = 0.4,
 ) {
     /** True if plain letters are read as the letters the keyboard lacks ([Meant.restoresOf]). */
     val restores: Boolean get() = restoreMargin != Double.POSITIVE_INFINITY
@@ -218,4 +224,11 @@ interface Meant {
      * the guesses of [at] this is no mistake of the typist and needs no evidence.
      */
     fun restoresOf(typed: Char): String = ""
+
+    /**
+     * How far below the middle of its own key the digit [typed] at [index] was touched, in row
+     * gaps (negative above the middle); null where nothing says: no touch point, no picture of
+     * the digit keys, or [typed] is no digit.
+     */
+    fun digitDepth(index: Int, typed: Char): Double? = null
 }

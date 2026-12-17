@@ -7,14 +7,17 @@ import kotlin.math.roundToInt
 /**
  * The letter keys of a layout for tests, at their pixel centres on a screen 1080 pixels wide,
  * the number row over them, and touch points on them. The pack's language is Turkish.
+ * [rowGap] is the distance between the rows and [numberKeyGap] between the keys of the number row.
  *
  * @param rows the letters of the three rows
  * @param plainLetters the letters a keyboard may lack, as the pack names them; the picture keeps
  *     those these keys do not have
  */
-internal abstract class TestKeys(val rows: List<String>, private val plainLetters: Map<Char, String>) {
+internal abstract class TestKeys(
+    val rows: List<String>, private val plainLetters: Map<Char, String>, rowGap: Int = 165, numberKeyGap: Int = 108,
+) {
     protected val turkish: Locale = Locale.forLanguageTag("tr")
-    val rowY = listOf(1685, 1850, 2015)
+    val rowY = listOf(NUMBER_ROW_Y + rowGap, NUMBER_ROW_Y + 2 * rowGap, NUMBER_ROW_Y + 3 * rowGap)
 
     /** Pixel x of the n-th key of a row. */
     abstract fun x(row: Int, n: Int): Int
@@ -28,7 +31,7 @@ internal abstract class TestKeys(val rows: List<String>, private val plainLetter
     val picture: KeyboardPicture by lazy { KeyboardLetters.pictureOf(keys, turkish, plainLetters) }
 
     /** The number row: ten keys over the top letter row; on the Turkish layout "5" lies over "y" and "8" over "o" and "p". */
-    val numberRow: List<LetterKey> = DIGITS.mapIndexed { n, digit -> LetterKey(digit.code, 54 + 108 * n, NUMBER_ROW_Y) }
+    val numberRow: List<LetterKey> = DIGITS.mapIndexed { n, digit -> LetterKey(digit.code, numberKeyGap / 2 + numberKeyGap * n, NUMBER_ROW_Y) }
     val pictureWithNumberRow: KeyboardPicture by lazy { KeyboardLetters.pictureOf(keys + numberRow, turkish, plainLetters) }
 
     /** A point on the key of [digit] at its lower edge, 48% of the way to the letter row: there the tap speaks for the letter under it. */
@@ -76,6 +79,19 @@ internal abstract class TestKeys(val rows: List<String>, private val plainLetter
     companion object {
         const val DIGITS = "1234567890"
         const val NUMBER_ROW_Y = 1520
+    }
+}
+
+/**
+ * The Turkish Q layout as a phone held sideways draws it, 2400 pixels wide: keys 200 pixels apart in rows 100 pixels
+ * apart. A finger scatters as far down as across, so here the lower part of a digit's key lies nearer to the middle
+ * of the letter under it than to its own.
+ */
+internal object WideTurkishKeys : TestKeys(listOf("qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç"), TestPack.plainLetters, rowGap = 100, numberKeyGap = 240) {
+    override fun x(row: Int, n: Int) = when (row) {
+        0 -> 100 + 200 * n
+        1 -> 110 + 218 * n
+        else -> 400 + 200 * n
     }
 }
 

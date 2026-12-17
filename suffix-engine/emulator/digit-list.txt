@@ -51,8 +51,10 @@ today_hea4↙_	Today hear\s
 # `sear` 67), and nothing when the two are close (`hear` 140, `heat` 132)
 today_sea4↡_	Today seat\s
 today_hea4↡_	Today hea4\s
-# `car` is a word of Turkish too: where the touch speaks for the `r` it is written as since 0.8.0,
-# and where it speaks for the `t` the word of English is
+# `car` is a word of Turkish too. These two lines come out so in a sentence the keyboard takes for
+# English, as here after the English lines above: the touch decides between the two words of English.
+# In a sentence it takes for Turkish the Turkish word is asked first, as since 0.8.0, and `car` is
+# written for both touches (typed with a recording, see docs/wp13-notes.md)
 today_ca4↙_	Today car\s
 today_ca4↘_	Today cat\s
 #

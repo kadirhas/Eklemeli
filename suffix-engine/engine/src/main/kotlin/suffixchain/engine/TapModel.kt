@@ -82,6 +82,12 @@ class TapModel(
         override val keptLetters: Int = keptLetters
 
         override fun restoresOf(typed: Char): String = if (rule.restores) restores[typed] ?: "" else ""
+
+        override fun digitDepth(index: Int, typed: Char): Double? {
+            val key = digits[typed] ?: return null
+            val tap = taps.getOrNull(index) ?: return null
+            return tap.y - key.y
+        }
     }
 
     /**

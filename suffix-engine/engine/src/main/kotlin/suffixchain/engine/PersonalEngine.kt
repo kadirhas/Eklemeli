@@ -709,7 +709,8 @@ class PersonalEngine(
     /**
      * [typed], letters with digits among them, read towards the other languages the keyboard
      * writes (design 7.17): every digit becomes a letter under it, as far as its tap speaks
-     * for that letter ([FixRule.otherLanguageSupport]), and [isOtherWord] says which results are
+     * for that letter ([FixRule.otherLanguageSupport]) and it was touched below its own key
+     * ([FixRule.otherLanguageDepth]), and [isOtherWord] says which results are
      * words. The lists answer "is this a word" and are not searched for words nearby, so nothing
      * but the digits changes. Null if no reading is a word.
      *
@@ -732,6 +733,8 @@ class PersonalEngine(
         val digitsAt = text.indices.filter { text[it].isDigit() }
         if (digitsAt.isEmpty() || digitsAt.size > MOST_DIGITS_READ || digitsAt.first() < meant.keptLetters) return null
         if (text != packText && isOtherWord(text)) return null
+        // A digit touched on its own key was meant, whatever the tap says for the letter under it.
+        if (digitsAt.any { at -> meant.digitDepth(at, text[at])?.let { it < rule.otherLanguageDepth } == true }) return null
         val letters = digitsAt.map { at ->
             meant.at(at, text[at]).filter { it.change == Change.DIGIT && it.support >= rule.otherLanguageSupport }
                 .sortedByDescending { it.support }.take(LETTERS_PER_DIGIT).ifEmpty { return null }

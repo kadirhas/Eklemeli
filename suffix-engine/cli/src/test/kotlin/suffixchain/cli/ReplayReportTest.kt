@@ -304,6 +304,18 @@ class ReplayReportTest {
 
     // ---- words with a digit that the owner kept ------------------------------------------------
 
+    // A session from before 0.8.0 has a rule without digits: the row for the other languages alone never asks the
+    // pack there, and the keyboard of 0.12.0 asks it first. The row of both kinds is that keyboard's order.
+    @Test
+    fun theRowOfBothDigitKindsAsksAsTheKeyboardDoesOnAnySession() {
+        val both = replaySettings.single { it.name == "digits of both kinds" }
+        val otherAlone = replaySettings.single { it.name == "digits, other languages" }
+        for (ofTheSession in listOf(FixRule.TAPS, FixRule.KEYBOARD, FixRule.KEYBOARD.withNames())) {
+            assertEquals(ofTheSession.copy(digits = true, otherLanguageDigits = true), both.change(ofTheSession))
+            assertEquals(ofTheSession.copy(otherLanguageDigits = true), otherAlone.change(ofTheSession))
+        }
+    }
+
     private val otherDigits = listOf(Setting("today", { it }, ofTheSession = true), Setting("digits, other languages", { it.withOtherLanguageDigits() }))
 
     @Test

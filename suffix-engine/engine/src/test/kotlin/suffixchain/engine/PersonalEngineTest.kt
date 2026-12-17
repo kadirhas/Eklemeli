@@ -1006,16 +1006,18 @@ class PersonalEngineTest {
     private val isOther: (String) -> Boolean = { it in otherWords }
 
     /** A digit at [index] with these letters under it and what the tap says for each. */
-    private fun digitUnder(index: Int, rule: FixRule, vararg under: Pair<Char, Double>, kept: Int = 0) = object : Meant {
+    private fun digitUnder(index: Int, rule: FixRule, vararg under: Pair<Char, Double>, kept: Int = 0, depth: Double? = null) = object : Meant {
         override fun at(index: Int, typed: Char) =
             if (index == at) under.sortedByDescending { it.second }.map { LetterGuess(it.first, it.second, Change.DIGIT) } else emptyList()
         private val at = index
         override val rule = rule
         override val keptLetters = kept
+        override fun digitDepth(index: Int, typed: Char) = depth.takeIf { index == at }
     }
 
-    /** The 4 sits over r and t. */
-    private fun fourAt(index: Int, forT: Double, forR: Double, rule: FixRule = other) = digitUnder(index, rule, 't' to forT, 'r' to forR)
+    /** The 4 sits over r and t; touched [depth] row gaps below its middle, where a test says so. */
+    private fun fourAt(index: Int, forT: Double, forR: Double, rule: FixRule = other, depth: Double? = null) =
+        digitUnder(index, rule, 't' to forT, 'r' to forR, depth = depth)
 
     private fun countsOf(vararg counts: Pair<String, Int>): (String) -> Int = { word -> mapOf(*counts)[word] ?: 0 }
 
@@ -1064,6 +1066,63 @@ class PersonalEngineTest {
             assertEquals(emptyList(), answer.fixes)
             assertEquals(emptyList(), answer.suggestions)
         }
+    }
+
+    // On wide, low keys (a phone held sideways) the lower part of a digit's key lies nearer to the
+    // letter's middle than to its own: the tap alone would speak for the letter.
+    @Test
+    fun aDigitTouchedOnItsOwnKeyIsNotReadWhateverTheTapSaysForTheLetter() {
+        for (turkishSentence in listOf(false, true)) {
+            val onTheKey = personal().askOther("toge4her", fourAt(4, forT = 0.9, forR = 0.4, depth = 0.3), turkishSentence)
+            assertNull(onTheKey.clearFix())
+            assertEquals(emptyList(), onTheKey.fixes)
+            assertEquals(emptyList(), onTheKey.suggestions)
+        }
+        // from where the key ends it is read as before, and so is a touch nobody can place
+        assertEquals("together", personal().askOther("toge4her", fourAt(4, forT = 0.9, forR = 0.4, depth = 0.4)).clearFix()?.text)
+        assertEquals("together", personal().askOther("toge4her", fourAt(4, forT = 0.9, forR = 0.4, depth = null)).clearFix()?.text)
+        // the bound is the rule's
+        val deeper = other.copy(otherLanguageDepth = 0.5)
+        assertNull(personal().askOther("toge4her", fourAt(4, forT = 0.9, forR = 0.4, rule = deeper, depth = 0.45)).clearFix())
+    }
+
+    @Test
+    fun oneDigitOfTwoTouchedOnItsKeyHoldsTheWordBack() {
+        fun twoDigits(firstDepth: Double) = object : Meant {
+            override fun at(index: Int, typed: Char) = when (index) {
+                1 -> listOf(LetterGuess('a', 0.9, Change.DIGIT))
+                3 -> listOf(LetterGuess('w', 0.9, Change.DIGIT))
+                else -> emptyList()
+            }
+            override val rule = other
+            override fun digitDepth(index: Int, typed: Char) = when (index) { 1 -> firstDepth; 3 -> 0.5; else -> null }
+        }
+        val words: (String) -> Boolean = { it == "taow" }
+        assertEquals("taow", personal().askOther("t1o2", twoDigits(0.5), isOtherWord = words).clearFix()?.text)
+        assertNull(personal().askOther("t1o2", twoDigits(0.1), isOtherWord = words).clearFix())
+    }
+
+    // One reading is a word of the pack, the other a word of another language, and the tap speaks for the other.
+    @Test
+    fun ofAWordOfThePackAndAWordOfAnotherLanguage() {
+        val words: (String) -> Boolean = { it == "yaoacak" }
+        fun eight(forP: Double) = digitUnder(2, other, 'o' to 0.9, 'p' to forP)
+        fun fix(forP: Double, turkishSentence: Boolean) =
+            personal().askOther("ya8acak", eight(forP), turkishSentence, isOtherWord = words).clearFix()?.text
+        // In a sentence of the pack its word is asked first, as since 0.8.0, and is clear by how common it is
+        // (300 × 0.01 is above the floor), though the tap speaks for the other letter.
+        assertEquals("yapacak", fix(0.01, turkishSentence = true))
+        // Under the floor the pack names its word without a clear fix: the word of the other language is written.
+        assertEquals("yaoacak", fix(1e-4, turkishSentence = true))
+        // In any other sentence the pack is not asked.
+        assertEquals("yaoacak", fix(0.01, turkishSentence = false))
+    }
+
+    // The reading towards the pack's language is the rule of 0.8.0 and asks as it did.
+    @Test
+    fun theDepthDoesNotHoldBackAWordOfThePack() {
+        val onTheKey = digitUnder(2, other, 'p' to 0.9, 'o' to 0.1, depth = 0.1)
+        assertEquals("yapacak", personal().suggest("ya8acak", true, isOther, onTheKey).clearFix()?.text)
     }
 
     @Test

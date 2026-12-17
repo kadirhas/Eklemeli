@@ -3,6 +3,7 @@ package suffixchain.engine
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class KeyGridTest {
@@ -96,6 +97,19 @@ class KeyGridTest {
     // The same keys 200 pixels lower, the digit row above them: 1 over q, 2 over w and e.
     private val lowered = keys.map { DrawnKey(it.code, it.centreX, it.centreY + 200) } + listOf(DrawnKey('1'.code, 54, 115), DrawnKey('2'.code, 162, 115))
     private val withDigits = KeyGrid.of(lowered, tr, withDigits = true)
+
+    @Test
+    fun aDigitsTouchSaysHowFarBelowTheMiddleOfItsKeyItLies() {
+        val quarter = (withDigits.down / 4).toInt()
+        fun depth(y: Int, typed: String = "2") = withDigits.reading(intArrayOf(162), intArrayOf(y), 0, typed).digitDepth(0, typed[0])
+        assertEquals(0.0, depth(115)!!, 1e-9)
+        assertEquals(quarter / withDigits.down, depth(115 + quarter)!!, 1e-9)
+        assertEquals(-quarter / withDigits.down, depth(115 - quarter)!!, 1e-9)
+        // a letter has no such answer, nor a digit without a touch point or a grid without its digits
+        assertNull(withDigits.reading(intArrayOf(54), intArrayOf(115 + 200), 0, "q").digitDepth(0, 'q'))
+        assertNull(withDigits.reading(null, null, 0, "2").digitDepth(0, '2'))
+        assertNull(KeyGrid.of(lowered, tr).reading(intArrayOf(162), intArrayOf(115), 0, "2").digitDepth(0, '2'))
+    }
 
     @Test
     fun aDigitIsReadFromWhereItsKeyWasTouched() {
