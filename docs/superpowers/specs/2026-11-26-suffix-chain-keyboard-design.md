@@ -30,6 +30,7 @@ The owner is building this with an AI assistant and has no Android development b
      - Below that threshold nothing is added: the word stays open and letters keep extending it. `yapacak` usually continues, so it stays open; `yapacağım` usually ends, so it gets the space.
      - If the automatic space was wrong, the user deletes it and types on. The keyboard remembers this for that form (see 7.7).
      - Why: measured in work package 1 (`docs/wp1-results.md`). Never adding the space saves 28% of typing actions, an ordinary keyboard 36–38%, this rule 38.7–39.5%; on words of 11 or more letters it saves 46–48% against 38%. The overall lead is small; the gain is in long words.
+     - **Replaced on 2026-12-17 (owner's decision, 7.19):** from package 19 the space follows every such tap, also below 50%. In three recordings the word that stayed open was never typed on by hand, and in 14 of 29 such taps the next word was typed onto it. The share now only decides what the bar shows behind the space.
    - Typing and tapping mix freely: after `yapacak`, typing `l` narrows the bar to continuations that start with `l`.
    - A tap adds one useful step (up to three suffixes; a setting, chosen by measurement), not a whole finished word. The three slots hold the most likely next steps for that word, ranked from real Turkish text.
    - **Which taps keep the word open (builder's call, for the owner to confirm).** A tapped word stays open when it is a Turkish word, or when it is any word and the sentence is currently Turkish (so `ya` → tap `yap` stays open, and `branch` tapped in a Turkish sentence stays open for `branche`). A tapped English or Swedish word in an English or Swedish sentence behaves exactly as in HeliBoard today, including its automatic space.
@@ -1218,6 +1219,86 @@ The third line belongs to the second switch: with it the bar also shows in a bro
 - **Found by the independent review,** in `docs/wp17-notes.md`: what the new values reach beyond the list that was typed (learning in fields that asked for no suggestions, an e-mail address with a dot before its `@`, HeliBoard's guard for some of Firefox's web fields, "URL detection" set by hand).
 - **Decided by the owner (2026-12-15), with the before and after in hand:** the price in fields that asked for no suggestions is accepted, and 0.11.2 goes out as it is.
 
+### 7.19 A space after every tap, and fill words of the sentence's language (owner's decision, 2026-12-17)
+
+**Intent.** Two things the owner sees every day. A word tapped on the bar sometimes gets no space, and the next word is then typed onto it and has to be taken apart by hand. And before a word the bar shows `to the bir` in almost every sentence, whatever its language. Both were raised on 2026-12-11 and counted on the recordings; the owner asked on 2026-12-17 which rule the recordings favour, having chosen 50% on 2026-11-27 "based on intuition", and took the answer: a space after every tap.
+
+**What the recordings say about the space** (three recordings, 2,626 words, 259 taps on the bar; counted by scripts outside the repository that print numbers only).
+
+- 151 taps followed the chain rule of goal 1 (a Turkish word, a fix, or any word in a Turkish sentence). 122 got the automatic space, 29 stayed open without one. The other 108 were HeliBoard's own picks, which this package does not touch.
+- **The 29 without a space.** In 14 the next word was typed onto the tapped one: 8 were taken apart with backspaces, 2 by a tap on a two-word suggestion, 4 stayed in the text as one word. The other 15: a mark (5), the field was left (5), the space key (2), a backspace (2), a longer form tapped (1). A suffix typed by hand onto the open word: 0.
+- **The 122 with a space.** Next came a letter of the next word (54), the field was left or the recording ended (29), a mark or Enter (23), a backspace (8), a longer form tapped (3), another word tapped (2), other (3). Of the 8 backspaces, 5 went on to delete the tapped word, 1 left the field and 2 typed letters; one of those two is a suffix typed by hand, the other cannot be read.
+- 25 of the 29, and 126 of the 151, were whole words (a suggestion of HeliBoard's, a fix, or the typed word itself), not a step of the suffix chain.
+- The simulation of work package 1 had "always" at 39.5% overall, the same as 50%, at 44.5% against 48.0% on words of 11 letters or more, and at 7.0 deleted spaces per 100 words against 1.2 (`docs/wp1-results.md`). Its typist types on by hand after a tap wherever that is cheaper. The owner did so once in 151 taps, perhaps twice.
+
+**Approaches** (put to the owner on 2026-12-17 with the counts above).
+
+1. **A space after every tap. Chosen.** On the recorded taps: no word stuck to a tapped one, and 3 or 4 single backspaces that a space is the reason for, against 1 or 2 today (the one or two suffixes typed by hand, which cost that backspace today as well, and the 2 open taps that were followed by a backspace).
+2. *A space after every tap, except behind a form whose space was deleted before.* Differs from 1 in one or two forms: of the 8 deleted spaces only 1 or 2 were deleted to go on with the word. Not chosen: less predictable, for nothing measurable.
+3. *Keep 50%, and put the space in afterwards once the letters typed since the tap fit no known word.* Of the 13 cases that can be followed, 2 are caught at the first letter, 5 by the second, 9 by the third, 10 by the fourth, and 3 never, because a suggestion still continued the letters. Not chosen: the text moves apart under the finger, and a third to a half still stick.
+4. *Never a space* (the design before 2026-11-27): the 54 taps that were followed at once by the next word would each have needed a space by hand. Not considered further.
+
+**The rule.** A tap that follows the chain rule writes the form and a space at once. Which taps follow the chain rule stays as in goal 1. The space is written where it is written today for a form of 50% or more, under the same conditions (`InputLogic.onPickSuffixContinuation`: HeliBoard's automatic spaces are on, the language has spaces, the text before the cursor does not look like a web or e-mail address). Where those conditions fail, the word stays open as today.
+
+Everything behind the space is what package 3 built for the automatic space, and stays:
+
+- a tap on a longer form of the same word replaces the form and its space, and gets its own space;
+- a comma, a dot or Enter takes the space away, and 7.15 gives the mark its own;
+- a space typed right after it is not doubled;
+- one backspace removes the space and opens the word again with its continuations, and letters typed then go on with the word;
+- a letter starts the next word.
+
+```
+type  ya                →  [ yap ]         [ yapı ]        [ yani ]
+tap   yap               →  "yap "          [ yapacak ]     [ yapar ]       [ yaptım ]
+tap   yapacak           →  "yapacak "      [ yapacaklar ]  [ yapacaktım ]  [ yapacaksın ]
+type  b                 →  "yapacak b"     the next word has begun
+```
+
+**The bar behind the space (builder's call, for the owner to confirm).** Today it shows two longer forms and the best guess for the next word (section 8). That stays for a form at which the word ends at least half the time. Behind a form below that, which until now kept the word open, it shows three longer forms and the guess moves behind them: such a form usually goes on, and before a word the bar held the word that was then typed for 46 of 1,260 words in Turkish sentences. So the share of goal 1 keeps its formula (section 8, "The automatic space") and its 50%, and decides the third slot in place of the space. An automatic space deleted to go on with the word still lowers the share for that form; from now on that brings the third longer form, and no longer takes the space away. `SuffixChain.AUTO_SPACE_END_SHARE` and `endsWordAfter` get names that say so.
+
+**The price.**
+
+- Going on by hand after a tap costs a backspace first. Goal 1's "after `yapacak`, typing `l` narrows the bar" holds for a `yapacak` that was typed, and for a tapped one only after that backspace. A word of another language tapped in a Turkish sentence (`branch`) is continued by a tap when the bar has the form, and by a backspace and the letters when it does not.
+- A tap on a word that was not wanted costs one backspace more than an open word would.
+- A field that is left right after a tap keeps the space at its end (5 of the 29; already so for the 122). Enter takes it away.
+
+**Fill words: what the recordings say.**
+
+- In all three recordings the fill slots held two words: `the` (1,579 times) and `to` (724 times). They are the owner's two most used words; the third, `bir`, is a word of the pack. Cause: `SuffixChain.fillWords` takes `PersonalEngine.topWords`, the user's most used words of any language, ahead of the pack's common words.
+- In sentences taken as Turkish, 758 of 1,260 bars before a word held one of the two. Over all sentences a fill word was the word then typed once in 2,362.
+- The sentence's language as the keyboard has it today (`SuffixChain.sentenceIsInPackLanguage`, HeliBoard's current language) agreed with the next word in 670 of 714 cases where it said Turkish and the word belonged to one language only, and in 587 of 612 where it said another language.
+- **What the rule below can give, at best:** with the fill slots holding the most written words of sentences of the same language, counted on the same recordings and so flattering, the word then typed stands among the three for 70 of 1,260 words in Turkish sentences in place of 46, and for 175 of 1,102 in place of 169 elsewhere. The owner tapped about one such word in twenty (12 of 225). This part changes what the bar looks like; it saves next to no typing. Guesses that follow the words before are package 14.
+
+**Fill words: the rule.** Of the user's most used words, a fill slot shows only those that belong to the sentence's language:
+
+- **In a sentence of the pack's language:** a word the pack knows, or a word that is in no dictionary of another enabled language (a name, a word of the user's own).
+- **In a sentence of another language:** a word in the dictionaries of that language, or a word that neither the pack nor any enabled language's dictionary knows.
+- A word of two languages (`ben`, `on`) shows in both.
+- "The pack knows" is asked of the pack and the stems the user taught, not of HeliBoard's Turkish dictionaries: those answered yes for `the` and `to` on 56 of the 83 recorded lines where one of the two was the typed word. The dictionaries of the other languages are asked without the typing history (`DictionaryFacilitator.isWordOfDictionaries`), which holds every word ever typed in a sentence taken as that language.
+- The pack's most frequent words follow in a sentence of the pack's language, as today, and are left out elsewhere, as today (section 8, "Fill words"). In a sentence of another language a slot can so stay empty where it showed a word of the wrong language.
+- The sentence's language is taken as the rest of the keyboard takes it. Making it better is package 16.
+
+**Not in this package.**
+
+- No capital after a number and a dot (`3. kat`): 0 cases in three recordings, and a sentence that ends in a number would lose its capital.
+- A setting for the space. The owner's rule is the only one.
+- A pick of HeliBoard's own (an English or Swedish word in a sentence of that language): its space still comes with the next letter.
+- Next-word guesses from a model (package 14), the sentence's language (16), a field that declares no type.
+
+**Left to the builder.** Whether the filter over the most used words is kept between bars or asked each time (up to 32 words, a few dictionary questions each). What the recording's session line writes for the share of goal 1, which no reader uses (`RecordingLines`, `autoSpaceShare`); a `pick` line keeps `open` and `autoSpace` as they are. The new names.
+
+**Tests.**
+
+- First step of the build, before any change: the pack does not know `the` and `to` and knows `bir`, in a unit test on the shipped pack. If it knows one of them, the rule's first line needs another test of "belongs to the pack's language", and the owner hears of it.
+- `InputLogicTest`: a tap on a form below 50% writes the form and a space; then a longer form tapped replaces both; a comma sits behind the word and gets its space; a backspace opens the word and a letter goes on with it; a letter without the backspace starts the next word; the next word typed after such a tap is written apart (the 14 cases); in an address field the word stays open. The tests that expect an open word after a tap are rewritten, not deleted.
+- `SuffixBarTest`: three longer forms behind a form below 50%, two and a guess from 50%.
+- `SuffixChainTest`: fill words with a table that holds `the`, `to`, `bir`, a word of two languages and a name, in a sentence of the pack's language and in an English one.
+- The bench (`suffix-engine/replay.sh`) on the three recordings before and after: the engine is not touched, so every line it reads must come out the same.
+- On the emulator against 0.12.1, Turkish with English and Swedish, with HeliBoard's "typed word in the middle" as on the owner's phone: a tap on a short stem and the next word typed at once; the chain `ya`, `yap`, `yapacak`, `yapacaklar` by taps alone; a tap, a backspace and a suffix typed by hand; a tap and a comma; a tap and Enter; a tapped fix; a tap in a browser's address bar; the bar before a word in a Turkish and in an English sentence, with `the` and `to` taught first.
+
+**Version.** 0.13.0, version code 22. The README's two sentences about the open word and the remembered space are rewritten with it, and the changelog says that a suffix typed by hand after a tap now needs a backspace first.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -1305,8 +1386,9 @@ Each is a stopping point. The detailed plan is written separately.
 | 12 | Names with an apostrophe before the suffix (7.16; owner's decision, 2026-12-10). Built in two halves with a stop between: the engine with the terminal measurement, then the keyboard | `ankaraya` and a space give `Ankara'ya`; after `Ankara` the bar offers `Ankara'ya · Ankara'da · Ankara'nın`; a typed `Ankara'ya` keeps its apostrophe |
 | 13 | A digit hit for a letter in a word of another language, and an offer that can be seen (7.17; owner's decision, 2026-12-15). Built in one piece: bench and engine first, then the keyboard | `toge4her` and a space give `together` while `win10` stays; a typed word that may be a slip of a far more common word shows that word among the three on the bar |
 | 17 | Settings that help from the first word (7.18; owner's decision, 2026-12-15). Built in one piece | On a phone where no setting was touched, a typo in a search field is fixed at the space, the bar shows words in the browser, and `gelirken,` shows its space at once |
+| 19 | A space after every tap, and fill words of the sentence's language (7.19; owner's decision, 2026-12-17). Built in one piece | `yap` tapped from the bar is followed by a space, and the next word typed at once stands apart; `yapacak` can still be reached by a second tap; before a word in a Turkish sentence the bar no longer shows `the` and `to` |
 
-**State on 2026-12-11:** packages 1 to 10 and R are built and released. Package 8 is version 0.8.0; its next step is the owner's second recording, which the bench compares with the first. Package 9 (7.14) is version 0.9.0, released on 2026-12-08: the engine, measured in the terminal, and the keyboard, typed on the emulator against 0.8.0 (`docs/wp9-notes.md`). Package 10 (7.15) is version 0.10.0, released on 2026-12-09 and typed on the emulator against 0.9.0 (`docs/wp10-notes.md`). Version 0.10.1 (2026-12-10) gives Eklemeli its own icon (`docs/superpowers/specs/2026-12-10-app-icon-design.md`). Proposed next, not started: package 11, Eklemeli's own store listing (`docs/wp11-store-listing-proposal.md`). Package 12 (7.16), names with an apostrophe before the suffix, is built as version 0.11.0 on 2026-12-11 on its branch, typed on the emulator against 0.10.1 (`docs/wp12-notes.md`); merging, pushing and the release wait for the owner's word. Package 12 was released as 0.11.0 on 2026-12-11; 0.11.1 (2026-12-14) strikes the words of English that are a word and a name at once. Package 17 (7.18), settings that help from the first word, is built as version 0.11.2 on 2026-12-15 and typed on the emulator against an untouched 0.11.1 (`docs/wp17-notes.md`). Package 13 (7.17), a digit hit for a letter in a word of another language and an offer that can be seen, was built as version 0.12.0 and typed on the emulator against 0.11.2 (`docs/wp13-notes.md`); it was released on 2026-12-17. Version 0.12.1 (2026-12-17) is a fix in HeliBoard's own code: key vibration no longer stays dead after a do-not-disturb period that began or ended without a change of the ring mode (`CHANGELOG.md`), checked on the emulator and released the same day.
+**State on 2026-12-11:** packages 1 to 10 and R are built and released. Package 8 is version 0.8.0; its next step is the owner's second recording, which the bench compares with the first. Package 9 (7.14) is version 0.9.0, released on 2026-12-08: the engine, measured in the terminal, and the keyboard, typed on the emulator against 0.8.0 (`docs/wp9-notes.md`). Package 10 (7.15) is version 0.10.0, released on 2026-12-09 and typed on the emulator against 0.9.0 (`docs/wp10-notes.md`). Version 0.10.1 (2026-12-10) gives Eklemeli its own icon (`docs/superpowers/specs/2026-12-10-app-icon-design.md`). Proposed next, not started: package 11, Eklemeli's own store listing (`docs/wp11-store-listing-proposal.md`). Package 12 (7.16), names with an apostrophe before the suffix, is built as version 0.11.0 on 2026-12-11 on its branch, typed on the emulator against 0.10.1 (`docs/wp12-notes.md`); merging, pushing and the release wait for the owner's word. Package 12 was released as 0.11.0 on 2026-12-11; 0.11.1 (2026-12-14) strikes the words of English that are a word and a name at once. Package 17 (7.18), settings that help from the first word, is built as version 0.11.2 on 2026-12-15 and typed on the emulator against an untouched 0.11.1 (`docs/wp17-notes.md`). Package 13 (7.17), a digit hit for a letter in a word of another language and an offer that can be seen, was built as version 0.12.0 and typed on the emulator against 0.11.2 (`docs/wp13-notes.md`); it was released on 2026-12-17. Version 0.12.1 (2026-12-17) is a fix in HeliBoard's own code: key vibration no longer stays dead after a do-not-disturb period that began or ended without a change of the ring mode (`CHANGELOG.md`), checked on the emulator and released the same day. Package 19 (7.19), a space after every tap and fill words of the sentence's language, was designed on 2026-12-17 and is not built.
 
 **Order: engine first (builder's call).** The engine is the only part that might not work well, it needs no Android tooling, and the owner can judge the suggestions in a terminal before any effort goes into the phone side.
 
@@ -1330,4 +1412,5 @@ Each is a stopping point. The detailed plan is written separately.
 - Proposed as package 16 (owner's report, 2026-12-15; not designed): the sentence's language. The owner sees a Swedish sentence treated as Turkish after its first word (`jag`), `ar` left as it is with no `är` on the bar, and in English `i` and `ill` sometimes left where they should become `I` and `I'll`. Read from the code: the language comes from HeliBoard's counter per language (`DictionaryFacilitatorImpl.adjustConfidences`), which after Turkish text needs two words of another language to leave Turkish, gives a tie to the keyboard's first language, and counts a Swedish word typed with `a` for `ä` or `å` as the Turkish word it also is; and no letter of Swedish is restored from plain typing as Turkish letters are (7.14). In the three recordings: 30 times `i` alone, 4 left small, each without `I` on the bar; 12 of `ill`, `im`, `ive`, `id`, 7 corrected, 3 tapped, 2 left; about 40 words in a Swedish sentence, too few to judge. It starts with a replay of that counter over the recordings with the app's word lists.
 - Learning the user's own tapping habits for fixing wrong letters, possibly with a heat map of where keys are really hit (7.10). It was planned as package 8, on the numbers per key of 7.11, until the first recording showed it would break about twice as many words as it fixes; package 8 was re-aimed at the corrections the keyboard missed (7.13).
 - Missing, extra or swapped letters, and a missed space bar (left out of 7.11).
+- No capital after a number and a dot (`3. kat`), left out of 7.19: no case in three recordings. HeliBoard has the rule for German only.
 - Proposed as package 18 (owner's wish, 2026-12-15; not designed): the first start. A short page that says what the keyboard does and lets the user pick languages, and Turkish with the phone's languages added to it as the first keyboard where nobody chose languages (left out of 7.18).
