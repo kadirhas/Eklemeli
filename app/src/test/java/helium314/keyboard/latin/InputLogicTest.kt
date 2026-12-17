@@ -1114,6 +1114,28 @@ class InputLogicTest {
         assertEquals(guess, inputLogic.barBehindTheTapsSpace(guess))
     }
 
+    // After a tap the first typed space is the one that is there already. It still counts as the
+    // first of two spaces that make a dot (the owner's decision of 2026-12-17).
+    @Test fun `a space typed twice after a tap makes a dot`() {
+        // the test clock starts near zero, where every space counts as the second of two
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(10))
+        typeTurkish()
+        chainInput("gel")
+        tapContinuation("geliyor")
+        press(' ')
+        assertEquals("geliyor ", text)
+        press(' ')
+        assertEquals("geliyor. ", text)
+        reset()
+        typeTurkish()
+        chainInput("gel")
+        tapContinuation("geliyor")
+        press(' ')
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(5)) // too late for a dot
+        press(' ')
+        assertEquals("geliyor  ", text)
+    }
+
     // A tap on a word in the middle of a text: what stands behind it has its space or its mark.
     @Test fun `a tap in front of a space or a mark writes no second space`() {
         typeTurkish()

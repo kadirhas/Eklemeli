@@ -2,6 +2,12 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.13.1
+
+- **Two spaces after a tapped word make a dot again.** After a tap the keyboard has already written the space, so the first space you type yourself adds nothing. It did not count as the first of two either: tap, space, space gave two spaces. Now it counts: tap `geliyor`, press space twice, and you get `geliyor. `, as after a word you typed. This needs HeliBoard's "Double-space period" setting, which is on unless you switched it off, and the two presses have to follow each other as quickly as elsewhere.
+- **Still three presses in one case:** after a tap, a backspace and a space typed by hand, the next space is taken as the one that is there, and only the one after it makes the dot.
+- **How it was checked.** A unit test with the clock set as on a phone, and on the emulator in the SMS app.
+
 ## 0.13.0
 
 - **A space after every word tapped on the bar.** Until now a tapped word got its space only when the word usually ends at that form. A short form such as `yap` or `gel` stayed open, and a next word typed at once stuck to it (`yapbugün`). Now the keyboard writes the space after every such tap, and the next word stands apart. These are the taps that take a word on along its suffixes: a Turkish word, a fix, or any word in a Turkish sentence. A word of English or Swedish tapped in a sentence of that language is picked as HeliBoard picks it: its space comes with the next letter, as before.

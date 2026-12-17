@@ -1343,6 +1343,8 @@ public final class InputLogic {
         if (isRightAfterAutomaticChainSpace()) {
             mChainFormBeforeSpace = null;
             if (Constants.CODE_SPACE == codePoint) {
+                // Written already, but typed all the same: the first of two spaces that make a dot.
+                startDoubleSpacePeriodCountdown(inputTransaction);
                 inputTransaction.setRequiresUpdateSuggestions();
                 return;
             }
