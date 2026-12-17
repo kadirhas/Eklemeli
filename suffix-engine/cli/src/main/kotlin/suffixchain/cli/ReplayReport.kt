@@ -7,16 +7,20 @@ import java.util.IdentityHashMap
 import java.util.Locale
 
 /**
- * A rule to compare with today's: the engine's rule and the picture of the keys.
+ * A rule to compare with today's: a change to the rule of the keyboard that wrote the session,
+ * and the picture of the keys. A session of 0.8.0 fixed digits and one of 0.11.0 read names: a
+ * row that started from one fixed rule would count each of those words as broken.
  *
+ * @param change what the row changes in the rule of a case's session ([Replay.recordedRule]);
+ *     a row that names a whole rule gives that rule whatever the session's was
  * @param spread how wide a finger scatters around the middle of a key, in key gaps
  * @param shiftAcross how far to the right of a key's middle the finger aims, in key gaps
  * @param shiftUp how far above it, in row gaps
  * @param ofTheSession true for today's row: each session is answered under the rule of the
- *     version that wrote it ([Replay.recordedRule]), and [rule] is not looked at
+ *     version that wrote it ([Replay.recordedRule]), and [change] is not looked at
  */
 class Setting(
-    val name: String, val rule: FixRule, val spread: Double = TapModel.SPREAD, val shiftAcross: Double = 0.0, val shiftUp: Double = 0.0,
+    val name: String, val change: (FixRule) -> FixRule, val spread: Double = TapModel.SPREAD, val shiftAcross: Double = 0.0, val shiftUp: Double = 0.0,
     val ofTheSession: Boolean = false,
 )
 
@@ -175,7 +179,8 @@ object ReplayReport {
     private class Counted(val replay: Replay, val settings: List<Setting>, val cases: List<Case>) {
         private fun outcomes(setting: Setting): IdentityHashMap<Case, Outcome> = IdentityHashMap<Case, Outcome>().also { map ->
             for (case in cases) {
-                val rule = if (setting.ofTheSession) replay.recordedRule(case.session) else setting.rule
+                val recorded = replay.recordedRule(case.session)
+                val rule = if (setting.ofTheSession) recorded else setting.change(recorded)
                 map[case] = replay.outcome(case, rule, setting.spread, setting.shiftAcross, setting.shiftUp)
             }
         }

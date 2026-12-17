@@ -41,9 +41,9 @@ class ReplayReportTest {
 
     // ---- the whole report --------------------------------------------------------------------------
 
-    private val today = Setting("today", FixRule.TAPS)
-    private val sameAgain = Setting("same again", FixRule.TAPS)
-    private val noFloor = FixRule.TAPS.let { Setting("no floor", FixRule(it.margin, 0.0, it.twoWrongFrom, it.threeWrongFrom, it.startSupport, it.tail, it.ownSupport)) }
+    private val today = Setting("today", { FixRule.TAPS })
+    private val sameAgain = Setting("same again", { FixRule.TAPS })
+    private val noFloor = FixRule.TAPS.let { Setting("no floor", { _ -> FixRule(it.margin, 0.0, it.twoWrongFrom, it.threeWrongFrom, it.startSupport, it.tail, it.ownSupport) }) }
     private val settings = listOf(today, sameAgain, noFloor)
     private val report by lazy { ReplayReport.of(replay, settings) }
 
@@ -204,7 +204,7 @@ class ReplayReportTest {
     )
 
     /** Every key of the made-up recording is touched in its middle; for a finger that aims left of the middle such a touch speaks for the key to the right. */
-    private fun aimingLeft(name: String, rule: FixRule) = Setting(name, rule, shiftAcross = -0.45)
+    private fun aimingLeft(name: String, rule: FixRule) = Setting(name, { rule }, shiftAcross = -0.45)
 
     private val wordSettings = listOf(
         aimingLeft("today", FixRule.TAPS),
@@ -244,7 +244,7 @@ class ReplayReportTest {
     @Test
     fun restoresHaveARowOfTheirOwn() {
         val plain = MadeUpReplay.replay09()
-        val text = ReplayReport.of(plain, listOf(Setting("of the session", FixRule.KEYBOARD, ofTheSession = true)))
+        val text = ReplayReport.of(plain, listOf(Setting("of the session", { FixRule.KEYBOARD }, ofTheSession = true)))
         // "gun" and "yapacagim" were meant as the restored words; "gub" has a wrong key beside its plain letter
         assertHas(text, "Rules, RESTORE", "Rules, NEIGHBOUR")
         assertHas(ReplayReport.proof(plain.proof()), "of 7 engine lines", "(100.0%)")
@@ -257,7 +257,7 @@ class ReplayReportTest {
     @Test
     fun namesHaveARowOfTheirOwnAndNoBlockOfWhatWouldChange() {
         val named = MadeUpReplay.replay11()
-        val settings = listOf(Setting("of the session", FixRule.KEYBOARD, ofTheSession = true))
+        val settings = listOf(Setting("of the session", { FixRule.KEYBOARD }, ofTheSession = true))
         val text = ReplayReport.of(named, settings, names = true)
         assertHas(text, "Rules, NAME", "Rules, NEIGHBOUR", "of 8 engine lines", "(100.0%)")
         // the session read names itself: nothing "would" be written differently
@@ -282,8 +282,24 @@ class ReplayReportTest {
         val before = alone.withNames(alone.cases.cases)
         assertEquals(listOf(before.words, before.differently, before.capitalAlone, before.capitalAndMark), listOf(counted.words, counted.differently, counted.capitalAlone, counted.capitalAndMark))
         assertTrue(before.differently > 0)
-        val text = ReplayReport.of(both, listOf(Setting("of the session", FixRule.KEYBOARD, ofTheSession = true)), names = true)
+        val text = ReplayReport.of(both, listOf(Setting("of the session", { FixRule.KEYBOARD }, ofTheSession = true)), names = true)
         assertHas(text, "With names\n", "sessions that read names themselves, left out here: 1 of 2")
+    }
+
+    // ---- a row is a change to the rule of the session's keyboard --------------------------------
+
+    @Test
+    fun aRowStartsFromTheRuleOfItsSession() {
+        // The session of 0.11.0 wrote names. A row that changes nothing asks under that session's
+        // rule, so it writes what today's row writes: no name is counted as broken.
+        val named = MadeUpReplay.replay11()
+        val text = ReplayReport.of(named, listOf(Setting("today", { it }, ofTheSession = true), Setting("same", { it })))
+        assertEquals("0+0", cell(text, "Rules, in all", "same", "newly right"))
+        assertEquals("0", cell(text, "Rules, in all", "same", "newly broken"))
+        assertEquals("0", cell(text, "Rules, in all", "same", "bars disturbed"))
+        for (column in listOf("right", "wrong", "left")) {
+            assertEquals(cell(text, "Rules, in all", "today", column), cell(text, "Rules, in all", "same", column), column)
+        }
     }
 
     // ---- with names ------------------------------------------------------------------------------
@@ -329,7 +345,7 @@ class ReplayReportTest {
         assertEquals(listOf(3, 2, 1, 1, 0), listOf(counted.words, counted.differently, counted.capitalAlone, counted.capitalAndMark, counted.otherwise))
         val switched = replay.withNames(replay.cases.cases) { it.copy(names = true, namesInTypos = true, typoBeforeName = true) }
         assertEquals(listOf(3, 2, 1, 1, 0), listOf(switched.words, switched.differently, switched.capitalAlone, switched.capitalAndMark, switched.otherwise))
-        val text = ReplayReport.of(replay, listOf(Setting("today", FixRule.TAPS, ofTheSession = true)), names = true)
+        val text = ReplayReport.of(replay, listOf(Setting("today", { FixRule.TAPS }, ofTheSession = true)), names = true)
         assertHas(
             text, "With names\n", "3 words that ended at a separator", "2 would be written differently", "1 a capital alone", "1 a capital and the mark",
             "With names, also in the typo search, and a clear typo fix before a name\n", "A typed mark ends a word for the reader",
@@ -350,7 +366,7 @@ class ReplayReportTest {
 
     @Test
     fun withoutTheOptionTheReportIsUnchanged() {
-        val settings = listOf(Setting("today", FixRule.TAPS, ofTheSession = true))
+        val settings = listOf(Setting("today", { FixRule.TAPS }, ofTheSession = true))
         fun untilTheTimes(text: String) = text.substringBefore("Time per answer")
         val plain = ReplayReport.of(replay, settings)
         assertTrue("With names" !in plain, plain)

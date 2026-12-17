@@ -43,44 +43,47 @@ private const val USAGE = """usage:
                                  count what the space would write differently with the names of the pack read
 """
 
-/** The rules the replay compares; today's first. */
-private val replaySettings: List<Setting> = FixRule.TAPS.let { base ->
+/**
+ * The rules the replay compares; today's first. Every other row is a change to the rule of the
+ * keyboard that wrote the session, but for the two that name a whole rule.
+ */
+private val replaySettings: List<Setting> = run {
     // one letter too many or missing
-    val length = base.copy(extraSupport = 0.05, extraNearSupport = 0.2, missingSupport = 0.02, lengthChangeFrom = 5)
+    fun FixRule.length() = copy(extraSupport = 0.05, extraNearSupport = 0.2, missingSupport = 0.02, lengthChangeFrom = 5)
     listOf(
-        Setting("today", base, ofTheSession = true),
-        Setting("digits", base.copy(digits = true)),
-        Setting("mix-up 0.05", base.copy(mixUpSupport = 0.05)),
-        Setting("mix-up 0.1", base.copy(mixUpSupport = 0.1)),
-        Setting("mix-up 0.2", base.copy(mixUpSupport = 0.2)),
-        Setting("length from 5", length),
-        Setting("length from 4", length.copy(lengthChangeFrom = 4)),
-        Setting("length from 6", length.copy(lengthChangeFrom = 6)),
-        Setting("length halved", length.copy(extraSupport = 0.025, extraNearSupport = 0.1, missingSupport = 0.01)),
-        Setting("length doubled", length.copy(extraSupport = 0.1, extraNearSupport = 0.4, missingSupport = 0.04)),
-        Setting("length halved from 4", length.copy(extraSupport = 0.025, extraNearSupport = 0.1, missingSupport = 0.01, lengthChangeFrom = 4)),
-        Setting("length halved from 6", length.copy(extraSupport = 0.025, extraNearSupport = 0.1, missingSupport = 0.01, lengthChangeFrom = 6)),
-        Setting("extra only, halved", base.copy(extraSupport = 0.025, extraNearSupport = 0.1, lengthChangeFrom = 5)),
-        Setting("missing only, halved", base.copy(missingSupport = 0.01, lengthChangeFrom = 5)),
+        Setting("today", { it }, ofTheSession = true),
+        Setting("digits", { it.copy(digits = true) }),
+        Setting("mix-up 0.05", { it.copy(mixUpSupport = 0.05) }),
+        Setting("mix-up 0.1", { it.copy(mixUpSupport = 0.1) }),
+        Setting("mix-up 0.2", { it.copy(mixUpSupport = 0.2) }),
+        Setting("length from 5", { it.length() }),
+        Setting("length from 4", { it.length().copy(lengthChangeFrom = 4) }),
+        Setting("length from 6", { it.length().copy(lengthChangeFrom = 6) }),
+        Setting("length halved", { it.length().copy(extraSupport = 0.025, extraNearSupport = 0.1, missingSupport = 0.01) }),
+        Setting("length doubled", { it.length().copy(extraSupport = 0.1, extraNearSupport = 0.4, missingSupport = 0.04) }),
+        Setting("length halved from 4", { it.length().copy(extraSupport = 0.025, extraNearSupport = 0.1, missingSupport = 0.01, lengthChangeFrom = 4) }),
+        Setting("length halved from 6", { it.length().copy(extraSupport = 0.025, extraNearSupport = 0.1, missingSupport = 0.01, lengthChangeFrom = 6) }),
+        Setting("extra only, halved", { it.copy(extraSupport = 0.025, extraNearSupport = 0.1, lengthChangeFrom = 5) }),
+        Setting("missing only, halved", { it.copy(missingSupport = 0.01, lengthChangeFrom = 5) }),
         // digits and a letter too many together, and the rule that came out
-        Setting("digits + too many", base.copy(digits = true, extraSupport = 0.025, extraNearSupport = 0.1, lengthChangeFrom = 5)),
-        Setting("missed", FixRule.MISSED),
-        Setting("keyboard", FixRule.KEYBOARD),
-        Setting("no floor", base.copy(floor = 0.0)),
-        Setting("floor 0.1", base.copy(floor = 0.1)),
-        Setting("floor 0.25", base.copy(floor = 0.25)),
+        Setting("digits + too many", { it.copy(digits = true, extraSupport = 0.025, extraNearSupport = 0.1, lengthChangeFrom = 5) }),
+        Setting("missed", { FixRule.MISSED }),
+        Setting("keyboard", { FixRule.KEYBOARD }),
+        Setting("no floor", { it.copy(floor = 0.0) }),
+        Setting("floor 0.1", { it.copy(floor = 0.1) }),
+        Setting("floor 0.25", { it.copy(floor = 0.25) }),
         // the keys as the recording shows fingers to hit them: a wider scatter, a little right of and above the middle
-        Setting("picture measured", base, spread = 0.29, shiftAcross = 0.04, shiftUp = 0.03),
+        Setting("picture measured", { it }, spread = 0.29, shiftAcross = 0.04, shiftUp = 0.03),
         // the conditions that held known misses back, each loosened alone
-        Setting("any sentence", base.copy(otherSentences = true)),
-        Setting("spelling yields", base.copy(spellingYields = true)),
-        Setting("from 2 letters", base.copy(shortest = 2)),
+        Setting("any sentence", { it.copy(otherSentences = true) }),
+        Setting("spelling yields", { it.copy(spellingYields = true) }),
+        Setting("from 2 letters", { it.copy(shortest = 2) }),
     ) +
         // a typo that is a word itself: the support its tap needs, and how many times more often the other word is written;
         // with a letter's partner, which is offered and never written
         listOf(0.3, 0.5, 0.8).flatMap { support ->
             listOf(3, 5, 10, 20).map { times ->
-                Setting("word $support x$times", base.copy(wordSupport = support, wordTimes = times.toDouble(), mixUpSupport = 0.1))
+                Setting("word $support x$times", { it.copy(wordSupport = support, wordTimes = times.toDouble(), mixUpSupport = 0.1) })
             }
         }
 }
