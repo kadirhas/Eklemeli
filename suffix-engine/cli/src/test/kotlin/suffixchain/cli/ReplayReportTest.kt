@@ -302,6 +302,24 @@ class ReplayReportTest {
         }
     }
 
+    // ---- words with a digit that the owner kept ------------------------------------------------
+
+    private val otherDigits = listOf(Setting("today", { it }, ofTheSession = true), Setting("digits, other languages", { it.withOtherLanguageDigits() }))
+
+    @Test
+    fun theReportCountsKeptDigitWordsThatARowChanges() {
+        // "ab3" is a word of the list as it stands; "ca4", kept by its typist, reads as a word with its digit touched low
+        val kept = MadeUpReplay.replayWithDigits(listOf("ab3", "ca4", "dolap"), low = setOf("ab3", "ca4"), list = mapOf("ab3" to 90, "abe" to 90, "cat" to 150))
+        val text = ReplayReport.of(kept, otherDigits)
+        assertHas(text, "Words with a digit the owner kept: 2, changed under \"digits, other languages\": 1")
+        // touched in the middle of its key the digit stays, and so does the word
+        val middle = MadeUpReplay.replayWithDigits(listOf("ab3", "ca4"), low = emptySet(), list = mapOf("ab3" to 90, "abe" to 90, "cat" to 150))
+        assertHas(ReplayReport.of(middle, otherDigits), "Words with a digit the owner kept: 2, changed under \"digits, other languages\": 0")
+        // a report without such a row has no such line, and no word of the recording is in the line
+        assertTrue("Words with a digit" !in report, report)
+        for (word in listOf("ab3", "ca4", "cat")) assertTrue(word !in text, "the report holds \"$word\"")
+    }
+
     // ---- with names ------------------------------------------------------------------------------
 
     /** A session of 0.8.0 on the made-up keyboard in which [words] are typed, each tap in the middle of its key, and left as typed. */

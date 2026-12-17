@@ -335,6 +335,23 @@ object ReplayReport {
                     append(ruleTable("Rules, DIGIT, $place", all.map { it.digitPlaces[place] ?: Row() }, withTypedRight = false))
                 }
             }
+            append(keptDigitWords())
+        }
+
+        /**
+         * For every row that reads digits towards another language: how many of the words with a
+         * digit that the owner kept it changes. A kept word: typed with letters and a digit,
+         * written as typed, and not taken back or typed again afterwards. The cost side of 7.17.
+         */
+        private fun keptDigitWords(): String = buildString {
+            val kept = typedRight.filter { case ->
+                case.typed.any(Char::isDigit) && case.typed.any(Char::isLetter) && case.phoneWrote?.let { replay.sameWord(it, case.typed) } == true
+            }
+            settings.forEachIndexed { index, setting ->
+                if (setting.ofTheSession || !setting.change(FixRule.KEYBOARD).otherLanguageDigits) return@forEachIndexed
+                val changed = kept.count { !replay.sameWord(perSetting[index].getValue(it).writes, it.typed) }
+                append("  Words with a digit the owner kept: ${kept.size}, changed under \"${setting.name}\": $changed\n")
+            }
         }
 
         private fun ruleTable(title: String, rows: List<Row>, withTypedRight: Boolean): String {

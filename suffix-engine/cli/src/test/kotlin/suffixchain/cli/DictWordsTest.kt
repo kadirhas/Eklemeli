@@ -49,4 +49,17 @@ class DictWordsTest {
         // Asked with another number: from 80 on "nick" holds its name back too.
         assertTrue(DictWords.smallAsker(listOf(mapOf("bill" to 131), mapOf("nick" to 83)), from = 80)("nick"))
     }
+
+    @Test
+    fun counterGivesTheHighestCountOfTheLists() {
+        val count = DictWords.counter(listOf(mapOf("cat" to 150, "Bo" to 131, "bo" to 40), mapOf("cat" to 90, "car" to 160, "At" to 0)))
+        assertEquals(150, count("cat"))
+        assertEquals(160, count("car"))
+        // in small letters or with a first capital, the higher of the two
+        assertEquals(131, count("bo"))
+        // a word no list has, and a word a list has with the number 0
+        assertEquals(0, count("cow"))
+        assertEquals(0, count("at"))
+        assertEquals(0, DictWords.counter(emptyList())("cat"))
+    }
 }

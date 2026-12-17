@@ -131,6 +131,10 @@ class Proof(
  * @param otherSmallWords answers "is this, in small letters as it stands, a word of another
  *     enabled language", which the rule with names asks about a name and no recording answers;
  *     without it [otherWords] and the file answer, for which a word with a capital counts too
+ * @param otherWordCounts answers "how common is this word of another enabled language", on the
+ *     lists' scale of 0 to 255, which the rule that reads digits towards another language asks
+ *     about two readings the tap does not decide between ([DictWords.counter]); without it such
+ *     a question makes the case a gap
  */
 class Replay(
     private val engine: SuffixEngine,
@@ -139,6 +143,7 @@ class Replay(
     private val partners: Map<Char, Char>,
     private val otherWords: ((String) -> Boolean)? = null,
     private val otherSmallWords: ((String) -> Boolean)? = null,
+    private val otherWordCounts: ((String) -> Int)? = null,
 ) {
     val cases: CaseList = ReplayCases.of(sessions, partners, locale, engine.names)
 
@@ -218,6 +223,14 @@ class Replay(
      */
     private fun smallAsking(asking: Asking): (String) -> Boolean = { word -> answeredSmall[word] ?: otherSmallWords?.invoke(word) ?: asking(word) }
 
+    /** Answers how common a word of another language is from [otherWordCounts]; a question nobody can answer counts for [asking]. */
+    private fun counting(asking: Asking): (String) -> Int = { word ->
+        otherWordCounts?.invoke(word)?.also { asking.fromList++ } ?: run {
+            asking.unknown++
+            0
+        }
+    }
+
     // ---- the table of learned words, as it was before a given `table` line ---------------------
 
     private var now = 0L
@@ -271,8 +284,11 @@ class Replay(
             ownLanguage -> FixRule.PLAIN
             else -> FixRule.PLAIN.copy(restoreOtherFrom = Long.MAX_VALUE)
         }
-        // Names are read on every keyboard that is asked for them.
-        return if (rule.names) plain.copy(names = true, nameMargin = rule.nameMargin, namesInTypos = rule.namesInTypos, typoBeforeName = rule.typoBeforeName) else plain
+        // Names are read on every keyboard that is asked for them, and so are digits towards another language.
+        val named = if (rule.names) plain.copy(names = true, nameMargin = rule.nameMargin, namesInTypos = rule.namesInTypos, typoBeforeName = rule.typoBeforeName) else plain
+        return named.copy(
+            otherLanguageDigits = rule.otherLanguageDigits, otherLanguageSupport = rule.otherLanguageSupport, otherLanguageAhead = rule.otherLanguageAhead,
+        )
     }
 
     /** What the engine said, and whether it had to ask something nobody could answer. */
@@ -327,7 +343,7 @@ class Replay(
             grid.reading(xs, ys, keptLetters, typed, rule)
         }
         val started = System.nanoTime()
-        val answer = table.suggest(typed, barSentence, asking, meant, packSentence, inDictionary, smallAsking(asking))
+        val answer = table.suggest(typed, barSentence, asking, meant, packSentence, inDictionary, smallAsking(asking), counting(asking))
         val mayHaveFix = answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown || answer.typedIsWord || answer.restored ||
             answer.fixes.firstOrNull()?.isName == true
         val fix = if (mayHaveFix) answer.clearFix() else null

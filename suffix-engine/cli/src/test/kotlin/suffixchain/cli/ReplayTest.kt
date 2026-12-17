@@ -343,6 +343,53 @@ class ReplayTest {
         assertTrue(replay.writesWhatThePhoneWrote(word))
     }
 
+    // ---- a digit hit for a letter in a word of another language (7.17) ---------------------------
+
+    @Test
+    fun aDigitInAWordOfAnotherLanguageIsWrittenUnderItsRow() {
+        val typed = MadeUpReplay.replayWithDigits(listOf("toge4her"), low = setOf("toge4her"), list = mapOf("together" to 150))
+        val case = typed.cases.cases.single { it.sort == Sort.WHOLE }
+        assertEquals("toge4her", case.typed)
+        val session = typed.recordedRule(case.session)
+        assertFalse(session.otherLanguageDigits)
+        val before = typed.outcome(case, session)
+        assertEquals("toge4her", before.writes)
+        assertNull(before.engineFix)
+        val now = typed.outcome(case, session.withOtherLanguageDigits())
+        assertEquals("together", now.engineFix)
+        assertEquals("together", now.writes)
+        assertNull(now.gap)
+        assertTrue(now.byWordList)
+    }
+
+    @Test
+    fun aDigitTouchedInItsMiddleStaysUnderTheRow() {
+        val typed = MadeUpReplay.replayWithDigits(listOf("toge4her"), low = emptySet(), list = mapOf("together" to 150))
+        val case = typed.cases.cases.single { it.sort == Sort.WHOLE }
+        assertEquals("toge4her", typed.outcome(case, typed.recordedRule(case.session).withOtherLanguageDigits()).writes)
+    }
+
+    @Test
+    fun twoReadingsAreDecidedByTheListsCount() {
+        // the 4 lies over r and t, a little nearer to t; touched straight under its middle the tap does not decide
+        fun writes(cat: Int, car: Int): String {
+            val typed = MadeUpReplay.replayWithDigits(listOf("ca4"), low = setOf("ca4"), list = mapOf("cat" to cat, "car" to car))
+            val case = typed.cases.cases.single { it.sort == Sort.WHOLE }
+            return typed.outcome(case, typed.recordedRule(case.session).withOtherLanguageDigits()).writes
+        }
+        assertEquals("car", writes(cat = 110, car = 160))
+        assertEquals("cat", writes(cat = 160, car = 110))
+        assertEquals("ca4", writes(cat = 150, car = 160))
+    }
+
+    @Test
+    fun aCountNobodyCanGiveIsAGap() {
+        val lines = MadeUpReplay.linesWithDigits(listOf("ca4"), low = setOf("ca4"))
+        val typed = Replay(MadeUpReplay.engine08(), RecordingFile.read(lines.asSequence()), MadeUpReplay.tr, TurkishQ.partners, DictWords.asker(listOf(setOf("cat", "car"))))
+        val case = typed.cases.cases.single { it.sort == Sort.WHOLE }
+        assertEquals(Gap.OTHER_LANGUAGE, typed.outcome(case, typed.recordedRule(case.session).withOtherLanguageDigits()).gap)
+    }
+
     // ---- a recording of 0.8.0 ----------------------------------------------------------------------
 
     private val new = MadeUpReplay.replay08()

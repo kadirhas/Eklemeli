@@ -78,6 +78,10 @@ private val replaySettings: List<Setting> = run {
         Setting("any sentence", { it.copy(otherSentences = true) }),
         Setting("spelling yields", { it.copy(spellingYields = true) }),
         Setting("from 2 letters", { it.copy(shortest = 2) }),
+        // a digit hit for a letter in a word of another language (design 7.17), and the tap it needs
+        Setting("digits, other languages", { it.withOtherLanguageDigits() }),
+        Setting("digits, other languages, support 0.05", { it.withOtherLanguageDigits().copy(otherLanguageSupport = 0.05) }),
+        Setting("digits, other languages, support 0.001", { it.withOtherLanguageDigits().copy(otherLanguageSupport = 0.001) }),
     ) +
         // a typo that is a word itself: the support its tap needs, and how many times more often the other word is written;
         // with a letter's partner, which is offered and never written
@@ -153,7 +157,9 @@ private fun run(args: Array<String>) {
                 // A name is held back only by a word of another language in small letters, as it stands in the list
                 // and counted common enough there, as the keyboard asks since 0.11.0.
                 val otherSmallWords = lists?.takeIf { it.isNotEmpty() && replayArgs.names }?.let { DictWords.smallAsker(it) }
-                val replay = Replay(engine, sessions, Locale.forLanguageTag(pack.language), TurkishQ.partners, otherWords, otherSmallWords)
+                // How common a word is there, for two readings of letters with a digit.
+                val otherWordCounts = lists?.takeIf { it.isNotEmpty() }?.let { DictWords.counter(it) }
+                val replay = Replay(engine, sessions, Locale.forLanguageTag(pack.language), TurkishQ.partners, otherWords, otherSmallWords, otherWordCounts)
                 print(ReplayReport.of(replay, replaySettings, replayArgs.half, replayArgs.sheet, replayArgs.names))
             }
         }

@@ -101,6 +101,17 @@ object DictWords {
     }
 
     /**
+     * Answers as the keyboard does (`SuffixChain.otherWordCounts`) how common a word, given in small
+     * letters, is: the highest number one of [lists] gives it as it stands or with a capital first
+     * letter, 0 to 255; 0 if none has it. Asked about two words that typed letters with a digit
+     * read as, to tell which was meant (design 7.17).
+     */
+    fun counter(lists: List<Map<String, Int>>): (String) -> Int = { word ->
+        val capital = word.replaceFirstChar { it.titlecase(Locale.ROOT) }
+        lists.maxOfOrNull { maxOf(it[word] ?: 0, it[capital] ?: 0) } ?: 0
+    }
+
+    /**
      * Answers as the keyboard does for a name that is a word of another language in small
      * letters: the word as it stands is in one of [lists] with a number of at least [from]. A
      * rarer word no longer holds its name back (the owner's decision of 2026-12-11).

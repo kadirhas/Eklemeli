@@ -89,6 +89,51 @@ object MadeUpReplay {
     fun replay11(lines: List<String> = lines11, otherSmallWords: ((String) -> Boolean)? = null): Replay =
         Replay(engine11(), RecordingFile.read(lines.asSequence()), tr, TurkishQ.partners, null, otherSmallWords)
 
+    // ---- words with a digit, typed on the made-up keyboard of 0.8.0 ------------------------------
+
+    /**
+     * A session as 0.8.0 writes it in which [words] are typed and left as typed, the sentence not
+     * read as the pack's. Every key is touched in its middle; a digit of a word in [low] is
+     * touched a little under its key's lower edge, where the finger of a slip lands. The file
+     * says of a word in [listed] that it is a word of another language as typed.
+     */
+    fun linesWithDigits(words: List<String>, low: Set<String> = emptySet(), listed: Set<String> = emptySet()): List<String> {
+        val head = lines08.take(3)
+        val keys = kotlinx.serialization.json.Json.parseToJsonElement(head[1]).let { it as kotlinx.serialization.json.JsonObject }
+            .getValue("keys").let { it as kotlinx.serialization.json.JsonArray }.map { it as kotlinx.serialization.json.JsonObject }
+        fun text(key: kotlinx.serialization.json.JsonObject, name: String) = (key.getValue(name) as kotlinx.serialization.json.JsonPrimitive).content
+        val lines = ArrayList(head)
+        var t = 100
+        fun add(line: String) {
+            lines.add(line.replace("TIME", (t++ * 40).toString()))
+        }
+        for (word in words) {
+            for (letter in word) {
+                val key = keys.first { text(it, "l") == letter.toString() }
+                val x = text(key, "x").toInt() + text(key, "w").toInt() / 2
+                val top = text(key, "y").toInt()
+                val height = text(key, "h").toInt()
+                val y = if (letter.isDigit() && word in low) top + height + height / 12 else top + height / 2
+                add("""{"e":"key","t":TIME,"c":${letter.code},"out":"$letter","x":$x,"y":$y,"repeat":false,"popup":false}""")
+            }
+            add(
+                """{"e":"engine","t":TIME,"typed":"$word","fix":null,"forStart":false,"fixes":[],"source":"NONE","inPackDicts":false,"inOtherLanguage":${word in listed},""" +
+                    """"packSentence":false,"barSentence":false,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],""" +
+                    """"continuedPack":false,"continuedOther":false,"asked":[]}""",
+            )
+            add("""{"e":"bar","t":TIME,"words":[{"w":"$word","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30}""")
+            add("""{"e":"key","t":TIME,"c":32,"out":" ","x":495,"y":742,"repeat":false,"popup":false}""")
+            add("""{"e":"word","t":TIME,"typed":"$word","written":"$word","by":"typed","sep":" "}""")
+        }
+        return lines
+    }
+
+    /** The replay of [linesWithDigits] with the words of [list], each with how common it is, as the only word list. */
+    fun replayWithDigits(words: List<String>, low: Set<String>, list: Map<String, Int>): Replay = Replay(
+        engine08(), RecordingFile.read(linesWithDigits(words, low, list.keys).asSequence()), tr, TurkishQ.partners,
+        DictWords.asker(listOf(list.keys)), null, DictWords.counter(listOf(list)),
+    )
+
     /** [lines11] as if an older keyboard had written them: its version, and no line says a name or asks about a small word. */
     fun lines11As(version: String): List<String> = lines11.map { line ->
         line.replace("0.11.0-recording", version).replace(Regex(""","name":(true|false)"""), "").replace(Regex(""",?\{"w":"[^"]*","small":(true|false)\}"""), "")
