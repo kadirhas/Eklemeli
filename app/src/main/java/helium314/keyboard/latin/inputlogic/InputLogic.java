@@ -149,6 +149,9 @@ public final class InputLogic {
     // was right after that space. While both still hold, the word can be continued by a tap.
     private String mChainFormBeforeSpace = null;
     private int mChainCursorAfterSpace = -1;
+    // Eklemeli: whether the word usually ended at that form, asked before the tap itself was
+    // counted as one more use that ended there. It decides what the bar shows behind the space.
+    private boolean mChainFormUsuallyEnds = false;
 
     // Eklemeli: true once the app has taken the composing mark off a word in this text field
     // (search bars that rewrite their own text do this). Marking a word again in such a field
@@ -213,6 +216,14 @@ public final class InputLogic {
         return true;
     }
 
+    /**
+     * Eklemeli: the bar right behind the space of a tap: longer forms of the tapped word, and
+     * [predictions], HeliBoard's guesses for the next word (design 7.19).
+     */
+    public SuggestedWords barBehindTheTapsSpace(final SuggestedWords predictions) {
+        return SuffixBar.barAfterAutomaticSpace(mChainFormBeforeSpace, predictions, mChainFormUsuallyEnds);
+    }
+
     /** Eklemeli: true while the cursor sits right behind a form and its automatic space. */
     private boolean isRightAfterAutomaticChainSpace() {
         if (mChainFormBeforeSpace == null || mWordComposer.isComposingWord()) return false;
@@ -258,6 +269,8 @@ public final class InputLogic {
                 && !(mConnection.getCodePointBeforeCursor() == Constants.CODE_PERIOD && mConnection.wordBeforeCursorMayBeEmail());
         Recording.pick(mSuggestedWords, suggestionInfo, true, spaceFollows); // the recording mode (design 7.12)
         if (spaceFollows) {
+            // Asked now: learning the tapped form below counts it as one more use that ended here.
+            mChainFormUsuallyEnds = SuffixChain.usuallyEndsAfter(form);
             // Committed as plain text, without the alternatives HeliBoard usually attaches: if the
             // space is deleted, the word must come back with fresh continuations, not old ones.
             final NgramContext ngramContext = mConnection.getNgramContextFromNthPreviousWord(
@@ -2083,7 +2096,7 @@ public final class InputLogic {
                 ? mChainFormBeforeSpace : null;
         if (!mWordComposer.isComposingWord() && !settingsValues.mBigramPredictionEnabled) {
             if (chainForm != null) {
-                final SuggestedWords continuations = SuffixBar.barAfterAutomaticSpace(chainForm, SuggestedWords.getEmptyInstance());
+                final SuggestedWords continuations = barBehindTheTapsSpace(SuggestedWords.getEmptyInstance());
                 if (!continuations.isEmpty()) {
                     mSuggestionStripViewAccessor.setSuggestions(continuations);
                     return;
@@ -2107,7 +2120,7 @@ public final class InputLogic {
                 // suggestions with the new typed word. Exception: if the length of the
                 // typed word is <= 1 (after a deletion typically) we clear old suggestions.
                 if (chainForm != null) { // Eklemeli
-                    holder.set(SuffixBar.barAfterAutomaticSpace(chainForm, suggestedWords));
+                    holder.set(barBehindTheTapsSpace(suggestedWords));
                 } else if (suggestedWords.size() > 1 || typedWordString.length() <= 1) {
                     holder.set(suggestedWords);
                 } else {

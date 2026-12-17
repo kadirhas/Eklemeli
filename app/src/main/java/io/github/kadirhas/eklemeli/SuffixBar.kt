@@ -122,12 +122,14 @@ object SuffixBar {
     /**
      * The whole bar after an automatic space behind [form]: [predictions] are HeliBoard's
      * next-word guesses. Returns [predictions] itself when [form] has no continuations.
+     * @param usuallyEnds [SuffixChain.usuallyEndsAfter] for [form], as it was before the tap that
+     *     wrote the form was counted
      */
     @JvmStatic
-    fun barAfterAutomaticSpace(form: String, predictions: SuggestedWords): SuggestedWords {
+    fun barAfterAutomaticSpace(form: String, predictions: SuggestedWords, usuallyEnds: Boolean): SuggestedWords {
         val continuations = continuations(form, capsModeOf(form))
         if (continuations.isEmpty()) return predictions
-        val entries = ArrayList(afterAutomaticSpace(continuations, predictions.suggestedWordInfoList, SuffixChain.usuallyEndsAfter(form)))
+        val entries = ArrayList(afterAutomaticSpace(continuations, predictions.suggestedWordInfoList, usuallyEnds))
         return SuggestedWords(entries, null, null, false, false, false, InputStyle.PREDICTION, predictions.sequenceNumber)
     }
 

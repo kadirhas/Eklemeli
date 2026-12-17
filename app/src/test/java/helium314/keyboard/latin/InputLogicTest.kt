@@ -1085,6 +1085,22 @@ class InputLogicTest {
         assertEquals("", composingText)
     }
 
+    // The tap itself counts as one more use that ended at the form. What the bar shows behind
+    // its space is decided by the share as it was before that, as the space was until 0.12.
+    @Test fun `the share as it was before the tap decides the bar behind its space`() {
+        typeTurkish()
+        val guess = SuggestedWords(arrayListOf(SuggestedWordInfo("ben", "", 0, SuggestedWordInfo.KIND_PREDICTION, dict, 0, 0)),
+            null, null, false, false, false, InputStyle.PREDICTION, 0)
+        chainInput("yap ") // one use that ended at the form: with the pack's 0.40 its share is 3.4 of 7
+        assert(!SuffixChain.usuallyEndsAfter("yap"))
+        chainInput("ya")
+        tapContinuation("yap")
+        assertEquals("yap yap ", text)
+        assert(SuffixChain.usuallyEndsAfter("yap")) // the tap is the second such use: 4.4 of 8
+        val bar = inputLogic.barBehindTheTapsSpace(guess).let { words -> (0 until words.size).map { words.getWord(it) } }
+        assertEquals(3, bar.indexOf("ben"), "three longer forms, then the guess: $bar")
+    }
+
     @Test fun `an automatic space deleted to delete the word says nothing about the space`() {
         typeTurkish()
         chainInput("yap")
@@ -1448,7 +1464,7 @@ class InputLogicTest {
 
     /** The bar right behind the space the keyboard wrote after [form], as `InputLogic` asks for it. */
     private fun barAfterTheSpaceBehind(form: String) =
-        SuffixBar.barAfterAutomaticSpace(form, SuggestedWords.emptyInstance).let { words -> (0 until words.size).map { words.getWord(it) } }
+        SuffixBar.barAfterAutomaticSpace(form, SuggestedWords.emptyInstance, SuffixChain.usuallyEndsAfter(form)).let { words -> (0 until words.size).map { words.getWord(it) } }
 
     @Test fun `a tapped form of a name goes on with the chain`() {
         typeTurkishWithNames()
