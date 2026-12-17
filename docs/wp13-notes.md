@@ -236,7 +236,7 @@ One review of the whole branch by a fresh reader, against 7.17 and the plan's re
 
 **Left as it is, for the owner to know:**
 
-- The design's "When" tries the new reading where the reading of 0.8.0 "names nothing"; the plan and the build try it where that reading names no fix that is clear. A Turkish word that is named but not written does not hold a clear English word back. The bench measured the build.
+- The design's "When" tries the new reading where the reading of 0.8.0 "names nothing"; the plan and the build try it where that reading names no fix that is clear. A Turkish word that is named but not written does not hold a clear English word back. The bench measured the build. The owner kept the build on 2026-12-17.
 - In a sentence the keyboard takes for Turkish, a Turkish word is written for a digit touched low even when the touch is straight above the other letter (`ca4` above the `t` becomes `car`, with a score just above the floor). The rule of 0.8.0; the sentence's language is package 16's subject.
 - At the start of a sentence the Turkish layout's `i` key writes `İ`. An English word typed so with a digit in it (`İn4o`) is not fixed: it stays as typed. `In4o` with a plain capital `I` becomes `Into`.
 - A taken-back word is remembered by its letters as Turkish lowers them, so `In4o` and `in4o` are two words to it.
