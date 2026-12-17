@@ -782,6 +782,7 @@ public class LatinIME extends InputMethodService implements
 
         setGestureDataGatheringMode(editorInfo, restarting);
         io.github.kadirhas.eklemeli.recording.Recording.fieldOpened(editorInfo); // Eklemeli: stops in another app, pauses in a password field
+        StuffReceiver.refreshDoNotDisturb(this); // Eklemeli: a change of do-not-disturb that the phone never announced
 
         mDictionaryFacilitator.onStartInput();
         // Switch to the null consumer to handle cases leading to early exit below, for which we

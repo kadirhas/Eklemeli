@@ -2,6 +2,7 @@
 package helium314.keyboard.latin
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -69,7 +70,11 @@ class StuffReceiver(latinIME: LatinIME) {
     private var contactsObserver: ContentObserver? = null
 
     fun register(context: Context) {
-        context.registerReceiver(ringerModeChangeReceiver, IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION))
+        // Eklemeli: do-not-disturb can begin and end without a change of the ring mode (a schedule, a mode
+        // of the phone), so the phone's own announcement of it is listened to as well (sent from Android 6 on)
+        val doNotDisturbFilter = IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION)
+        doNotDisturbFilter.addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+        context.registerReceiver(ringerModeChangeReceiver, doNotDisturbFilter)
 
         val dictFilter = IntentFilter(DictionaryPackConstants.NEW_DICTIONARY_INTENT_ACTION)
         // RECEIVER_EXPORTED is necessary because apparently Android 15 (and others?) don't recognize
@@ -171,17 +176,30 @@ class StuffReceiver(latinIME: LatinIME) {
             override fun onReceive(context: Context, intent: Intent) {
                 val action: String? = intent.action
                 if (AudioManager.RINGER_MODE_CHANGED_ACTION == action) {
-                    var dnd: Boolean
-                    try {
-                        dnd = android.provider.Settings.Global.getInt(context.contentResolver, "zen_mode") != 0
-                    } catch (_: android.provider.Settings.SettingNotFoundException) {
-                        dnd = false
-                        Log.w(TAG, "zen_mode setting not found, assuming disabled")
-                    }
-                    Log.i(TAG, "ringer mode changed, zen_mode on: $dnd")
-                    AudioAndHapticFeedbackManager.getInstance().onRingerModeChanged(dnd)
+                    Log.i(TAG, "ringer mode changed, zen_mode on: ${refreshDoNotDisturb(context)}")
+                } else if (NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED == action) {
+                    Log.i(TAG, "do-not-disturb changed, zen_mode on: ${refreshDoNotDisturb(context)}")
                 }
             }
+        }
+
+        /**
+         * Eklemeli: reads from the phone whether do-not-disturb is on and tells the feedback manager, which
+         * holds key vibration and sound back while it is. Also called whenever a field opens: a phone
+         * that announces neither the start nor the end would otherwise leave the keys dead (or
+         * vibrating) until the keyboard is restarted.
+         */
+        @JvmStatic
+        fun refreshDoNotDisturb(context: Context): Boolean {
+            var dnd: Boolean
+            try {
+                dnd = android.provider.Settings.Global.getInt(context.contentResolver, "zen_mode") != 0
+            } catch (_: android.provider.Settings.SettingNotFoundException) {
+                dnd = false
+                Log.w(TAG, "zen_mode setting not found, assuming disabled")
+            }
+            AudioAndHapticFeedbackManager.getInstance().onRingerModeChanged(dnd)
+            return dnd
         }
 
         private val restartAfterDeviceUnlockReceiver = object : BroadcastReceiver() {
