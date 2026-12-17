@@ -26,13 +26,13 @@ I wanted a keyboard that follows the word as it grows. Nobody makes one, so I'm 
 
 <img src="docs/images/wp3-emulator.png" align="right" width="270" alt="Typing Yap, then tapping Yapıyor, Yapıyorsun and Yapıyorsunuz: after each tap the bar offers the next suffixes">
 
-**The suffix bar.** Tap a suggestion and the word stays open: the bar now offers what can come next. `yap` offers `yapıyor`, which offers `yapıyorsun`, which offers `yapıyorsunuz`. When a word usually ends at the form you tapped, the keyboard adds the space itself.
+**The suffix bar.** Tap a suggestion and the bar offers what can come next: `yap` offers `yapıyor`, which offers `yapıyorsun`, which offers `yapıyorsunuz`. The keyboard writes the space itself after every tap, so the next word you type stands apart, and a tap on what comes next takes the word on.
 
 **It forgives a wrong key.** A Turkish word with a letter hit on the next key still gets its suggestions, and the space fixes up to three wrong letters: `yaoacaklsr` becomes `yapacaklar`. Where the finger landed counts: a letter hit near the edge of its key may be meant for the neighbour, one hit in the middle is taken as meant. With the number row shown, a digit hit for the letter under it is fixed too (`yapı5or`), also in a word of another language you added to the keyboard (`toge4her` becomes `together`); a digit touched on its own key stays (`mp3`). One backspace right after the space puts your letters back.
 
 **The right capital I.** Turkish has two: `İ` and `I`. With Turkish and another language enabled, a first letter the keyboard capitalised by itself follows the language of the word: `İyi` but `I think`, on either layout.
 
-**It learns how you write.** A form you wrote once is offered first the next time. A deleted automatic space is remembered for that form. Before you type, the bar shows your most used words instead of staying empty. All of it stays on the phone.
+**It learns how you write.** A form you wrote once is offered first the next time. Before you type, the bar shows your most used words of the language you are writing in instead of staying empty. All of it stays on the phone.
 
 **English words with Turkish suffixes.** In a Turkish sentence, `push` offers `pushladım`. Type `branche` once and the keyboard knows that `branch` takes front vowels: `branchi`, `branchten`.
 
