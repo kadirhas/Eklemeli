@@ -2,6 +2,7 @@ package suffixchain.engine
 
 import java.io.OutputStream
 import java.util.EnumSet
+import java.util.Locale
 import java.util.NavigableSet
 import java.util.TreeMap
 import java.util.TreeSet
@@ -278,12 +279,15 @@ class PersonalEngine(
      * @param isOtherSmallWord says whether a normalised word is a word of another language as it
      *     stands, in small letters: a name of the pack that is such a word ("bill") is offered
      *     and not written. [isOtherWord] may also know a word by its capital ("London")
+     * @param otherWordCount says how common a word of another language is, on its list's scale of
+     *     0 to 255; 0 for no word. Asked only where typed letters with digits read as two words
+     *     of another language and the tap does not decide between them ([FixRule.otherLanguageDigits])
      */
     fun suggest(
         typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant? = null, packSentence: Boolean = false,
-        inDictionary: Boolean = false, isOtherSmallWord: (String) -> Boolean = isOtherWord,
+        inDictionary: Boolean = false, isOtherSmallWord: (String) -> Boolean = isOtherWord, otherWordCount: (String) -> Int = { 0 },
     ): Answer {
-        val answer = suggestWithoutNames(typed, guessStems, isOtherWord, meant, packSentence, inDictionary, isOtherSmallWord)
+        val answer = suggestWithoutNames(typed, guessStems, isOtherWord, meant, packSentence, inDictionary, isOtherSmallWord, otherWordCount)
         if (meant == null || !meant.rule.names || engine.names.size == 0) return answer
         return withNames(withoutJoinedNames(answer, meant, isOtherWord, isOtherSmallWord), typed, meant, isOtherWord, isOtherSmallWord)
     }
@@ -328,10 +332,10 @@ class PersonalEngine(
     /** The answer as it is under a rule without [FixRule.names]. */
     private fun suggestWithoutNames(
         typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant?, packSentence: Boolean, inDictionary: Boolean,
-        isOtherSmallWord: (String) -> Boolean = isOtherWord,
+        isOtherSmallWord: (String) -> Boolean = isOtherWord, otherWordCount: (String) -> Int = { 0 },
     ): Answer {
         val text = engine.normalized(typed)
-            ?: return (if (inDictionary) null else withDigits(typed, guessStems, isOtherWord, meant)) ?: Answer(emptyList(), Source.NONE)
+            ?: return (if (inDictionary) null else withDigits(typed, guessStems, isOtherWord, meant, otherWordCount)) ?: Answer(emptyList(), Source.NONE)
         synchronized(lock) {
             val plain = plain(text, guessStems, isOtherWord)
             // On a keyboard that lacks letters of the pack's language, first of all: what the typed
@@ -668,16 +672,94 @@ class PersonalEngine(
      * those ([FixRule.digits]): the words they become when every digit is read as a letter
      * under it. Null if there is nothing to say, as for any text that is not letters alone.
      * Not asked for a word the keyboard's own dictionaries have: such a word is left as it is.
+     *
+     * The pack's language is asked first, and only where it was before: in a sentence of that
+     * language. Where it names no fix that is clear, the rule may also read the digits towards
+     * the other languages the keyboard writes ([FixRule.otherLanguageDigits], [otherLanguageReadings]),
+     * in any sentence.
      */
-    private fun withDigits(typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant?): Answer? {
-        if (meant == null || !meant.rule.digits || (!guessStems && !meant.rule.otherSentences)) return null
+    private fun withDigits(
+        typed: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant?, otherWordCount: (String) -> Int,
+    ): Answer? {
+        if (meant == null) return null
+        val rule = meant.rule
+        val askPack = rule.digits && (guessStems || rule.otherSentences)
+        if (!askPack && !rule.otherLanguageDigits) return null
         val text = engine.normalizedWithDigits(typed) ?: return null
-        if (text.length < meant.rule.shortest) return null
+        if (text.length < rule.shortest) return null
         synchronized(lock) {
             // A word of another language may have a digit ("mp3").
             if (isOtherWord(text)) return null
-            return corrected(text, meant, isOtherWord)
+            val pack = if (askPack) corrected(text, meant, isOtherWord) else null
+            if (!rule.otherLanguageDigits || pack?.clearFix() != null) return pack
+            val other = otherLanguageReadings(typed, text, meant, isOtherWord, otherWordCount)
+            return if (other != null && other.fixes.isNotEmpty()) other else pack ?: other
         }
+    }
+
+    /** [text] with [letters] in the places of its digits, and what the taps say for all of them together. */
+    private class DigitReading(val text: String, val support: Double)
+
+    /**
+     * [typed], letters with digits among them, read towards the other languages the keyboard
+     * writes (design 7.17): every digit becomes a letter under it, as far as its tap speaks
+     * for that letter ([FixRule.otherLanguageSupport]), and [isOtherWord] says which results are
+     * words. The lists answer "is this a word" and are not searched for words nearby, so nothing
+     * but the digits changes. Null if no reading is a word.
+     *
+     * One word is the fix. Of several, the one the taps speak for by the rule's margin; failing
+     * that, the one [otherWordCount] puts [FixRule.otherLanguageAhead] points ahead of every
+     * other; failing that none, and the answer holds the words to offer and no fix.
+     *
+     * The letters are lowered without the pack's rules: in the pack's language a capital "I" is
+     * "ı", and the word is asked about as its own language writes it.
+     *
+     * @param packText [typed] as the pack's language lowers it, which [isOtherWord] has denied
+     */
+    private fun otherLanguageReadings(
+        typed: String, packText: String, meant: Meant, isOtherWord: (String) -> Boolean, otherWordCount: (String) -> Int,
+    ): Answer? {
+        val rule = meant.rule
+        val text = typed.lowercase(Locale.ROOT)
+        // A letter that lowers to two signs would move every place behind it.
+        if (text.length != typed.length || !text.all(Char::isLetterOrDigit)) return null
+        val digitsAt = text.indices.filter { text[it].isDigit() }
+        if (digitsAt.isEmpty() || digitsAt.size > MOST_DIGITS_READ || digitsAt.first() < meant.keptLetters) return null
+        if (text != packText && isOtherWord(text)) return null
+        val letters = digitsAt.map { at ->
+            meant.at(at, text[at]).filter { it.change == Change.DIGIT && it.support >= rule.otherLanguageSupport }
+                .sortedByDescending { it.support }.take(LETTERS_PER_DIGIT).ifEmpty { return null }
+        }
+        val readings = ArrayList<DigitReading>()
+        val built = text.toCharArray()
+        fun walk(digit: Int, support: Double) {
+            if (digit == digitsAt.size) {
+                readings.add(DigitReading(String(built), support))
+                return
+            }
+            for (guess in letters[digit]) {
+                built[digitsAt[digit]] = guess.letter
+                walk(digit + 1, support * guess.support)
+            }
+        }
+        walk(0, 1.0)
+        // The sort is stable: of two readings the taps speak for alike, the order they were built in stays.
+        val words = readings.filter { isOtherWord(it.text) }.sortedByDescending { it.support }
+        if (words.isEmpty()) return null
+        val fix = when {
+            words.size == 1 || words[0].support >= rule.margin * words[1].support -> words[0]
+            else -> {
+                val counts = words.map { otherWordCount(it.text) }
+                val best = counts.indices.maxByOrNull { counts[it] }!!
+                words[best].takeIf { counts.indices.all { it == best || counts[best] - counts[it] >= rule.otherLanguageAhead } }
+            }
+        }
+        val ordered = if (fix == null) words else listOf(fix) + words.filter { it !== fix }
+        return Answer(
+            ordered.take(slots).map { Suggestion(it.text, 1, 0) }, Source.CORRECTED,
+            if (fix == null) emptyList() else listOf(Fix(fix.text, 1, fix.support, held = false, changed = digitsAt.size, changes = DIGIT_OF_ANOTHER_LANGUAGE)),
+            unknownTail = text.length, rule = rule,
+        )
     }
 
     /** The answer for [text], already normalised, as it is typed. Called under [lock]. */
@@ -1732,6 +1814,13 @@ class PersonalEngine(
         const val SHORTEST_NAME = 2
         private val WRONG_KEY_ONLY: Set<Change> = setOf(Change.NEIGHBOUR)
         private val WRONG_KEY_AND_RESTORED: Set<Change> = EnumSet.of(Change.NEIGHBOUR, Change.RESTORED)
+        private val DIGIT_OF_ANOTHER_LANGUAGE: Set<Change> = EnumSet.of(Change.DIGIT, Change.OTHER_LANGUAGE)
+
+        /** A word with more digits than this is not read towards another language: it is a code, not a slip. */
+        const val MOST_DIGITS_READ = 3
+
+        /** A digit lies over two letters of the row below it: so many are tried for it, the best supported. */
+        const val LETTERS_PER_DIGIT = 2
 
         /**
          * True if a word with letters restored that is written [first] times is far enough ahead of

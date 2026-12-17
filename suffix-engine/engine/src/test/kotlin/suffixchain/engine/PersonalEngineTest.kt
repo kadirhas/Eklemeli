@@ -999,6 +999,204 @@ class PersonalEngineTest {
         assertEquals(0.25, FixRule.TAPS.copy(floor = 0.25).floor)
     }
 
+    // ---- a digit hit for a letter in a word of another language (7.17) ----------------------------
+
+    private val other = FixRule.TAPS.copy(digits = true).withOtherLanguageDigits()
+    private val otherWords = setOf("together", "cat", "car", "cow", "into", "mp3")
+    private val isOther: (String) -> Boolean = { it in otherWords }
+
+    /** A digit at [index] with these letters under it and what the tap says for each. */
+    private fun digitUnder(index: Int, rule: FixRule, vararg under: Pair<Char, Double>, kept: Int = 0) = object : Meant {
+        override fun at(index: Int, typed: Char) =
+            if (index == at) under.sortedByDescending { it.second }.map { LetterGuess(it.first, it.second, Change.DIGIT) } else emptyList()
+        private val at = index
+        override val rule = rule
+        override val keptLetters = kept
+    }
+
+    /** The 4 sits over r and t. */
+    private fun fourAt(index: Int, forT: Double, forR: Double, rule: FixRule = other) = digitUnder(index, rule, 't' to forT, 'r' to forR)
+
+    private fun countsOf(vararg counts: Pair<String, Int>): (String) -> Int = { word -> mapOf(*counts)[word] ?: 0 }
+
+    private fun PersonalEngine.askOther(
+        typed: String, meant: Meant, turkishSentence: Boolean = false, isOtherWord: (String) -> Boolean = isOther, counts: (String) -> Int = { 0 },
+    ) = suggest(typed, turkishSentence, isOtherWord, meant, otherWordCount = counts)
+
+    @Test
+    fun aDigitIsReadAsALetterOfAWordOfAnotherLanguage() {
+        val answer = personal().askOther("toge4her", fourAt(4, forT = 0.9, forR = 0.4))
+        assertEquals(PersonalEngine.Source.CORRECTED, answer.source)
+        assertEquals("together", answer.clearFix()?.text)
+        assertEquals(listOf("together"), answer.suggestions.map { it.text })
+        val fix = answer.fixes.single()
+        assertEquals(setOf(Change.DIGIT, Change.OTHER_LANGUAGE), fix.changes)
+        assertEquals(1, fix.changed)
+        assertFalse(fix.held)
+        assertEquals(0.9, fix.support, 1e-9)
+        assertEquals(8, answer.unknownTail)
+    }
+
+    @Test
+    fun theSameInASentenceOfThePack() =
+        assertEquals("together", personal().askOther("toge4her", fourAt(4, forT = 0.9, forR = 0.4), turkishSentence = true).clearFix()?.text)
+
+    @Test
+    fun aWordOfThePackComesFirst() {
+        fun asked(rule: FixRule): Pair<String?, List<String>> {
+            val asked = ArrayList<String>()
+            val answer = personal().suggest("ya8acak", true, { asked.add(it); it == "yapacak" || it == "yaoacak" }, eightAt(2, rule))
+            return answer.clearFix()?.text to asked
+        }
+        val before = asked(digits)
+        val now = asked(other)
+        assertEquals("yapacak", now.first)
+        // no reading is asked about: the question of 0.8.0 and nothing more
+        assertEquals(before, now)
+        assertEquals(setOf(Change.DIGIT), personal().ask("ya8acak", eightAt(2, other)).fixes[0].changes)
+    }
+
+    @Test
+    fun aDigitTouchedInItsMiddleStaysInAWordOfAnotherLanguage() {
+        for (turkishSentence in listOf(false, true)) {
+            val answer = personal().askOther("toge4her", fourAt(4, forT = 0.04, forR = 0.01), turkishSentence)
+            assertNull(answer.clearFix())
+            assertEquals(emptyList(), answer.fixes)
+            assertEquals(emptyList(), answer.suggestions)
+        }
+    }
+
+    @Test
+    fun aListedWordWithADigitStays() {
+        val answer = personal().askOther("mp3", digitUnder(2, other, 'e' to 0.9))
+        assertEquals(PersonalEngine.Source.NONE, answer.source)
+        assertNull(answer.clearFix())
+    }
+
+    @Test
+    fun aReadingThatIsNoWordIsLeft() {
+        val oneAndZero = object : Meant {
+            override fun at(index: Int, typed: Char) = when (index) {
+                3 -> listOf(LetterGuess('q', 1.0, Change.DIGIT))
+                4 -> listOf(LetterGuess('p', 1.0, Change.DIGIT))
+                else -> emptyList()
+            }
+            override val rule = other
+        }
+        val answer = personal().askOther("win10", oneAndZero)
+        assertNull(answer.clearFix())
+        assertEquals(emptyList(), answer.suggestions)
+    }
+
+    @Test
+    fun twoReadingsTheTapDecides() {
+        assertEquals("cat", personal().askOther("ca4", fourAt(2, forT = 0.9, forR = 0.2)).clearFix()?.text)
+        assertEquals("car", personal().askOther("ca4", fourAt(2, forT = 0.2, forR = 0.9)).clearFix()?.text)
+        // both letters are supported and the tap is three times as sure of one: the lists are not asked
+        val answer = personal().askOther("ca4", fourAt(2, forT = 0.95, forR = 0.3)) { error("asked how common \"$it\" is") }
+        assertEquals("cat", answer.clearFix()?.text)
+        assertEquals(listOf("cat", "car"), answer.suggestions.map { it.text })
+    }
+
+    @Test
+    fun twoReadingsTheCountDecides() {
+        val meant = fourAt(2, forT = 0.6, forR = 0.5)
+        assertEquals("cat", personal().askOther("ca4", meant, counts = countsOf("cat" to 150, "car" to 110)).clearFix()?.text)
+        // the reading the tap speaks less for, when the lists count it far higher; it then leads
+        val forCar = personal().askOther("ca4", meant, counts = countsOf("cat" to 110, "car" to 150))
+        assertEquals("car", forCar.clearFix()?.text)
+        assertEquals(listOf("car", "cat"), forCar.suggestions.map { it.text })
+        // 30 points ahead is far enough, 29 is not
+        assertEquals("cat", personal().askOther("ca4", meant, counts = countsOf("cat" to 140, "car" to 110)).clearFix()?.text)
+        assertNull(personal().askOther("ca4", meant, counts = countsOf("cat" to 139, "car" to 110)).clearFix())
+    }
+
+    @Test
+    fun twoReadingsNeitherDecides() {
+        val answer = personal().askOther("ca4", fourAt(2, forT = 0.6, forR = 0.5), counts = countsOf("cat" to 150, "car" to 160))
+        assertNull(answer.clearFix())
+        assertEquals(emptyList(), answer.fixes)
+        assertEquals(listOf("cat", "car"), answer.suggestions.map { it.text })
+        assertEquals(PersonalEngine.Source.CORRECTED, answer.source)
+    }
+
+    @Test
+    fun withoutTheSwitchNothingChanges() {
+        val asked = ArrayList<String>()
+        val rule = FixRule.KEYBOARD.withNames()
+        assertFalse(rule.otherLanguageDigits)
+        val outside = personal().suggest("toge4her", false, { asked.add(it); it in otherWords }, fourAt(4, forT = 0.9, forR = 0.4, rule = rule))
+        assertEquals(PersonalEngine.Source.NONE, outside.source)
+        assertEquals(emptyList(), outside.fixes)
+        assertEquals(emptyList(), outside.suggestions)
+        val inside = personal().suggest("toge4her", true, { asked.add(it); it in otherWords }, fourAt(4, forT = 0.9, forR = 0.4, rule = rule))
+        assertNull(inside.clearFix())
+        assertTrue("together" !in asked, asked.toString())
+    }
+
+    @Test
+    fun withoutAnotherLanguageNothingIsRead() {
+        for (turkishSentence in listOf(false, true)) {
+            val answer = personal().askOther("toge4her", fourAt(4, forT = 0.9, forR = 0.4), turkishSentence, isOtherWord = { false }) {
+                error("asked how common \"$it\" is")
+            }
+            assertNull(answer.clearFix())
+            assertEquals(emptyList(), answer.suggestions)
+        }
+    }
+
+    @Test
+    fun aDigitInsideATappedFormIsNotRead() {
+        val answer = personal().askOther("toge4her", digitUnder(4, other, 't' to 0.9, 'r' to 0.4, kept = 5))
+        assertNull(answer.clearFix())
+        assertEquals(emptyList(), answer.suggestions)
+        // behind the tapped form it is read
+        assertEquals("together", personal().askOther("toge4her", digitUnder(4, other, 't' to 0.9, 'r' to 0.4, kept = 4)).clearFix()?.text)
+    }
+
+    @Test
+    fun moreThanThreeDigitsAreNotRead() {
+        val asked = ArrayList<String>()
+        val everyDigit = object : Meant {
+            override fun at(index: Int, typed: Char) = if (typed.isDigit()) listOf(LetterGuess('e', 0.9, Change.DIGIT)) else emptyList()
+            override val rule = other
+        }
+        val answer = personal().suggest("a1b2c3d4", false, { asked.add(it); true }, everyDigit)
+        assertNull(answer.clearFix())
+        assertEquals(emptyList(), answer.suggestions)
+        assertTrue(asked.size <= 1 && asked.all { it == "a1b2c3d4" }, asked.toString())
+        // three are read
+        val three = personal().suggest("a1b2c3d", false, { it == "aebeced" }, everyDigit)
+        assertEquals("aebeced", three.clearFix()?.text)
+        assertEquals(3, three.fixes.single().changed)
+        assertEquals(0.9 * 0.9 * 0.9, three.fixes.single().support, 1e-9)
+    }
+
+    @Test
+    fun aCapitalIIsReadAsAnotherLanguageWritesIt() {
+        // the pack's rules lower "I" to "ı"; a word of another language is asked about as that language writes it
+        for (turkishSentence in listOf(false, true)) {
+            assertEquals("into", personal().askOther("In4o", digitUnder(2, other, 't' to 0.9), turkishSentence).clearFix()?.text)
+        }
+        assertEquals("together", personal().askOther("Toge4her", fourAt(4, forT = 0.9, forR = 0.4)).clearFix()?.text)
+    }
+
+    @Test
+    fun aTwoLetterWordIsLeft() {
+        val answer = personal().suggest("t5", false, { it == "ty" }, digitUnder(1, other, 'y' to 0.9))
+        assertNull(answer.clearFix())
+        assertEquals(emptyList(), answer.suggestions)
+    }
+
+    @Test
+    fun aLetterTheTapDoesNotSpeakForIsNoReading() {
+        // 0.3 is what a fix for the start of a word needs; a letter under it with less is not tried, whatever the lists say
+        assertEquals("cat", personal().askOther("ca4", fourAt(2, forT = 0.3, forR = 0.29), counts = countsOf("car" to 255)).clearFix()?.text)
+        assertNull(personal().askOther("ca4", fourAt(2, forT = 0.29, forR = 0.29)).clearFix())
+        // a guess of another kind for the digit's place is no letter under the digit
+        assertNull(personal().askOther("ca4", meant(other, 2 to guess('t', 0.9))).clearFix())
+    }
+
     // ---- a Turkish letter typed for its partner ---------------------------------------------------
 
     /** The keys of ı and i as they lie on the keyboard: far apart. */

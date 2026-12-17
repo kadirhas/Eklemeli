@@ -544,7 +544,7 @@ class NameTypingTest {
     fun aNameTypedAsItIsWrittenIsNoTypo() {
         val engine = engine(moreWords = listOf(NamePack.word("ahret", 90000)))
         // The third letter was touched on the edge towards "r", and the user typed the capital.
-        fun ask(typed: String, rule: FixRule) = engine.suggest(typed, true, isEnglish, meant(rule, 2 to listOf(LetterGuess('r', 0.9))), false, false) { false }
+        fun ask(typed: String, rule: FixRule) = engine.suggest(typed, true, isEnglish, meant(rule, 2 to listOf(LetterGuess('r', 0.9))), false, false, isOtherSmallWord = { false })
         assertEquals("ahret", ask("Ahmet", FixRule.KEYBOARD).clearFix()?.text?.lowercase())
         assertEquals("Ahmet", ask("ahmet", FixRule.NAMES).clearFix()?.text)
         assertNull(ask("Ahmet", FixRule.NAMES).clearFix())

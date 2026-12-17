@@ -22,6 +22,12 @@ enum class Change {
 
     /** The typed letters are a name of the pack: its capital, and the mark before its suffix. Not a mistake either. */
     NAME,
+
+    /**
+     * The word is no word of the pack's language: a list of another language the keyboard writes has
+     * it. Beside [DIGIT]: every digit was read as a letter under it, and that made a word there.
+     */
+    OTHER_LANGUAGE,
 }
 
 /**
@@ -84,6 +90,16 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  * @param typoBeforeName true if a fix of the search for a wrong key that is clear by that search's
  *     own rules is written where the typed letters also read as a name; the name is then only offered
  * @param namesInTypos true if the forms of names are candidates where a wrong key is looked for
+ * @param otherLanguageDigits true if typed letters with digits among them, for which the pack's
+ *     language names no fix that is clear, are also read towards the other languages the keyboard
+ *     writes: every digit as a letter under it, and the result asked of their word lists. In
+ *     any sentence, since a word of another language stands in a sentence of the pack's too
+ * @param otherLanguageSupport a digit is read as a letter under it for such a word only when the
+ *     tap speaks for the letter at least this much, the number a fix for the start of a word
+ *     needs: a digit touched in the middle of its key was meant
+ * @param otherLanguageAhead where two such readings are words and the tap does not decide by
+ *     [margin]: the one the lists count at least this many points higher than every other, on
+ *     their scale of 0 to 255, is the fix
  */
 data class FixRule(
     val margin: Double = 3.0,
@@ -110,6 +126,9 @@ data class FixRule(
     val nameMargin: Double = 3.0,
     val namesInTypos: Boolean = false,
     val typoBeforeName: Boolean = false,
+    val otherLanguageDigits: Boolean = false,
+    val otherLanguageSupport: Double = 0.3,
+    val otherLanguageAhead: Int = 30,
 ) {
     /** True if plain letters are read as the letters the keyboard lacks ([Meant.restoresOf]). */
     val restores: Boolean get() = restoreMargin != Double.POSITIVE_INFINITY
@@ -120,6 +139,12 @@ data class FixRule(
      * owner's decisions of 2026-12-11.
      */
     fun withNames(): FixRule = copy(names = true, namesInTypos = true, typoBeforeName = true)
+
+    /**
+     * This rule as a keyboard asks under it since 0.12.0: a digit hit for a letter is also read
+     * as a letter of a word of another language the keyboard writes (design 7.17).
+     */
+    fun withOtherLanguageDigits(): FixRule = copy(otherLanguageDigits = true)
 
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1
