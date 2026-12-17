@@ -6,7 +6,11 @@
 
 A line of the list is `<keys><TAB><what the field should hold>`. In `<keys>` a letter is its key
 on the Turkish layout, `_` the space, `<` the backspace, `^` enter, `S` shift, `L` `C` `R` a tap on
-the left, middle or right slot of the bar. With `--layout us` a letter is its key on the US layout
+the left, middle or right slot of the bar. Behind a digit, `↓` `↙` `↘` touch it below its key, in
+the gap towards the letters where it is still the digit that is written (in the middle of its
+width, on its left half, on its right half), and `↡` just above the letter keys, half way between
+the two letters under it, in place of the middle of its key; behind a letter, `←` `→` touch it
+near the border to its neighbour. With `--layout us` a letter is its key on the US layout
 (Turkish typed on a keyboard without the Turkish keys), which has no key for `ç ğ ı ö ş ü`. A comma, a full stop and a digit are keys of the letters; any
 other mark is typed from the symbols page: the script changes the page, taps the mark and changes
 the page back. In what the field should hold, `\\s` is a space and `\\n` a new line (a space at
@@ -59,6 +63,19 @@ for _n, _c in enumerate("*\"':;!?"):
 
 BAR = {"L": (245, 1507), "C": (570, 1507), "R": (910, 1507)}
 NAMED = {"_": " ", "<": "\b", "^": "\n"}
+# A mark behind a key that says where the key is touched. Behind a digit: below its key, in the gap
+# between the digits and the letters, in the middle of its width, on its left half or on its right
+# half; or just above the letter keys, half way between the two letters under it. The digit's key is
+# drawn from y 1573 to 1686 and the letter's from 1712 on; a touch down to 1711 still writes the
+# digit, and a finger that slips from a letter to the digit lands in that gap (on the owner's phone
+# between 1.05 and 1.2 key heights from the top of the digit's key; 1700 is 1.12 and 1708 is 1.19).
+# Behind a letter: near the border to its neighbour on the left or on the right.
+DIGIT_LOW_Y = 1700
+DIGIT_LOWEST_Y = 1708
+LOW = {"↓": 0, "↙": -27, "↘": 27}
+BETWEEN = "↡"
+FIRST_ROW = "qwertyuıopğü"
+ASIDE = {"←": -41, "→": 41}
 PART = "#layout "
 
 
@@ -68,8 +85,22 @@ def taps(keys, layout="tr"):
         raise ValueError("no layout %r: tr or us" % layout)
     letters = LAYOUTS[layout]
     out = []
-    for c in keys:
-        if c in BAR:
+    for at, c in enumerate(keys):
+        before = keys[at - 1] if at else ""
+        if c in LOW:
+            if not before.isdigit():
+                raise ValueError("%r in %r stands behind no digit" % (c, keys))
+            out[-1] = (out[-1][0] + LOW[c], DIGIT_LOW_Y)
+        elif c == BETWEEN:
+            if not before.isdigit() or layout != "tr":
+                raise ValueError("%r in %r stands behind no digit of the Turkish layout" % (c, keys))
+            nearest = sorted(FIRST_ROW, key=lambda letter: (abs(letters[letter][0] - out[-1][0]), letters[letter][0]))[:2]
+            out[-1] = ((letters[nearest[0]][0] + letters[nearest[1]][0]) // 2, DIGIT_LOWEST_Y)
+        elif c in ASIDE:
+            if not before.isalpha() or before in BAR or before == "S" or before not in letters:
+                raise ValueError("%r in %r stands behind no letter" % (c, keys))
+            out[-1] = (out[-1][0] + ASIDE[c], out[-1][1])
+        elif c in BAR:
             out.append(BAR[c])
         elif NAMED.get(c, c) in letters:
             out.append(letters[NAMED.get(c, c)])

@@ -1,0 +1,71 @@
+# A digit hit for a letter in a word of another language, on the emulator (package 13, design 7.17):
+# the keys of a line, a tab, and what the field should hold in 0.12.0, in a message field that
+# starts a sentence with a capital and on a keyboard that has learned nothing yet (app data
+# cleared, and the keyboard started a second time before the run: see `docs/wp13-notes.md`).
+# `type_marks.py` types each line into an empty field, on the Turkish layout with English and
+# Swedish added and the number row shown.
+# The text is made up. \s is a space; S is shift; < the backspace; R the right slot of the bar.
+# A digit alone is touched in the middle of its key. Behind a digit, ↓ ↙ ↘ touch it below its key,
+# in the gap towards the letters, where a finger that slips from a letter lands and the digit is
+# still what is written: in the middle of the key's width, on its left half, on its right half.
+# ↡ touches it just above the letter keys, half way between the two letters under it. On this
+# layout `4` lies over `r` and `t` and its right half straight above the `t`; `3` lies over `e`
+# and `r` and its left half nearer the `e`.
+#
+# ---- before anything else: the word lists of English answer (a keyboard that does not know
+# ---- `week` writes `seek`)
+today_the_week_mother_	Today the week mother\s
+#
+# ---- goal 1: the digit was hit for the letter under it, in a word of English or Swedish
+today_toge4↘her_	Today together\s
+today_toge4↓her_	Today together\s
+today_mo4↘her_	Today mother\s
+today_myck3↙t_	Today mycket\s
+today_myck3↡t_	Today mycket\s
+# at the start of the field the word has its capital, and keeps it
+toge4↘her_	Together\s
+in4↘o_	Into\s
+today_Stoge4↘her_	Today Together\s
+#
+# ---- goal 2: a digit that was meant stays
+# touched in the middle of its key
+today_toge4her_	Today toge4her\s
+today_myck3t_	Today myck3t\s
+today_win10_	Today win10\s
+# touched below its key, in a word that is meant with its digit
+today_mp3↓_	Today mp3\s
+today_win1↓0↓_	Today win10\s
+today_b2↓b_	Today b2b\s
+today_h2↓6↓4↓_	Today h264\s
+today_2↓0↓2↓5↓_	Today 2025\s
+#
+# ---- where the rule ends: the touch says too little for either letter under the digit
+# (below the middle of the `3`, as far from the `e` as from the `r`, and not far down)
+today_myck3↓t_	Today myck3t\s
+#
+# ---- two words fit (`hear` and `heat`): the place of the touch decides
+today_hea4↘_	Today heat\s
+today_hea4↓_	Today heat\s
+today_hea4↙_	Today hear\s
+# the touch speaks for both alike: the word the lists count far higher is written (`seat` 144,
+# `sear` 67), and nothing when the two are close (`hear` 140, `heat` 132)
+today_sea4↡_	Today seat\s
+today_hea4↡_	Today hea4\s
+# `car` is a word of Turkish too: where the touch speaks for the `r` it is written as since 0.8.0,
+# and where it speaks for the `t` the word of English is
+today_ca4↙_	Today car\s
+today_ca4↘_	Today cat\s
+#
+# ---- a word of Turkish, as since 0.8.0
+bugün_yapı5↓or_	Bugün yapıyor\s
+bugün_yapı5or_	Bugün yapı5or\s
+#
+# ---- goal 3: one backspace puts the typed letters back, and the same letters are then left alone
+today_toge4↘her_<	Today toge4her
+today_toge4↘her_<_toge4↘her_	Today toge4her toge4her\s
+#
+# ---- goal 4: the offer for a typed word that may be a slip stands where the strip shows it.
+# `gelirin` with its last letter touched near the `m` is offered `gelirim`; the tap on the right
+# slot writes it. Typed once with the strip's setting "typed word in the middle" off and once on.
+bugün_gelirin→R	Bugün gelirim\s
+gelirin→R	Gelirim\s

@@ -29,6 +29,35 @@ class TypeMarksTest(unittest.TestCase):
             [type_marks.LETTERS["n"], type_marks.LETTERS["e"], page, type_marks.SYMBOLS["?"], page, page, type_marks.SYMBOLS["!"], page],
             type_marks.taps("ne?!"))
 
+    def test_a_digit_is_touched_below_its_key(self):
+        x, y = type_marks.LETTERS["4"]
+        self.assertEqual([(x, type_marks.DIGIT_LOW_Y)], type_marks.taps("4↓"))
+        self.assertEqual([(x - 27, type_marks.DIGIT_LOW_Y)], type_marks.taps("4↙"))
+        self.assertEqual([(x + 27, type_marks.DIGIT_LOW_Y)], type_marks.taps("4↘"))
+        # the right half of the 4 lies straight above the t; the spot is in the gap between the two rows, where a
+        # digit is still written: under the digit's key (it ends at 1686) and above the letter's (it starts at 1712)
+        self.assertEqual(type_marks.LETTERS["t"][0], type_marks.taps("4↘")[0][0])
+        self.assertTrue(1686 < type_marks.DIGIT_LOW_Y < type_marks.DIGIT_LOWEST_Y < 1712)
+        # between the two letters under it, just above their keys
+        self.assertEqual([(360, type_marks.DIGIT_LOWEST_Y)], type_marks.taps("4↡"))
+        self.assertEqual([(270, type_marks.DIGIT_LOWEST_Y)], type_marks.taps("3↡"))
+        with self.assertRaises(ValueError):
+            type_marks.taps("4↡", "us")
+        # the keys around it are where they were, and the US layout has the digits at the same place
+        self.assertEqual(
+            [type_marks.LETTERS["c"], type_marks.LETTERS["a"], (x, type_marks.DIGIT_LOW_Y), type_marks.LETTERS[" "]], type_marks.taps("ca4↓_"))
+        self.assertEqual([(x, type_marks.DIGIT_LOW_Y)], type_marks.taps("4↓", "us"))
+
+    def test_a_letter_is_touched_near_its_neighbour(self):
+        x, y = type_marks.LETTERS["n"]
+        self.assertEqual([(x + 41, y)], type_marks.taps("n→"))
+        self.assertEqual([(x - 41, y)], type_marks.taps("n←"))
+
+    def test_a_mark_for_a_place_needs_its_key(self):
+        for keys in ("↓", "a↓", "4↓↓", "_↘", "→", "4→", "_←", "L→", "↡", "a↡"):
+            with self.assertRaises(ValueError, msg=keys):
+                type_marks.taps(keys)
+
     def test_shift_is_a_key(self):
         self.assertEqual([(66, 2046), type_marks.LETTERS["a"], type_marks.LETTERS["n"]], type_marks.taps("San"))
 

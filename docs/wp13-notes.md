@@ -156,3 +156,35 @@ The owner read the five kept words that the row changes, each with the sentence 
 The one word of unclear meaning that the row changes was a spelling mistake of the typist's own in a language they are learning: the row writes the word as they typed it, without the digit, which is the most a keyboard can do there.
 
 The keyboard part is built on this.
+
+## On the emulator, against 0.11.2
+
+The list is `suffix-engine/emulator/digit-list.txt` (31 made-up lines), typed by `type_marks.py` on the emulator (Android 15, the messaging app, Turkish layout with the number row, a keyboard with cleared data for each run) on the debug build of 0.11.2 and on this branch's.
+
+**Where a slip lands.** The plan's "digit touched at its lower edge" had to be made exact first. On the emulator the digit's key is drawn 113 pixels high and the letters start 26 pixels below it; a touch anywhere in that gap still writes the digit, down to one pixel above the letter's key. The owner's phone has keys of nearly the same proportions (99 pixels high, 21 apart), and its recorded slips lie in that gap, between 1.05 and 1.20 key heights from the top of the digit's key; the digits that were meant lie on the key. So the list touches a slip at 1.12 key heights (the mark `↓` in the list, with `↙` and `↘` for the left and the right half of the key) and at 1.19 for "just above the letters, between the two under the digit" (`↡`). `type_marks.py` got these marks, each with a test.
+
+The rule starts where the slips start. `4` touched straight above the `t` at rising depth, a new word each time:
+
+| Depth, in key heights from the top of the digit's key | 1.02 | 1.04 | 1.05 | 1.07 | 1.09 |
+|---|---|---|---|---|---|
+| The word is fixed | no | no | yes | yes | yes |
+
+**Counts.**
+
+| Run | 0.11.2 | This branch | Lines that differ |
+|---|---|---|---|
+| English and Swedish added: lines as the list expects, of 31 | 18 | 31 | 13 |
+| Turkish alone: lines as the list expects, of 31 | 18 | 18 | 0 |
+| English and Swedish, "typed word in the middle" on: the offer's 2 lines | 0 | 2 | 2 |
+
+- The 13 lines that differ are the 13 the package is for: 8 slips of goal 1 (`toge4her`, `mo4her`, `myck3t`, `in4o`, with a capital at the start of a field and with a capital typed by shift), 4 of the 5 lines where two words fit, and `ca4` touched above the `t`. Every line of goal 2 (a digit in the middle of its key; `mp3`, `win10`, `b2b`, `h264`, `2025` touched low), the Turkish `yapı5or`, the fix taken back and the offer with the setting off come out the same on both builds.
+- With Turkish alone nothing differs: no line is changed that 0.11.2 left, and the Turkish fix is as before.
+- **Two words fit.** `hea4` above the `t` is `heat`, on the left half `hear`. Touched just above the letters between `r` and `t`, where the touch speaks for both alike, `sea4` becomes `seat` (the lists count it 144 against 67 for `sear`) and `hea4` stays, with both words on the bar (140 and 132).
+- **`ca4` is a case of its own:** `car` is a word of Turkish too. Touched towards the `r` it becomes `car` on both builds, by the rule of 0.8.0. Touched above the `t`, 0.11.2 wrote `car` all the same; this branch writes `cat`, because the Turkish reading is not clear there and the English one is.
+- **Where the rule ends.** `myck3t` with the `3` touched under the middle of its key, as far from the `e` as from the `r` and only 1.12 key heights down, stays: the touch speaks for neither letter strongly enough. The same word touched on the left half or further down is fixed.
+- **One backspace** after the fix gives `toge4her` back, and the word typed again the same way stays.
+- **The offer** with "typed word in the middle" on: 0.11.2 has another word in the right slot (the tap wrote `geliriniz`, and `Gelirini` at the start of a field), this branch has `gelirim`, after `bugün` and at the start of a field. A capital typed with shift (`Gelirin`) was looked at by picture on a keyboard with cleared data: the offer `Gelirim` stands in the right slot with the setting on and off.
+
+**What went wrong on the way, and is not from this package.** At the first start after an install with cleared data the keyboard can know only part of its English word list: it then says `the`, `week` and `together` are no words, and HeliBoard itself corrects them (`week` to `seek`). HeliBoard copies each bundled list to the device at first use and can open it before the copy is complete; the next start of the keyboard reads the whole file. It happened on 2 of 6 such installs here, while the PC was busy, with the newest build both times and not on its third install; the 0.11.2 build and two earlier builds of this branch were right once each. In the owner's three recordings the phone never said "no word" for a word its lists have (0 of 3,329 strings). For the runs above the keyboard was started twice after each install, and the list's first line (`the week mother`) checks that the English list answers. Not changed here.
+
+The runs, the pictures and the helpers are kept outside the repository.
