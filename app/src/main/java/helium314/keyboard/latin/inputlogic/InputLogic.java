@@ -218,10 +218,13 @@ public final class InputLogic {
 
     /**
      * Eklemeli: the bar right behind the space of a tap: longer forms of the tapped word, and
-     * [predictions], HeliBoard's guesses for the next word (design 7.19).
+     * {@code predictions}, HeliBoard's guesses for the next word (design 7.19).
+     * The guesses come back on another thread, and after 200 ms the keyboard goes on without
+     * them: by then the next key can have taken the space. Then the guesses are all there is.
      */
     public SuggestedWords barBehindTheTapsSpace(final SuggestedWords predictions) {
-        return SuffixBar.barAfterAutomaticSpace(mChainFormBeforeSpace, predictions, mChainFormUsuallyEnds);
+        final String form = mChainFormBeforeSpace; // read once
+        return form == null ? predictions : SuffixBar.barAfterAutomaticSpace(form, predictions, mChainFormUsuallyEnds);
     }
 
     /** Eklemeli: true while the cursor sits right behind a form and its automatic space. */
@@ -261,9 +264,14 @@ public final class InputLogic {
         mJustRevertedACommit = false;
         // Where HeliBoard adds no automatic space (the setting is off, or the text looks like a
         // URL or an e-mail address), neither do we. Same conditions as
-        // insertAutomaticSpaceIfOptionsAndTextAllow.
+        // insertAutomaticSpaceIfOptionsAndTextAllow. And none in front of a space or a mark that
+        // already stands behind the cursor: a word tapped in the middle of a text has its own.
+        final CharSequence behindCursor = mConnection.getTextAfterCursor(1, 0);
+        final boolean separatorBehindCursor = !TextUtils.isEmpty(behindCursor)
+                && (Character.isWhitespace(behindCursor.charAt(0)) || settingsValues.isWordSeparator(behindCursor.charAt(0)));
         final boolean spaceFollows = settingsValues.shouldInsertSpacesAutomatically()
                 && settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
+                && !separatorBehindCursor
                 && !textBeforeCursorMayBeUrlOrSimilar(settingsValues, true)
                 && !mConnection.textBeforeCursorLooksLikeURL()
                 && !(mConnection.getCodePointBeforeCursor() == Constants.CODE_PERIOD && mConnection.wordBeforeCursorMayBeEmail());

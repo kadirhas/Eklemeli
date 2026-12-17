@@ -1101,6 +1101,40 @@ class InputLogicTest {
         assertEquals(3, bar.indexOf("ben"), "three longer forms, then the guess: $bar")
     }
 
+    // The guesses for the next word come back on another thread, and can come after the next key
+    // has taken the tap's space: then there is no form to build the bar from.
+    @Test fun `the bar behind a tap's space is asked for after the space is gone`() {
+        typeTurkish()
+        val guess = SuggestedWords(arrayListOf(SuggestedWordInfo("ben", "", 0, SuggestedWordInfo.KIND_PREDICTION, dict, 0, 0)),
+            null, null, false, false, false, InputStyle.PREDICTION, 0)
+        chainInput("gel")
+        tapContinuation("geliyor")
+        press(',')
+        assert(text.startsWith("geliyor,")) { text }
+        assertEquals(guess, inputLogic.barBehindTheTapsSpace(guess))
+    }
+
+    // A tap on a word in the middle of a text: what stands behind it has its space or its mark.
+    @Test fun `a tap in front of a space or a mark writes no second space`() {
+        typeTurkish()
+        setText("gel yarın")
+        setCursorPosition(3)
+        tapContinuation("geliyor")
+        assertEquals("geliyor yarın", text)
+        reset()
+        typeTurkish()
+        setText("yap yarın") // also for a form at which the word usually ends, which 0.12 doubled
+        setCursorPosition(3)
+        tapContinuation("yapacak")
+        assertEquals("yapacak yarın", text)
+        reset()
+        typeTurkish()
+        setText("yarın gel.")
+        setCursorPosition(9)
+        tapContinuation("geliyor")
+        assertEquals("yarın geliyor.", text)
+    }
+
     @Test fun `an automatic space deleted to delete the word says nothing about the space`() {
         typeTurkish()
         chainInput("yap")

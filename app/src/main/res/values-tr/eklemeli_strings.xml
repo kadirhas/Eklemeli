@@ -2,5 +2,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <resources>
     <string name="suffix_suggestions">Ek önerileri</string>
-    <string name="suffix_suggestions_summary">Türkçe için: dokunulan öneri sözcüğü açık tutar ve sonraki ekler önerilir</string>
+    <string name="suffix_suggestions_summary">Türkçe için: dokunulan önerinin ardından sonraki ekler önerilir</string>
 </resources>
