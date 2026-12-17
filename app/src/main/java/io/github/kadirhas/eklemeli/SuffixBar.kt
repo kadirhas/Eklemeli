@@ -80,6 +80,26 @@ object SuffixBar {
         return rest.subList(0, place) + offer + rest.subList(place, rest.size)
     }
 
+    /**
+     * Keeps the offer on the strip. The keyboard adds the typed word to the finished bar, once in
+     * front and, to show it in the middle or beside a correction, a second time; the second one
+     * pushes the offer out of the strip's last slot. If the entry of [list] whose word is [offer]
+     * stands behind [lastShown], it moves up to [lastShown]. A list that is shorter, has no such
+     * entry, or has it further in front, is left as it is.
+     */
+    fun keepOfferShown(list: MutableList<SuggestedWordInfo>, offer: String?, lastShown: Int) {
+        if (offer == null) return
+        val at = list.indexOfFirst { it.word == offer }
+        if (at <= lastShown) return
+        list.add(lastShown, list.removeAt(at))
+    }
+
+    /**
+     * The entries of a list of [size] that a strip of [stripSize] slots shows while a word is
+     * typed: the strip leaves the first one, the typed word, out and shows the ones behind it.
+     */
+    fun shownWhileTyping(size: Int, stripSize: Int = SLOTS): List<Int> = (1..minOf(size - 1, stripSize)).toList()
+
     /** True if [word] is the typed letters with more letters after them, in any capitalisation. */
     fun continuesTyped(word: String, typed: String): Boolean =
         word.length > typed.length && word.startsWith(typed, ignoreCase = true)

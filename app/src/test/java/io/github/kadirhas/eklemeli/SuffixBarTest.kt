@@ -140,6 +140,45 @@ class SuffixBarTest {
         assertEquals(listOf("kalıp", "kalıt", "kalın", "kalımlı"), words(SuffixBar.merge("kalım", late, emptyList(), false, true, offer = offer)))
     }
 
+    // ------- the offer stands where the strip shows it (7.17) ---------
+
+    private fun bar(vararg words: String) = words.map { info(it, turkish) }.toMutableList()
+
+    @Test
+    fun anOfferBehindTheShownEntriesMovesUp() {
+        // the typed word twice (the second one is shown in the middle), two words, the offer, one more
+        val list = bar("kalım", "kalım", "kalımı", "kalıma", "kalın", "kalımlı")
+        SuffixBar.keepOfferShown(list, "kalın", 3)
+        assertEquals(listOf("kalım", "kalım", "kalımı", "kalın", "kalıma", "kalımlı"), words(list))
+        // from further back as well; nothing is lost and nothing doubled
+        val late = bar("kalım", "kalım", "kalımı", "kalıma", "kalımlı", "kalın")
+        SuffixBar.keepOfferShown(late, "kalın", 3)
+        assertEquals(listOf("kalım", "kalım", "kalımı", "kalın", "kalıma", "kalımlı"), words(late))
+    }
+
+    @Test
+    fun anOfferInFrontStays() {
+        val last = bar("kalım", "kalımı", "kalıma", "kalın", "kalımlı")
+        SuffixBar.keepOfferShown(last, "kalın", 3)
+        assertEquals(listOf("kalım", "kalımı", "kalıma", "kalın", "kalımlı"), words(last))
+        val earlier = bar("kalım", "kalımı", "kalın", "kalıma", "kalımlı")
+        SuffixBar.keepOfferShown(earlier, "kalın", 3)
+        assertEquals(listOf("kalım", "kalımı", "kalın", "kalıma", "kalımlı"), words(earlier))
+    }
+
+    @Test
+    fun aShortListIsLeft() {
+        val short = bar("kalım", "kalıp", "kalın")
+        SuffixBar.keepOfferShown(short, "kalın", 3)
+        assertEquals(listOf("kalım", "kalıp", "kalın"), words(short))
+        // a list without the word, and a bar without an offer
+        val without = bar("kalım", "kalım", "kalımı", "kalıma", "kalımlı")
+        SuffixBar.keepOfferShown(without, "kalın", 3)
+        assertEquals(listOf("kalım", "kalım", "kalımı", "kalıma", "kalımlı"), words(without))
+        SuffixBar.keepOfferShown(without, null, 3)
+        assertEquals(listOf("kalım", "kalım", "kalımı", "kalıma", "kalımlı"), words(without))
+    }
+
     @Test
     fun theEnginesAnswerCarriesTheOffer() {
         SuffixChain.setPictureForTest(TurkishKeys.picture)

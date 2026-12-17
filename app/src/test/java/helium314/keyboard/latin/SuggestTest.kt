@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import io.github.kadirhas.eklemeli.SuffixBar
 import io.github.kadirhas.eklemeli.SuffixChain
 import io.github.kadirhas.eklemeli.TestPack
 import io.github.kadirhas.eklemeli.TouchPoints
@@ -770,9 +771,10 @@ class SuggestTest {
         enableAutocorrect(confidenceVeryAggressive)
     }
 
-    private fun typed(word: String, vararg towards: Pair<Int, Char>, resumed: Boolean = false, before: String? = null, low: Set<Int> = emptySet()) =
-        getSuggestedWords(false, word, CapsMode.OFF, resumed, TurkishKeys.points(word, *towards, low = low),
-            if (before == null) NgramContext.EMPTY_PREV_WORDS_INFO else NgramContext(NgramContext.WordInfo(before)))
+    private fun typed(word: String, vararg towards: Pair<Int, Char>, resumed: Boolean = false, before: String? = null, low: Set<Int> = emptySet(),
+                      caps: CapsMode = CapsMode.OFF, style: InputStyle = InputStyle.NONE) =
+        getSuggestedWords(false, word, caps, resumed, TurkishKeys.points(word, *towards, low = low),
+            if (before == null) NgramContext.EMPTY_PREV_WORDS_INFO else NgramContext(NgramContext.WordInfo(before)), style)
 
     @Test fun `two wrong letters near their borders are fixed at the space`() {
         typeWithTouchPoints()
@@ -1026,6 +1028,64 @@ class SuggestTest {
         assert("kalın" in words(results))
     }
 
+    // ------- Eklemeli: the offer stands where the strip shows it (7.17) ---------
+
+    /** While a word is typed: the entries a strip of three shows hold the offer `kalın` for `kalım`. */
+    private fun assertOfferShown(results: SuggestedWords, offer: String = "kalın") {
+        val index = words(results).indexOf(offer)
+        assert(index in SuffixBar.shownWhileTyping(results.size)) { "$offer at $index of ${words(results)}" }
+    }
+
+    /** Words of the language that continue `kalım`, so that the bar is full without the offer. */
+    private fun aFullBar() {
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("kalımlı", 1000, turkish), suggestion("kalımsız", 900, turkish),
+            suggestion("kalımlık", 800, turkish)))
+    }
+
+    @Test fun `the offer is shown with the typed word hidden`() {
+        typeWithTouchPoints()
+        aFullBar()
+        val results = typed("kalım", 4 to 'n', style = InputStyle.TYPING)
+        assert(!results.willAutoCorrect)
+        assertOfferShown(results)
+    }
+
+    @Test fun `the offer is shown with the typed word in the middle`() {
+        typeWithTouchPoints()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER, true) }
+        aFullBar()
+        val results = typed("kalım", 4 to 'n', style = InputStyle.TYPING)
+        assertEquals("kalım", words(results)[1]) // the typed word a second time: the strip shows it in the middle
+        assertOfferShown(results)
+    }
+
+    @Test fun `the offer is shown with a correction pending`() {
+        typeWithTouchPoints()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("kalıp", 650000, turkish), suggestion("kalımlı", 1000, turkish),
+            suggestion("kalımsız", 900, turkish)))
+        val results = typed("kalım", 4 to 'n', style = InputStyle.TYPING)
+        assert(results.willAutoCorrect)
+        assertEquals(listOf("kalım", "kalıp", "kalım"), words(results).take(3)) // HeliBoard's correction in the middle, the typed word to keep it
+        assertOfferShown(results)
+    }
+
+    @Test fun `the offer is shown with a typed capital`() {
+        typeWithTouchPoints()
+        aFullBar()
+        val results = typed("kalım", 4 to 'n', caps = CapsMode.MANUAL, style = InputStyle.TYPING)
+        assertEquals("Kalım", words(results)[1]) // the typed word with its capital, a second time
+        assertOfferShown(results, "Kalın")
+    }
+
+    @Test fun `a bar of two words with an offer is left`() {
+        typeWithTouchPoints()
+        val results = typed("kalım", 4 to 'n', style = InputStyle.TYPING)
+        val plain = typed("kalım", 4 to 'n')
+        assertEquals(words(plain), words(results))
+        assert(results.size <= 4) { words(results) }
+        assertOfferShown(results)
+    }
+
     @Test fun `no fix for a resumed word, wherever its points lie`() {
         typeWithTouchPoints()
         val results = typed("yaoacsk", 2 to 'p', 5 to 'a', resumed = true)
@@ -1109,7 +1169,8 @@ class SuggestTest {
 
     private fun getSuggestedWords(gesture: Boolean, typedWord: String, capsMode: CapsMode, resumed: Boolean = false,
                                   points: TouchPoints? = null, // Eklemeli: where the letters were touched
-                                  ngramContext: NgramContext = NgramContext.EMPTY_PREV_WORDS_INFO): SuggestedWords { // Eklemeli: the words before
+                                  ngramContext: NgramContext = NgramContext.EMPTY_PREV_WORDS_INFO, // Eklemeli: the words before
+                                  style: InputStyle = InputStyle.NONE): SuggestedWords { // Eklemeli: TYPING is the style while a word is typed
         val wc = WordComposer()
         if (gesture) wc.setBatchInputPointers(InputPointers(1))
         if (resumed) { // Eklemeli: as when the cursor is moved into a word
@@ -1143,7 +1204,7 @@ class SuggestTest {
         suggest.clearNextWordSuggestionsCache()
         return suggest.getSuggestedWords(
             wc, null, ngramContext, Keyboard(params), Settings.getValues().mSettingsValuesForSuggestion,
-            Settings.getValues().mAutoCorrectEnabled, InputStyle.NONE, 0
+            Settings.getValues().mAutoCorrectEnabled, style, 0
         )
     }
 

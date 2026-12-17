@@ -157,6 +157,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         var hasAutoCorrection = stockHasAutoCorrection && !(chainActive &&
             (SuffixChain.keepsAsTyped(typedWordString, touchPointsOnce.value, packSentenceOnce.value) || // Eklemeli
                 SuffixChain.dropsMark(typedWordString, suggestionsContainer.firstOrNull()?.word ?: ""))) // Eklemeli
+        var offeredWord: String? = null // Eklemeli: the word offered for the word as typed, to keep it on the strip below
         if (chainActive && !resultsArePredictions && !wordComposer.isCursorFrontOrMiddleOfComposingWord) {
             val packSentence = packSentenceOnce.value
             val (continuations, source, fix, fixIsForStart, offer, fixIsRestore, fixIsName) = // Eklemeli
@@ -214,6 +215,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             val merged = SuffixBar.merge(typedWordString, suggestionsContainer, continuations, hasAutoCorrection && engineFix == null,
                 packLanguagePreferred, engineFix, source == PersonalEngine.Source.CORRECTED,
                 offer) // for a word as typed: the word it may have been meant as; shown, never written
+            offeredWord = offer?.word
             if (merged !== suggestionsContainer) {
                 val copy = ArrayList(merged)
                 suggestionsContainer.clear()
@@ -264,6 +266,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 )
             }
         }
+        // Eklemeli: the typed word added a second time pushes the offer out of the strip's last slot (design 7.17).
+        if (inputStyle == InputStyle.TYPING)
+            SuffixBar.shownWhileTyping(suggestionsList.size).lastOrNull()?.let { SuffixBar.keepOfferShown(suggestionsList, offeredWord, it) }
         val isTypedWordValid = firstOccurrenceOfTypedWordInSuggestions > -1 || (!resultsArePredictions && !allowsToBeAutoCorrected)
         return SuggestedWords(suggestionsList, suggestionResults.rawSuggestions, typedWordInfo,
             isTypedWordValid, hasAutoCorrection || correctToCapitalizedWord, false, inputStyle, sequenceNumber)

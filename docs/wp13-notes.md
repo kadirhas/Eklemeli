@@ -127,3 +127,24 @@ Of the 40 whole words with a digit that the owner changed by hand: 11 the keyboa
 - **Left, 6: a second mistake in the word** beside the digit, a non-goal of 7.17 (`toge4jer`).
 - **Left, 1:** the row names the meant word, and the keyboard's own conditions for a correction hold it back.
 - **Another word, 2:** in one the word has a second mistake and the reading of its digit is a word by itself; in the other the owner meant the letter the tap did not speak for, and the result is a word no list has. One backspace puts the typed letters back in both.
+
+## The offer stands where the strip shows it
+
+Since 0.8.0 a word that may be a slip of a far more common word gets that word on the bar (`gelirin` with the last letter touched at the edge towards `m`: `gelirim`). The offer is put third in the bar. The keyboard then adds the typed word in front, and a second time behind it when the typed word is shown in the middle (the setting "typed word in the middle", `center_suggestion_text_to_enter`), when a correction of HeliBoard is pending, or when the typed word got a capital. While a word is typed a strip of three shows the entries 1, 2 and 3 of that list, so the second typed word pushes the offer to entry 4, out of sight.
+
+**Seen on the emulator first** (Android 15, Turkish with English and Swedish, the messaging app, the debug build of this branch before the change, a clean keyboard for each run; `gelirin` at the start of a field and after `ben`, the last letter at the edge towards `m` and in its middle):
+
+| Setting "typed word in the middle" | Last letter | Before the change | After the change |
+|---|---|---|---|
+| off | at the edge | `geliriniz` · `gelirini` · `gelirim` | the same |
+| off | in its middle | `geliriniz` · `gelirini` · `gelirinin` | the same |
+| on | at the edge | `gelirini` · `gelirin` · `geliriniz`: **no offer** | `gelirini` · `gelirin` · `gelirim` |
+| on | in its middle | `gelirini` · `gelirin` · `geliriniz` | the same |
+
+The same four rows at the start of a field, with a capital (`Gelirin`, `Gelirim`). The reading of the design held: with the setting on the offer was not on the strip.
+
+**The change.** After the typed word is added, the keyboard looks where the offer stands. If it is behind the last entry the strip shows, it moves up to that entry (`SuffixBar.keepOfferShown`); the word that stood there moves one back, into "more suggestions". Only while a word is typed, and only for an offer: a bar without one is untouched. `SuffixBar.shownWhileTyping` says which entries a strip of three shows; a test holds it against the strip's own arithmetic, so a change there fails the test and not the phone.
+
+- The offer takes the strip's right slot; the middle stays the typed word or HeliBoard's correction. The space writes what it wrote before.
+- Tests: the list for the four cases (typed word hidden, in the middle, a correction pending, a typed capital) holds the offer among the shown entries; a bar of two words with an offer is as before. In the three cases with a second typed word the offer stood at entry 4 before the change.
+- Pictures of the bar for the eight runs are kept outside the repository.
