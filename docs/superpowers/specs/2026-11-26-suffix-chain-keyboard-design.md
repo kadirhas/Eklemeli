@@ -1309,6 +1309,10 @@ type  b                 →  "yapacak b"     the next word has begun
 - **The filter over the most used words is asked each time,** most used first, and only until enough words are found. A walk of all 32 took 0.7 ms in a unit test with stand-in dictionaries, under the 2 ms set for keeping a list between bars.
 - **The word opened by a backspace** is marked in `handleBackspaceEvent`, when the word composing after the backspace is the tapped form. In a field where words are not marked again (7.10's fields that take the mark off) nothing is composing and nothing is marked.
 - **The bench** gives the same report before and after, its timings aside.
+- **The share is asked before the tap is counted.** The tapped form is learned as one more use that ended there; asked after that, a form just under one half, or one whose space was deleted once, showed two longer forms and a guess again. Found on the emulator, fixed, and held by a test.
+- **A browser's address bar** gets the space behind a tapped word that does not look like an address, as 0.12 already wrote it there behind a form of 50% or more. The plan had expected no space in that field.
+- **Words of both languages.** The pack has `is`, `in` and `on` as Turkish words, so by the rule these English words still show before a word in a Turkish sentence once they are among the most used. Not changed in this package; the owner hears of it.
+- **On the emulator** against 0.12, same keys on both: `Yap bugün` where 0.12 wrote `Yapbugün`, `Yapacak bugün` for a tapped fix where 0.12 wrote `Yapacakbugün`, the chain by three taps, comma and Enter as before, `Geliyor um` for an ending typed without the backspace. Before a word in a Turkish sentence `geldim · dedim · bir` where 0.12 showed `to · the · dedim` (`docs/wp19-notes.md`).
 
 ## 8. How it plugs into HeliBoard
 

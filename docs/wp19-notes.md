@@ -5,7 +5,7 @@ Design: section 7.19 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard
 ## In short
 
 - **Every tap that follows the chain rule writes the form and a space,** wherever HeliBoard writes automatic spaces. The end share of goal 1 no longer decides the space. One condition was removed from `InputLogic.onPickSuffixContinuation`; the branch that keeps the word open is still there for an address field and for automatic spaces switched off.
-- **The share decides the bar's third slot behind the space:** two longer forms and a next-word guess behind a form at which the word ends at least half the time, three longer forms behind any other (`SuffixBar.afterAutomaticSpace(continuations, nextWords, usuallyEnds)`). `SuffixChain.AUTO_SPACE_END_SHARE` is now `USUALLY_ENDS_SHARE`, `endsWordAfter` is `usuallyEndsAfter`; formula and value are unchanged.
+- **The share decides the bar's third slot behind the space:** two longer forms and a next-word guess behind a form at which the word ends at least half the time, three longer forms behind any other (`SuffixBar.afterAutomaticSpace(continuations, nextWords, usuallyEnds)`). It is asked before the tap itself is counted as a use that ended there. `SuffixChain.AUTO_SPACE_END_SHARE` is now `USUALLY_ENDS_SHARE`, `endsWordAfter` is `usuallyEndsAfter`; formula and value are unchanged.
 - **A word opened again by a backspace on the tap's space is an open tapped form:** `handleBackspaceEvent` marks it (`WordComposer.setKeptOpenAfterTap`) when the word that is composing after the backspace is the tapped form. Its letters count as meant, and a wrong letter typed onto it is fixed at the space, as on a form that stayed open before.
 - **Fill words:** `SuffixChain.fillWords` asks each of the user's most used words whether it belongs to the sentence's language (`belongsToSentence`), most used first, until it has enough.
 - **The engine module is untouched.** The bench on the three recordings gives the same report before and after.
@@ -54,7 +54,51 @@ Left to the builder by the design. Measured with a throwaway unit test: a table 
 - **A field that takes the mark off words** (a browser's address bar once it holds a search): after the backspace the word is not marked again there, so nothing is open and nothing typed onto it is fixed. The text itself is right.
 - **The sentence's language** is taken as the rest of the keyboard takes it. Where that is wrong, the fill words are of the wrong language too (package 16).
 - **A slot can stay empty** before a word in a sentence of another language.
+- **English words that are Turkish words too** (`is`, `in`, `on`) still show before a word in a Turkish sentence; see "On the emulator".
+- **Not tried:** a real phone; landscape; apps other than the SMS app and Firefox; a field that takes the mark off words on a device (unit test only).
 
 ## On the emulator
 
-See the end of this page once the run is written down.
+Android 15 emulator, 2026-12-17. Turkish layout with English and Swedish, the number row shown, HeliBoard's typed word in the middle of the bar, the three switches of 7.18 on as an untouched install has them. "Before" is the debug build of 0.12.0 (0.12.1 changed the vibration code only, nothing that is typed here), "after" the final debug build of this package. Each started from cleared data and got the same keys in the same order; the text was read back from the field and the bar was photographed before every tap. Each run began with the line `merhaba nasılsın iyiyim`, so that the keyboard takes what follows for Turkish.
+
+| Keys | Before (0.12) | After (0.13.0) |
+|---|---|---|
+| `ya`, tap `Yap`, type `bugün`, space | `Yapbugün␣` | `Yap bugün␣` |
+| `ya`, tap `Yap`, tap `Yapıyor`, tap `Yapıyorum` | `Yapıyorum␣` (the first two taps left the word open) | `Yapıyorum␣` (each tap wrote its space; the next replaced form and space) |
+| `gel`, tap `Geliyor`, backspace, `um`, space | `Geliyorum␣` | `Geliyorum␣` |
+| the same again without the backspace | `Geliyorum␣` (the form stayed open: its space had just been deleted) | `Geliyor um␣` |
+| `gel`, tap `Geldi`, comma, `sonra`, space | `Geldi, sonra␣` | `Geldi, sonra␣` |
+| `gel`, tap `Geldi`, Enter | `Geldi` and a line break, no space between | the same |
+| `yaoacak`, tap the fix `Yapacak`, type `bugün`, space | `Yapacakbugün␣` | `Yapacak bugün␣` |
+| `gel`, tap a form, four backspaces | `Geliyo` (of `Geliyorum␣`) | `Geli` (of `Geliyor␣`) |
+| `gel`, tap a form, backspace held 1.2 s | `G` | empty field |
+| Firefox's address bar: `ya`, tap `yap`, `bugün` | `yapbugün` | `yap bugün` |
+| Firefox's address bar: `hava`, space, `ya`, tap `yap` | `hava yap` | `hava yap␣` |
+| the same, then `bugün` and backspace held 1.2 s | `hava` | `hava yap` |
+| the same up to the tap, then four backspaces | `hava` | `hava␣` |
+
+Nothing was written twice in any line, and every line a backspace shortened is a beginning of what stood there.
+
+**The bar behind the space** (pictures): behind `Yap␣` it shows `Yapıyor · Yapma · Yaptık`, behind `Yapıyor␣` it shows `Yapıyorum · Yapıyorsun · Yapıyordu`: three longer forms, as on the open word before. Behind `Geliyor␣`, at which the word ends more than half the time, `Geliyorlar · Geliyorum · bir`: two and a guess. Behind `Yapıyorum␣`, which has one longer form, `bir · Yapıyorumdur · bu`.
+
+**Found and fixed during this run.** The second `Geliyor` above was tapped after its space had been deleted once to go on with the word. The first build of the package still showed `Geliyorlar · Geliyorum · bir` there. Cause: the tapped form is learned as one more use that ended there before the bar is built, and that one use lifted the share over one half again. The share is now asked before the tap is counted (`InputLogic.mChainFormUsuallyEnds`); the final build shows `Geliyorlar · Geliyorum · Geliyorsun`. Test: "the share as it was before the tap decides the bar behind its space".
+
+**The address bar.** The plan expected the address bar to stay as in 0.12, "no automatic space in an address". That was wrong about 0.12: tapped up to `yapıyorum` in the same address bar, 0.12 writes `yapıyorum bugün`. It left `yap` open there because of the share, not because of the field. The conditions for the space are the same in both builds: a field for an address gets no space while its text looks like an address (`example.com/` in the unit test), and a plain word in it does.
+
+**Fill words.** After `geldim dedim geldim dedim` and an English sentence with `the` three times, `to` three times and `is` once:
+
+| The bar before a word | Before (0.12) | After (0.13.0) |
+|---|---|---|
+| after `Bugün hava çok güzel␣` | `to · the · dedim` | `geldim · dedim · bir` |
+| after `This is Zeynep␣` | `to · the · dedim` | `to · the · is` |
+| after `The weather in Stockholm␣` | `have · was · where` | the same |
+| after `Yarın okula␣` (now `is` was typed twice) | `to · the · dedim` | `geldim · dedim · is` |
+
+- In an English sentence HeliBoard's own guesses usually fill all three places; the fill words only show where it has none, as after a name.
+- **`is` shows in a Turkish sentence.** The pack has `is` as a Turkish word, and `in`, `on` and `car` as well (asked of the shipped pack). By the rule a word of both languages shows in both. For someone whose most used English words include these, they can take the places `the` and `to` held.
+
+**A recording of 0.13.0** made on the emulator (44 keys, three taps, one deleted space): the session line has `autoSpaceShare` 0, the three `pick` lines have `autoSpace` true, and `recording.sh` and `replay.sh` on the PC read the file.
+
+**The signed builds.** The release and the recording APK of 0.13.0, built and signed locally, pass `.github/check-apks.sh` (no recorder in the normal one, the same certificate, version code 22). The release build installed over a signed 0.12.1 on the emulator kept its settings and its learned words (12 own words in the loader's line) and wrote `yani bugün` for a tapped `yani` and a typed `bugün`, `Yapıyorum` by three taps, and `Geliyorum` for a tap, a backspace and `um`.
+
+Runs (`before.tsv`, `after.tsv`), bar pictures and the APKs are kept outside the repository.
