@@ -113,6 +113,10 @@ class SuffixChainTest {
         Mockito.`when`(mock.isValidWord(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
             it.arguments[0] in englishWords && (it.arguments[1] as Locale).language == "en"
         }
+        // the lists themselves, without the typing history, hold the same words
+        Mockito.`when`(mock.isWordOfDictionaries(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            it.arguments[0] in englishWords && (it.arguments[1] as Locale).language == "en"
+        }
         return mock
     }
 
@@ -153,6 +157,53 @@ class SuffixChainTest {
         // in a sentence of another language the pack's words are left out
         SuffixChain.setDictionaries(dictionaries(main = turkish, sentence = Locale.ENGLISH))
         assertEquals(listOf("merhaba"), SuffixChain.fillWords(3))
+    }
+
+    /**
+     * The most used words of someone who writes both languages: two of English only, a name, a
+     * word of both. Learned before any dictionaries are set, as this test has no settings to
+     * allow learning with them.
+     */
+    private fun learnWordsOfTwoLanguages() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        repeat(5) { SuffixChain.learn("the", false) }
+        repeat(4) { SuffixChain.learn("to", false) }
+        repeat(3) { SuffixChain.learn("zeynep", false) }   // of no language: stays
+        repeat(2) { SuffixChain.learn("kitap", false) }    // of both: stays
+    }
+
+    /** An English layout with Turkish added: English is the other language. Its lists have "the", "to" and "kitap". */
+    private fun englishBesideTurkish(sentence: Locale) = dictionaries(main = Locale.ENGLISH, sentence = sentence, "the", "to", "kitap")
+
+    @Test
+    fun inASentenceOfThePackLanguageFillWordsOfAnotherLanguageAreLeftOut() {
+        learnWordsOfTwoLanguages()
+        assertEquals(listOf("the", "to", "zeynep"), SuffixChain.fillWords(3)) // without dictionaries nothing is known about them
+        SuffixChain.setDictionaries(englishBesideTurkish(sentence = turkish))
+        assertEquals(listOf("zeynep", "kitap", "yap"), SuffixChain.fillWords(3))
+    }
+
+    @Test
+    fun inASentenceOfAnotherLanguageFillWordsOfThePackAreLeftOut() {
+        learnWordsOfTwoLanguages()
+        repeat(6) { SuffixChain.learn("yapar", false) }    // of the pack only
+        SuffixChain.setDictionaries(englishBesideTurkish(sentence = Locale.ENGLISH))
+        assertEquals(listOf("the", "to", "zeynep", "kitap"), SuffixChain.fillWords(4))
+        assertEquals(listOf("the", "to", "zeynep"), SuffixChain.fillWords(3))
+    }
+
+    @Test
+    fun theTypingHistoryDoesNotMakeAWordBelong() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        repeat(2) { SuffixChain.learn("yapar", false) }
+        // The history of English has "yapar", typed once in a sentence taken as English; its lists do not.
+        val historyKnowsYapar = Mockito.mock(DictionaryFacilitator::class.java)
+        Mockito.`when`(historyKnowsYapar.mainLocale).thenReturn(Locale.ENGLISH)
+        Mockito.`when`(historyKnowsYapar.currentLocale).thenReturn(Locale.ENGLISH)
+        Mockito.`when`(historyKnowsYapar.isValidWord("yapar", Locale.ENGLISH)).thenReturn(true)
+        Mockito.`when`(historyKnowsYapar.isWordOfDictionaries("yapar", Locale.ENGLISH)).thenReturn(false)
+        SuffixChain.setDictionaries(historyKnowsYapar)
+        assertTrue("yapar" !in SuffixChain.fillWords(3))
     }
 
     @Test

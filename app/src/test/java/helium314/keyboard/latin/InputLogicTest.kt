@@ -1060,6 +1060,8 @@ class InputLogicTest {
         typeTwoLanguages("tr", "en")
         wordsByLanguage = mapOf("en" to setOf("it", "item"))
         repeat(2) { SuffixChain.learn("It", true) } // stored as the English "it"
+        assert(SuffixChain.fillWords(3).none { it == "it" }) // a word of English only: not before a word of a Turkish sentence
+        sentenceLocale = english // it is asked where it shows, in an English sentence
         assertEquals(listOf("it"), SuffixChain.fillWords(1))
         SuffixChain.unlearn("It")
         SuffixChain.unlearn("It")
@@ -3232,6 +3234,14 @@ class ShadowFacilitator2 {
     fun isValidWord(word: String, locale: Locale): Boolean {
         val words = wordsByLanguage ?: return Shadow.directlyOn<Boolean, DictionaryFacilitatorImpl>(
             real, DictionaryFacilitatorImpl::class.java, "isValidWord",
+            ClassParameter.from(String::class.java, word), ClassParameter.from(Locale::class.java, locale))
+        return words[locale.language]?.contains(word) == true
+    }
+    // Eklemeli: the lists themselves, without the typing history, hold the words of wordsByLanguage too
+    @Implementation
+    fun isWordOfDictionaries(word: String, locale: Locale): Boolean {
+        val words = wordsByLanguage ?: return Shadow.directlyOn<Boolean, DictionaryFacilitatorImpl>(
+            real, DictionaryFacilitatorImpl::class.java, "isWordOfDictionaries",
             ClassParameter.from(String::class.java, word), ClassParameter.from(Locale::class.java, locale))
         return words[locale.language]?.contains(word) == true
     }

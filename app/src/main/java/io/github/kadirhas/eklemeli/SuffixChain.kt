@@ -413,14 +413,45 @@ object SuffixChain {
     }
 
     /**
-     * Words for slots that would stay empty before a word is typed: the user's most used words,
-     * then, in a sentence of the pack's language, the pack's most frequent words.
+     * Words for slots that would stay empty before a word is typed: the user's most used words
+     * that belong to the sentence's language, then, in a sentence of the pack's language, the
+     * pack's most frequent words (design 7.19).
      */
     fun fillWords(count: Int): List<String> {
         val current = loaded ?: return emptyList()
-        val own = current.personal.topWords(count)
+        // All the engine keeps as "most used" (it caps the list itself), asked word by word,
+        // most used first, and only until enough are found.
+        val own = current.personal.topWords(Int.MAX_VALUE).asSequence()
+            .filter { belongsToSentence(it, current) }.take(count).toList()
         val common = if (sentenceIsInPackLanguage(current)) current.engine.commonWords(count) else emptyList()
         return (own + common).distinct().take(count)
+    }
+
+    /**
+     * True if [word], one of the user's own, is a word of the language the sentence is in.
+     * In a sentence of the pack's language: a word the pack knows, or one that no other enabled
+     * language has (a name, a word of the user's own). In a sentence of another language: a word
+     * of that language, or one that neither the pack nor any enabled language has. A word of two
+     * languages belongs to both.
+     *
+     * "The pack knows" is asked of the pack and the taught stems, not of HeliBoard's dictionaries
+     * of the pack's language, which hold words such as "the". The other languages are asked
+     * without the typing history, which holds whatever was typed in a sentence taken as theirs.
+     */
+    private fun belongsToSentence(word: String, current: Loaded): Boolean {
+        val facilitator = dictionaries ?: return true
+        fun inListsOf(locale: Locale): Boolean {
+            val small = word.lowercase(locale)
+            return facilitator.isWordOfDictionaries(small, locale)
+                || facilitator.isWordOfDictionaries(StringUtils.capitalizeFirstCodePoint(small, locale), locale)
+        }
+        val known = current.personal.knows(word)
+        val others = otherLocales(current, facilitator)
+        return if (sentenceIsInPackLanguage(current)) {
+            known || others.none(::inListsOf)
+        } else {
+            inListsOf(facilitator.currentLocale) || (!known && others.none(::inListsOf))
+        }
     }
 
     // ---- learning ----------------------------------------------------------------------------
