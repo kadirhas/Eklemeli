@@ -32,7 +32,7 @@ I wanted a keyboard that follows the word as it grows. Nobody makes one, so I'm 
 
 **The right capital I.** Turkish has two: `İ` and `I`. With Turkish and another language enabled, a first letter the keyboard capitalised by itself follows the language of the word: `İyi` but `I think`, on either layout.
 
-**It learns how you write.** A form you wrote once is offered first the next time. Before you type, the bar shows your most used words of the language you are writing in instead of staying empty. All of it stays on the phone.
+**It learns how you write.** A form you wrote once is offered first the next time. Before you type, the bar shows your most used words of the language you are writing in. All of it stays on the phone.
 
 **English words with Turkish suffixes.** In a Turkish sentence, `push` offers `pushladım`. Type `branche` once and the keyboard knows that `branch` takes front vowels: `branchi`, `branchten`.
 

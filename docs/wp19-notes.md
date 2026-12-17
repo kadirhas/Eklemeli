@@ -4,7 +4,7 @@ Design: section 7.19 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard
 
 ## In short
 
-- **Every tap that follows the chain rule writes the form and a space,** wherever HeliBoard writes automatic spaces. The end share of goal 1 no longer decides the space. One condition was removed from `InputLogic.onPickSuffixContinuation`; the branch that keeps the word open is still there for an address field and for automatic spaces switched off.
+- **Every tap that follows the chain rule writes the form and a space,** wherever HeliBoard writes automatic spaces. The end share of goal 1 no longer decides the space. One condition was removed from `InputLogic.onPickSuffixContinuation`; the branch that keeps the word open is still there for text that looks like an address, for a field without automatic spaces (an e-mail address, a password), for automatic spaces switched off, and for a tap in front of a space or a mark that already stands behind the cursor.
 - **The share decides the bar's third slot behind the space:** two longer forms and a next-word guess behind a form at which the word ends at least half the time, three longer forms behind any other (`SuffixBar.afterAutomaticSpace(continuations, nextWords, usuallyEnds)`). It is asked before the tap itself is counted as a use that ended there. `SuffixChain.AUTO_SPACE_END_SHARE` is now `USUALLY_ENDS_SHARE`, `endsWordAfter` is `usuallyEndsAfter`; formula and value are unchanged.
 - **A word opened again by a backspace on the tap's space is an open tapped form:** `handleBackspaceEvent` marks it (`WordComposer.setKeptOpenAfterTap`) when the word that is composing after the backspace is the tapped form. Its letters count as meant, and a wrong letter typed onto it is fixed at the space, as on a form that stayed open before.
 - **Fill words:** `SuffixChain.fillWords` asks each of the user's most used words whether it belongs to the sentence's language (`belongsToSentence`), most used first, until it has enough.
@@ -19,7 +19,8 @@ Design: section 7.19 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard
 | tap `geliyor`, type `um` | `geliyorum` | `geliyor um`; with one backspace before the `um`: `geliyorum` |
 | tap `geliyor`, `.` | `geliyor.` | `geliyor.` |
 | tap `geliyor`, Enter | no space before the line break | the same |
-| tap `geliyor` in an address field | stays open | stays open |
+| tap `geliyor` behind text that looks like an address | stays open | stays open |
+| tap `geliyor` behind `gel` in `gel yarın` | `geliyor yarın` (`yapacak`: `yapacak␣␣yarın`) | `geliyor yarın`, the word stays open (`yapacak` too) |
 | tap `yapacak` (60%) | `yapacak␣` | the same |
 
 `␣` is a space. The shares are those of `TestPack`.
@@ -99,6 +100,17 @@ Nothing was written twice in any line, and every line a backspace shortened is a
 
 **A recording of 0.13.0** made on the emulator (44 keys, three taps, one deleted space): the session line has `autoSpaceShare` 0, the three `pick` lines have `autoSpace` true, and `recording.sh` and `replay.sh` on the PC read the file.
 
-**The signed builds.** The release and the recording APK of 0.13.0, built and signed locally, pass `.github/check-apks.sh` (no recorder in the normal one, the same certificate, version code 22). The release build installed over a signed 0.12.1 on the emulator kept its settings and its learned words (12 own words in the loader's line) and wrote `yani bugün` for a tapped `yani` and a typed `bugün`, `Yapıyorum` by three taps, and `Geliyorum` for a tap, a backspace and `um`.
+**The signed builds.** The release and the recording APK of 0.13.0, built and signed locally, pass `.github/check-apks.sh` (no recorder in the normal one, the same certificate, version code 22). The release build of that moment (before the review's fixes) installed over a signed 0.12.1 on the emulator kept its settings and its learned words (12 own words in the loader's line) and wrote `yani bugün` for a tapped `yani` and a typed `bugün`, `Yapıyorum` by three taps, and `Geliyorum` for a tap, a backspace and `um`.
 
 Runs (`before.tsv`, `after.tsv`), bar pictures and the APKs are kept outside the repository.
+
+## After the review
+
+One independent review of the whole branch followed the emulator run. What it found and what was done:
+
+- **A crash waiting to happen, fixed.** The bar behind a tap's space is finished on another thread, when the guesses for the next word arrive. When they took longer than 200 ms and a key had taken the space meanwhile, there was no form left to build the bar from, and the keyboard would have stopped. It came in with the fix above; `InputLogic.barBehindTheTapsSpace` now reads the form once and hands the guesses back as they are when it is gone. Test: "the bar behind a tap's space is asked for after the space is gone".
+- **A second space in the middle of a text, fixed.** A word tapped in front of a space or a mark that already stood there got its own space as well (`geliyor␣␣yarın`, a space before a dot). 0.12 did this behind a form at which the word usually ends; with a space after every tap it would have been every tap. Now such a tap writes no space and leaves the word open. Test: "a tap in front of a space or a mark writes no second space".
+- **The setting's description** still said that a tap keeps the word open. Rewritten in the three languages.
+- **Not changed: two spaces after a tap make no dot.** After a tap the first typed space is taken as the one that is already there, and it does not count as the first of two. That is the rule 7.15 set for a typed space behind a space the keyboard wrote. Until now it held behind a form at which the word usually ends, now behind every tap. The owner is asked.
+- **Not changed: the bench on the PC** leaves a word out when its tapped form was opened again by a backspace ("reopened", no fix expected). Since 0.13.0 the phone does fix a wrong letter there, so these words are not judged by the bench. It reads the files without error.
+- **On the emulator once more, with the final builds.** The debug build from cleared data typed the ten lines of the table above to the same text as before the review. In the middle of a text: `Gel yarın`, the cursor moved behind `Gel`, a tap on `Geliyor` gives `Geliyor yarın` with one space, and a tap on `Geliyorlar` after it `Geliyorlar yarın`; in `Gel yarın.` a tap on `yarınki` behind `yarın` gives `Gel yarınki.` with no space before the dot. The signed release build, made again from the final code and installed over the earlier one, chained three taps (`Yani`, `Yanin`, `Yaninde␣`) and wrote `Gelirim yarın` for a tap behind `Gel` in `Gel yarın`. Both signed builds pass `.github/check-apks.sh`.
