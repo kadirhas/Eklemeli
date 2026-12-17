@@ -688,6 +688,8 @@ class PersonalEngine(
         val text = engine.normalizedWithDigits(typed) ?: return null
         if (text.length < rule.shortest) return null
         synchronized(lock) {
+            // A fix for these letters was taken back: the digit was meant.
+            if (table.isLeftAlone(text)) return null
             // A word of another language may have a digit ("mp3").
             if (isOtherWord(text)) return null
             val pack = if (askPack) corrected(text, meant, isOtherWord) else null
@@ -1503,7 +1505,7 @@ class PersonalEngine(
      * learned as a stem, that goes too; stems it taught by carrying suffixes stay.
      */
     fun forget(word: String) {
-        val text = tableKey(word) ?: return
+        val text = tableKey(word) ?: return forgetDigitWord(word)
         synchronized(lock) {
             var forgotten = false
             for ((written, count) in table.words()) {
@@ -1523,14 +1525,23 @@ class PersonalEngine(
         }
     }
 
+    /** Letters with a digit among them are no word the table counts: all there is to forget is that they are left alone. */
+    private fun forgetDigitWord(word: String) {
+        val text = engine.normalizedWithDigits(word) ?: return
+        synchronized(lock) {
+            if (table.endLeaveAlone(text)) changed()
+        }
+    }
+
     /**
      * The user took back a fix that changed the word [word] into another word: from now on it
      * is kept as typed. Removing the word from the bar ([forget]) ends this. Text that is a
      * name's form with the mark ([formKey]) is marked under that key: the fix taken back was the
-     * name's capital, and the same letters typed joined are another word to the table.
+     * name's capital, and the same letters typed joined are another word to the table. Letters
+     * with a digit among them are marked too ([aloneKey]): the digit was meant.
      */
     fun leaveAlone(word: String) {
-        val text = tableKey(word) ?: return
+        val text = aloneKey(word) ?: return
         synchronized(lock) {
             if (table.isLeftAlone(text)) return
             table.leaveAlone(text)
@@ -1540,7 +1551,7 @@ class PersonalEngine(
 
     /** True if [word] is kept as typed because a fix for it was taken back. */
     fun isLeftAlone(word: String): Boolean {
-        val text = tableKey(word) ?: return false
+        val text = aloneKey(word) ?: return false
         synchronized(lock) { return table.isLeftAlone(text) }
     }
 
@@ -1620,6 +1631,13 @@ class PersonalEngine(
 
     /** The key of [word] in the table's maps: its letters as the pack writes them, or [formKey]; null for any other text. */
     private fun tableKey(word: String): String? = engine.normalized(word) ?: formKey(word)
+
+    /**
+     * The key under which [word] is left alone: its [tableKey], or, for letters with a digit among
+     * them, the text in small letters. Such text is nothing else to the table: it is not counted,
+     * not learned and no stem.
+     */
+    private fun aloneKey(word: String): String? = tableKey(word) ?: engine.normalizedWithDigits(word)
 
     /** [index] for a word of letters, and the count of a name's form with the mark: [key] is the word's [tableKey]. */
     private fun indexUnder(word: String, key: String, delta: Int) {

@@ -1197,6 +1197,66 @@ class PersonalEngineTest {
         assertNull(personal().askOther("ca4", meant(other, 2 to guess('t', 0.9))).clearFix())
     }
 
+    // ---- a digit word whose fix was taken back ---------------------------------------------------
+
+    @Test
+    fun aDigitWordTakenBackIsLeftAlone() {
+        val engine = personal()
+        assertFalse(engine.isLeftAlone("toge4her"))
+        val before = engine.changes
+        engine.leaveAlone("Toge4her")
+        assertTrue(engine.isLeftAlone("toge4her"))
+        assertTrue(engine.changes > before)
+        // nothing is asked about a word that is left alone
+        val answer = engine.askOther("toge4her", fourAt(4, forT = 0.9, forR = 0.4), isOtherWord = { error("asked about \"$it\"") })
+        assertNull(answer.clearFix())
+        assertEquals(emptyList(), answer.fixes)
+        assertEquals(emptyList(), answer.suggestions)
+        assertEquals(PersonalEngine.Source.NONE, answer.source)
+        // the same word with another digit is another word
+        assertFalse(engine.isLeftAlone("toge5her"))
+        // and for a word of the pack, under the rule of 0.8.0
+        engine.leaveAlone("ya8acak")
+        val turkish = engine.ask("ya8acak", eightAt(2, digits))
+        assertNull(turkish.clearFix())
+        assertEquals(emptyList(), turkish.fixes)
+        assertEquals(emptyList(), turkish.suggestions)
+        // the letters without the digit are not marked by it
+        assertFalse(engine.isLeftAlone("yapacak"))
+    }
+
+    @Test
+    fun theMarkOnADigitWordOutlivesTheTablesFile() {
+        val engine = personal()
+        engine.leaveAlone("toge4her")
+        val bytes = ByteArrayOutputStream().also { engine.write(it) }.toByteArray()
+        assertTrue("k\ttoge4her\t1\n" in String(bytes, Charsets.UTF_8))
+        val again = personal(PersonalTable.read(ByteArrayInputStream(bytes)))
+        assertTrue(again.isLeftAlone("toge4her"))
+        assertNull(again.askOther("toge4her", fourAt(4, forT = 0.9, forR = 0.4)).clearFix())
+    }
+
+    @Test
+    fun forgettingADigitWordEndsTheMark() {
+        val engine = personal()
+        engine.leaveAlone("toge4her")
+        val before = engine.changes
+        engine.forget("toge4her")
+        assertTrue(engine.changes > before)
+        assertFalse(engine.isLeftAlone("toge4her"))
+        assertEquals("together", engine.askOther("toge4her", fourAt(4, forT = 0.9, forR = 0.4)).clearFix()?.text)
+    }
+
+    @Test
+    fun aDigitWordIsStillNotLearned() {
+        // marking such a word is all the table does with it: it is no word of the user's
+        val engine = personal()
+        engine.type("toge4her", "toge4her", "toge4her")
+        assertFalse(engine.isLeftAlone("toge4her"))
+        assertEquals("together", engine.askOther("toge4her", fourAt(4, forT = 0.9, forR = 0.4)).clearFix()?.text)
+        assertEquals(emptyList(), engine.topWords(3))
+    }
+
     // ---- a Turkish letter typed for its partner ---------------------------------------------------
 
     /** The keys of ı and i as they lie on the keyboard: far apart. */
