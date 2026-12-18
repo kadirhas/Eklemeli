@@ -1,6 +1,6 @@
 # Package 20: being found
 
-Written on 2026-12-18. Not yet approved by the owner.
+Written on 2026-12-18. Approved by the owner the same day ("looks good").
 
 ## Why
 
