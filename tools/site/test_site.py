@@ -312,6 +312,20 @@ class WholeSite(unittest.TestCase):
         self.assertEqual(struct.unpack('>II', head[16:24]), (1200, 630))
         self.assertLess(os.path.getsize(path), 300_000)
 
+    def test_pages_match(self):
+        """Both pages say the same: one language must not fall behind the other."""
+        tr, en = load('tr'), load('en')
+        for section, count in (('what', 'li'), ('limits', 'li'), ('privacy', 'li'), ('install', 'li'), ('faq', 'h3')):
+            self.assertEqual(tr.sections[section][count], en.sections[section][count], section)
+        self.assertEqual(len(tr.imgs), len(en.imgs))
+        self.assertEqual(tr.codes, en.codes)
+
+    def test_sitemap(self):
+        ns = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
+        root = ET.parse(os.path.join(SITE, 'sitemap.xml')).getroot()
+        self.assertEqual(root.tag, ns + 'urlset')
+        self.assertEqual(sorted(loc.text for loc in root.iter(ns + 'loc')), sorted([BASE, BASE + 'en/']))
+
     def test_no_text_transform(self):
         self.assertNotIn('text-transform', read('site/style.css'))
 

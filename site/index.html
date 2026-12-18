@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eklemeli Klavye: Android için açık kaynak Türkçe klavye</title>
+<meta name="description" content="Eklemeli, Android için ücretsiz ve açık kaynak bir Türkçe klavye. Kelimeyi ek ek tamamlar, yanlış tuşu düzeltir, internetsiz çalışır ve reklam içermez.">
+<link rel="canonical" href="https://kadirhas.github.io/Eklemeli/">
+<link rel="alternate" hreflang="tr" href="https://kadirhas.github.io/Eklemeli/">
+<link rel="alternate" hreflang="en" href="https://kadirhas.github.io/Eklemeli/en/">
+<link rel="alternate" hreflang="x-default" href="https://kadirhas.github.io/Eklemeli/en/">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="style.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Eklemeli">
+<meta property="og:title" content="Eklemeli Klavye: Android için açık kaynak Türkçe klavye">
+<meta property="og:description" content="Türkçe kelimeyi ek ek tamamlar, yanlış tuşu düzeltir, internetsiz çalışır. Ücretsiz ve reklamsız.">
+<meta property="og:url" content="https://kadirhas.github.io/Eklemeli/">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:image" content="https://kadirhas.github.io/Eklemeli/img/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Eklemeli Klavye",
+  "alternateName": "Eklemeli Keyboard",
+  "description": "Eklemeli, Android için ücretsiz ve açık kaynak bir Türkçe klavye. Kelimeyi ek ek tamamlar, yanlış tuşu düzeltir, internetsiz çalışır ve reklam içermez.",
+  "operatingSystem": "Android",
+  "applicationCategory": "UtilitiesApplication",
+  "inLanguage": "tr",
+  "url": "https://kadirhas.github.io/Eklemeli/",
+  "downloadUrl": "https://github.com/kadirhas/Eklemeli/releases/latest",
+  "sameAs": "https://github.com/kadirhas/Eklemeli",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "isAccessibleForFree": true,
+  "image": "https://kadirhas.github.io/Eklemeli/img/share.png",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+</head>
+<body>
+<header>
+  <img class="banner" src="img/eklemeli-header.svg" width="1280" height="640" alt="Eklemeli kelimesi ek, le, me ve li parçalarına ayrılmış; İngilizce “with the adding of suffixes” (eklerin eklenmesiyle) sözünden her parçaya bir ok gidiyor. Eklemeli, kelimelerini ek üstüne ek getirerek kuran diller için kullanılan sözcüktür.">
+  <h1>Eklemeli Klavye</h1>
+  <p class="claim">Android için açık kaynak Türkçe klavye: kelimeyi ek ek tamamlar.</p>
+  <p class="chain">yap → yapacak → yapacaklar → yapacaklarınız</p>
+  <p class="lead">Türkçede uzun kelimeler ek üstüne ek getirilerek kurulur. Eklemeli'de bir öneriye dokunduğunda öneri çubuğu, kelime bitene kadar sıradaki ek önerilerini sunar.</p>
+  <p class="actions">
+    <a class="button" href="https://github.com/kadirhas/Eklemeli/releases/latest">APK'yı indir</a>
+    <a href="https://github.com/kadirhas/Eklemeli">GitHub'da kaynak kodu</a>
+    <a href="en/" lang="en" hreflang="en">English</a>
+  </p>
+</header>
+<main>
+<section id="what">
+  <h2>Ne yapar</h2>
+  <div class="pair">
+  <ul>
+    <li><strong>Sıradaki eki önerir.</strong> Bir öneriye dokunduğunda çubuk, ardından gelebilecek ekleri sunar: <code>yap</code> için <code>yapıyor</code>, sonra <code>yapıyorsun</code>, sonra <code>yapıyorsunuz</code>.</li>
+    <li><strong>Yanlış tuşu affeder.</strong> Boşluğa bastığında Türkçe bir kelimedeki üç yanlış harfe kadar düzeltir: <code>yaoacaklsr</code>, <code>yapacaklar</code> olur. Boşluktan hemen sonra bir kez silme tuşuna basarsan kendi yazdığın geri gelir.</li>
+    <li><strong>Türkçe karakterleri kendisi koyar.</strong> İngilizce klavye düzeninde yazarken boşluk, <code>yaptim</code> kelimesini <code>yaptım</code>, <code>bugun</code> kelimesini <code>bugün</code> yapar.</li>
+    <li><strong>Özel adlara büyük harf ve kesme işareti.</strong> Boşluk, <code>ankaraya</code> kelimesini <code>Ankara'ya</code>, <code>ahmetin</code> kelimesini <code>Ahmet'in</code> yapar. Listede yalnızca yaygın bilinen adlar var.</li>
+    <li><strong>İngilizce kelimelere Türkçe ek.</strong> Türkçe bir cümlede <code>push</code> yazınca <code>pushladım</code> önerilir.</li>
+    <li><strong>Virgül ve nokta boşluğuyla gelir.</strong> <code>gelirken,</code> yazınca boşluk hemen eklenir; çubuktan dokunarak seçtiğin kelimeden sonra da öyle.</li>
+  </ul>
+  <img class="shot" src="img/suffix-bar.png" width="540" height="1165" loading="lazy" alt="Telefonda Eklemeli: Yap yazıp sırayla Yapıyor, Yapıyorsun ve Yapıyorsunuz önerilerine dokununca çubuk her dokunuştan sonra sıradaki ekleri sunuyor.">
+  </div>
+  <p>Ayrıca senin yazdığın biçimleri öğrenir ve bir dahaki sefere önce onları önerir. Daha fazlası <a href="https://github.com/kadirhas/Eklemeli#readme">README</a>'de ve <a href="https://github.com/kadirhas/Eklemeli/blob/main/CHANGELOG.md">sürüm notlarında</a> (İngilizce).</p>
+  <p>20,8 milyon Türkçe kelime üzerinde, yazan birini taklit eden bir benzetimle ölçtüm: Eklemeli ile yazarken gereken dokunuş sayısı %39,5 azaldı; sıradan bir öneri çubuğunda bu azalma %36,3 ile %38,3 arasında. 11 ve daha çok harfli kelimelerde Eklemeli'de %48,0, sıradan çubukta %37,7. Yöntem ve çekinceler <a href="https://github.com/kadirhas/Eklemeli/blob/main/docs/wp1-results.md">sonuçlar sayfasında</a> (İngilizce).</p>
+</section>
+<section id="limits">
+  <h2>Ne yapmaz</h2>
+  <ul>
+    <li><strong>Kurulduğu haliyle kaydırarak yazma yok.</strong> Bunun için kapalı kaynaklı bir kitaplık gerekiyor ve uygulamanın içinde gelmiyor.</li>
+    <li><strong>Kendi sesle yazma özelliği yok.</strong> Mikrofon tuşu, telefonunda kurulu bir sesle yazma uygulaması varsa ona geçer.</li>
+    <li><strong>Büyük bir dil modeliyle sonraki kelimeyi tahmin etmez.</strong> Sen yazmaya başlamadan önce çubuk, senin en çok kullandığın kelimeleri gösterir.</li>
+    <li><strong>Yalnızca Android, ve henüz yolun başında.</strong> Android 5.0 ve sonrasında çalışır, iPhone sürümü yok. Tek kişi geliştiriyor; bu yüzden sürümden sürüme değişiyor.</li>
+  </ul>
+</section>
+<section id="privacy">
+  <h2>Gizlilik ve ücret</h2>
+  <ul>
+    <li><strong>Ücretsiz.</strong> Reklamsız; ücretli bir sürümü de yok.</li>
+    <li><strong>Çevrimdışı.</strong> Uygulamanın internet izni yok. Yazdıkların da klavyenin onlardan öğrendikleri de telefonunda kalır.</li>
+    <li><strong>Açık kaynak.</strong> Kodu GPL-3.0 lisansıyla herkese açık; bu lisans ücretsiz kalmasını da sağlıyor.</li>
+    <li><strong>Kişilerine yalnızca sen istersen bakar.</strong> Klavye, kişilerindeki adları ancak sen “Kişi adlarını denetle” ayarını açıp izin verirsen okur. Bu ayar kurulumda kapalı gelir.</li>
+  </ul>
+</section>
+<section id="install">
+  <h2>Nasıl kurulur</h2>
+  <ol>
+    <li>Telefonunda <a href="https://github.com/kadirhas/Eklemeli/releases/latest">son sürüm sayfasını</a> aç ve APK dosyasını indir.</li>
+    <li>İndirdiğin dosyayı aç. Android sorduğunda tarayıcına ya da dosya yöneticine uygulama yükleme izni ver.</li>
+    <li>Android, geliştiricisi Google'a kayıtlı olmayan bir uygulamayı yüklemeden önce senden bir kereye mahsus ek adımlar isteyebilir: geliştirici modunu açmak, telefonu yeniden başlatmak, bir gün beklemek, parmak izi, yüz ya da PIN ile onaylamak ve ardından yine de yüklemeyi seçmek. <a href="https://developer.android.com/developer-verification/guides/faq">Google bu adımları anlatıyor</a> (İngilizce).</li>
+    <li>Eklemeli'yi aç. İlk ekran seni iki adımdan geçirir: “Eklemeli uygulamasını etkinleştirin” ve “Eklemeli uygulamasına geçin”.</li>
+    <li>Telefonun Türkçe değilse Eklemeli'nin ayarlarını aç, “Diller ve Düzenler” bölümüne gir ve Türkçeyi ekle.</li>
+  </ol>
+  <p>Eklemeli, öteki klavyelerinin yanına kurulur; istediğin zaman eskisine dönebilirsin.</p>
+</section>
+<section id="faq">
+  <h2>Sık sorulan sorular</h2>
+  <h3>Ücretsiz mi?</h3>
+  <p>Evet. Reklam da ücretli sürüm de yok; GPL-3.0 lisansı ücretsiz kalmasını sağlıyor.</p>
+  <h3>Yazdıklarımı bir yere gönderiyor mu?</h3>
+  <p>Hayır. Uygulamanın internet izni yok, yani tümüyle çevrimdışı çalışır. Yazdıklarından öğrendikleri telefonunda kalır.</p>
+  <h3>Gboard veya SwiftKey'den farkı ne?</h3>
+  <p>Eklemeli, Türkçenin ek zincirine göre tasarlandı: bir öneriye dokunduğunda çubuk aynı kelimenin sıradaki eklerini sunar. Açık kaynak ve internet izni yok. Gboard ve SwiftKey açık kaynak değil; buna karşılık Eklemeli'de olmayan özellikleri var: kaydırarak yazma, sesle yazma ve sonraki kelime tahmini.</p>
+  <h3>İngilizce ya da başka bir dilde de yazabilir miyim?</h3>
+  <p>Evet. HeliBoard'un klavye düzenleri ve aynı anda birkaç dilde yazma özelliği Eklemeli'de de var. Türkçe ile birlikte başka bir dil açıkken, klavyenin kendiliğinden yazdığı büyük harf kelimenin diline uyar: <code>İyi</code> ama <code>I think</code>. Ek zinciri ise yalnızca Türkçe için.</p>
+  <h3>Kaydırarak yazma ya da sesle yazma var mı?</h3>
+  <p>Kendiliğinden yok. Kaydırarak yazma, uygulamayla gelmeyen kapalı kaynaklı bir kitaplık istiyor; mikrofon tuşu ise telefonunda kurulu bir sesle yazma uygulaması varsa ona geçiyor.</p>
+  <h3>Neden Google Play'de yok?</h3>
+  <p>Orada geliştirici hesabı açmak bir kereye mahsus ücretli, bu projenin ise bütçesi yok: ücretsiz, reklamsız ve ücretli sürümü olmayan bir proje. Kurmanın yolu GitHub'daki APK.</p>
+  <h3>Kim yapıyor?</h3>
+  <p>Tek kişi, ücretsiz bir proje olarak. <a href="#who">Ayrıntısı aşağıda</a>.</p>
+</section>
+<section id="who">
+  <h2>Kim yapıyor</h2>
+  <p>Eklemeli'yi GitHub'da <a href="https://github.com/kadirhas">kadirhas</a> adıyla yayımlıyorum. Her gün Türkçe, İngilizce ve İsveççe yazıyorum; Türkçe bir kelimeyi büyüdükçe izleyen bir klavye istedim.</p>
+  <p>Eklemeli, <a href="https://github.com/HeliBorg/HeliBoard">HeliBoard</a>'un bir çatalı. Türkçe ekler ve düzeltmeler dışındaki her şey HeliBoard'un emeği; HeliBoard, OpenBoard ve AOSP klavye geliştiricilerine teşekkür ederim. Eklemeli'ye özgü kod ve metinler, benim yönlendirmemle bir yapay zekâ asistanı (Claude) tarafından yazılıyor.</p>
+  <p>Eklemeli ile ilgili sorunları HeliBoard'a değil, <a href="https://github.com/kadirhas/Eklemeli/issues">bu projenin sorun sayfasına</a> yaz.</p>
+</section>
+</main>
+<footer class="foot">
+  <p>Eklemeli, GPL-3.0 lisanslı özgür bir yazılımdır · <a href="https://github.com/kadirhas/Eklemeli">Kaynak kodu</a> · <a href="https://github.com/kadirhas/Eklemeli/issues">Sorun bildir</a> · <a href="https://github.com/HeliBorg/HeliBoard">HeliBoard</a> · <a href="en/" lang="en" hreflang="en">English</a></p>
+</footer>
+</body>
+</html>
