@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eklemeli Keyboard: open-source Turkish keyboard for Android</title>
+<meta name="description" content="Eklemeli is a free, open-source Android keyboard for Turkish. It follows a word suffix by suffix, fixes a wrong key, and works offline with no ads.">
+<link rel="canonical" href="https://kadirhas.github.io/Eklemeli/en/">
+<link rel="alternate" hreflang="tr" href="https://kadirhas.github.io/Eklemeli/">
+<link rel="alternate" hreflang="en" href="https://kadirhas.github.io/Eklemeli/en/">
+<link rel="alternate" hreflang="x-default" href="https://kadirhas.github.io/Eklemeli/en/">
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../style.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Eklemeli">
+<meta property="og:title" content="Eklemeli Keyboard: open-source Turkish keyboard for Android">
+<meta property="og:description" content="Follows a Turkish word suffix by suffix, fixes a wrong key, and works offline. Free, with no ads.">
+<meta property="og:url" content="https://kadirhas.github.io/Eklemeli/en/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="tr_TR">
+<meta property="og:image" content="https://kadirhas.github.io/Eklemeli/img/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Eklemeli Keyboard",
+  "alternateName": "Eklemeli Klavye",
+  "description": "Eklemeli is a free, open-source Android keyboard for Turkish. It follows a word suffix by suffix, fixes a wrong key, and works offline with no ads.",
+  "operatingSystem": "Android",
+  "applicationCategory": "UtilitiesApplication",
+  "inLanguage": "en",
+  "url": "https://kadirhas.github.io/Eklemeli/en/",
+  "downloadUrl": "https://github.com/kadirhas/Eklemeli/releases/latest",
+  "sameAs": "https://github.com/kadirhas/Eklemeli",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "isAccessibleForFree": true,
+  "image": "https://kadirhas.github.io/Eklemeli/img/share.png",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+</head>
+<body>
+<header>
+  <img class="banner" src="../img/eklemeli-header.svg" width="1280" height="640" alt="The word eklemeli split into its parts ek, le, me and li, with arrows from the English words “with the adding of suffixes”. Eklemeli is the Turkish word for agglutinative: building words by adding suffix after suffix.">
+  <h1>Eklemeli Keyboard</h1>
+  <p class="claim">An open-source Turkish keyboard for Android that follows a word as it grows, suffix by suffix.</p>
+  <p class="chain">yap → yapacak → yapacaklar → yapacaklarınız</p>
+  <p class="lead">Turkish builds long words by adding one suffix after another. Tap a suggestion in Eklemeli and the bar offers the suffixes that can come next, until the word is finished.</p>
+  <p class="actions">
+    <a class="button" href="https://github.com/kadirhas/Eklemeli/releases/latest">Download the APK</a>
+    <a href="https://github.com/kadirhas/Eklemeli">Source on GitHub</a>
+    <a href="../" lang="tr" hreflang="tr">Türkçe</a>
+  </p>
+</header>
+<main>
+<section id="what">
+  <h2>What it does</h2>
+  <div class="pair">
+  <ul>
+    <li><strong>It suggests the next suffix.</strong> Tap a suggestion and the bar offers what can come next: <code>yap</code> offers <code>yapıyor</code>, which offers <code>yapıyorsun</code>, which offers <code>yapıyorsunuz</code>.</li>
+    <li><strong>It forgives a wrong key.</strong> The space fixes up to three wrong letters in a Turkish word: <code>yaoacaklsr</code> becomes <code>yapacaklar</code>. One backspace right after the space puts your letters back.</li>
+    <li><strong>Turkish letters without Turkish keys.</strong> On an English layout the space writes <code>yaptim</code> as <code>yaptım</code> and <code>bugun</code> as <code>bugün</code>.</li>
+    <li><strong>Names with their capital and their apostrophe.</strong> The space writes <code>ankaraya</code> as <code>Ankara'ya</code> and <code>ahmetin</code> as <code>Ahmet'in</code>. The list holds well-known names only.</li>
+    <li><strong>English words with Turkish suffixes.</strong> In a Turkish sentence, <code>push</code> offers <code>pushladım</code>.</li>
+    <li><strong>A comma or a dot with its space.</strong> <code>gelirken,</code> gets its space at once, also after a word tapped from the bar.</li>
+  </ul>
+  <img class="shot" src="../img/suffix-bar.png" width="540" height="1165" loading="lazy" alt="Eklemeli on a phone: after typing Yap and tapping Yapıyor, Yapıyorsun and Yapıyorsunuz, the bar offers the next suffixes after each tap.">
+  </div>
+  <p>It also learns the forms you write and offers them first the next time. There is more in the <a href="https://github.com/kadirhas/Eklemeli#readme">README</a> and in <a href="https://github.com/kadirhas/Eklemeli/blob/main/CHANGELOG.md">what each version adds</a>.</p>
+  <p>Measured with a simulated typist on 20.8 million Turkish word occurrences, Eklemeli saved 39.5% of the typing actions, against 36.3 to 38.3% for an ordinary suggestion bar. On words of 11 letters or more it saved 48.0% against 37.7%. The <a href="https://github.com/kadirhas/Eklemeli/blob/main/docs/wp1-results.md">results</a> have the method and the caveats.</p>
+</section>
+<section id="limits">
+  <h2>What it does not do</h2>
+  <ul>
+    <li><strong>No swipe typing as installed.</strong> It needs a closed-source library, and the app does not include one.</li>
+    <li><strong>No voice typing of its own.</strong> The microphone key hands over to a voice input app on your phone, if one is installed.</li>
+    <li><strong>No next-word guessing from a large language model.</strong> Before you type, the bar shows your own most used words.</li>
+    <li><strong>Android only, and early.</strong> It runs on Android 5.0 and later, there is no iPhone version, and one person builds it, so it still changes from release to release.</li>
+  </ul>
+</section>
+<section id="privacy">
+  <h2>Privacy and price</h2>
+  <ul>
+    <li><strong>Free.</strong> No ads and no paid tier.</li>
+    <li><strong>Offline.</strong> The app does not have the permission to use the internet. What you type stays on the phone, and so does what the keyboard learns from it.</li>
+    <li><strong>Open source.</strong> The code is public under the GPL-3.0 licence, which keeps it free.</li>
+    <li><strong>Contacts only if you ask.</strong> The keyboard reads the names in your contacts only after you switch on “Look up contact names” and allow it. That setting is off when you install.</li>
+  </ul>
+</section>
+<section id="install">
+  <h2>How to install</h2>
+  <ol>
+    <li>On your phone, open the <a href="https://github.com/kadirhas/Eklemeli/releases/latest">latest release</a> and download the APK.</li>
+    <li>Open the downloaded file. When Android asks, allow your browser or file manager to install apps.</li>
+    <li>Android may ask for more before it installs an app whose developer is not registered with Google: a one-time setup in which you switch on developer mode, restart the phone, wait one day, confirm with your fingerprint, face or PIN, and then tap “Install anyway”. <a href="https://developer.android.com/developer-verification/guides/faq">Google describes these steps</a>.</li>
+    <li>Open Eklemeli. Its first screen leads you through two steps: “Enable Eklemeli” and “Switch to Eklemeli”.</li>
+    <li>If your phone is not set to Turkish, open Eklemeli's settings, go to “Languages &amp; Layouts” and add Turkish.</li>
+  </ol>
+  <p>Eklemeli installs next to your other keyboards, and you can switch back at any time.</p>
+</section>
+<section id="faq">
+  <h2>Common questions</h2>
+  <h3>Is it free?</h3>
+  <p>Yes. There are no ads and no paid tier, and the GPL-3.0 licence keeps it free.</p>
+  <h3>Does it send what I type anywhere?</h3>
+  <p>No. The app does not have the permission to use the internet, so it works fully offline. What it learns from your typing is kept on the phone.</p>
+  <h3>How is it different from Gboard or SwiftKey?</h3>
+  <p>Eklemeli is built around the Turkish suffix chain: after a tap, the bar offers the next suffixes of the same word. It is open source and has no internet permission. Gboard and SwiftKey are not open source, and they offer things Eklemeli does not have: swipe typing, voice typing and next-word prediction.</p>
+  <h3>Can I also write in English or another language?</h3>
+  <p>Yes. Eklemeli keeps HeliBoard's layouts and its typing in several languages at once. With Turkish and another language switched on, a capital the keyboard writes by itself follows the language of the word: <code>İyi</code> but <code>I think</code>. The suffix chain itself is for Turkish.</p>
+  <h3>Does it have swipe typing or voice typing?</h3>
+  <p>Not by itself. Swipe typing needs a closed-source library that the app does not include, and the microphone key hands over to a voice input app on your phone, if one is installed.</p>
+  <h3>Why is it not on Google Play?</h3>
+  <p>A developer account there costs a one-time fee, and this project has no budget: it is free and takes no money. The APK on GitHub is how you install it.</p>
+  <h3>Who makes it?</h3>
+  <p>One person, as a free project. <a href="#who">More below</a>.</p>
+</section>
+<section id="who">
+  <h2>Who makes it</h2>
+  <p>I publish Eklemeli as <a href="https://github.com/kadirhas">kadirhas</a> on GitHub. I type in Turkish, English and Swedish every day, and I wanted a keyboard that follows a Turkish word as it grows.</p>
+  <p>Eklemeli is a fork of <a href="https://github.com/HeliBorg/HeliBoard">HeliBoard</a>. Everything that is not about suffixes and corrections for Turkish is HeliBoard's work, and I thank the HeliBoard, OpenBoard and AOSP keyboard developers for it. Eklemeli's own code and texts are written with an AI assistant (Claude) under my direction.</p>
+  <p>Problems with Eklemeli belong in <a href="https://github.com/kadirhas/Eklemeli/issues">this project's issues</a>, not HeliBoard's.</p>
+</section>
+</main>
+<footer>
+  <p>Eklemeli is free software under the GPL-3.0 licence · <a href="https://github.com/kadirhas/Eklemeli">Source</a> · <a href="https://github.com/kadirhas/Eklemeli/issues">Issues</a> · <a href="https://github.com/HeliBorg/HeliBoard">HeliBoard</a> · <a href="../" lang="tr" hreflang="tr">Türkçe</a></p>
+</footer>
+</body>
+</html>
