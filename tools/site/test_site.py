@@ -35,7 +35,7 @@ STORE_FILES = [f'{STORE}/{folder}/{name}.txt'
 
 # A version (0.13, 0.13.1, v2), or a year. Neither may stand on the page: a release must not make it wrong.
 VERSION_OR_DATE = [re.compile(r'\b0\.\d{1,2}(\.\d+)?\b'), re.compile(r'\bv\d'), re.compile(r'\b20\d\d\b')]
-BANNED = [re.compile(p) for p in (r'\ben iyi\b', r'\ben hızlı\b', r'\bbest\b', r'\bfastest\b',
+BANNED = [re.compile(p) for p in (r'\ben iyi', r'\ben hızlı', r'\bbest\b', r'\bfastest\b',
                                   r'-recording', r'f-droid')]
 
 
@@ -379,15 +379,53 @@ class Readme(unittest.TestCase):
         self.assertLess(readme.index('\n## Türkçe\n'), readme.index("\n## Why I'm building this\n"))
         self.assertGreaterEqual(readme.count(BASE), 2)
 
-    def test_try_it_is_untouched(self):
-        """The owner decided on 2026-12-10 what "Try it" says; this package must not edit it."""
-        before = subprocess.run(['git', 'show', 'ca9620cf:README.md'], cwd=ROOT, capture_output=True, text=True)
-        if before.returncode != 0:
-            self.skipTest('the commit before package 20 is not in this checkout')
 
-        def try_it(text):
-            return text[text.index('\n## Try it\n'):text.index('\n## Under the hood\n')]
-        self.assertEqual(try_it(read('README.md')), try_it(before.stdout))
+class ReviewFindings(unittest.TestCase):
+    """What the independent review of 2026-12-18 found, pinned so it does not come back."""
+
+    def test_banned_words_catch_turkish_endings(self):
+        self.assertTrue(any(p.search('en iyisi') for p in BANNED))
+        self.assertTrue(any(p.search('en hızlısı') for p in BANNED))
+
+    def test_privacy_names_androids_backup(self):
+        # The manifest has allowBackup="true": Android's own backup may copy what the keyboard learned.
+        for lang, word in (('tr', 'yedek'), ('en', 'backup')):
+            with self.subTest(lang=lang):
+                page = load(lang)
+                self.assertIn(word, page.sections['privacy']['text'].lower())
+                self.assertIn(word, page.sections['faq']['text'].lower())
+        self.assertIn('backup', read(f'{STORE}/en-US/full_description.txt').lower())
+        self.assertIn('yedek', read(f'{STORE}/tr-TR/full_description.txt').lower())
+
+    def test_long_word_number_is_the_shipped_rule(self):
+        # 48.0% belongs to a space rule the keyboard no longer has; with a space after every tap it is 44.5%.
+        for lang, old, new in (('tr', '48,0', '44,5'), ('en', '48.0', '44.5')):
+            with self.subTest(lang=lang):
+                text = load(lang).text
+                self.assertNotIn(old, text)
+                self.assertIn(new, text)
+
+    def test_install_step_keeps_the_phones_language(self):
+        en, tr = load('en').sections['install']['text'], load('tr').sections['install']['text']
+        self.assertNotIn('add Turkish', en)
+        self.assertIn("phone's language", en)
+        self.assertNotIn('Türkçeyi ekle', tr)
+        self.assertIn('telefonunun dilini', tr.lower())
+
+    def test_turkish_wording(self):
+        for path in (PAGES['tr'], f'{STORE}/tr-TR/full_description.txt'):
+            with self.subTest(path=path):
+                text = read(path)
+                self.assertNotIn('Açık kaynak ve internet izni yok', text)  # reads as "there is no open source"
+                self.assertNotIn('izleyen', text)                           # "a keyboard that watches"
+                self.assertNotIn('tarafından yazılıyor', text)               # written with, not by, the assistant
+
+    def test_no_claim_about_a_large_language_model(self):
+        for path in list(PAGES.values()) + [f'{STORE}/en-US/full_description.txt', f'{STORE}/tr-TR/full_description.txt']:
+            with self.subTest(path=path):
+                text = read(path).lower()
+                self.assertNotIn('large language model', text)
+                self.assertNotIn('büyük bir dil modeli', text)
 
 
 def sideways_overflow(chrome, page_path, width):

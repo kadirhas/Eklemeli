@@ -18,23 +18,25 @@ page. Sources were read on 2026-12-18.
 | In a Turkish sentence, `push` offers `pushladım` | `README.md`, "English words with Turkish suffixes" |
 | `gelirken,` gets its space at once, also after a word tapped from the bar | `README.md`, "A comma or a dot with its space" |
 | It learns the forms you write and offers them first the next time | `README.md`, "It learns how you write" |
-| 39.5% of typing actions saved against 36.3 to 38.3% for an ordinary bar; 48.0% against 37.7% on words of 11+ letters; simulated typist, 20.8 million word occurrences | `README.md`, "Does it help?"; `docs/wp1-results.md` |
+| 39.5% of typing actions saved against 36.3 to 38.3% for an ordinary bar; 44.5% against 37.7% on words of 11+ letters; simulated typist, 20.8 million word occurrences | `docs/wp1-results.md`; main design 7.19: with a space after every tap, as the keyboard does today, the simulation gives 39.5% overall and 44.5% on long words. The 48.0% in the README's table belongs to the earlier space rule |
 | No swipe typing as installed: it needs a closed-source library that is not included | HeliBoard's part of `README.md`: "Glide typing (only with closed source library)" |
 | No voice typing of its own: the microphone key hands over to a voice input app on the phone, if one is installed | `RichInputMethodManager.kt`, `switchToShortcutIme`: the key switches to another input method's voice subtype and does nothing if there is none |
-| No next-word guessing from a large language model: before you type, the bar shows your own most used words | `README.md`, "It learns how you write"; main design, "Later", package 14 |
-| Android 5.0 and later | `app/build.gradle.kts`: `minSdk = 21` |
+| No next-word guessing from a language model: before you type, the bar shows your own most used words (HeliBoard's setting "Next-word suggestions" works from the user's own word pairs) | `README.md`, "It learns how you write"; main design, "Later", package 14 |
+| It needs Android 5.0 or later | `app/build.gradle.kts`: `minSdk = 21` |
 | No iPhone version; one person builds it; early, changes from release to release | `README.md`: "The project is early", "Why I'm building this" |
 | Free, no ads, no paid tier, GPL-3.0 keeps it free | `README.md`: "No ads, no paid tier, and GPL so it stays free"; `LICENSE` |
 | The app does not have the permission to use the internet; works offline | `app/src/main/AndroidManifest.xml` and `app/src/recorder/AndroidManifest.xml`: no `INTERNET` permission in either |
-| What you type and what the keyboard learns stays on the phone | `README.md`: "All of it stays on the phone"; no internet permission |
+| What you type and what the keyboard learns is kept in the app's own storage on the phone; Android's own backup, if switched on, may include the learned words | no internet permission; `AndroidManifest.xml`: `android:allowBackup="true"`; main design 7.12: "Android's own backup may copy the app's files" |
 | Contacts are read only after "Look up contact names" is switched on and allowed; off when installed | `Defaults.kt`: `PREF_USE_CONTACTS = false`; `TextCorrectionScreen.kt` asks for the permission at that switch; every reader checks the permission first |
 | Android may ask for a one-time setup before installing an app from an unregistered developer: developer mode, restart, one-day wait, confirm with fingerprint, face or PIN, "Install anyway" | Google's FAQ, "How does the advanced flow work for users?", https://developer.android.com/developer-verification/guides/faq |
 | The first screen leads through "Enable Eklemeli" and "Switch to Eklemeli" | `strings.xml`: `setup_step1_title`, `setup_step2_title` |
-| Turkish is added under the settings' "Languages & Layouts" | `strings.xml`: `language_and_layouts_title`; `MainSettingsScreen.kt` |
+| Turkish is switched on in the list under "Languages & Layouts"; once a language is chosen by hand the keyboard no longer follows the phone's languages | `LanguageScreen.kt`: a switch per language; `SubtypeSettings.getEnabledSubtypes`: the phone's languages are used only while nothing is switched on. Read from the code, not typed on the emulator |
+| Turkish on English keys: tap Turkish in the list and choose the QWERTY layout | `CHANGELOG.md`, 0.9.0: "Turkish as the language, `QWERTY` as its layout" |
 | Installs next to other keyboards | `README.md`, "Try it" |
 | The bar offers the next suffixes of the same word; open source; no internet permission | rows above |
 | Gboard and SwiftKey are not open source | neither publishes its source code; Trusted Reviews' explainer on keyboard privacy lists both as closed source |
-| Gboard and SwiftKey have swipe typing, voice typing and next-word prediction | each app's own store description |
+| Gboard and SwiftKey offer swipe typing out of the box and next-word prediction from a language model | generally known of both (Gboard's glide typing, SwiftKey's Flow); not looked up on the day. Voice typing is not named for them: the reviewer recalled that SwiftKey hands voice over to another app, as Eklemeli does |
+| Eklemeli keeps HeliBoard's themes, layouts, typing in several languages at once, clipboard history and one-handed mode | HeliBoard's part of `README.md`, "Features" |
 | Layouts and typing in several languages at once are HeliBoard's; `İyi` but `I think` | `README.md`, "Everything else is HeliBoard", "The right capital I" |
 | A Google Play developer account costs a one-time fee; the project has no budget | `docs/wp11-store-listing-proposal.md` |
 | Published as `kadirhas` on GitHub; a fork of HeliBoard; own code and texts written with an AI assistant (Claude) under the owner's direction | `README.md`, "Under the hood" |
@@ -82,7 +84,7 @@ has no site of its own), so the sitemap reaches the engines only through step 5.
 
 When a release adds or changes something a user would notice, update in the same package:
 
-1. `README.md`, "What it does today" and the line about the versions;
+1. `README.md`, "What it does today", the line about the versions, and the Turkish section;
 2. both web pages, `site/index.html` and `site/en/index.html`, if a feature, a limit or an
    install step on them is no longer true (they hold no version numbers on purpose);
 3. the two store descriptions, `fastlane/metadata/android/en-US/full_description.txt` and

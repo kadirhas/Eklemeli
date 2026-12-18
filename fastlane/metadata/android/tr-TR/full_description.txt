@@ -1,11 +1,11 @@
-Eklemeli, Türkçe bir kelimeyi büyüdükçe izleyen, ücretsiz ve açık kaynak bir klavyedir. Türkçede uzun kelimeler ek üstüne ek getirilerek kurulur. Bir öneriye dokunduğunda çubuk, ardından gelebilecek ekleri sunar: yap → yapıyor → yapıyorsun → yapıyorsunuz.
+Eklemeli, Türkçe kelimeyi ek ek tamamlayan, ücretsiz ve açık kaynak bir klavyedir. Türkçede uzun kelimeler ek üstüne ek getirilerek kurulur. Bir öneriye dokunduğunda çubuk, ardından gelebilecek ekleri sunar: yap → yapıyor → yapıyorsun → yapıyorsunuz.
 
 Ne yapar:
 <ul>
   <li>Yazdığın kelimenin sıradaki ekini önerir</li>
-  <li>Yanlış tuşu affeder: boşluk, Türkçe bir kelimedeki üç yanlış harfe kadar düzeltir (yaoacaklsr → yapacaklar); hemen ardından bir kez silme tuşuna basarsan kendi yazdığın geri gelir</li>
+  <li>Yanlış tuşu affeder: boşluğa bastığında Türkçe bir kelimedeki en çok üç yanlış harfi düzeltir (yaoacaklsr → yapacaklar); hemen ardından bir kez silme tuşuna basarsan kendi yazdığın geri gelir</li>
   <li>İngilizce klavye düzeninde yazarken Türkçe karakterleri kendisi koyar (yaptim → yaptım, bugun → bugün)</li>
-  <li>Yaygın bilinen özel adlara büyük harfini ve kesme işaretini koyar (ankaraya → Ankara'ya)</li>
+  <li>Çok bilinen özel adların büyük harfini ve kesme işaretini koyar (ankaraya → Ankara'ya)</li>
   <li>Türkçe bir cümlede İngilizce kelimelere Türkçe ek önerir (push → pushladım)</li>
   <li>Virgülden ve noktadan sonraki boşluğu kendisi yazar</li>
   <li>Senin yazdığın biçimleri öğrenir ve bir dahaki sefere önce onları önerir</li>
@@ -13,16 +13,16 @@ Ne yapar:
 
 Ne yapmaz:
 <ul>
-  <li>Kurulduğu haliyle kaydırarak yazma yok: bunun için kapalı kaynaklı bir kitaplık gerekiyor ve uygulamanın içinde gelmiyor</li>
+  <li>Kurulduğu haliyle kaydırarak yazma yok: bunun için kapalı kaynaklı bir kitaplık gerekiyor; bu kitaplık uygulamayla birlikte gelmiyor</li>
   <li>Kendi sesle yazma özelliği yok: mikrofon tuşu, telefonunda kurulu bir sesle yazma uygulaması varsa ona geçer</li>
-  <li>Büyük bir dil modeliyle sonraki kelimeyi tahmin etmez: sen yazmaya başlamadan önce çubuk, senin en çok kullandığın kelimeleri gösterir</li>
+  <li>Dil modeliyle sonraki kelimeyi tahmin etmez: yazmaya başlamadan önce çubuk, en çok kullandığın kelimeleri gösterir</li>
 </ul>
 
 Gizlilik:
 <ul>
-  <li>Uygulamanın internet izni yok. Yazdıkların da klavyenin onlardan öğrendikleri de telefonunda kalır</li>
+  <li>Uygulamanın internet izni yok; yani hiçbir yere bir şey gönderemez. Klavyenin öğrendikleri uygulamanın telefondaki kendi alanında durur; kullanıyorsan Android'in kendi yedeklemesi bunları yedeğe alabilir</li>
   <li>Reklamsız; ücretli bir sürümü de yok</li>
   <li>Kişilerindeki adları ancak sen "Kişi adlarını denetle" ayarını açıp izin verirsen okur</li>
 </ul>
 
-Eklemeli, <a href="https://github.com/HeliBorg/HeliBoard">HeliBoard</a>'un bir çatalıdır ve HeliBoard'un sunduklarını korur: temalar, klavye düzenleri, aynı anda birkaç dilde yazma, pano geçmişi, tek elle kullanım modu. Eklemeli ile ilgili sorunları HeliBoard'a değil, <a href="https://github.com/kadirhas/Eklemeli/issues">Eklemeli'nin sorun sayfasına</a> yaz.
+Eklemeli, <a href="https://github.com/HeliBorg/HeliBoard">HeliBoard</a>'dan türetildi (fork) ve HeliBoard'un sunduklarını korur: temalar, klavye düzenleri, aynı anda birkaç dilde yazma, pano geçmişi, tek el modu. Eklemeli ile ilgili sorunları HeliBoard'a değil, <a href="https://github.com/kadirhas/Eklemeli/issues">Eklemeli'nin sorun sayfasına</a> yaz.

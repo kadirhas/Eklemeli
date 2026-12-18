@@ -70,23 +70,23 @@
   <img class="shot" src="../img/suffix-bar.png" width="540" height="1165" loading="lazy" alt="Eklemeli on a phone: after typing Yap and tapping Yapıyor, Yapıyorsun and Yapıyorsunuz, the bar offers the next suffixes after each tap.">
   </div>
   <p>It also learns the forms you write and offers them first the next time. There is more in the <a href="https://github.com/kadirhas/Eklemeli#readme">README</a> and in <a href="https://github.com/kadirhas/Eklemeli/blob/main/CHANGELOG.md">what each version adds</a>.</p>
-  <p>Measured with a simulated typist on 20.8 million Turkish word occurrences, Eklemeli saved 39.5% of the typing actions, against 36.3 to 38.3% for an ordinary suggestion bar. On words of 11 letters or more it saved 48.0% against 37.7%. The <a href="https://github.com/kadirhas/Eklemeli/blob/main/docs/wp1-results.md">results</a> have the method and the caveats.</p>
+  <p>Measured with a simulated typist on 20.8 million Turkish word occurrences, Eklemeli saved 39.5% of the typing actions, against 36.3 to 38.3% for an ordinary suggestion bar. On words of 11 letters or more it saved 44.5% against 37.7%. The <a href="https://github.com/kadirhas/Eklemeli/blob/main/docs/wp1-results.md">results</a> have the method and the caveats.</p>
 </section>
 <section id="limits">
   <h2>What it does not do</h2>
   <ul>
     <li><strong>No swipe typing as installed.</strong> It needs a closed-source library, and the app does not include one.</li>
     <li><strong>No voice typing of its own.</strong> The microphone key hands over to a voice input app on your phone, if one is installed.</li>
-    <li><strong>No next-word guessing from a large language model.</strong> Before you type, the bar shows your own most used words.</li>
-    <li><strong>Android only, and early.</strong> It runs on Android 5.0 and later, there is no iPhone version, and one person builds it, so it still changes from release to release.</li>
+    <li><strong>No next-word guessing from a language model.</strong> Before you type, the bar shows your own most used words.</li>
+    <li><strong>Android only, and early.</strong> It needs Android 5.0 or later, there is no iPhone version, and one person builds it, so it still changes from release to release.</li>
   </ul>
 </section>
 <section id="privacy">
   <h2>Privacy and price</h2>
   <ul>
     <li><strong>Free.</strong> No ads and no paid tier.</li>
-    <li><strong>Offline.</strong> The app does not have the permission to use the internet. What you type stays on the phone, and so does what the keyboard learns from it.</li>
-    <li><strong>Open source.</strong> The code is public under the GPL-3.0 licence, which keeps it free.</li>
+    <li><strong>Offline.</strong> The app does not have the permission to use the internet, so it cannot send anything anywhere. What you type and what the keyboard learns from it are kept in the app's own storage on the phone. If Android's own backup is switched on, Android may include the keyboard's learned words in it, as it does for other apps.</li>
+    <li><strong>Open source.</strong> The code is public under the GPL-3.0 licence, which keeps it open and free.</li>
     <li><strong>Contacts only if you ask.</strong> The keyboard reads the names in your contacts only after you switch on “Look up contact names” and allow it. That setting is off when you install.</li>
   </ul>
 </section>
@@ -97,22 +97,22 @@
     <li>Open the downloaded file. When Android asks, allow your browser or file manager to install apps.</li>
     <li>Android may ask for more before it installs an app whose developer is not registered with Google: a one-time setup in which you switch on developer mode, restart the phone, wait one day, confirm with your fingerprint, face or PIN, and then tap “Install anyway”. <a href="https://developer.android.com/developer-verification/guides/faq">Google describes these steps</a>.</li>
     <li>Open Eklemeli. Its first screen leads you through two steps: “Enable Eklemeli” and “Switch to Eklemeli”.</li>
-    <li>If your phone is not set to Turkish, open Eklemeli's settings, go to “Languages &amp; Layouts” and add Turkish.</li>
+    <li>If your phone is not set to Turkish, open Eklemeli's settings, go to “Languages &amp; Layouts” and switch on Turkish in the list. Switch on your phone's language there too if you want to keep it: once you choose languages yourself, the keyboard no longer follows the phone's. To write Turkish on English keys, tap Turkish in that list and choose the QWERTY layout.</li>
   </ol>
   <p>Eklemeli installs next to your other keyboards, and you can switch back at any time.</p>
 </section>
 <section id="faq">
   <h2>Common questions</h2>
   <h3>Is it free?</h3>
-  <p>Yes. There are no ads and no paid tier, and the GPL-3.0 licence keeps it free.</p>
+  <p>Yes. There are no ads and no paid tier, and the GPL-3.0 licence keeps the code open.</p>
   <h3>Does it send what I type anywhere?</h3>
-  <p>No. The app does not have the permission to use the internet, so it works fully offline. What it learns from your typing is kept on the phone.</p>
+  <p>No. The app does not have the permission to use the internet, so it works fully offline and cannot send anything. What it learns is kept in the app's storage on the phone; only Android's own backup, if you use it, may copy it.</p>
   <h3>How is it different from Gboard or SwiftKey?</h3>
-  <p>Eklemeli is built around the Turkish suffix chain: after a tap, the bar offers the next suffixes of the same word. It is open source and has no internet permission. Gboard and SwiftKey are not open source, and they offer things Eklemeli does not have: swipe typing, voice typing and next-word prediction.</p>
+  <p>Eklemeli is built around the Turkish suffix chain: after a tap, the bar offers the next suffixes of the same word. It is open source and has no internet permission. Gboard and SwiftKey are not open source, and they offer things Eklemeli does not have, such as swipe typing out of the box and next-word prediction from a language model.</p>
   <h3>Can I also write in English or another language?</h3>
   <p>Yes. Eklemeli keeps HeliBoard's layouts and its typing in several languages at once. With Turkish and another language switched on, a capital the keyboard writes by itself follows the language of the word: <code>İyi</code> but <code>I think</code>. The suffix chain itself is for Turkish.</p>
   <h3>Does it have swipe typing or voice typing?</h3>
-  <p>Not by itself. Swipe typing needs a closed-source library that the app does not include, and the microphone key hands over to a voice input app on your phone, if one is installed.</p>
+  <p>Not out of the box. Swipe typing needs a closed-source library that the app does not include, and the microphone key hands over to a voice input app on your phone, if one is installed.</p>
   <h3>Why is it not on Google Play?</h3>
   <p>A developer account there costs a one-time fee, and this project has no budget: it is free, with no ads and no paid tier. The APK on GitHub is how you install it.</p>
   <h3>Who makes it?</h3>

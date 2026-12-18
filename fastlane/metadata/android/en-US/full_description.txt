@@ -15,12 +15,12 @@ What it does not do:
 <ul>
   <li>No swipe typing as installed: it needs a closed-source library, and the app does not include one</li>
   <li>No voice typing of its own: the microphone key hands over to a voice input app on your phone, if one is installed</li>
-  <li>No next-word guessing from a large language model: before you type, the bar shows your own most used words</li>
+  <li>No next-word guessing from a language model: before you type, the bar shows your own most used words</li>
 </ul>
 
 Privacy:
 <ul>
-  <li>The app does not have the permission to use the internet. What you type stays on the phone, and so does what the keyboard learns from it</li>
+  <li>The app does not have the permission to use the internet, so it cannot send anything anywhere. What the keyboard learns is kept in the app's own storage on the phone; Android's own backup, if you use it, may include it</li>
   <li>No ads and no paid tier</li>
   <li>Contacts are read only after you switch on "Look up contact names" and allow it</li>
 </ul>
