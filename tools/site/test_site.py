@@ -35,8 +35,8 @@ STORE_FILES = [f'{STORE}/{folder}/{name}.txt'
 
 # A version (0.13, 0.13.1, v2), or a year. Neither may stand on the page: a release must not make it wrong.
 VERSION_OR_DATE = [re.compile(r'\b0\.\d{1,2}(\.\d+)?\b'), re.compile(r'\bv\d'), re.compile(r'\b20\d\d\b')]
-BANNED = [re.compile(p) for p in (r'haspalamutg[iı]l', r'\ben iyi\b', r'\ben hızlı\b', r'\bbest\b',
-                                  r'\bfastest\b', r'-recording', r'f-droid')]
+BANNED = [re.compile(p) for p in (r'\ben iyi\b', r'\ben hızlı\b', r'\bbest\b', r'\bfastest\b',
+                                  r'-recording', r'f-droid')]
 
 
 def read(path):
@@ -335,6 +335,19 @@ class WholeSite(unittest.TestCase):
                 text = lowered(read(path))
                 for pattern in BANNED:
                     self.assertIsNone(pattern.search(text), pattern.pattern)
+
+    def test_owner_is_named_by_account_only(self):
+        """The pages and store texts name the owner as the GitHub account, never by their own name."""
+        author = subprocess.run(['git', 'log', '-1', '--format=%an'], cwd=ROOT, capture_output=True, text=True)
+        words = [word for word in author.stdout.split() if len(word) > 3]
+        if author.returncode != 0 or not words:
+            self.skipTest('no commit author to read the name from')
+        for path in list(PAGES.values()) + ['site/style.css', 'site/sitemap.xml'] + STORE_FILES:
+            with self.subTest(path=path):
+                text = lowered(read(path))
+                for word in words:
+                    for form in set(lowered(word).split('\n')):
+                        self.assertIsNone(re.search(r'\b' + re.escape(form) + r'\b', text))
 
 
 class StoreTexts(unittest.TestCase):

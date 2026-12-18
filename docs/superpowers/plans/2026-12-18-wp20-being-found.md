@@ -81,7 +81,7 @@
 | `test_pictures_have_alt` | every `<img>` has a non-empty `alt`, `width` and `height` |
 | `test_language_switch` | the Turkish page links to `en/`, the English page to `../` |
 | `test_no_versions_or_dates` | visible text and ld+json match neither `\b0\.\d{1,2}(\.\d+)?\b` nor `\bv\d` nor `\b20\d\d\b` |
-| `test_banned_words` | (pages, `site/style.css`, and the six store text files) lower-cased text contains none of: `haspalamutgil`, `en iyi`, `en hızlı`, `best `, `fastest`, `-recording`, `f-droid`; lower-case with Turkish rules for the Turkish files (`İ` → `i`, `I` → `ı`) |
+| `test_banned_words` | (pages, `site/style.css`, and the six store text files) lower-cased text contains none of: the words of the owner's own name (read from the last commit's author), `en iyi`, `en hızlı`, `best `, `fastest`, `-recording`, `f-droid`; lower-case with Turkish rules for the Turkish files (`İ` → `i`, `I` → `ı`) |
 | `test_no_text_transform` | `site/style.css` does not contain `text-transform` |
 | `test_no_sideways_scroll_at_360` | needs `CHROME`: for each page, a temporary harness page outside the repository holds an `<iframe>` 360 px wide on the page and writes the inner document's `scrollWidth` into its own DOM; run Chrome with `--allow-file-access-from-files --dump-dom`; assert `scrollWidth <= 360` |
 | `test_outside_links_answer` | needs `SITE_CHECK_LINKS=1`: every `https://` link on both pages except those under `BASE` answers with a status below 400 |
