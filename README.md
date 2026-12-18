@@ -65,7 +65,7 @@ I measured it before building the keyboard, with a simulated typist on 20.8 mill
 | | All words | Words of 11+ letters |
 |---|---|---|
 | Ordinary suggestion bar | 36.3–38.3% | 37.7% |
-| Eklemeli | **39.5%** | **48.0%** |
+| Eklemeli | **39.5%** | **44.5%** |
 
 The lead is small overall, because three quarters of typed words are 7 letters or shorter and any keyboard is good at those. The suffix chain earns its place on the long ones. The [results](docs/wp1-results.md) have the method and the caveats.
 

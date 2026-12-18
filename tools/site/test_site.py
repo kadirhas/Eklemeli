@@ -405,6 +405,12 @@ class ReviewFindings(unittest.TestCase):
                 self.assertNotIn(old, text)
                 self.assertIn(new, text)
 
+    def test_readme_agrees_with_the_page_on_long_words(self):
+        readme = read('README.md')
+        table = readme[readme.index('\n## Does it help?\n'):readme.index('\n## Try it\n')]
+        self.assertNotIn('48.0%', table)
+        self.assertIn('| Eklemeli | **39.5%** | **44.5%** |', table)
+
     def test_install_step_keeps_the_phones_language(self):
         en, tr = load('en').sections['install']['text'], load('tr').sections['install']['text']
         self.assertNotIn('add Turkish', en)
