@@ -1,1 +1,1 @@
-Customizable open-source keyboard
+Open-source Turkish keyboard that suggests suffix after suffix. Offline, no ads

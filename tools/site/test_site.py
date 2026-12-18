@@ -337,6 +337,46 @@ class WholeSite(unittest.TestCase):
                     self.assertIsNone(pattern.search(text), pattern.pattern)
 
 
+class StoreTexts(unittest.TestCase):
+    """The texts a store shows, in fastlane's folders. Limits are Google Play's; F-Droid's are wider."""
+
+    def test_store_texts(self):
+        for folder, title in (('en-US', 'Eklemeli Keyboard'), ('tr-TR', 'Eklemeli Klavye')):
+            with self.subTest(folder=folder):
+                def text(name):
+                    return read(f'{STORE}/{folder}/{name}.txt').rstrip('\n')
+                self.assertEqual(text('title'), title)
+                short = text('short_description')
+                self.assertLessEqual(len(short), 80)
+                self.assertFalse(short.endswith('.'), 'F-Droid wants no full stop at the end')
+                self.assertNotIn('HeliBoard', short)
+                full = text('full_description')
+                self.assertLessEqual(len(full), 4000)
+                self.assertIn('Eklemeli', full)
+                self.assertIn('HeliBoard', full)
+                self.assertNotIn('<script', full.lower())
+                for pattern in VERSION_OR_DATE:
+                    self.assertIsNone(pattern.search(full), pattern.search(full))
+
+
+class Readme(unittest.TestCase):
+    def test_readme(self):
+        readme = read('README.md')
+        self.assertIn('\n## Türkçe\n', readme)
+        self.assertLess(readme.index('\n## Türkçe\n'), readme.index("\n## Why I'm building this\n"))
+        self.assertGreaterEqual(readme.count(BASE), 2)
+
+    def test_try_it_is_untouched(self):
+        """The owner decided on 2026-12-10 what "Try it" says; this package must not edit it."""
+        before = subprocess.run(['git', 'show', 'ca9620cf:README.md'], cwd=ROOT, capture_output=True, text=True)
+        if before.returncode != 0:
+            self.skipTest('the commit before package 20 is not in this checkout')
+
+        def try_it(text):
+            return text[text.index('\n## Try it\n'):text.index('\n## Under the hood\n')]
+        self.assertEqual(try_it(read('README.md')), try_it(before.stdout))
+
+
 def sideways_overflow(chrome, page_path, width):
     """How many pixels the page is wider than a screen `width` wide, measured by Chrome. 0 = it fits."""
     with tempfile.TemporaryDirectory() as tmp:

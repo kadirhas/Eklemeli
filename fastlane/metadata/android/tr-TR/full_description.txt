@@ -1,30 +1,28 @@
-HeliBoard, gizliliğe önem veren, AOSP / OpenBoard tabanlı açık kaynaklı bir klavyedir.
-İnternet izni kullanmaz, bu nedenle %100 çevrimdışıdır.
+Eklemeli, Türkçe bir kelimeyi büyüdükçe izleyen, ücretsiz ve açık kaynak bir klavyedir. Türkçede uzun kelimeler ek üstüne ek getirilerek kurulur. Bir öneriye dokunduğunda çubuk, ardından gelebilecek ekleri sunar: yap → yapıyor → yapıyorsun → yapıyorsunuz.
 
-Özellikler:
+Ne yapar:
 <ul>
-  <li>Öneriler ve yazım denetimi için sözlükler ekle</li>
-  <ul>
-    <li>Kendi sözlüklerini oluşturabilir veya <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">buradan</a> veya <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">deneysel</a> bölümden (kalite değişebilir) indirebilirsin</li>
-    <li>Emojiler veya bilimsel semboller için ek sözlükler kullanarak öneriler sağlayabilirsin (emoji araması gibi)</li>
-    <li>Korece düzenleri için önerilerin yalnızca <a href="https://github.com/openboard-team/openboard/commit/83fca9533c03b9fecc009fc632577226bbd6301f">bu sözlük</a> ile çalıştığını unutma; sözlük deposundaki araçlar, çalışan sözlükler oluşturmak için yeterli değil</li>
-  </ul>
-  <li>Klavyenin temasını (stil, renkler ve arka plan resmi) özelleştir</li>
-  <ul>
-    <li>Android 10+ (ve bazı Android 9 sürümlerinde) sistemin gün/gece ayarını takip edebilir</li>
-    <li>Android 12+ için dinamik renkleri takip edebilir</li>
-  </ul>
-  <li>Klavyenin <a href="https://github.com/HeliBorg/HeliBoard/blob/main/layouts.md">düzenlerini</a> özelleştir (yalnızca <i>sistem dillerini kullan</i> özelliği devre dışı bırakıldığında kullanılabilir)</li>
-  <li>Semboller, sayı veya işlev tuşu düzenleri gibi özel düzenleri özelleştir</li>
-  <li>Çok dilli yazım</li>
-  <li>Kaydırarak yazma (<i>yalnızca kapalı kaynaklı kütüphane ile</i> ☹️)</li>
-  <ul>
-    <li>Kütüphane uygulamaya dahil değildir çünkü uyumlu bir açık kaynak kütüphanesi bulunmamaktadır</li>
-    <li>GApps paketlerinden ("<i>swypelibs</i>") çıkarılabilir veya <a href="https://github.com/erkserkserks/openboard/tree/46fdf2b550035ca69299ce312fa158e7ade36967/app/src/main/jniLibs">buradan</a> indirilebilir (dosyaya tıkla, ardından "raw" veya küçük indirme düğmesine bas)</li>
-  </ul>
-  <li>Pano geçmişi</li>
-  <li>Tek elle kullanım modu</li>
-  <li>Bölünmüş klavye (yalnızca ekran yeterince büyükse kullanılabilir)</li>
-  <li>Sayı tuş takımı</li>
-  <li>Ayarlarını ve öğrendiğin kelime / geçmiş verilerini yedekle ve geri yükle</li>
+  <li>Yazdığın kelimenin sıradaki ekini önerir</li>
+  <li>Yanlış tuşu affeder: boşluk, Türkçe bir kelimedeki üç yanlış harfe kadar düzeltir (yaoacaklsr → yapacaklar); hemen ardından bir kez silme tuşuna basarsan kendi yazdığın geri gelir</li>
+  <li>İngilizce klavye düzeninde yazarken Türkçe karakterleri kendisi koyar (yaptim → yaptım, bugun → bugün)</li>
+  <li>Yaygın bilinen özel adlara büyük harfini ve kesme işaretini koyar (ankaraya → Ankara'ya)</li>
+  <li>Türkçe bir cümlede İngilizce kelimelere Türkçe ek önerir (push → pushladım)</li>
+  <li>Virgülden ve noktadan sonraki boşluğu kendisi yazar</li>
+  <li>Senin yazdığın biçimleri öğrenir ve bir dahaki sefere önce onları önerir</li>
 </ul>
+
+Ne yapmaz:
+<ul>
+  <li>Kurulduğu haliyle kaydırarak yazma yok: bunun için kapalı kaynaklı bir kitaplık gerekiyor ve uygulamanın içinde gelmiyor</li>
+  <li>Kendi sesle yazma özelliği yok: mikrofon tuşu, telefonunda kurulu bir sesle yazma uygulaması varsa ona geçer</li>
+  <li>Büyük bir dil modeliyle sonraki kelimeyi tahmin etmez: sen yazmaya başlamadan önce çubuk, senin en çok kullandığın kelimeleri gösterir</li>
+</ul>
+
+Gizlilik:
+<ul>
+  <li>Uygulamanın internet izni yok. Yazdıkların da klavyenin onlardan öğrendikleri de telefonunda kalır</li>
+  <li>Reklamsız; ücretli bir sürümü de yok</li>
+  <li>Kişilerindeki adları ancak sen "Kişi adlarını denetle" ayarını açıp izin verirsen okur</li>
+</ul>
+
+Eklemeli, <a href="https://github.com/HeliBorg/HeliBoard">HeliBoard</a>'un bir çatalıdır ve HeliBoard'un sunduklarını korur: temalar, klavye düzenleri, aynı anda birkaç dilde yazma, pano geçmişi, tek elle kullanım modu. Eklemeli ile ilgili sorunları HeliBoard'a değil, <a href="https://github.com/kadirhas/Eklemeli/issues">Eklemeli'nin sorun sayfasına</a> yaz.

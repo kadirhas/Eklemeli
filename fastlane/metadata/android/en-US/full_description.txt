@@ -1,30 +1,28 @@
-HeliBoard is a privacy-conscious open-source keyboard, based on AOSP / OpenBoard.
-Does not use internet permission, and thus is 100% offline.
+Eklemeli is a free, open-source keyboard for Turkish that follows a word as it grows. Turkish builds long words by adding one suffix after another. Tap a suggestion and the bar offers the suffixes that can come next: yap → yapıyor → yapıyorsun → yapıyorsunuz.
 
-Features:
+What it does:
 <ul>
-  <li>Add dictionaries for suggestions and spell check</li>
-  <ul>
-    <li>build your own, or get them  <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">here</a>, or in the <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">experimental</a> section (quality may vary)</li>
-    <li>additional dictionaries for emojis or scientific symbols can be used to provide suggestions (similar to "emoji search")</li>
-    <li>note that for Korean layouts, suggestions only work using <a href="https://github.com/openboard-team/openboard/commit/83fca9533c03b9fecc009fc632577226bbd6301f">this dictionary</a>, the tools in the dictionary repository are not able to create working dictionaries</li>
-  </ul>
-  <li>Customize keyboard themes (style, colors and background image)</li>
-  <ul>
-    <li>can follow the system's day/night setting on Android 10+ (and on some versions of Android 9)</li>
-    <li>can follow dynamic colors for Android 12+</li>
-  </ul>
-  <li>Customize keyboard <a href="https://github.com/HeliBorg/HeliBoard/blob/main/layouts.md">layouts</a> (only available when disabling <i>use system languages</i>)</li>
-  <li>Customize special layouts, like symbols, number,  or functional key layout</li>
-  <li>Multilingual typing</li>
-  <li>Glide typing (<i>only with closed source library</i> ☹️)</li>
-  <ul>
-    <li>library not included in the app, as there is no compatible open source library available</li>
-    <li>can be extracted from GApps packages ("<i>swypelibs</i>"), or downloaded <a href="https://github.com/erkserkserks/openboard/tree/46fdf2b550035ca69299ce312fa158e7ade36967/app/src/main/jniLibs">here</a> (click on the file and then "raw" or the tiny download button)</li>
-  </ul>
-  <li>Clipboard history</li>
-  <li>One-handed mode</li>
-  <li>Split keyboard (only available if the screen is large enough)</li>
-  <li>Number pad</li>
-  <li>Backup and restore your settings and learned word / history data</li>
+  <li>Suggests the next suffix of the word you are writing</li>
+  <li>Forgives a wrong key: the space fixes up to three wrong letters in a Turkish word (yaoacaklsr → yapacaklar), and one backspace right after puts your letters back</li>
+  <li>Writes Turkish letters when you type on an English layout (yaptim → yaptım, bugun → bugün)</li>
+  <li>Gives well-known names their capital and their apostrophe (ankaraya → Ankara'ya)</li>
+  <li>Offers Turkish suffixes for English words in a Turkish sentence (push → pushladım)</li>
+  <li>Writes the space after a comma or a dot</li>
+  <li>Learns the forms you write and offers them first the next time</li>
 </ul>
+
+What it does not do:
+<ul>
+  <li>No swipe typing as installed: it needs a closed-source library, and the app does not include one</li>
+  <li>No voice typing of its own: the microphone key hands over to a voice input app on your phone, if one is installed</li>
+  <li>No next-word guessing from a large language model: before you type, the bar shows your own most used words</li>
+</ul>
+
+Privacy:
+<ul>
+  <li>The app does not have the permission to use the internet. What you type stays on the phone, and so does what the keyboard learns from it</li>
+  <li>No ads and no paid tier</li>
+  <li>Contacts are read only after you switch on "Look up contact names" and allow it</li>
+</ul>
+
+Eklemeli is a fork of <a href="https://github.com/HeliBorg/HeliBoard">HeliBoard</a> and keeps what HeliBoard offers, such as themes, layouts, typing in several languages at once, clipboard history and a one-handed mode. Problems with Eklemeli belong in <a href="https://github.com/kadirhas/Eklemeli/issues">Eklemeli's issues</a>, not HeliBoard's.
