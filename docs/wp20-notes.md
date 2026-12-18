@@ -42,3 +42,74 @@ page. Sources were read on 2026-12-18.
 Left out on purpose: that Gboard and SwiftKey can use the internet. It is true of both, but the
 only source at hand for Gboard was second-hand, and the page does not need it: it says what
 Eklemeli's own permission list holds.
+
+## Texts for GitHub's settings
+
+Set on the repository's first page, with the gear beside "About" (only the owner can).
+
+- **Description:**
+  `Eklemeli Keyboard: an open-source Turkish keyboard for Android that suggests suffix after suffix. Offline, no ads. A fork of HeliBoard.`
+- **Website:** `https://kadirhas.github.io/Eklemeli/`
+- **Topics** (type each, press space): `android` `keyboard` `turkish` `turkish-language`
+  `input-method` `open-source` `autocorrect` `offline` `agglutinative` `heliboard` `klavye` `turkce`
+
+## The owner's steps, in order
+
+1. **Read** the Turkish texts and look at the pictures of both pages (the builder says where they
+   are). Changes come back to the builder.
+2. **Switch the page on:** the repository's Settings → Pages → "Build and deployment" → Source:
+   "GitHub Actions". Nothing else on that screen. Tell the builder; only then is `main` pushed,
+   so the first run of the "Web page" workflow has somewhere to publish to.
+3. The builder checks the live addresses.
+4. **Paste** the description, the website and the topics from the section above.
+5. **Register with the search engines** (free, any time after step 3):
+   - Google Search Console (https://search.google.com/search-console) → Add property → "URL
+     prefix" → `https://kadirhas.github.io/Eklemeli/` → verification by "HTML file": download the
+     file and give it to the builder, who adds it to `site/` unchanged and pushes it; then press
+     "Verify". The file has to stay in `site/` for as long as the registration shall hold.
+     Then Sitemaps → enter `sitemap.xml` → Submit.
+   - Bing Webmaster Tools (https://www.bing.com/webmasters) → sign in → import the site from
+     Google Search Console if that is offered; otherwise add `https://kadirhas.github.io/Eklemeli/`
+     by hand and give the builder Bing's file (`BingSiteAuth.xml`) the same way. Then Sitemaps →
+     submit `https://kadirhas.github.io/Eklemeli/sitemap.xml`.
+   - ChatGPT's search reads Bing and Gemini's reads Google, so these two cover both.
+   Without this step the engines still find the page through the link in the README, later.
+
+The page has no place for a `robots.txt` (it only counts at the top of a host, and the account
+has no site of its own), so the sitemap reaches the engines only through step 5.
+
+## At every release
+
+When a release adds or changes something a user would notice, update in the same package:
+
+1. `README.md`, "What it does today" and the line about the versions;
+2. both web pages, `site/index.html` and `site/en/index.html`, if a feature, a limit or an
+   install step on them is no longer true (they hold no version numbers on purpose);
+3. the two store descriptions, `fastlane/metadata/android/en-US/full_description.txt` and
+   `tr-TR/full_description.txt`;
+4. the claims table above, for every sentence that changed;
+
+and run `python3 -B -m unittest tools/site/test_site.py`. A push that changes `site/` publishes
+the page by itself; the workflow runs the same tests first and publishes nothing if one fails.
+
+## The checks
+
+`tools/site/test_site.py`, run from the top folder. With `CHROME=<headless Chrome>` it also
+measures that neither page is wider than a phone 360 px wide; with `SITE_CHECK_LINKS=1` it also
+fetches every outside link. `tools/site/make_share_picture.py --chrome <headless Chrome>` redraws
+`site/img/share.png` (it needs Pillow). To see the page on the PC:
+`python3 -m http.server -d site 8000`, then `http://localhost:8000/` in a browser.
+
+## How we will know
+
+Baseline on 2026-12-18: a search for "Eklemeli klavye" finds nothing of ours; 56 downloads of the
+normal APK over 23 releases, the owner's own included.
+
+- Two weeks after going live: both pages appear for `site:kadirhas.github.io/Eklemeli` in Google
+  and Bing, and "Eklemeli klavye" shows a page of ours on the first page of results.
+- Later, read by the owner: Search Console's searches and clicks; the repository's Insights →
+  Traffic (visitors and where they came from); the download count; and what ChatGPT and Gemini
+  answer to "Eklemeli klavye nedir?".
+
+Not done in this package, by the owner's choice of 2026-12-18: posts about Eklemeli on other
+sites. Mentions elsewhere are what moves chatbots most, so results come slower without them.

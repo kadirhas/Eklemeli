@@ -2,6 +2,12 @@
 
 Proposed on 2026-12-10, not started. The owner starts it when there is time.
 
+**Changed on 2026-12-18 by package 20** (`docs/wp20-notes.md`): item 1 is done for English and
+Turkish (title, short and full description; the `changelogs/` files and the other 30 language
+folders are still HeliBoard's and stay with this package). Of item 5, how to install is now on
+the web page; the README's "Try it" stays as it is by the owner's decision of 2026-12-10. Items
+2, 3, 4 and 6 and the icon credit are open, for late February 2027.
+
 ## Why
 
 To take Eklemeli to more people. F-Droid's inclusion policy asks a fork for its own name, icon

@@ -10,11 +10,19 @@
 
 <p align="center">
   <a href="https://github.com/kadirhas/Eklemeli/releases"><b>Download the APK</b></a> ·
+  <a href="https://kadirhas.github.io/Eklemeli/en/">Web page</a> ·
   <a href="CHANGELOG.md">What each version adds</a> ·
   <a href="docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md">Design</a> ·
   <a href="docs/wp1-results.md">Measured results</a> ·
-  <a href="suffix-engine/">Suffix engine</a>
+  <a href="suffix-engine/">Suffix engine</a> ·
+  <a href="#türkçe">Türkçe</a>
 </p>
+
+## Türkçe
+
+Eklemeli, Android için ücretsiz ve açık kaynak bir Türkçe klavye. Bir öneriye dokunduğunda öneri çubuğu kelimeyi bitmiş saymaz, sıradaki ekleri sunar: `yap` → `yapıyor` → `yapıyorsun` → `yapıyorsunuz`. Yanlış bastığın tuşu düzeltir, İngilizce klavye düzeninde Türkçe karakterleri kendisi koyar (`yaptim` → `yaptım`), internet izni yoktur ve reklam içermez.
+
+Ne yaptığı, ne yapmadığı ve nasıl kurulduğu Türkçe sayfada: **[kadirhas.github.io/Eklemeli](https://kadirhas.github.io/Eklemeli/)**
 
 ## Why I'm building this
 
