@@ -157,7 +157,7 @@ Kim yapıyor           one person's project, a fork of HeliBoard, written with a
   name can be added later, taking one back cannot.
 - **Why it is not on Google Play:** the facts only (a paid account, a project without a budget).
   No word about a planned F-Droid request, which would be a promise with a date.
-- **Voice of the Turkish page:** "sen", as the app's own Turkish texts.
+- **Voice of the Turkish page:** "siz", without going formal, and the first person where the owner speaks of himself or herself. The owner's decision of 2026-12-19, after reading a first version in "sen": it read as a translation and did not flow, and "sen" sounds like a big brand acting young. The Turkish is written as Turkish, not sentence by sentence from the English; where a native would say "düzeltir", it says "düzeltir".
 - **No version numbers, dates or "new in" text** anywhere on the page, so a release does not make
   it wrong. The measured result (39.5% of typing actions saved, 48.0% on words of 11+ letters)
   may be quoted with a link to `docs/wp1-results.md`.

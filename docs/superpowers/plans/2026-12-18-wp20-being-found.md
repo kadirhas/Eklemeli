@@ -20,7 +20,7 @@
 - Nothing says or hints that the app is on Google Play or F-Droid, and nothing promises F-Droid.
 - The owner appears only as the GitHub account `kadirhas`. The full name, the owner's employer and any private person appear nowhere: not in visible text, tags, structured data, file names or commit messages beyond the configured author.
 - The pages and the store texts do not say which of the two files on the release page to take, and do not mention the `-recording` file. The README's "Try it" section is not edited.
-- Turkish text uses "sen" and the first person, as the app's Turkish strings and the README.
+- Turkish text uses "siz" without going formal, and the first person where the owner speaks about the project (changed by the owner on 2026-12-19; the first version used "sen").
 - The builder changes no setting of the GitHub repository and uses `gh` for nothing that writes. Pushing goes through the repository's deploy key, only at the owner's word.
 - `main` is not pushed before the owner has switched Pages on (Task 7).
 - Pictures and other artefacts made for the owner's review go to `/home/kadirhas/.local/share/eklemeli-wp20/`, never into the repository.

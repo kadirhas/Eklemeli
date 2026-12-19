@@ -416,7 +416,7 @@ class ReviewFindings(unittest.TestCase):
         self.assertNotIn('add Turkish', en)
         self.assertIn("phone's language", en)
         self.assertNotIn('Türkçeyi ekle', tr)
-        self.assertIn('telefonunun dilini', tr.lower())
+        self.assertIn('telefonunuzun dili', tr.lower())
 
     def test_turkish_wording(self):
         for path in (PAGES['tr'], f'{STORE}/tr-TR/full_description.txt'):
@@ -425,6 +425,20 @@ class ReviewFindings(unittest.TestCase):
                 self.assertNotIn('Açık kaynak ve internet izni yok', text)  # reads as "there is no open source"
                 self.assertNotIn('izleyen', text)                           # "a keyboard that watches"
                 self.assertNotIn('tarafından yazılıyor', text)               # written with, not by, the assistant
+
+    def test_turkish_speaks_to_the_reader_as_siz(self):
+        # The owner's choice of 2026-12-19: "siz" without going formal, never "sen".
+        sen = [r'\bsen\b', r'\bsenin\b', 'dokunduğunda', 'bastığında', 'telefonunda', r'istersen\b',
+               'basarsan', r'verirsen\b', r'dönebilirsin\b', r'yazdıkların\b', r'kullandığın\b', r'indirdiğin\b',
+               'kişilerine', r'\byaz\.', r'\baç\b', r'\bindir\b', r'\bver\.']
+        readme = read('README.md')
+        texts = {PAGES['tr']: Page(read(PAGES['tr'])).text,
+                 f'{STORE}/tr-TR/full_description.txt': read(f'{STORE}/tr-TR/full_description.txt'),
+                 'README.md, Türkçe': readme[readme.index('## Türkçe'):readme.index("## Why I'm building this")]}
+        for name, text in texts.items():
+            with self.subTest(text=name):
+                for form in sen:
+                    self.assertIsNone(re.search(form, text), form)
 
     def test_no_claim_about_a_large_language_model(self):
         for path in list(PAGES.values()) + [f'{STORE}/en-US/full_description.txt', f'{STORE}/tr-TR/full_description.txt']:

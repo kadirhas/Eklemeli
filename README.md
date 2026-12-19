@@ -20,9 +20,9 @@
 
 ## Türkçe
 
-Eklemeli, Android için ücretsiz ve açık kaynak bir Türkçe klavye. Bir öneriye dokunduğunda öneri çubuğu kelimeyi bitmiş saymaz, sıradaki ekleri sunar: `yap` → `yapıyor` → `yapıyorsun` → `yapıyorsunuz`. Yanlış bastığın tuşu düzeltir, İngilizce klavye düzeninde Türkçe karakterleri kendisi koyar (`yaptim` → `yaptım`), internet izni yoktur ve reklam içermez.
+Eklemeli, Android için ücretsiz ve açık kaynak bir Türkçe klavye. Bir öneriye dokunduğunuzda kelime bitmiş sayılmaz; öneri çubuğu sıradaki ekleri gösterir: `yap` → `yapıyor` → `yapıyorsun` → `yapıyorsunuz`. Yanlış basılan tuşları ve İngilizce klavye düzeniyle yazılan Türkçe karakterleri düzeltir (`yaptim` → `yaptım`), internete bağlanmaz ve reklam içermez.
 
-Ne yaptığı, ne yapmadığı ve nasıl kurulduğu Türkçe sayfada: **[kadirhas.github.io/Eklemeli](https://kadirhas.github.io/Eklemeli/)**
+Ne yaptığını, ne yapmadığını ve nasıl kurulduğunu Türkçe sayfada okuyabilirsiniz: **[kadirhas.github.io/Eklemeli](https://kadirhas.github.io/Eklemeli/)**
 
 ## Why I'm building this
 
