@@ -128,7 +128,12 @@ sites. Mentions elsewhere are what moves chatbots most, so results come slower w
   link we write uses `Eklemeli`.
 - The Turkish texts are a second version: the owner read the first, found it translated and in
   the wrong voice, and had it rewritten in "siz" (design, "Voice of the Turkish page").
-- Open, the owner's steps 4 and 5 above: the description, website and topics on GitHub, and the
-  sign-ups at Google Search Console and Bing Webmaster Tools.
+- **Registered with both search engines on 2026-12-19.** Google Search Console: verified with
+  Google's file `site/google5e90b82b523b143d.html` (it has to stay; a check in
+  `tools/site/test_site.py` keeps it), sitemap submitted. Bing Webmaster Tools: imported from
+  Google Search Console, so Bing needed no file of its own.
+- **GitHub's "About" filled in the same day:** description and website as written above. Of the
+  topics, `android` and `keyboard` arrived glued together as `androidkeyboard`, and
+  `turkish-keyboard` is there in addition; told to the owner.
 - Not tried on the emulator: the install step for a phone that is not set to Turkish (worded from
   the code).
