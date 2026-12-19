@@ -115,3 +115,20 @@ normal APK over 23 releases, the owner's own included.
 
 Not done in this package, by the owner's choice of 2026-12-18: posts about Eklemeli on other
 sites. Mentions elsewhere are what moves chatbots most, so results come slower without them.
+
+## Results
+
+- **Live since 2026-12-19.** The owner switched Pages on and said "lets push"; `main` went to GitHub
+  at `419d2206` and the "Web page" workflow published `site/` on its first run.
+- Checked the same hour: `https://kadirhas.github.io/Eklemeli/`, `/en/`, `sitemap.xml`, the style
+  sheet and the four pictures all answer 200; the Turkish page arrives as UTF-8 and both live pages
+  are byte for byte the files in the repository. `/Eklemeli` and `/Eklemeli/en` without the last
+  slash are redirected to the right address.
+- **The address needs its capital E:** `https://kadirhas.github.io/eklemeli/` answers 404. Every
+  link we write uses `Eklemeli`.
+- The Turkish texts are a second version: the owner read the first, found it translated and in
+  the wrong voice, and had it rewritten in "siz" (design, "Voice of the Turkish page").
+- Open, the owner's steps 4 and 5 above: the description, website and topics on GitHub, and the
+  sign-ups at Google Search Console and Bing Webmaster Tools.
+- Not tried on the emulator: the install step for a phone that is not set to Turkish (worded from
+  the code).
