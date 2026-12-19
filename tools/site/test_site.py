@@ -304,6 +304,12 @@ class EachPage(unittest.TestCase):
 
 
 class WholeSite(unittest.TestCase):
+    def test_googles_verification_file_stays(self):
+        # Google Search Console reads this file again from time to time; without it the
+        # registration of the page ends. It is Google's file, kept byte for byte.
+        with open(os.path.join(SITE, 'google5e90b82b523b143d.html'), 'rb') as f:
+            self.assertEqual(f.read(), b'google-site-verification: google5e90b82b523b143d.html')
+
     def test_share_picture(self):
         path = os.path.join(SITE, 'img', 'share.png')
         with open(path, 'rb') as f:
