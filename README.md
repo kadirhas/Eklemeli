@@ -38,6 +38,8 @@ I wanted a keyboard that follows the word as it grows. Nobody makes one, so I'm 
 
 **It forgives a wrong key.** A Turkish word with a letter hit on the next key still gets its suggestions, and the space fixes up to three wrong letters: `yaoacaklsr` becomes `yapacaklar`. Where the finger landed counts: a letter hit near the edge of its key may be meant for the neighbour, one hit in the middle is taken as meant. With the number row shown, a digit hit for the letter under it is fixed too (`yapı5or`), also in a word of another language you added to the keyboard (`toge4her` becomes `together`); a digit touched on its own key stays (`mp3`). One backspace right after the space puts your letters back.
 
+**A slip in an English or Swedish word.** Letters that are no word in any of your languages become the first word of the keyboard's own suggestions when your touches and the word's commonness speak for it: `toge4jer` becomes `together`, and `tgw` becomes `the` if the two wrong keys were touched towards the right ones. Touched in the middle of the keys, the letters stay, as do a code and a name; one backspace takes a fix back for good. In a Turkish sentence the Turkish rules act instead.
+
 **The right capital I.** Turkish has two: `İ` and `I`. With Turkish and another language enabled, a first letter the keyboard capitalised by itself follows the language of the word: `İyi` but `I think`, on either layout.
 
 **It learns how you write.** A form you wrote once is offered first the next time. Before you type, the bar shows your most used words of the language you are writing in. All of it stays on the phone.
@@ -54,7 +56,7 @@ I wanted a keyboard that follows the word as it grows. Nobody makes one, so I'm 
 
 **Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard)** 4.3-beta2, which Eklemeli is a fork of: fully offline, themes, layouts and typing in several languages at once.
 
-The project is early. The suffix bar arrived in 0.2, the capital I in 0.3, learning and foreign stems in 0.4, the fixes for a wrong key in 0.5, 0.6 and 0.8, Turkish letters without Turkish keys in 0.9, the comma and dot in 0.10, names with their apostrophe in 0.11, and a digit hit for a letter in English and Swedish words in 0.12. Since 0.11.2 the settings that all of this needs are on from the start.
+The project is early. The suffix bar arrived in 0.2, the capital I in 0.3, learning and foreign stems in 0.4, the fixes for a wrong key in 0.5, 0.6 and 0.8, Turkish letters without Turkish keys in 0.9, the comma and dot in 0.10, names with their apostrophe in 0.11, a digit hit for a letter in English and Swedish words in 0.12, and other slips in such words in 0.14. Since 0.11.2 the settings that all of this needs are on from the start.
 
 <br clear="right">
 
