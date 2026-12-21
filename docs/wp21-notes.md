@@ -135,10 +135,12 @@ Of the words meant as another word, the rule of 0.13.1 leaves 130 as typed. For 
 - **`where the bar's language is the pack's`**: 16 newly right, one more than the rule, on half 1. The bar's language is what protects the first word of a Turkish sentence; not taken for one word.
 - **`also over words of another list`**, for package 16: typed letters that are a word of some list, with a first suggestion from another list counted at least 30 points higher that passes the test. 17 newly right and 9 newly broken: 2 more right than the rule and 4 more broken, all four of them words that were typed right. A word of a list cannot be told from a slip by the touches and the count alone, which is what 7.20 says of it.
 
-## What is built so far
+## What is built
 
 1. **The engine** says how strongly the touches speak for reading typed letters as a given word (`WordReadings.of`), and decides whether the keyboard's own first suggestion may be written (`FirstSuggestion.writes`): the support of the reading and the count of the word together must clear the floor. The numbers are fields of `FixRule`.
 2. **The bench** keeps the kind of each word of a recorded bar line and asks the rule, where neither the keyboard's own correction nor the engine has a fix, with the first word of the keyboard's own list on that line and that word's count in the app's word lists. Sixteen rows, each the whole rule of 0.13.1 with the new rule on top, stand in a block of their own and are counted against 0.13.1 on every session.
+3. **The keyboard** asks the rule in the engine block of `Suggest.kt`, where neither its own correction nor the engine has a fix and the space's conditions for a fix of unknown letters hold, about the first suggestion of its own list, if that word comes from a list of a language other than Turkish (`SuffixBar.suggestionFix`, `SuffixChain.suggestionFix`). A yes goes on as an engine fix: the space writes it, the bar shows it as a correction, one backspace takes it back, and the letters taken back are left alone from then on (`SuffixChain.fixTakenBack`). The rule is part of the keyboard's `FixRule` wherever another language is enabled.
+4. **The recording** names on each `engine` line the suggestion the rule looked at, its support, its count and whether the space writes it, or `null` where the rule was not asked; a word the rule wrote says `"by":"suggestion"`. The bench reads recordings of 0.7.0 to 0.14.0, takes the candidate and its count from the line where it is there, and counts a session of 0.14.0 as not reproduced where its own decision differs from the line's. A made-up recording of 0.14.0, typed by a keyboard test (`InputLogicTest`), is replayed by the bench's tests.
 
 ## On the emulator, against 0.13.1
 
@@ -174,7 +176,16 @@ Inside a run the lines where the rule looked take as long as the others. Between
 
 ## The other reports
 
-The replay of the four recordings is, apart from times, the row `as 0.13.1` and the new block, line for line the report from before the package (2,213 lines compared, none differs): every `today` row and every proof block is unchanged. The reports `eval` and `plain` differ from those before the package in their lines of times only.
+Made once more with the final bench (after the review's fixes) and compared with the reports from before the package:
+
+| Report | Lines | Differing |
+|---|---|---|
+| Replay of the four recordings, without the row `as 0.13.1`, the new block and the tables of times | 2,213 | 0 |
+| `eval` | 64 | 1, a line of times |
+| `plain` | 252 | 5, all lines of times |
+| `taps` | 186 | 3, all lines of times |
+
+Every `today` row and every proof block is unchanged. The replay, whole and by halves, is also line for line the report made when the floor was set, the tables of times aside (2,639, 2,592 and 2,550 lines, none differs): neither the rule about touch points nor the recording's new field moved a number of the tables above.
 
 ## Calls made while building
 
@@ -188,3 +199,49 @@ The replay of the four recordings is, apart from times, the row `as 0.13.1` and 
 - **Under a rule without the first suggestion the bench asks no word list for it.** The first comparison with the report from before the package showed one word of 989 newly "resting on a word list"; a test holds that now.
 - **The line of kept strings counts what the row changes and the base does not,** and names what the base changes already beside it.
 - **The floor went below the range the plan's rows had,** after the owner's reading took away every newly broken word of that range; the rows for 0, 20 and 40 were added so that the choice can be counted again from the repository.
+- **A key beside is read only from a touch.** Without touch points every key around a typed letter counted 0.05 of support, about 39 points, which is less than a touch in the middle of the wrong key costs (about 104): text without touch points would have been rewritten more readily than touched letters. Now a letter without a touch point is not read as its neighbour by this rule (`Meant.hasTouch`); a missing letter and a letter too many are read as before. On a keyboard with real keys a wrong neighbouring letter is therefore not fixed by this rule.
+- **The keyboard's answer for the recording also carries a no:** `SuffixChain.suggestionFix` answers with the word, its support and its count whenever the rule looked at a suggestion, and says whether the space writes it.
+- **The bench takes the candidate's count from the line** before it asks the app's lists, so that a recording can be replayed without them.
+- **The engine's two search-time tests** (a limit of 20 ms for one answer) failed on and off while the PC was busy, on the code from before the package as well (three of three runs there under the same load). The closing runs print such a failure and do not count it.
+- **The signed 0.14.0 was installed over a signed 0.13.0,** the build the emulator held, not over 0.13.1, which changed one code file and no stored data against 0.13.0.
+
+## The signed builds
+
+The release and the recording APK of 0.14.0, built and signed locally, pass `.github/check-apks.sh` (no recorder in the normal one, the recording one has it, the same certificate, version code 24). The release build of that moment (before the review's fixes) installed over a signed 0.13.0 on the emulator kept its settings (Turkish, English, Swedish, the number row) and its 19 own words, and typed eight lines of the list as the list says: the canary, `toge4jer`, `sho6kd`, `tgw` with a next word, `tgw` in the middle of its keys, the code, the fix taken back, and the same letters left alone afterwards.
+
+## The review
+
+One independent review of the whole branch, by reading. No critical finding. What it found and what was done:
+
+1. **A word typed with the capital `I` of the Turkish keys was taken for no word.** In small letters by Turkish rules `Its` is `ıts`, which no English list has, so the rule could be asked about a correct word and write `It's` for it. The lists are now asked letter by letter as well. Test `aWordWithACapitalIIsStillAWordOfAList`, seen failing first.
+2. **The texts said more than the rule does.** "Touched in the middle of its keys, a string stays" holds for two wrong keys. At the floor of 0 one wrong key touched in its middle is read for a word counted above about 104 of 255, a missing letter costs about 51 points and a letter too many about 39, without any touch speaking for it. A name no list has, one letter from a common word, can be changed once. The code stands: it is the floor the gate was met with. The changelog, the README and the design now say it.
+3. **The bench would have counted the keyboard's own corrections in a session of 0.14.0 as not reproduced:** the line says the rule was not asked, and the bench asked the bar's first word all the same. Under the rule of its session the bench now follows the line. Two tests, seen failing first.
+4. **The reader counted only the engine's words as fixes written,** while a take-back of the rule's word counted as taken back. It counts both now. One test, seen failing first.
+
+Left as they are, each small: the answer and the looked-at suggestion pass between two threads through shared fields, so a recording can in a rare case say that the rule was not asked for a word it wrote; the pair remembered for a take-back is never cleared; the left-alone mark is stored in small letters by Turkish rules, so a string taken back with a capital `I` may not be recognised in small letters; `Meant.hasTouch` is not passed on by one wrapper of the engine that the rule does not go through; the bench names a missing candidate also where the bar had room and showed none; the gate's sums are made by scripts outside the repository.
+
+**What the proof does not show.** The floor was set after the owner's reading of the five kept strings, on the same recordings it is judged on: no part of the data was held out for it. As the bench counts, the two halves give 6 for 2 and 9 for 3. The next recording is the first independent look; a floor of 60 is the fallback (14 words on the four recordings).
+
+## What was not built
+
+- **Words that are a word of some list** (a typo that is itself a word of Swedish or Turkish): counted by the bench's row for package 16, not changed in the keyboard.
+- **A digit too many is not dropped,** and a digit is read only as a letter under it, under the two conditions of 7.17.
+- **A capital in the middle of a sentence is no sign of a name** to this rule.
+- **The first word of a Turkish sentence right after English ones** can be asked about by the rule while the keyboard still goes by English: the sentence's language is package 16.
+- **The keyboard does not wait longer at the space:** an answer later than 0.2 seconds leaves the letters as typed, as for every correction.
+- **No search of the other languages' lists by the engine** (approach B) and no change to the keyboard's own confidence (approach C).
+
+## Tests
+
+Run once more on the final code, after the review's fixes:
+
+| Where | Tests | Failed |
+|---|---|---|
+| Engine (`:engine:test`) | 427 | 0 |
+| Bench (`:cli:test`) | 250 | 0 |
+| Keyboard, 20 classes run one at a time | 623 | 1, HeliBoard's own `insertLetterIntoWordHangulFails` |
+| Emulator scripts (`test_type_marks`, `test_type_list`) | 28 | 0 |
+
+The keyboard's classes: `SuffixChainTest` 57, `SuffixBarTest` 34, `KeyboardLettersTest` 15, `CapitalLetterTest` 13, `FriendlyDefaultsTest` 9, `KeyboardPagesTest` 4, `MainLanguageTest` 3, `MarkSpaceTest` 8, `StudyIsOffTest` 3, `UpdateKeepsSettingsTest` 4, `VibrationAfterDoNotDisturbTest` 4, `RecorderIsHereTest` 1, `RecordingFileTest` 12, `RecordingLinesTest` 16, `RecordingShareTest` 10, `RecordingStateTest` 11, `RecordingTest` 65, `ShownEntriesTest` 1, `SuggestTest` 86, `InputLogicTest` 267. In this run, on a calm PC, the engine's two search-time tests passed.
+
+Not done again after the review's fixes: the signed builds and the typing on the emulator. The fixes change one line of the keyboard (which lists a typed word is asked of) and the bench.
