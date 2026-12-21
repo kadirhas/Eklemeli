@@ -105,6 +105,27 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  *     the key ends: a digit touched on its own key was meant. The tap's support alone says so
  *     only on keys about as wide as they are high; on wide, low keys (a phone held sideways) the
  *     lower part of a digit's key lies nearer to the letter's middle than to its own
+ * @param firstSuggestion true if typed letters that are no word may be written as the first
+ *     suggestion of the keyboard's own list when the touches and the word's count speak for it
+ *     (design 7.20, [FirstSuggestion]). The numbers below belong to that rule alone
+ * @param suggestionFloor 7.20: the score such a suggestion must reach: its count in the word
+ *     lists (0 to 255), lowered by what the touches leave open ([FirstSuggestion.score])
+ * @param suggestionPoint 7.20: the factor of support that weighs as much as one point of the count
+ * @param suggestionShortest 7.20: the fewest typed characters for which the rule is asked
+ * @param suggestionWrongShort 7.20: how many letters may be wrong in up to three typed characters
+ * @param suggestionWrongLong 7.20: how many letters may be wrong from four typed characters
+ * @param suggestionExtra 7.20: the support for dropping a typed letter as one too many
+ * @param suggestionExtraNear 7.20: the same for a typed letter that repeats the letter beside it
+ *     or is a neighbouring key of it
+ * @param suggestionMissing 7.20: the support for adding a letter that was left out
+ * @param suggestionAhead 7.20: by how many points the first suggestion's score must lie above the
+ *     second's, where the typed letters read as the second too; 0: a second suggestion is not looked at
+ * @param suggestionAnySentence 7.20, a row of the bench: the rule is asked in every sentence
+ * @param suggestionBarSentence 7.20, a row of the bench: the rule is also asked where only the
+ *     language the bar goes by is the pack's
+ * @param suggestionOverWords 7.20, a row of the bench that no keyboard asks under: typed letters
+ *     that are a word of a list yield to a first suggestion counted at least [otherLanguageAhead]
+ *     points higher
  */
 data class FixRule(
     val margin: Double = 3.0,
@@ -135,6 +156,19 @@ data class FixRule(
     val otherLanguageSupport: Double = 0.3,
     val otherLanguageAhead: Int = 30,
     val otherLanguageDepth: Double = 0.4,
+    val firstSuggestion: Boolean = false,
+    val suggestionFloor: Double = 100.0,
+    val suggestionPoint: Double = 1.08,
+    val suggestionShortest: Int = 3,
+    val suggestionWrongShort: Int = 2,
+    val suggestionWrongLong: Int = 3,
+    val suggestionExtra: Double = 0.05,
+    val suggestionExtraNear: Double = 0.2,
+    val suggestionMissing: Double = 0.02,
+    val suggestionAhead: Double = 0.0,
+    val suggestionAnySentence: Boolean = false,
+    val suggestionBarSentence: Boolean = false,
+    val suggestionOverWords: Boolean = false,
 ) {
     /** True if plain letters are read as the letters the keyboard lacks ([Meant.restoresOf]). */
     val restores: Boolean get() = restoreMargin != Double.POSITIVE_INFINITY
@@ -151,6 +185,12 @@ data class FixRule(
      * as a letter of a word of another language the keyboard writes (design 7.17).
      */
     fun withOtherLanguageDigits(): FixRule = copy(otherLanguageDigits = true)
+
+    /**
+     * This rule as a keyboard asks under it since 0.14.0: letters that are no word may be written
+     * as the keyboard's own first suggestion (design 7.20).
+     */
+    fun withFirstSuggestion(): FixRule = copy(firstSuggestion = true)
 
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1

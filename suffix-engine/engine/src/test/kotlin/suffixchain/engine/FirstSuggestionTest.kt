@@ -1,0 +1,116 @@
+package suffixchain.engine
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+class FirstSuggestionTest {
+    private val borders = mapOf(1 to MadeUpKeys.towards('j', 'h'), 2 to MadeUpKeys.towards('s', 'a'))
+
+    private fun facts(
+        typedIsWordOfAList: Boolean = false, engineKnowsTyped: Boolean = false, leftAlone: Boolean = false,
+        packSentence: Boolean = false, barInPackLanguage: Boolean = false, typedCount: Int = 0,
+    ) = FirstSuggestion.Facts(typedIsWordOfAList, engineKnowsTyped, leftAlone, packSentence, barInPackLanguage, typedCount)
+
+    /** "wjst" touched towards "h" and "a", asked about "what". */
+    private fun what(count: Int = 190, rule: FixRule = MadeUpKeys.rule, facts: FirstSuggestion.Facts = facts()) =
+        FirstSuggestion.writes("wjst", "what", count, MadeUpKeys.meantOf("wjst", borders, rule), facts)
+
+    @Test
+    fun aCommonWordTheTouchesSpeakForIsWritten() {
+        val reading = assertNotNull(what())
+        assertEquals(2, reading.wrong)
+    }
+
+    @Test
+    fun aCommonWordTheTouchesDoNotSpeakForStays() =
+        assertNull(FirstSuggestion.writes("wjst", "what", 190, MadeUpKeys.meantOf("wjst"), facts()))
+
+    @Test
+    fun aRareWordNeedsMoreFromTheTouches() {
+        assertNull(what(count = 60))
+        assertNotNull(what(count = 60, rule = MadeUpKeys.rule.copy(suggestionFloor = 40.0)))
+    }
+
+    @Test
+    fun theScoreIsTheCountLoweredByTheSupport() {
+        val rule = MadeUpKeys.rule
+        assertEquals(150.0, FirstSuggestion.score(WordReading(1.0, 1, setOf(Change.NEIGHBOUR)), 150, rule), 1e-9)
+        assertEquals(149.0, FirstSuggestion.score(WordReading(1 / 1.08, 1, setOf(Change.NEIGHBOUR)), 150, rule), 1e-9)
+        assertEquals(148.0, FirstSuggestion.score(WordReading(1 / 1.05 / 1.05, 1, setOf(Change.NEIGHBOUR)), 150, rule.copy(suggestionPoint = 1.05)), 1e-9)
+    }
+
+    @Test
+    fun aCandidateWithoutACountIsNeverWritten() = assertNull(what(count = 0))
+
+    @Test
+    fun inASentenceOfThePackNothingIsWritten() {
+        assertNull(what(facts = facts(packSentence = true)))
+        assertNull(what(facts = facts(barInPackLanguage = true)))
+        val barOnly = MadeUpKeys.rule.copy(suggestionBarSentence = true)
+        assertNotNull(what(rule = barOnly, facts = facts(barInPackLanguage = true)))
+        assertNull(what(rule = barOnly, facts = facts(packSentence = true)))
+        val any = MadeUpKeys.rule.copy(suggestionAnySentence = true)
+        assertNotNull(what(rule = any, facts = facts(packSentence = true, barInPackLanguage = true)))
+    }
+
+    @Test
+    fun whatTheEngineKnowsOrWasTakenBackStays() {
+        assertNull(what(facts = facts(engineKnowsTyped = true)))
+        assertNull(what(facts = facts(leftAlone = true)))
+        assertNull(what(facts = facts(typedIsWordOfAList = true)))
+    }
+
+    @Test
+    fun shorterThanThreeStays() {
+        val touch = mapOf(1 to MadeUpKeys.towards('r', 'e'))
+        assertNull(FirstSuggestion.writes("wr", "we", 190, MadeUpKeys.meantOf("wr", touch), facts()))
+        assertNotNull(FirstSuggestion.writes("wr", "we", 190, MadeUpKeys.meantOf("wr", touch, MadeUpKeys.rule.copy(suggestionShortest = 2)), facts()))
+    }
+
+    @Test
+    fun theRuleSwitchedOffWritesNothing() = assertNull(what(rule = FixRule.KEYBOARD))
+
+    @Test
+    fun onlyLettersAndDigitsAreRead() {
+        assertNull(FirstSuggestion.writes("wha-t", "what", 190, MadeUpKeys.meantOf("wha-t"), facts()))
+        assertNull(FirstSuggestion.writes("123", "the", 190, MadeUpKeys.meantOf("123"), facts()))
+    }
+
+    @Test
+    fun theSameLettersAreNoFix() {
+        // only the capital differs: nothing was mistyped
+        assertNull(FirstSuggestion.writes("paris", "Paris", 190, MadeUpKeys.meantOf("paris"), facts()))
+        // the apostrophe was left out: that is a fix
+        assertNotNull(FirstSuggestion.writes("dont", "don't", 190, MadeUpKeys.meantOf("dont"), facts()))
+    }
+
+    @Test
+    fun aSecondSuggestionCloseBehindHoldsItBack() {
+        // "g" touched on its upper edge, as near to "t" as to "y": both words read equally well
+        val touch = mapOf(2 to (0.0 to -0.48))
+        fun asked(ahead: Double, secondCount: Int) = FirstSuggestion.writes(
+            "cag", "cat", 150, MadeUpKeys.meantOf("cag", touch, MadeUpKeys.rule.copy(suggestionAhead = ahead)), facts(), second = "cay" to secondCount,
+        )
+        assertNull(asked(10.0, 145))
+        assertNotNull(asked(10.0, 130))
+        assertNotNull(asked(0.0, 145))
+        assertNotNull(asked(0.0, 130))
+        // a second word the letters cannot be read as holds nothing back
+        assertNotNull(
+            FirstSuggestion.writes("cag", "cat", 150, MadeUpKeys.meantOf("cag", touch, MadeUpKeys.rule.copy(suggestionAhead = 10.0)), facts(), second = "moon" to 200),
+        )
+    }
+
+    @Test
+    fun aWordOfAnotherListYieldsOnlyOnTheBenchRow() {
+        val word = facts(typedIsWordOfAList = true, typedCount = 100)
+        val over = MadeUpKeys.rule.copy(suggestionOverWords = true)
+        assertNull(what(count = 140, facts = word))
+        assertNotNull(what(count = 140, rule = over, facts = word))
+        assertNull(what(count = 120, rule = over, facts = word))
+        // letters that are no word are written under that row as under the rule
+        assertNotNull(what(count = 120, rule = over))
+    }
+}
