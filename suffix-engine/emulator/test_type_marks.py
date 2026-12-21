@@ -53,8 +53,14 @@ class TypeMarksTest(unittest.TestCase):
         self.assertEqual([(x + 41, y)], type_marks.taps("n→"))
         self.assertEqual([(x - 41, y)], type_marks.taps("n←"))
 
+    def test_a_letter_is_touched_a_little_towards_its_neighbour(self):
+        x, y = type_marks.LETTERS["g"]
+        self.assertEqual([(x + 20, y)], type_marks.taps("g›"))
+        self.assertEqual([(x - 20, y)], type_marks.taps("g‹"))
+        self.assertEqual([type_marks.LETTERS["t"], (x + 20, y), type_marks.LETTERS[" "]], type_marks.taps("tg›_"))
+
     def test_a_mark_for_a_place_needs_its_key(self):
-        for keys in ("↓", "a↓", "4↓↓", "_↘", "→", "4→", "_←", "L→", "↡", "a↡"):
+        for keys in ("↓", "a↓", "4↓↓", "_↘", "→", "4→", "_←", "L→", "↡", "a↡", "›", "4›", "_‹"):
             with self.assertRaises(ValueError, msg=keys):
                 type_marks.taps(keys)
 

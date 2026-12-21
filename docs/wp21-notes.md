@@ -140,6 +140,38 @@ Of the words meant as another word, the rule of 0.13.1 leaves 130 as typed. For 
 1. **The engine** says how strongly the touches speak for reading typed letters as a given word (`WordReadings.of`), and decides whether the keyboard's own first suggestion may be written (`FirstSuggestion.writes`): the support of the reading and the count of the word together must clear the floor. The numbers are fields of `FixRule`.
 2. **The bench** keeps the kind of each word of a recorded bar line and asks the rule, where neither the keyboard's own correction nor the engine has a fix, with the first word of the keyboard's own list on that line and that word's count in the app's word lists. Sixteen rows, each the whole rule of 0.13.1 with the new rule on top, stand in a block of their own and are counted against 0.13.1 on every session.
 
+## On the emulator, against 0.13.1
+
+The list `suffix-engine/emulator/suggestion-list.txt` (28 lines of made-up text) was typed with `type_marks.py` on an Android 15 emulator, on the debug builds of 0.13.1 and of this branch (commit `22a3f9f1`), each on a keyboard with cleared data that was started twice, on the Turkish layout with the number row shown.
+
+| Languages | This branch | 0.13.1 | Lines on which the two differ |
+|---|---|---|---|
+| Turkish, English, Swedish | 28 of 28 as the list says | 22 of 28 | 6, each a line the rule is for |
+| Turkish alone | 17 of 28 | 17 of 28 | 0 |
+
+- **The six lines** are the three with a digit for a letter and one more wrong key (`toge4jer`, `sho6kd`, `ab8yt`), the two with letters alone (`tgw` to `the`, once with a next word), and `sho6kd` as the first word of the field (`Should`). 0.13.1 leaves each as typed. The line with the fix taken back holds the same text on both builds, because the backspace restores what 0.13.1 never changed; the recording of the branch names the rule for 7 words, these six and that one.
+- **Everything else is the same on both builds:** the strings that stay (touched in the middle of the wrong keys, random letters, a code, a name, `hea4`, a digit too many), the words the keyboard's own correction writes, the string left alone after its fix was taken back, and the lines after Turkish words.
+- **With Turkish alone** the rule has no list of another language and is never asked: 17 lines are as the list says on both builds, the other 11 are lines that need the English list, the first line among them.
+
+**What the emulator showed that the plan did not expect.**
+
+1. **The keyboard's own correction already writes most single slips in letters alone.** `wjst` with both wrong keys touched near the border to the meant ones is written as `what` by 0.13.1, and so are `shoukd`, `becuse` and `teh` wherever they are touched. The rule's own ground on the emulator is letters with a digit, which the keyboard's own correction never changes, and letters touched only a little towards the meant key: `tgw` with each wrong key 20 pixels from its middle (a key is 90 wide) is left by 0.13.1 and written as `the` by the rule; touched in the middle it stays on both. For that touch `type_marks.py` got the marks `‹` and `›`, with a test.
+2. **A digit too many is not dropped** (`wee4k` stays): the engine reads a digit as a letter under it, never as a key hit in passing. A digit whose touch points at the other letter under it is not read as the first either (`wha5` touched on the half over the `y`).
+3. **After a Turkish word nothing changes, but with a digit the engine's rule of 0.12 can already act there.** With the bar going by Turkish, `sho6kd` after `Bugün` is written as `should` by 0.13.1 and by this branch alike (the recording names the engine, not this rule). The list's Turkish lines therefore use letters alone.
+4. **How long the bar goes by Turkish is the keyboard's count of the last words,** not the field: one Turkish word did not turn it, two Turkish sentences did, and it then stayed for the first word of the next field. There the rule is not asked, as designed.
+
+**One line in one run was not written.** The list was typed three times on the branch with three languages (the first time with other Turkish lines at its end). In the second run `ab8yt` stayed as typed although the rule had said yes: the answer for that word took 1.2 seconds on a busy PC, and at the space the keyboard waits half a second for a pending answer in a debug build (0.2 seconds in a release build, `GET_SUGGESTED_WORDS_TIMEOUT`), for any correction. In the first and third run the line was written.
+
+**The time of a bar update** (the recording's `ms`, every bar line of a run with three languages):
+
+| Run | Bar lines | Median | Where the rule looked at a suggestion | Where it did not |
+|---|---|---|---|---|
+| This branch, PC busy | 282 | 351 ms | 341 ms (40 lines) | 352 ms (242) |
+| This branch, PC calmer | 299 | 123 ms | 122 ms (42 lines) | 124 ms (257) |
+| 0.13.1 | 298 | 171 ms | none | 171 ms (298) |
+
+Inside a run the lines where the rule looked take as long as the others. Between runs the median moves by a factor of three with how busy the PC is, more than anything between the builds, so the plan's ten words on each build say nothing by themselves (their medians in the busy run: 556 ms on the branch, 174 ms on 0.13.1).
+
 ## The other reports
 
 The replay of the four recordings is, apart from times, the row `as 0.13.1` and the new block, line for line the report from before the package (2,213 lines compared, none differs): every `today` row and every proof block is unchanged. The reports `eval` and `plain` differ from those before the package in their lines of times only.

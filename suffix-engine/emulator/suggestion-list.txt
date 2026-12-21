@@ -1,0 +1,65 @@
+# Letters that are no word, in a sentence that is not Turkish, on the emulator (package 21,
+# design 7.20): the keys of a line, a tab, and what the field should hold in 0.14.0, in a message
+# field that starts a sentence with a capital and on a keyboard that has learned nothing yet (app
+# data cleared, and the keyboard started a second time before the run: see `docs/wp13-notes.md`).
+# `type_marks.py` types each line into an empty field, on the Turkish layout with English and
+# Swedish added and the number row shown.
+# The text is made up. \s is a space; S is shift; < the backspace.
+# Behind a digit, ↓ ↙ ↘ touch it below its key, in the gap towards the letters, where a finger that
+# slips from a letter lands (in the middle of the key's width, on its left half, on its right
+# half) and ↡ just above the letter keys, half way between the two letters under it. Behind a
+# letter, ← → touch it near the border to its neighbour and ‹ › a little towards it.
+# The order matters: the keyboard keeps what it has seen from line to line. A string whose fix was
+# taken back is left alone from then on, and after Turkish words the bar goes by Turkish for a
+# while. So the taken-back lines and the Turkish lines stand at the end.
+#
+# The first line shows whether the English list is loaded.
+today_the_week_mother_	Today the week mother\s
+#
+# The rule writes the keyboard's first suggestion: a digit for a letter under it, touched below its
+# key, and one more wrong key, touched towards the meant one. The keyboard's own correction never
+# changes letters with a digit.
+today_toge4↘j←er_	Today together\s
+today_sho6↓k→d_	Today should\s
+today_ab8↙y→t_	Today about\s
+# Letters alone, each of the two wrong keys touched a little towards the meant one; the next word follows.
+today_tg›w›_	Today the\s
+today_tg›w›_week_	Today the week\s
+# As the first word of the field: the capital is the suggestion's.
+sho6↓k→d_	Should\s
+#
+# The same letters with the wrong keys touched in their middle stay: the touches say nothing for
+# the word. A digit touched in the middle of its key is a digit.
+today_tgw_	Today tgw\s
+today_wjst_	Today wjst\s
+today_toge4j←er_	Today toge4jer\s
+#
+# What the keyboard's own correction writes, in 0.13.1 as well: the rule is not asked.
+today_wj←s←t_	Today what\s
+today_shouk→d_	Today should\s
+today_shoukd_	Today should\s
+today_becuse_	Today because\s
+today_teh_	Today the\s
+#
+# Strings that stay: no word close by touch, a code, a name no list has, a digit with two words
+# under it (design 7.17 leaves it, so does this rule), a digit too many (a digit is read as a
+# letter under it, never as a key hit in passing).
+today_xqzv_	Today xqzv\s
+today_kjhgf_	Today kjhgf\s
+today_k7m2p_	Today k7m2p\s
+today_ab12cd_	Today ab12cd\s
+today_Sbrzmwyck_	Today Brzmwyck\s
+today_hea4↡_	Today hea4\s
+today_wee4↘k_	Today wee4k\s
+#
+# One backspace takes the fix back, and the letters are left alone from then on.
+today_peo9↙k→e_<	Today peo9ke
+today_peo9↙k→e_	Today peo9ke\s
+#
+# After a Turkish word the rule is not asked. After Turkish sentences the bar goes by Turkish,
+# and the rule is not asked for the first word of the next field either. (Letters with a digit
+# are no line here: where the bar goes by Turkish the engine's own rule of 0.12 reads them.)
+bugün_tg›w›_	Bugün tgw\s
+bugün_hava_çok_güzel_	Bugün hava çok güzel\s
+yarın_hava_çok_güzel_	Yarın hava çok güzel\s
+tg›w›_	Tgw\s
