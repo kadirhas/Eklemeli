@@ -24,6 +24,7 @@ import suffixchain.engine.PersonalTable
 import suffixchain.engine.PlainLetters
 import suffixchain.engine.Suggestion
 import suffixchain.engine.SuffixEngine
+import suffixchain.engine.WordReadings
 import java.io.File
 import java.io.FileInputStream
 import java.nio.channels.FileChannel
@@ -413,20 +414,25 @@ object SuffixChain {
         return current.personal.keepsAsTyped(typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence)
     }
 
-    /** What [suggestionFix] answers: the word the space may write, how strongly the touches speak for it and how common it is. */
-    class SuggestionFix(val word: String, val support: Double, val count: Int)
+    /**
+     * What [suggestionFix] answers about the word it looked at: how strongly the touches speak for
+     * reading the typed letters as [word] ([support]; 0 if they cannot be read so), how common the
+     * lists of the other languages count it ([count], 0 to 255) and whether the space may write it.
+     */
+    class SuggestionFix(val word: String, val support: Double, val count: Int, val writes: Boolean)
 
     /** The typed letters and the word [suggestionFix] last said yes to: what [fixTakenBack] knows this rule's fix by. */
     @Volatile
     private var lastSuggestionFix: Pair<String, String>? = null
 
     /**
-     * Letters that are no word (design 7.20): [candidate], the first suggestion of the keyboard's
-     * own list, if the touches and its count allow the space to write it for [typed]; else null.
-     * Nothing is written for letters that are a word of a list of an enabled language, for letters
+     * Letters that are no word (design 7.20): what the touches and its count say about writing
+     * [candidate], the first suggestion of the keyboard's own list, for [typed]; null where the
+     * rule is not asked at all. It is not asked for letters that are a word of a list of an enabled language, for letters
      * the engine knows something for or has a fix of its own for, for letters taken back before,
      * in a sentence the words before show to be in the pack's language, or where the bar goes by
-     * the pack's language. The conditions of the space itself are the caller's
+     * the pack's language. Where it is asked, the answer says whether the space may write the
+     * word ([SuggestionFix.writes]). The conditions of the space itself are the caller's
      * (`SpaceRule.mayWrite`), and so is making sure that [candidate] comes from a list of another
      * language than the pack's: its count is asked of those lists here, and a word they do not
      * have is never written.
@@ -460,9 +466,10 @@ object SuffixChain {
         if (!FirstSuggestion.asks(typed, rule, facts)) return null
         val count = counts(small(candidate))
         val behind = if (second != null && rule.suggestionAhead > 0.0) second to counts(small(second)) else null
-        val reading = FirstSuggestion.writes(typed, candidate, count, meant, facts, behind) ?: return null
+        val reading = FirstSuggestion.writes(typed, candidate, count, meant, facts, behind)
+            ?: return SuggestionFix(candidate, WordReadings.of(typed, candidate, meant)?.support ?: 0.0, count, writes = false)
         lastSuggestionFix = typed to candidate
-        return SuggestionFix(candidate, reading.support, count)
+        return SuggestionFix(candidate, reading.support, count, writes = true)
     }
 
     /** [word] in small letters, letter by letter and by no language's rules, as the lists of the other languages are asked. */

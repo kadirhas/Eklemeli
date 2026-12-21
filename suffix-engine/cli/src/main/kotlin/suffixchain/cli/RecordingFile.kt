@@ -63,7 +63,10 @@ class RecSession(val lines: List<RecLine>, val autoCorrection: Boolean, val vers
  * with `small` in place of `other`. Since 0.12.0 the `asked` list also holds the questions how
  * common a word of another language is, each with `count` (0 to 255) in place of an answer; a
  * `bar` line says which of its words the strip shows (`shown`), and the session's settings
- * whether the typed word is shown in the middle (`typedWordShown`). A real
+ * whether the typed word is shown in the middle (`typedWordShown`). Since 0.14.0 an `engine` line
+ * names the first suggestion the rule for letters that are no word looked at (`suggestion`: its
+ * word `w`, the `support` of the touches for it, its `count` and whether the space `writes` it;
+ * null where the rule was not asked), and a `word` line may say `suggestion` for who decided. A real
  * recording is the owner's private text: it is read where the owner keeps it, never copied into
  * the repository.
  */
@@ -141,6 +144,14 @@ object RecordingFile {
                     if ("count" in asked && (asked["count"] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toIntOrNull() == null) {
                         throw RecordingFormatException(number, "an engine line was told a count that is not a whole number")
                     }
+                }
+            }
+            if (kind == "engine" && line.has("suggestion") && json["suggestion"] !is JsonNull) {
+                val looked = json["suggestion"] as? JsonObject
+                fun plain(name: String) = (looked?.get(name) as? JsonPrimitive)?.takeIf { !it.isString }?.content
+                if ((looked?.get("w") as? JsonPrimitive)?.isString != true || plain("support")?.toDoubleOrNull() == null ||
+                    plain("count")?.toIntOrNull() == null || plain("writes") !in setOf("true", "false")) {
+                    throw RecordingFormatException(number, "an engine line whose \"suggestion\" is not a word \"w\" with its \"support\", its \"count\" and \"writes\"")
                 }
             }
             session.add(line)

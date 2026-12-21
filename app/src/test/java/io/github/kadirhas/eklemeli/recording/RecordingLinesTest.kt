@@ -115,7 +115,7 @@ class RecordingLinesTest {
             restore = true, name = false,
         )
         assertTrue(parse(line)["restore"]!!.jsonPrimitive.boolean)
-        assertEquals(""""asked":[],"restore":true,"name":false}""", line.takeLast(39))
+        assertEquals(""""asked":[],"restore":true,"name":false,"suggestion":null}""", line.takeLast(57))
     }
 
     @Test fun `an engine line says that its fix is a name, and what the engine was told about a small word`() {
@@ -135,7 +135,7 @@ class RecordingLinesTest {
         assertTrue(asked[1]["small"]!!.jsonPrimitive.boolean)
         val written = line(true, emptyList())
         assertTrue(parse(written)["name"]!!.jsonPrimitive.boolean)
-        assertEquals(""""asked":[],"restore":false,"name":true}""", written.takeLast(39))
+        assertEquals(""""asked":[],"restore":false,"name":true,"suggestion":null}""", written.takeLast(57))
     }
 
     // ---- since 0.12.0 (design 7.17) ----
@@ -251,5 +251,37 @@ class RecordingLinesTest {
         assertEquals("heliboard", RecordingLines.decidedBy("teh", "the", false, null))
         assertEquals("heliboard", RecordingLines.decidedBy("an", "in", false, null))
         assertEquals("heliboard", RecordingLines.decidedBy("", "the", false, null))
+        // since 0.14.0: the first suggestion that the rule for letters that are no word let the space write (design 7.20)
+        assertEquals("suggestion", RecordingLines.decidedBy("wjst", "what", false, null, "what"))
+        assertEquals("suggestion", RecordingLines.decidedBy("wjst", "what", false, "what", "what"))
+        assertEquals("engine", RecordingLines.decidedBy("yaoacak", "yapacak", false, "yapacak", "what"))
+        assertEquals("heliboard", RecordingLines.decidedBy("wjst", "wash", false, null, "what"))
+        assertEquals("typed", RecordingLines.decidedBy("wjst", "wjst", false, null, "what"))
+        assertEquals("pick", RecordingLines.decidedBy("wjst", "what", true, null, "what"))
+    }
+
+    @Test fun `an engine line names the suggestion the rule looked at`() {
+        fun line(suggestion: String?, writes: Boolean) = parse(RecordingLines.engine(
+            5, "wjst", null, forStart = false, fixes = emptyList(), source = "NONE",
+            inPackDicts = false, inOtherLanguage = false, packSentence = false, barSentence = false,
+            mayWrite = false, stockCorrection = false, continued = false,
+            offer = null, changes = emptyList(), continuedPack = false, continuedOther = false, asked = emptyList(),
+            restore = false, name = false,
+            suggestion = suggestion, suggestionSupport = 0.25, suggestionCount = 190, suggestionWrites = writes,
+        ))
+        val looked = line("what", true)["suggestion"]!!.jsonObject
+        assertEquals(listOf("w", "support", "count", "writes"), looked.keys.toList())
+        assertEquals("what", looked["w"]!!.jsonPrimitive.content)
+        assertEquals("0.25", looked["support"]!!.jsonPrimitive.content)
+        assertEquals("190", looked["count"]!!.jsonPrimitive.content)
+        assertTrue(looked["writes"]!!.jsonPrimitive.boolean)
+        // the engine's own fix and whether the space writes it stay what they were: the rule's word is no fix of the engine
+        assertFalse(line("what", true)["mayWrite"]!!.jsonPrimitive.boolean)
+        assertEquals("null", line("what", true)["fix"].toString())
+        // looked at and left as typed
+        assertFalse(line("what", false)["suggestion"]!!.jsonObject["writes"]!!.jsonPrimitive.boolean)
+        // not asked: the field is there and empty, and it is the line's last
+        assertEquals("null", line(null, false)["suggestion"].toString())
+        assertEquals("suggestion", line(null, false).keys.last())
     }
 }

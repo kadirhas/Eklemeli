@@ -633,6 +633,27 @@ class RecordingTest {
         assertEquals("gelirken,", last("backspace").text("deleted"))
     }
 
+    @Test fun `a word the suggestion rule wrote is called the rule's`() {
+        start()
+        Recording.engine("wjst", null, false, false, false, false, false, false, null, false, false, "what", 0.25, 190, true)
+        val looked = last("engine")["suggestion"]!!.jsonObject
+        assertEquals(listOf("what", "0.25", "190", "true"), listOf("w", "support", "count", "writes").map { looked.text(it) })
+        assertEquals("false", last("engine").text("mayWrite"))
+        Recording.word("wjst", "what", false, " ")
+        assertEquals("suggestion", last("word").text("by"))
+        // the word is over: the same letters written as the same word without the rule's yes are HeliBoard's
+        Recording.word("wjst", "what", false, " ")
+        assertEquals("heliboard", last("word").text("by"))
+        // looked at and not allowed: nothing of the rule's is written
+        Recording.engine("wjst", null, false, false, false, false, false, false, null, false, false, "what", 0.001, 190, false)
+        assertEquals("false", last("engine")["suggestion"]!!.jsonObject.text("writes"))
+        Recording.word("wjst", "wjst", false, " ")
+        assertEquals("typed", last("word").text("by"))
+        // not asked
+        Recording.engine("geldi", null, false, true, false, false, false, false, null, false, false)
+        assertEquals("null", last("engine")["suggestion"].toString())
+    }
+
     @Test fun `a fix taken back follows its backspace line`() {
         start()
         Recording.engine("yaoacak", "yapacak", false, true, true, false, false, false, null, false, false)

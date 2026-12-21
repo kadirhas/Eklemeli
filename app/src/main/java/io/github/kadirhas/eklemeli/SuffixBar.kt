@@ -166,6 +166,14 @@ object SuffixBar {
     var lastEngineAnswer: PersonalEngine.Answer? = null
         private set
 
+    /**
+     * What the rule for letters that are no word looked at for the letters of the last [answer]
+     * ([suggestionFix]); null where it was not asked. For the recording.
+     */
+    @Volatile
+    var lastSuggestion: SuffixChain.SuggestionFix? = null
+        private set
+
     /** Engine suggestions for [typed] as suggestion entries, written the way the user is typing. */
     fun continuations(typed: String, capsMode: CapsMode): List<SuggestedWordInfo> = answer(typed, capsMode).entries
 
@@ -178,6 +186,7 @@ object SuffixBar {
         val locale = SuffixChain.locale ?: return BarAnswer(emptyList(), PersonalEngine.Source.NONE, null)
         val answer = SuffixChain.answer(typed, points, packSentence)
         lastEngineAnswer = answer
+        lastSuggestion = null
         val clear = answer.clearFix()
         // A name leads the fixes where the letters are read as one; a typo fix that stands before a name is taken as without names.
         val fix = if (answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown || answer.restored ||
@@ -232,7 +241,9 @@ object SuffixBar {
         val answer = lastEngineAnswer ?: return null
         val language = first?.sourceDict?.mLocale?.language ?: return null
         if (language == packLanguage) return null
-        val fix = SuffixChain.suggestionFix(typed, first.word, second?.word, points, packSentence, answer) ?: return null
+        val fix = SuffixChain.suggestionFix(typed, first.word, second?.word, points, packSentence, answer)
+        lastSuggestion = fix
+        if (fix == null || !fix.writes) return null
         return entry(fix.word, capsMode, Locale.ROOT, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION)
     }
 

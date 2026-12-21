@@ -1,5 +1,6 @@
 package suffixchain.cli
 
+import kotlinx.serialization.json.JsonObject
 import suffixchain.engine.Change
 import suffixchain.engine.DrawnKey
 import suffixchain.engine.FirstSuggestion
@@ -214,6 +215,8 @@ class Replay(
                                 else answer(asked.field("w"), asked.field("other") == "true")
                             }
                         }
+                        // Since 0.14.0 the line says how common the lists count the suggestion the rule looked at.
+                        (line.json["suggestion"] as? JsonObject)?.let { looked -> answeredCounts.putIfAbsent(small(looked.field("w")), looked.field("count").toInt()) }
                     }
                     // Sessions follow each other on one clock: the table takes a word back only within a minute.
                     "table" -> tableLines.add(TableLine(line.text("what"), line.text("w"), barSentence, index * SESSION_GAP + line.t))
@@ -445,7 +448,11 @@ class Replay(
             case.tableAt, recordedRule(case.session), DEFAULT_PICTURE, case.lacks, case.ownLanguage,
         )
         if (said.unknown) return@getOrPut true // nothing to compare; the case is a gap of its own kind
-        agrees(facts, case.typed, said, sessions[case.session].autoCorrection, reopened = false)
+        if (!agrees(facts, case.typed, said, sessions[case.session].autoCorrection, reopened = false)) return@getOrPut false
+        // Since 0.14.0 the line also says whether the space was allowed to write the first suggestion.
+        val suggestionWrites = facts.suggestionWrites ?: return@getOrPut true
+        val suggested = suggested(case, said, recordedRule(case.session), DEFAULT_PICTURE, continuedToo = false)
+        suggested.unknown || (suggested.writes != null) == suggestionWrites
     }
 
     private fun agrees(facts: RecordedFacts, typed: String, said: Said, correctionOn: Boolean, reopened: Boolean): Boolean {
@@ -506,8 +513,9 @@ class Replay(
             continuedInPackLanguage = continued && facts?.continuedPack != false, continuedInOtherLanguage = continued && facts?.continuedOther != false,
         )
         if (!SpaceRule.mayWrite(spaceFacts, FixFor.UNKNOWN_LETTERS, packSentence = false, fixReplacesEveryDigit = true)) return nothing()
-        val candidate = bar?.firstOfTheKeyboard(typed) ?: return nothing(could = true, noCandidate = true)
-        val second = if (rule.suggestionAhead > 0.0) bar.secondOfTheKeyboard(typed)?.let { it to counting(asking)(small(it)) } else null
+        // Since 0.14.0 the engine's line names the word the phone's rule looked at; an older line leaves the bar's.
+        val candidate = facts?.suggestion ?: bar?.firstOfTheKeyboard(typed) ?: return nothing(could = true, noCandidate = true)
+        val second = if (rule.suggestionAhead > 0.0) bar?.secondOfTheKeyboard(typed)?.let { it to counting(asking)(small(it)) } else null
         val meant = reading(grid, typed, case.letters, case.keptLetters, rule)
         val writes = FirstSuggestion.writes(typed, candidate, counting(asking)(small(candidate)), meant, ruleFacts, second)
         return Suggested(candidate.takeIf { writes != null }, true, false, asking.unknown > 0, noWord, asking.fromList > 0)

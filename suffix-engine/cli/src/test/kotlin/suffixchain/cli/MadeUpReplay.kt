@@ -108,6 +108,26 @@ object MadeUpReplay {
     fun replay12(lines: List<String> = lines12, otherWordCounts: ((String) -> Int)? = null): Replay =
         Replay(engine11(), RecordingFile.read(lines.asSequence()), tr, TurkishQ.partners, otherWordCounts = otherWordCounts)
 
+    // ---- a recording of 0.14.0 (`made-up-recording-0.14.txt`), every word invented as well --------
+
+    /**
+     * One session on the Turkish keys with the number row and English added, in a sentence the
+     * bar takes for English, as 0.14.0 writes it, typed in the keyboard's own tests
+     * (`InputLogicTest`, "the made-up recording of the first suggestion for the bench is what the
+     * keyboard writes") with the pack of [engine11]: a word of the list, letters that are no word
+     * and become the first suggestion, the same letters touched in the middle of their keys,
+     * letters with a digit that become the first suggestion and are taken back, and the same
+     * letters left alone.
+     */
+    val lines14: List<String> =
+        javaClass.getResource("/made-up-recording-0.14.txt")!!.readText(Charsets.UTF_8).lines().filter { it.isNotEmpty() }
+
+    /** [lines14] as a keyboard of [version] would have signed them. */
+    fun lines14As(version: String): List<String> = lines14.map { it.replace("\"version\":\"0.14.0-recording\"", "\"version\":\"$version\"") }
+
+    fun replay14(lines: List<String> = lines14, otherWordCounts: ((String) -> Int)? = null): Replay =
+        Replay(engine11(), RecordingFile.read(lines.asSequence()), tr, TurkishQ.partners, otherWordCounts = otherWordCounts)
+
     // ---- words with a digit, typed on the made-up keyboard of 0.8.0 ------------------------------
 
     /**

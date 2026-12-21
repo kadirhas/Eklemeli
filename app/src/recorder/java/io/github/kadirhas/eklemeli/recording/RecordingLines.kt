@@ -133,7 +133,13 @@ object RecordingLines {
      * with its capital and its mark and no letter changed; and in [asked] the questions about a
      * small word, each with `small` in place of `other`. Since 0.12.0 also in [asked] the questions
      * how common a word of another language is, each with `count`; and [changes] may hold
-     * `OTHER_LANGUAGE`, for a digit read as a letter of a word of another language.
+     * `OTHER_LANGUAGE`, for a digit read as a letter of a word of another language. Since 0.14.0
+     * also: [suggestion], the first suggestion of the dictionaries that the rule for letters that
+     * are no word looked at (design 7.20), with how strongly the touches speak for reading the
+     * typed letters as it ([suggestionSupport], 0 if they cannot be read so), how common the lists
+     * of the other languages count it ([suggestionCount], 0 to 255) and whether the space will
+     * write it ([suggestionWrites]); null where the rule was not asked. [fix] and [mayWrite] stay
+     * the engine's own.
      */
     fun engine(
         t: Long, typed: String, fix: String?, forStart: Boolean, fixes: List<FixScore>, source: String,
@@ -141,6 +147,7 @@ object RecordingLines {
         mayWrite: Boolean, stockCorrection: Boolean, continued: Boolean,
         offer: String?, changes: List<String>, continuedPack: Boolean, continuedOther: Boolean, asked: List<Asked>,
         restore: Boolean, name: Boolean,
+        suggestion: String? = null, suggestionSupport: Double = 0.0, suggestionCount: Int = 0, suggestionWrites: Boolean = false,
     ) = line("engine", t) {
         put("typed", typed)
         put("fix", fix?.let { JsonPrimitive(it) } ?: JsonNull)
@@ -176,6 +183,12 @@ object RecordingLines {
         }
         put("restore", restore)
         put("name", name)
+        put("suggestion", if (suggestion == null) JsonNull else buildJsonObject {
+            put("w", suggestion)
+            put("support", suggestionSupport)
+            put("count", suggestionCount)
+            put("writes", suggestionWrites)
+        })
     }
 
     /** [willWrite]: the index of the word the space would write, or -1. [stock]: that word is HeliBoard's own correction. */
@@ -267,11 +280,14 @@ object RecordingLines {
      * Who decided what was written for the typed letters: a tapped slot (`pick`), nobody
      * (`typed`), the engine's fix (`engine`; [engineFix] is the fix of the last answer that the
      * space was allowed to write), the capital-letter rule of package 4 (`capital`), or else
-     * HeliBoard's own correction (`heliboard`).
+     * HeliBoard's own correction (`heliboard`). Since 0.14.0 also the rule for letters that are no
+     * word (`suggestion`; [suggestionFix] is the first suggestion of the dictionaries that the
+     * last answer let the space write, design 7.20).
      */
-    fun decidedBy(typed: String, written: String, picked: Boolean, engineFix: String?): String = when {
+    fun decidedBy(typed: String, written: String, picked: Boolean, engineFix: String?, suggestionFix: String? = null): String = when {
         picked -> "pick"
         written == typed -> "typed"
+        written == suggestionFix -> "suggestion"
         written == engineFix -> "engine"
         onlyTheFirstCapitalDiffers(typed, written) -> "capital"
         else -> "heliboard"

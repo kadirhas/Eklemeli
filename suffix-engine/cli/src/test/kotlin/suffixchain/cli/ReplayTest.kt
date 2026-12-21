@@ -652,6 +652,58 @@ class ReplayTest {
         assertEquals(listOf("ca4"), writes(MadeUpReplay.replay12(silent) { 100 }, "ca4"))
     }
 
+    // ---- a recording of 0.14.0: letters that are no word, and the first suggestion (design 7.20) ----
+
+    private val suggestions14 = MadeUpReplay.replay14()
+
+    @Test
+    fun aSessionOfVersion014IsAnsweredWithTheFirstSuggestion() {
+        assertTrue(suggestions14.recordedRule(0).firstSuggestion)
+        val proof = suggestions14.proof()
+        assertEquals(proof.lines, proof.decidable)
+        assertEquals(proof.lines, proof.agree, proof.causes.toString())
+        assertEquals(proof.words, proof.wordsAgree)
+        // touched towards the keys of the word it is written, touched in the middle of its keys it stays
+        assertEquals(listOf("what", "wjst"), writes(suggestions14, "wjst"))
+        // written, and after it was taken back left alone
+        assertEquals(listOf("together", "toge4jer"), writes(suggestions14, "toge4jer"))
+        assertEquals(listOf("today"), writes(suggestions14, "today"))
+        assertTrue(suggestions14.cases.cases.filter { it.sort == Sort.WHOLE }.all { suggestions14.outcome(it, suggestions14.recordedRule(it.session)).gap == null })
+        // signed by 0.13.1 the same keys write no word: the session's rule lacks the switch
+        val before = MadeUpReplay.replay14(MadeUpReplay.lines14As("0.13.1-recording"))
+        assertFalse(before.recordedRule(0).firstSuggestion)
+        assertEquals(listOf("wjst", "wjst"), writes(before, "wjst"))
+        assertEquals(listOf("toge4jer", "toge4jer"), writes(before, "toge4jer"))
+    }
+
+    @Test
+    fun theCandidateAndItsCountAreTheEngineLinesBeforeTheBars() {
+        // The bar line of the word the rule wrote calls that word a fix; the first word of the keyboard's own on it is another one.
+        val looked = Regex(""""suggestion":\{"w":"what","support":([0-9.E-]+),"count":190,"writes":true}""")
+        assertEquals(1, MadeUpReplay.lines14.count { looked.containsMatchIn(it) })
+        // a line that names another word: that word is asked, and these touches do not read as it
+        val other = MadeUpReplay.lines14.map { looked.replace(it) { m -> """"suggestion":{"w":"wash","support":${m.groupValues[1]},"count":190,"writes":true}""" } }
+        assertEquals(listOf("wjst", "wjst"), writes(MadeUpReplay.replay14(other), "wjst"))
+        // the count is the line's, whatever a list says: a list that counts no word changes nothing
+        assertEquals(listOf("what", "wjst"), writes(MadeUpReplay.replay14 { 0 }, "wjst"))
+        // a line without the field, as an older keyboard wrote it, leaves the bar's first word of the keyboard's own: "wash" on the
+        // first bar, which these touches do not read as, and "what" on the second, touched in the middle of its keys
+        val silent = MadeUpReplay.lines14.map { it.replace(Regex(""","suggestion":(null|\{[^}]*})"""), "") }
+        assertEquals(listOf("wjst", "wjst"), writes(MadeUpReplay.replay14(silent) { 190 }, "wjst"))
+    }
+
+    @Test
+    fun aLineThatSaysOtherwiseThanTheBenchIsAGap() {
+        // the phone looked at the word and did not write it, the bench would: the case is not reproduced
+        val looked = Regex("""("suggestion":\{"w":"what","support":[0-9.E-]+,"count":190,"writes":)true}""")
+        val denied = MadeUpReplay.replay14(MadeUpReplay.lines14.map { looked.replace(it) { m -> m.groupValues[1] + "false}" } })
+        val case = plainCases(denied, "wjst").first()
+        assertEquals(Gap.NOT_REPRODUCED, denied.outcome(case, denied.recordedRule(case.session)).gap)
+        // as recorded there is no gap
+        val recorded = plainCases(suggestions14, "wjst").first()
+        assertNull(suggestions14.outcome(recorded, suggestions14.recordedRule(recorded.session)).gap)
+    }
+
     @Test
     fun ruleOfKnowsVersion012() {
         val newest = FixRule.KEYBOARD.withNames().withOtherLanguageDigits()

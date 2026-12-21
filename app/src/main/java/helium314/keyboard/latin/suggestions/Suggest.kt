@@ -207,10 +207,6 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             val engineFix = fix?.takeIf {
                 SpaceRule.mayWrite(spaceFacts, fixFor, packSentence, fixReplacesEveryDigit = it.word.none(Char::isDigit))
             }
-            if (Recording.live()) Recording.engine( // Eklemeli: the recording mode
-                typedWordString, fix?.word, fixIsForStart, packSentence, engineFix != null, stockHasAutoCorrection,
-                continuedInPackLanguage, continuedInOtherLanguage, offer?.word, fixIsRestore, fixIsName,
-            )
             // Eklemeli: letters that are no word, for which neither HeliBoard nor the engine has a correction: the first
             // suggestion of the dictionaries is written if the touches and its count speak for it, under the space's
             // conditions for unknown letters. A word with a digit is read only as a word without one (design 7.20).
@@ -219,6 +215,12 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 SuffixBar.suggestionFix(typedWordString, capsMode, suggestionsContainer.firstOrNull(), suggestionsContainer.getOrNull(1),
                     touchPointsOnce.value, packSentence)
             } else null
+            val looked = SuffixBar.lastSuggestion // Eklemeli: what the rule looked at, written or not
+            if (Recording.live()) Recording.engine( // Eklemeli: the recording mode
+                typedWordString, fix?.word, fixIsForStart, packSentence, engineFix != null, stockHasAutoCorrection,
+                continuedInPackLanguage, continuedInOtherLanguage, offer?.word, fixIsRestore, fixIsName,
+                looked?.word, looked?.support ?: 0.0, looked?.count ?: 0, suggestionFix != null,
+            )
             val spaceFix = engineFix ?: suggestionFix // Eklemeli
             if (spaceFix != null) hasAutoCorrection = true
             val merged = SuffixBar.merge(typedWordString, suggestionsContainer, continuations, hasAutoCorrection && spaceFix == null,

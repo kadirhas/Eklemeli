@@ -122,6 +122,40 @@ class RecordingFileTest {
     }
 
     @Test
+    fun theSuggestionTheRuleLookedAtIsRead() {
+        // since 0.14.0 an engine line names the first suggestion the rule for letters that are no word looked at
+        val session = read(MadeUpReplay.lines14).single()
+        assertEquals("0.14.0-recording", session.version)
+        val engine = session.lines.filter { it.kind == "engine" }
+        assertTrue(engine.all { it.has("suggestion") })
+        val looked = engine.filter { it.text("typed") == "wjst" }.map { it.json.getValue("suggestion").toString() }
+        assertEquals(2, looked.size)
+        assertTrue(looked[0].startsWith("""{"w":"what","support":0.14""") && looked[0].endsWith(""","count":190,"writes":true}"""), looked[0])
+        assertTrue(looked[1].startsWith("""{"w":"what","support":""") && looked[1].endsWith(""","count":190,"writes":false}"""), looked[1])
+        assertEquals("null", engine.first { it.text("typed") == "today" }.json.getValue("suggestion").toString())
+        // an older file has no such field, and is read as before
+        for (older in listOf(MadeUpReplay.lines12, MadeUpReplay.lines11, MadeUpReplay.lines09, MadeUpReplay.lines08)) {
+            assertTrue(read(older).flatMap { it.lines }.none { it.kind == "engine" && it.has("suggestion") })
+        }
+    }
+
+    @Test
+    fun aSuggestionWithoutItsWordOrItsNumbersIsRefused() {
+        val entry = Regex(""""suggestion":\{"w":"together","support":[0-9.E-]+,"count":150,"writes":true}""")
+        val at = MadeUpReplay.lines14.indexOfFirst { entry.containsMatchIn(it) }
+        assertTrue(at > 0)
+        for (broken in listOf(
+            """"suggestion":"together"""", """"suggestion":{"support":0.25,"count":150,"writes":true}""",
+            """"suggestion":{"w":"together","support":"strong","count":150,"writes":true}""",
+            """"suggestion":{"w":"together","support":0.25,"count":"many","writes":true}""",
+            """"suggestion":{"w":"together","support":0.25,"count":150}""", """"suggestion":{"w":"together","support":0.25,"count":150,"writes":"yes"}""",
+        )) {
+            val lines = MadeUpReplay.lines14.map { entry.replace(it, Regex.escapeReplacement(broken)) }
+            assertEquals(at + 1, assertFailsWith<RecordingFormatException> { read(lines) }.lineNumber, broken)
+        }
+    }
+
+    @Test
     fun aBarLineWithoutShownIsStillRead() {
         // since 0.12.0 a bar line says which of its words the strip shows, and the session where the typed word stands
         val session = read(MadeUpReplay.lines12).single()

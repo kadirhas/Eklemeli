@@ -256,6 +256,8 @@ object Recording {
     private var lastKeyAt = -1L
     /** The fix of the engine's last answer, if the space may write it. Set from the thread that asks the engine. */
     @Volatile private var engineFix: String? = null
+    /** The first suggestion the rule for letters that are no word let the space write, by the last `engine` line (design 7.20). */
+    @Volatile private var suggestionFix: String? = null
     /** What this session has written about "is this a word of another language": every string once, and again if its answer changes. */
     private val askedWritten = HashMap<String, Boolean>()
     /** The same for "is this, in small letters, a common word of another language", which is asked about a name of the pack. */
@@ -282,6 +284,7 @@ object Recording {
         fieldLineOwed = true
         lastKeyAt = -1
         engineFix = null
+        suggestionFix = null
         synchronized(askedWritten) { askedWritten.clear() }
         synchronized(askedSmallWritten) { askedSmallWritten.clear() }
         synchronized(askedCountsWritten) { askedCountsWritten.clear() }
@@ -411,16 +414,20 @@ object Recording {
      * another dictionary, continues the typed letters. [offer]: the word offered for typed letters
      * that are a word. [restore]: [fix] is the typed letters with letters restored that the keyboard
      * has no key for. [name]: [fix] is a name of the pack that the typed letters are read as, with
-     * its capital and its mark. Comes from the thread that looks up suggestions.
+     * its capital and its mark. [suggestion]: the first suggestion of the dictionaries that the rule
+     * for letters that are no word looked at, with the support of the touches for it, its count
+     * and whether the space will write it; null where the rule was not asked (design 7.20).
+     * Comes from the thread that looks up suggestions.
      */
     @JvmStatic
     fun engine(
         typed: String, fix: String?, forStart: Boolean, packSentence: Boolean, mayWrite: Boolean,
         stockCorrection: Boolean, continuedPack: Boolean, continuedOther: Boolean, offer: String?, restore: Boolean,
-        name: Boolean,
+        name: Boolean, suggestion: String? = null, suggestionSupport: Double = 0.0, suggestionCount: Int = 0, suggestionWrites: Boolean = false,
     ) {
         if (!live()) return
         engineFix = fix.takeIf { mayWrite }
+        suggestionFix = suggestion.takeIf { suggestionWrites }
         val answer = SuffixBar.lastEngineAnswer
         val (inPackDicts, inOtherLanguage, barSentence) = SuffixChain.factsForRecording(typed)
         write(RecordingLines.engine(
@@ -430,7 +437,7 @@ object Recording {
             offer, answer?.fixes?.firstOrNull()?.changes.orEmpty().map { it.name }.sorted(), continuedPack, continuedOther,
             newlyAsked(SuffixChain.takeAsked(), askedWritten, small = false) + newlyAsked(SuffixChain.takeAskedSmall(), askedSmallWritten, small = true) +
                 newlyCounted(SuffixChain.takeAskedCounts()),
-            restore, name,
+            restore, name, suggestion, suggestionSupport, suggestionCount, suggestionWrites,
         ))
     }
 
@@ -494,8 +501,9 @@ object Recording {
         // a tapped clipboard suggestion closes the open word with its text as the separator: never written
         val sep = if (clipboardTextIsWritten) "" else separator
         clipboardTextIsWritten = false
-        write(RecordingLines.word(sinceStart(), typed, written, RecordingLines.decidedBy(typed, written, picked, engineFix), sep))
+        write(RecordingLines.word(sinceStart(), typed, written, RecordingLines.decidedBy(typed, written, picked, engineFix, suggestionFix), sep))
         engineFix = null
+        suggestionFix = null
         lastWritten = written
         lastSeparator = sep
         flush()

@@ -677,12 +677,21 @@ class SuffixChainTest {
         val fix = asked()
         assertEquals("what", fix?.word)
         assertEquals(190, fix?.count)
-        assertTrue(fix!!.support > 0.0 && fix.support < 1.0, "${fix.support}")
-        // touched in the middle of the keys, or without touch points: the touches do not speak for it
-        assertNull(asked(points = TurkishKeys.points("wjst")))
-        assertNull(asked(points = null))
+        assertTrue(fix!!.writes)
+        assertTrue(fix.support > 0.0 && fix.support < 1.0, "${fix.support}")
+        // touched in the middle of the keys: looked at, and the touches do not speak for it
+        val middle = asked(points = TurkishKeys.points("wjst"))!!
+        assertFalse(middle.writes)
+        assertTrue(middle.support > 0.0 && middle.support < fix.support, "${middle.support}")
+        // without touch points the letters cannot be read as the word at all
+        val untouched = asked(points = null)!!
+        assertFalse(untouched.writes)
+        assertEquals(0.0, untouched.support)
         // a candidate that is no word of another language's list
-        assertNull(asked(candidate = "whxt"))
+        val noWord = asked(candidate = "whxt")!!
+        assertFalse(noWord.writes)
+        assertEquals(0, noWord.count)
+        // from here on the rule is not asked at all
         // the words before show a Turkish sentence; the bar goes by Turkish
         assertNull(asked(packSentence = true))
         SuffixChain.setDictionaries(englishIn(turkish, "what" to 190))
@@ -698,7 +707,7 @@ class SuffixChainTest {
         SuffixChain.setDictionaries(null)
         SuffixChain.forget("wjst")
         SuffixChain.setDictionaries(lists)
-        assertEquals("what", asked()?.word)
+        assertTrue(asked()!!.writes)
     }
 
     @Test
@@ -709,12 +718,12 @@ class SuffixChainTest {
         SuffixChain.setDictionaries(lists)
         val towards = TurkishKeys.points("wjst", 1 to 'h', 2 to 'a')
         fun asked() = SuffixChain.suggestionFix("wjst", "what", null, towards, false, SuffixChain.answer("wjst", towards))
-        assertEquals("what", asked()?.word)
+        assertTrue(asked()!!.writes)
         SuffixChain.setDictionaries(null) // the test is allowed to learn
         // another word taken back for the same letters is not this rule's fix: nothing is marked
         SuffixChain.fixTakenBack("wjst", "wash")
         SuffixChain.setDictionaries(lists)
-        assertEquals("what", asked()?.word)
+        assertTrue(asked()!!.writes)
         SuffixChain.setDictionaries(null)
         SuffixChain.fixTakenBack("Wjst", "What") // the capital that started the sentence changes nothing
         SuffixChain.setDictionaries(lists)
@@ -723,7 +732,7 @@ class SuffixChainTest {
         SuffixChain.setDictionaries(null)
         SuffixChain.forget("wjst")
         SuffixChain.setDictionaries(lists)
-        assertEquals("what", asked()?.word)
+        assertTrue(asked()!!.writes)
     }
 
     // ---- names ----------------------------------------------------------------------------------

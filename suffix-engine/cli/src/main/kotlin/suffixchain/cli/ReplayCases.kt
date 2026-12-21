@@ -34,6 +34,11 @@ class TypedLetter(val char: Char, val x: Int, val y: Int)
  * @param askedSmall the names the phone's engine asked "is this, in small letters, a common word
  *     of another language" about and the answers it got, as [asked]; empty for a recording older
  *     than 0.11.0
+ * @param suggestion the first suggestion of the keyboard's own list that the rule for letters that
+ *     are no word looked at (design 7.20); null where it was not asked, and for a recording older
+ *     than 0.14.0
+ * @param suggestionWrites the space was allowed to write [suggestion]; null for a recording older
+ *     than 0.14.0
  */
 class RecordedFacts(
     val typed: String, val fix: String?, val forStart: Boolean, val source: String, val inPackDicts: Boolean,
@@ -41,6 +46,7 @@ class RecordedFacts(
     val stockCorrection: Boolean = false, val fixes: List<String> = emptyList(), val offer: String? = null,
     val continuedPack: Boolean? = null, val continuedOther: Boolean? = null, val asked: Map<String, Boolean> = emptyMap(),
     val restore: Boolean? = null, val name: Boolean? = null, val askedSmall: Map<String, Boolean> = emptyMap(),
+    val suggestion: String? = null, val suggestionWrites: Boolean? = null,
 )
 
 /**
@@ -529,6 +535,9 @@ object ReplayCases {
             // since 0.11.0
             if (line.has("name")) line.flag("name") else null,
             if (line.has("asked")) line.list("asked").filter { "small" in it }.associate { it.field("w") to (it.field("small") == "true") } else emptyMap(),
+            // since 0.14.0
+            (line.json["suggestion"] as? JsonObject)?.field("w"),
+            if (line.has("suggestion")) (line.json["suggestion"] as? JsonObject)?.field("writes") == "true" else null,
         )
 
         private fun case(
