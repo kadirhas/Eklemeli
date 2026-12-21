@@ -773,6 +773,35 @@ class ReplayTest {
     }
 
     @Test
+    fun aWordTheKeyboardsOwnCorrectionWroteIn014IsReproduced() {
+        // the line of 0.14.0 says that the rule was not asked: the keyboard's own correction wrote the bar's first word
+        val word = MadeUpReplay.TypedWord("wjst", borders, whatFirst, stock = true, notAsked = true)
+        val replay = MadeUpReplay.replayTyped(listOf(word), listCounts, "0.14.0-recording")
+        val case = replay.only()
+        val outcome = replay.outcome(case, replay.recordedRule(case.session))
+        assertEquals("what", outcome.writes)
+        assertFalse(outcome.bySuggestion)
+        assertNull(outcome.gap)
+    }
+
+    @Test
+    fun whereAKeyboardOf014DidNotAskTheRuleItsOwnRuleIsNotAskedOnTheBench() {
+        // nothing in the line says why the phone did not ask (the first suggestion may be a word of the pack's language)
+        val word = MadeUpReplay.TypedWord("wjst", borders, whatFirst, notAsked = true)
+        val replay = MadeUpReplay.replayTyped(listOf(word), listCounts, "0.14.0-recording")
+        val case = replay.only()
+        val own = replay.outcome(case, replay.recordedRule(case.session))
+        assertEquals("wjst", own.writes)
+        assertFalse(own.bySuggestion)
+        assertNull(own.gap)
+        // a row with another rule still asks the bar's first word
+        assertEquals("what", replay.outcome(case, replay.recordedRule(case.session).copy(suggestionFloor = 20.0)).writes)
+        // control: the same word in a line that names what the phone looked at is asked under its own rule
+        val older = MadeUpReplay.replayTyped(listOf(MadeUpReplay.TypedWord("wjst", borders, whatFirst)), listCounts)
+        assertEquals("what", older.outcome(older.only(), rule014).writes)
+    }
+
+    @Test
     fun whereTheEngineHasAFixTheRuleIsNotAsked() {
         // "s" lies beside "d": the engine fixes the letters into a word of the made-up pack
         val replay = suggested(MadeUpReplay.TypedWord("gelsi", mapOf(3 to 'd'), listOf("geldi" to "fix", "gelin" to "heliboard"), fix = "geldi", barSentence = true))

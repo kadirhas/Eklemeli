@@ -664,6 +664,28 @@ class SuffixChainTest {
         Mockito.`when`(it.currentLocale).thenReturn(sentence)
     }
 
+    /**
+     * The capital `I` of the Turkish keys is the capital of `ı`, and in small letters by Turkish
+     * rules `Its` is `ıts`, which no English list has. Asked that way alone, an English word that
+     * starts with a capital `I` was taken for no word, and the rule could write `It's` for it.
+     */
+    @Test
+    fun aWordWithACapitalIIsStillAWordOfAList() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        SuffixChain.setDictionaries(englishIn(Locale.ENGLISH, "its" to 180, "it's" to 200, "into" to 170, "intro" to 120))
+        fun asked(typed: String, candidate: String): SuffixChain.SuggestionFix? {
+            val points = TurkishKeys.points(typed.replace('I', 'ı'))
+            return SuffixChain.suggestionFix(typed, candidate, null, points, false, SuffixChain.answer(typed, points, false))
+        }
+        // letters that are no word are looked at with these candidates
+        assertEquals("It's", asked("Itz", "It's")?.word)
+        assertEquals("Intro", asked("Inro", "Intro")?.word)
+        // a word of the English list, typed with the capital of the Turkish keys, is not asked about
+        assertNull(asked("Its", "It's"))
+        assertNull(asked("Into", "Intro"))
+    }
+
     @Test
     fun theFactsOfTheSuggestionRule() {
         SuffixChain.setEngineForTest(TestPack.engine())

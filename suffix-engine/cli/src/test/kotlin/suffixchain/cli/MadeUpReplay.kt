@@ -186,11 +186,12 @@ object MadeUpReplay {
      * @param fix the fix of the phone's engine, which was written
      * @param listed the file says the typed letters are a word of another language
      * @param thenTapped the owner took the separator back and tapped this word on the bar
+     * @param notAsked the line says, as a keyboard of 0.14.0 does, that the rule of the first suggestion was not asked
      */
     class TypedWord(
         val text: String, val towards: Map<Int, Char> = emptyMap(), val bar: List<Pair<String, String>> = emptyList(),
         val stock: Boolean = false, val fix: String? = null, val packSentence: Boolean = false, val barSentence: Boolean = false,
-        val listed: Boolean = false, val thenTapped: String? = null,
+        val listed: Boolean = false, val thenTapped: String? = null, val notAsked: Boolean = false,
     )
 
     /** A session as a keyboard of [version] writes it, in which [words] are typed, each ended by a space. */
@@ -226,7 +227,7 @@ object MadeUpReplay {
                 """{"e":"engine","t":TIME,"typed":"${word.text}","fix":${word.fix?.let { "\"$it\"" }},"forStart":false,"fixes":[$fixes],""" +
                     """"source":"${if (word.fix != null) "CORRECTED" else "NONE"}","inPackDicts":false,"inOtherLanguage":${word.listed},""" +
                     """"packSentence":${word.packSentence},"barSentence":${word.barSentence},"mayWrite":${word.fix != null},"stockCorrection":${word.stock},""" +
-                    """"continued":$continued,"offer":null,"changes":[],"continuedPack":false,"continuedOther":$continued,"asked":[],"restore":false,"name":false}""",
+                    """"continued":$continued,"offer":null,"changes":[],"continuedPack":false,"continuedOther":$continued,"asked":[],"restore":false,"name":false${if (word.notAsked) ",\"suggestion\":null" else ""}}""",
             )
             val entries = (listOf(word.text to "typed") + word.bar).joinToString(",") { """{"w":"${it.first}","kind":"${it.second}","own":false}""" }
             val willWrite = if ((word.stock || word.fix != null) && word.bar.isNotEmpty()) 1 else -1

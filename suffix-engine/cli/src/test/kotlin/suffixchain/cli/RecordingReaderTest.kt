@@ -156,6 +156,15 @@ class RecordingReaderTest {
     }
 
     @Test
+    fun `a word the rule of the first suggestion wrote is a fix written`() {
+        // two words written by the rule, one of them taken back: a fix taken back was a fix written
+        val session = read(MadeUpReplay.lines14).single()
+        assertEquals(6, session.words)
+        assertEquals(2, session.fixesWritten)
+        assertEquals(1, session.fixesTakenBack)
+    }
+
+    @Test
     fun `a recording of 0_8_0 is summed up like an older one`() {
         val session = read(MadeUpReplay.lines08).single()
         assertEquals(5, session.words)

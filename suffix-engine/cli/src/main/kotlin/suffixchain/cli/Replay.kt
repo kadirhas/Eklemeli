@@ -497,6 +497,10 @@ class Replay(
             Suggested(null, could, noCandidate, asking.unknown > 0, noWord, asking.fromList > 0)
         // What 7.17 reads as two words without deciding between them stays undecided.
         if (said.fix != null || said.answer.otherLanguage) return nothing()
+        // A line of 0.14.0 or later that names no suggestion: the phone did not ask the rule, and no line says
+        // why (the keyboard's own correction wrote the word, or the first suggestion was a word of the pack's
+        // language). Under the rule of its own keyboard the bench does not ask either; another row asks the bar.
+        if (facts != null && facts.suggestion == null && facts.suggestionWrites == false && asked == recordedRule(case.session)) return nothing()
         val ruleFacts = FirstSuggestion.Facts(
             typedIsWordOfAList = listed, engineKnowsTyped = knows, leftAlone = personalAt(case.tableAt).isLeftAlone(typed),
             packSentence = case.packSentence, barInPackLanguage = case.barSentence,

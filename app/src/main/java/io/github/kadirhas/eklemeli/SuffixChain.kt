@@ -454,7 +454,9 @@ object SuffixChain {
         // Not questions for the recording: they are asked for this rule, not by the engine.
         val isOtherWord = otherWords(current, forRecording = false)
         val counts = otherWordCounts(current, forRecording = false)
-        val listed = isWordOfDictionaries(typed, current) || isOtherWord(typed.lowercase(current.locale))
+        // Asked in small letters by the pack's rules and letter by letter: by Turkish rules the capital `I` of
+        // `Its` becomes `ı`, and no English list has `ıts`.
+        val listed = isWordOfDictionaries(typed, current) || isOtherWord(typed.lowercase(current.locale)) || isOtherWord(small(typed))
         val facts = FirstSuggestion.Facts(
             typedIsWordOfAList = listed,
             engineKnowsTyped = FirstSuggestion.engineKnows(answer, keepsAsTyped(typed, points, packSentence)),
