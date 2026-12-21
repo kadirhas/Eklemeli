@@ -153,6 +153,82 @@ object MadeUpReplay {
         DictWords.asker(listOf(list.keys)), null, DictWords.counter(listOf(list)),
     )
 
+    // ---- letters that are no word, typed on the made-up keyboard of 0.8.0 (design 7.20) ----------
+
+    /**
+     * A word of [linesTyped].
+     *
+     * @param towards the letter at each place named here was touched close to the border of its key,
+     *     on the side of the key named; a digit on the lower edge of its key, on the side of the
+     *     letter named. Every other key was touched in its middle
+     * @param bar the bar's entries behind the typed letters: each word with its kind
+     * @param stock the first of [bar] is the keyboard's own correction, and it was written
+     * @param fix the fix of the phone's engine, which was written
+     * @param listed the file says the typed letters are a word of another language
+     * @param thenTapped the owner took the separator back and tapped this word on the bar
+     */
+    class TypedWord(
+        val text: String, val towards: Map<Int, Char> = emptyMap(), val bar: List<Pair<String, String>> = emptyList(),
+        val stock: Boolean = false, val fix: String? = null, val packSentence: Boolean = false, val barSentence: Boolean = false,
+        val listed: Boolean = false, val thenTapped: String? = null,
+    )
+
+    /** A session as a keyboard of [version] writes it, in which [words] are typed, each ended by a space. */
+    fun linesTyped(words: List<TypedWord>, version: String = "0.13.1-recording"): List<String> {
+        val head = lines08.take(3).map { it.replace("\"version\":\"0.8.0-recording\"", "\"version\":\"$version\"") }
+        val keys = kotlinx.serialization.json.Json.parseToJsonElement(head[1]).let { it as kotlinx.serialization.json.JsonObject }
+            .getValue("keys").let { it as kotlinx.serialization.json.JsonArray }.map { it as kotlinx.serialization.json.JsonObject }
+        fun number(key: kotlinx.serialization.json.JsonObject, name: String) = (key.getValue(name) as kotlinx.serialization.json.JsonPrimitive).content.toInt()
+        fun key(letter: Char) = keys.first { (it.getValue("l") as kotlinx.serialization.json.JsonPrimitive).content == letter.toString() }
+        fun middle(letter: Char) = key(letter).let { number(it, "x") + number(it, "w") / 2 to number(it, "y") + number(it, "h") / 2 }
+        val lines = ArrayList(head)
+        var t = 100
+        fun add(line: String) {
+            lines.add(line.replace("TIME", (t++ * 40).toString()))
+        }
+        for (word in words) {
+            word.text.forEachIndexed { index, letter ->
+                val small = letter.lowercase(tr)[0]
+                val (ownX, ownY) = middle(small)
+                val other = word.towards[index]?.let(::middle)
+                val (x, y) = when {
+                    other == null -> ownX to ownY
+                    // the lower edge of the digit's key, half way to the side of the letter
+                    letter.isDigit() -> (ownX + other.first) / 2 to ownY + number(key(small), "h") / 2
+                    else -> ownX + (other.first - ownX) * 48 / 100 to ownY + (other.second - ownY) * 48 / 100
+                }
+                add("""{"e":"key","t":TIME,"c":${letter.code},"out":"$letter","x":$x,"y":$y,"repeat":false,"popup":false}""")
+            }
+            // only a suggestion of the keyboard's own list counts: the engine's continuations are its own
+            val continued = word.bar.any { it.second == "heliboard" && it.first.length > word.text.length && it.first.startsWith(word.text, ignoreCase = true) }
+            val fixes = word.fix?.let { """{"w":"$it","score":1.0}""" } ?: ""
+            add(
+                """{"e":"engine","t":TIME,"typed":"${word.text}","fix":${word.fix?.let { "\"$it\"" }},"forStart":false,"fixes":[$fixes],""" +
+                    """"source":"${if (word.fix != null) "CORRECTED" else "NONE"}","inPackDicts":false,"inOtherLanguage":${word.listed},""" +
+                    """"packSentence":${word.packSentence},"barSentence":${word.barSentence},"mayWrite":${word.fix != null},"stockCorrection":${word.stock},""" +
+                    """"continued":$continued,"offer":null,"changes":[],"continuedPack":false,"continuedOther":$continued,"asked":[],"restore":false,"name":false}""",
+            )
+            val entries = (listOf(word.text to "typed") + word.bar).joinToString(",") { """{"w":"${it.first}","kind":"${it.second}","own":false}""" }
+            val willWrite = if ((word.stock || word.fix != null) && word.bar.isNotEmpty()) 1 else -1
+            add("""{"e":"bar","t":TIME,"words":[$entries],"of":${word.bar.size + 1},"willWrite":$willWrite,"stock":${word.stock},"ms":30,"shown":[1,2]}""")
+            add("""{"e":"key","t":TIME,"c":32,"out":" ","x":495,"y":742,"repeat":false,"popup":false}""")
+            val written = if (word.stock) word.bar.first().first else word.fix ?: word.text
+            val by = if (word.stock) "heliboard" else if (word.fix != null) "engine" else "typed"
+            add("""{"e":"word","t":TIME,"typed":"${word.text}","written":"$written","by":"$by","sep":" "}""")
+            word.thenTapped?.let { tapped ->
+                add("""{"e":"backspace","t":TIME,"deleted":" ","what":"letter","repeat":false}""")
+                add("""{"e":"pick","t":TIME,"slot":1,"w":"$tapped","kind":"heliboard","open":false,"autoSpace":false}""")
+            }
+        }
+        return lines
+    }
+
+    /** The replay of [linesTyped] with the words of [list], each with how common it is, as the only word list. */
+    fun replayTyped(words: List<TypedWord>, list: Map<String, Int>, version: String = "0.13.1-recording"): Replay = Replay(
+        engine08(), RecordingFile.read(linesTyped(words, version).asSequence()), tr, TurkishQ.partners,
+        DictWords.asker(listOf(list.keys)), null, DictWords.counter(listOf(list)),
+    )
+
     /** [lines11] as if an older keyboard had written them: its version, and no line says a name or asks about a small word. */
     fun lines11As(version: String): List<String> = lines11.map { line ->
         line.replace("0.11.0-recording", version).replace(Regex(""","name":(true|false)"""), "").replace(Regex(""",?\{"w":"[^"]*","small":(true|false)\}"""), "")

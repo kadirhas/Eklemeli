@@ -18,10 +18,14 @@ import java.util.Locale
  * @param shiftUp how far above it, in row gaps
  * @param ofTheSession true for today's row: each session is answered under the rule of the
  *     version that wrote it ([Replay.recordedRule]), and [change] is not looked at
+ * @param against the name of another row: this row is counted against that one, not against
+ *     today's, and stands in a block of its own (design 7.20: a digit slip that 0.12.0 fixes
+ *     already is no gain of a rule that comes after it)
+ * @param continuedToo the rule of the first suggestion is asked also where a suggestion continues the typed letters
  */
 class Setting(
     val name: String, val change: (FixRule) -> FixRule, val spread: Double = TapModel.SPREAD, val shiftAcross: Double = 0.0, val shiftUp: Double = 0.0,
-    val ofTheSession: Boolean = false,
+    val ofTheSession: Boolean = false, val against: String? = null, val continuedToo: Boolean = false,
 )
 
 /**
@@ -62,6 +66,10 @@ object ReplayReport {
             append('\n')
             append(counted.rules(sessions))
             append('\n')
+            for (base in settings.mapNotNull { it.against }.distinct()) {
+                append(counted.against(base, sessions))
+                append('\n')
+            }
             append(counted.times())
             if (sheet) {
                 append('\n')
@@ -181,7 +189,7 @@ object ReplayReport {
             for (case in cases) {
                 val recorded = replay.recordedRule(case.session)
                 val rule = if (setting.ofTheSession) recorded else setting.change(recorded)
-                map[case] = replay.outcome(case, rule, setting.spread, setting.shiftAcross, setting.shiftUp)
+                map[case] = replay.outcome(case, rule, setting.spread, setting.shiftAcross, setting.shiftUp, setting.continuedToo)
             }
         }
 
@@ -259,11 +267,16 @@ object ReplayReport {
             }
         }
 
-        private fun rowsOf(outcomes: IdentityHashMap<Case, Outcome>): Rows {
+        /**
+         * What the rule with [outcomes] does with the cases of [among], next to the rule with [base]: today's, or the row another row names.
+         * A fix the first suggestion would write disturbs the bar of a tap as an engine's fix does.
+         */
+        private fun rowsOf(outcomes: IdentityHashMap<Case, Outcome>, base: IdentityHashMap<Case, Outcome> = today, among: List<Case> = cases): Rows {
             val rows = Rows()
-            for (case in cases) {
+            fun shown(outcome: Outcome) = outcome.engineFix ?: outcome.writes.takeIf { outcome.bySuggestion }
+            for (case in among) {
                 val now = outcomes.getValue(case)
-                val before = today.getValue(case)
+                val before = base.getValue(case)
                 val gap = now.gap ?: before.gap
                 if (gap != null) {
                     // only a word meant as another word is of a kind
@@ -296,8 +309,8 @@ object ReplayReport {
                         if (meant && !namesMeant(case, before)) newRebuilt++
                     }
                     Sort.CONTINUATION_TAP -> {
-                        val fix = now.engineFix
-                        if (fix != null && before.engineFix == null) rows.both(replay.kindOf(case, fix), case) { bars++ }
+                        val fix = shown(now)
+                        if (fix != null && shown(before) == null) rows.both(replay.kindOf(case, fix), case) { bars++ }
                     }
                 }
             }
@@ -305,7 +318,10 @@ object ReplayReport {
         }
 
         fun rules(sessions: Int): String = buildString {
-            val all = settings.indices.map { rowsOf(perSetting[it]) }
+            // A row counted against another row stands in the block of that row.
+            val shown = settings.indices.filter { settings[it].against == null }
+            val names = shown.map { settings[it].name }
+            val all = shown.map { rowsOf(perSetting[it]) }
             val byList = cases.count { today.getValue(it).byWordList }
             append("Rules next to today's, of $sessions sessions\n")
             append("  of ${whole.size} whole words: ${typos.size} meant as another word, ${typedRight.size} typed right, ${whole.size - typos.size - typedRight.size} unclear;\n")
@@ -322,17 +338,17 @@ object ReplayReport {
             append("    where the rule names a fix and today's does not. Both are counted under the kind of the change the rule made\n")
             append("  undecidable: the answer rests on something the file does not hold, under the rule or under today's; left out of every other column\n")
             append("  verdict: on from $FIXED_PER_BROKEN newly right for each newly broken or bar disturbed and $FIXED_AT_LEAST newly right in all\n")
-            append(ruleTable("Rules, in all", all.map { it.all }, withTypedRight = true))
+            append(ruleTable("Rules, in all", names, all.map { it.all }, withTypedRight = true))
             for (kind in Kind.values().map { it as Kind? } + null) {
                 val rows = all.map { it.byKind[kind] ?: Row() }
                 // A restore only exists on a keyboard that lacks letters: a recording without one gets no table for it.
                 // A name is only written by a keyboard that reads names (since 0.11.0): the same.
                 if ((kind == null || kind == Kind.RESTORE || kind == Kind.NAME) && all.none { kind in it.byKind }) continue
-                append(ruleTable("Rules, ${label(kind)}", rows, withTypedRight = false))
+                append(ruleTable("Rules, ${label(kind)}", names, rows, withTypedRight = false))
                 if (kind != Kind.DIGIT) continue
                 for (place in listOf(BETWEEN_LETTERS, AFTER_LAST_LETTER)) {
                     if (all.none { place in it.digitPlaces }) continue
-                    append(ruleTable("Rules, DIGIT, $place", all.map { it.digitPlaces[place] ?: Row() }, withTypedRight = false))
+                    append(ruleTable("Rules, DIGIT, $place", names, all.map { it.digitPlaces[place] ?: Row() }, withTypedRight = false))
                 }
             }
             append(keptDigitWords())
@@ -348,13 +364,66 @@ object ReplayReport {
                 case.typed.any(Char::isDigit) && case.typed.any(Char::isLetter) && case.phoneWrote?.let { replay.sameWord(it, case.typed) } == true
             }
             settings.forEachIndexed { index, setting ->
-                if (setting.ofTheSession || !setting.change(FixRule.KEYBOARD).otherLanguageDigits) return@forEachIndexed
+                if (setting.ofTheSession || setting.against != null || !setting.change(FixRule.KEYBOARD).otherLanguageDigits) return@forEachIndexed
                 val changed = kept.count { !replay.sameWord(perSetting[index].getValue(it).writes, it.typed) }
                 append("  Words with a digit the owner kept: ${kept.size}, changed under \"${setting.name}\": $changed\n")
             }
         }
 
-        private fun ruleTable(title: String, rows: List<Row>, withTypedRight: Boolean): String {
+        // ---- the rows counted against another row (design 7.20) -----------------------------------
+
+        /**
+         * The rows that name [baseName] as the row they are counted against, each next to that
+         * row: first how many words cannot be decided for want of a candidate, then what each row
+         * does with the words meant as another word, in all, for letters only and for strings with
+         * a digit, then the strings that are no word and were kept, and how many of them a row changes.
+         */
+        fun against(baseName: String, sessions: Int): String = buildString {
+            val baseAt = settings.indexOfFirst { it.name == baseName }
+            require(baseAt >= 0) { "no row \"$baseName\" to count against" }
+            val base = perSetting[baseAt]
+            val rows = settings.indices.filter { settings[it].against == baseName }
+            append("The first suggestion, against \"$baseName\", of $sessions sessions\n")
+            append("  every row is the rule of \"$baseName\" with the rule of the first suggestion, and is counted against that row on every\n")
+            append("  session, not against the rule of the session's keyboard; a rebuilt word has no bar, the rule is not asked for it\n")
+            val first = perSetting[rows.first()]
+            val could = cases.filter { first.getValue(it).couldSuggest }
+            append("  undecidable for want of a candidate: ${could.count { first.getValue(it).gap == Gap.NO_CANDIDATE }} of the ${could.size} words the rule could act on")
+            append(" (under \"${settings[rows.first()].name}\": the bar line of the word holds no word of the keyboard's own list)\n")
+            val withDigit = cases.filter { case -> case.typed.any(Char::isDigit) }
+            val lettersOnly = cases.filter { case -> case.typed.none(Char::isDigit) }
+            for ((title, among) in listOf("in all" to cases, "letters only" to lettersOnly, "with a digit" to withDigit)) {
+                val lines = ArrayList<List<String>>()
+                lines.add(listOf("rule", "right", "wrong", "left", "newly right", "newly broken", "bars disturbed", "undecidable", "verdict"))
+                lines.add(againstLine(baseName, rowsOf(base, base, among).all, isBase = true))
+                for (at in rows) lines.add(againstLine(settings[at].name, rowsOf(perSetting[at], base, among).all, isBase = false))
+                append("  First suggestion, $title\n" + table("    ", lines))
+            }
+            // The cost side: a string the owner kept may have been meant, and may be a slip left standing.
+            val kept = typedRight.filter { case -> first.getValue(case).noWord && case.phoneWrote?.let { replay.sameWord(it, case.typed) } == true }
+            fun split(of: List<Case>) = "${of.size} (letters only ${of.count { it.typed.none(Char::isDigit) }}, with a digit ${of.count { it.typed.any(Char::isDigit) }})"
+            // What the base changes already (a digit slip of a session older than its fix) is not the row's doing.
+            val (already, standing) = kept.partition { !replay.sameWord(base.getValue(it).writes, it.typed) }
+            for (at in rows) {
+                val changed = standing.filter { !replay.sameWord(perSetting[at].getValue(it).writes, it.typed) }
+                append("  Strings that are no word and were kept: ${split(kept)}; changed under \"${settings[at].name}\": ${split(changed)}")
+                append("; changed under \"$baseName\" already: ${split(already)}\n")
+            }
+        }
+
+        private fun againstLine(name: String, row: Row, isBase: Boolean): List<String> {
+            val gaps = row.gaps.values.sum()
+            return listOf(
+                name, "${row.right}", "${row.wrong}", "${row.left}",
+                if (isBase) "-" else "${row.newWhole}+${row.newRebuilt}",
+                if (isBase) "-" else "${row.broken}",
+                if (isBase) "-" else "${row.bars}",
+                if (gaps == 0) "0" else "$gaps (" + row.gaps.entries.joinToString(", ") { "${it.key} ${it.value}" } + ")",
+                if (isBase) "-" else verdict(row.newWhole + row.newRebuilt, row.broken + row.bars),
+            )
+        }
+
+        private fun ruleTable(title: String, names: List<String>, rows: List<Row>, withTypedRight: Boolean): String {
             val head = listOf("rule", "right", "wrong", "left", "offered", "rebuilt: meant", "another", "nothing") +
                 (if (withTypedRight) listOf("typed right: kept", "changed", "kept, offered a fix") else emptyList()) +
                 listOf("newly right", "newly broken", "bars disturbed", "undecidable", "verdict")
@@ -362,7 +431,7 @@ object ReplayReport {
                 val base = index == 0
                 val gaps = row.gaps.values.sum()
                 listOf(
-                    settings[index].name, "${row.right}", "${row.wrong}", "${row.left}", "${row.offered}",
+                    names[index], "${row.right}", "${row.wrong}", "${row.left}", "${row.offered}",
                     "${row.rebuiltMeant}", "${row.rebuiltAnother}", "${row.rebuiltNothing}",
                 ) +
                     (if (withTypedRight) listOf("${row.kept}", "${row.changed}", "${row.keptOffered}") else emptyList()) +

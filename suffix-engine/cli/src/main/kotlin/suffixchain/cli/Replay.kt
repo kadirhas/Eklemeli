@@ -2,9 +2,11 @@ package suffixchain.cli
 
 import suffixchain.engine.Change
 import suffixchain.engine.DrawnKey
+import suffixchain.engine.FirstSuggestion
 import suffixchain.engine.FixFor
 import suffixchain.engine.FixRule
 import suffixchain.engine.KeyGrid
+import suffixchain.engine.Meant
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.PersonalTable
 import suffixchain.engine.SpaceFacts
@@ -25,6 +27,12 @@ enum class Gap {
 
     /** Under the rule of the session's version the bench does not get the answer the phone gave for this very word. */
     NOT_REPRODUCED,
+
+    /**
+     * The rule of the first suggestion (design 7.20) could act on the typed letters, and the bar
+     * line holds no word of the keyboard's own list: nobody says which word it would have tested.
+     */
+    NO_CANDIDATE,
 }
 
 /** What held the meant word back, for a case in which the space would not write it. */
@@ -83,10 +91,15 @@ enum class HeldBy {
  * @param byWordList the answer rests on a word list, for a string the file never answered
  * @param wordFixes for typed letters that are a word of the pack: the words the engine names
  *     instead, the first of which is [engineFix] if it is clear enough; the keyboard may offer them
+ * @param bySuggestion the word written is the keyboard's own first suggestion, written by the rule of design 7.20
+ * @param couldSuggest that rule could act on the typed letters: everything it asks before it
+ *     looks at a suggestion holds, and neither the keyboard's own correction nor an engine's fix stands in its way
+ * @param noWord the typed letters, letters or letters and digits, are no word of any list and nothing the engine knows;
+ *     said only under a rule with the first suggestion
  */
 class Outcome(
     val writes: String, val engineFix: String?, val gap: Gap?, val heldBy: HeldBy?, val nanos: Long, val byWordList: Boolean = false,
-    val wordFixes: List<String> = emptyList(),
+    val wordFixes: List<String> = emptyList(), val bySuggestion: Boolean = false, val couldSuggest: Boolean = false, val noWord: Boolean = false,
 )
 
 /**
@@ -292,7 +305,20 @@ class Replay(
         val named = if (rule.names) plain.copy(names = true, nameMargin = rule.nameMargin, namesInTypos = rule.namesInTypos, typoBeforeName = rule.typoBeforeName) else plain
         return named.copy(
             otherLanguageDigits = rule.otherLanguageDigits, otherLanguageSupport = rule.otherLanguageSupport, otherLanguageAhead = rule.otherLanguageAhead,
+            // and the first suggestion is tested on every keyboard, with the rule's own numbers (design 7.20)
+            firstSuggestion = rule.firstSuggestion, suggestionFloor = rule.suggestionFloor, suggestionPoint = rule.suggestionPoint,
+            suggestionShortest = rule.suggestionShortest, suggestionWrongShort = rule.suggestionWrongShort, suggestionWrongLong = rule.suggestionWrongLong,
+            suggestionExtra = rule.suggestionExtra, suggestionExtraNear = rule.suggestionExtraNear, suggestionMissing = rule.suggestionMissing,
+            suggestionAhead = rule.suggestionAhead, suggestionAnySentence = rule.suggestionAnySentence,
+            suggestionBarSentence = rule.suggestionBarSentence, suggestionOverWords = rule.suggestionOverWords,
         )
+    }
+
+    /** What the touches say for [typed] on [grid], as the keyboard hands it to the engine. */
+    private fun reading(grid: KeyGrid, typed: String, letters: List<TypedLetter>?, keptLetters: Int, rule: FixRule): Meant {
+        val xs = letters?.let { all -> IntArray(all.size) { all[it].x } }
+        val ys = letters?.let { all -> IntArray(all.size) { all[it].y } }
+        return grid.reading(xs, ys, keptLetters, typed, rule)
     }
 
     /** What the engine said, and whether it had to ask something nobody could answer. */
@@ -339,13 +365,7 @@ class Replay(
         val withTaps = !inDictionary || rule.wordSupport != Double.POSITIVE_INFINITY
         val table = personalAt(tableAt)
         val asking = Asking()
-        val meant = if (!withTaps) {
-            null
-        } else {
-            val xs = letters?.let { all -> IntArray(all.size) { all[it].x } }
-            val ys = letters?.let { all -> IntArray(all.size) { all[it].y } }
-            grid.reading(xs, ys, keptLetters, typed, rule)
-        }
+        val meant = if (!withTaps) null else reading(grid, typed, letters, keptLetters, rule)
         val started = System.nanoTime()
         val answer = table.suggest(typed, barSentence, asking, meant, packSentence, inDictionary, smallAsking(asking), counting(asking))
         val mayHaveFix = answer.source == PersonalEngine.Source.CORRECTED || answer.startIsKnown || answer.typedIsWord || answer.restored ||
@@ -444,8 +464,66 @@ class Replay(
         return facts.mayWrite == inPack || facts.mayWrite == inOther
     }
 
-    /** What the space would write for [case] under [rule], with the keys read by [spread] and the shifts. */
-    fun outcome(case: Case, rule: FixRule, spread: Double = TapModel.SPREAD, shiftAcross: Double = 0.0, shiftUp: Double = 0.0): Outcome {
+    /** What the rule of the first suggestion did with a case (design 7.20). */
+    private class Suggested(val writes: String?, val could: Boolean, val noCandidate: Boolean, val unknown: Boolean, val noWord: Boolean, val byList: Boolean)
+
+    /**
+     * Asks the rule of the first suggestion as the keyboard does (`Suggest.kt`), where neither the
+     * keyboard's own correction nor the engine has a fix: with the facts of the case, the
+     * candidate the recording names (since 0.14.0) or the first word of the keyboard's own on the
+     * recorded bar, and that word's count in the lists.
+     *
+     * @param continuedToo true to ask also where a suggestion continues the typed letters (a row of the bench)
+     */
+    private fun suggested(case: Case, said: Said, asked: FixRule, picture: Picture, continuedToo: Boolean): Suggested {
+        val typed = case.typed
+        val facts = case.facts
+        val grid = grid(case.keys, picture, case.lacks)
+        val rule = ruleOn(grid, case.ownLanguage, asked)
+        // Under a rule without it nothing is asked of anybody: such a row answers as it did before the rule existed.
+        if (!rule.firstSuggestion) return Suggested(null, could = false, noCandidate = false, unknown = false, noWord = false, byList = false)
+        val asking = Asking()
+        val listed = if (facts != null) facts.inPackDicts || facts.inOtherLanguage else asking(typed.lowercase(locale))
+        val knows = FirstSuggestion.engineKnows(said.answer, said.keepsAsTyped)
+        val noWord = typed.length >= 2 && typed.all { it.isLetterOrDigit() } && typed.any { it.isLetter() } && !listed && !knows
+        fun nothing(could: Boolean = false, noCandidate: Boolean = false) =
+            Suggested(null, could, noCandidate, asking.unknown > 0, noWord, asking.fromList > 0)
+        // What 7.17 reads as two words without deciding between them stays undecided.
+        if (said.fix != null || said.answer.otherLanguage) return nothing()
+        val ruleFacts = FirstSuggestion.Facts(
+            typedIsWordOfAList = listed, engineKnowsTyped = knows, leftAlone = personalAt(case.tableAt).isLeftAlone(typed),
+            packSentence = case.packSentence, barInPackLanguage = case.barSentence,
+            typedCount = if (listed && rule.suggestionOverWords) counting(asking)(small(typed)) else 0,
+        )
+        if (!FirstSuggestion.asks(typed, rule, ruleFacts)) return nothing()
+        val capitals = typed.count { it.isUpperCase() }
+        val bar = case.bar
+        // A recording older than 0.8.0 does not say in which language a suggestion continued the letters; here either holds the fix back.
+        val continued = !continuedToo && (facts?.continued ?: (bar?.words?.drop(1)?.any { it.length > typed.length && it.startsWith(typed, ignoreCase = true) } == true))
+        val spaceFacts = SpaceFacts(
+            correctionOn = sessions[case.session].autoCorrection, stockCorrection = false, composing = true, reopened = false,
+            hasDigits = typed.any { it.isDigit() }, mostlyCapitals = capitals > 1 && capitals != typed.length, endsWithQuote = typed.endsWith('\''),
+            continuedInPackLanguage = continued && facts?.continuedPack != false, continuedInOtherLanguage = continued && facts?.continuedOther != false,
+        )
+        if (!SpaceRule.mayWrite(spaceFacts, FixFor.UNKNOWN_LETTERS, packSentence = false, fixReplacesEveryDigit = true)) return nothing()
+        val candidate = bar?.firstOfTheKeyboard(typed) ?: return nothing(could = true, noCandidate = true)
+        val second = if (rule.suggestionAhead > 0.0) bar.secondOfTheKeyboard(typed)?.let { it to counting(asking)(small(it)) } else null
+        val meant = reading(grid, typed, case.letters, case.keptLetters, rule)
+        val writes = FirstSuggestion.writes(typed, candidate, counting(asking)(small(candidate)), meant, ruleFacts, second)
+        return Suggested(candidate.takeIf { writes != null }, true, false, asking.unknown > 0, noWord, asking.fromList > 0)
+    }
+
+    /** [word] in small letters, letter by letter and by no language's rules, as the word lists are asked. */
+    private fun small(word: String): String = String(CharArray(word.length) { word[it].lowercaseChar() })
+
+    /**
+     * What the space would write for [case] under [rule], with the keys read by [spread] and the shifts.
+     *
+     * @param continuedToo the rule of the first suggestion is asked also where a suggestion continues the typed letters
+     */
+    fun outcome(
+        case: Case, rule: FixRule, spread: Double = TapModel.SPREAD, shiftAcross: Double = 0.0, shiftUp: Double = 0.0, continuedToo: Boolean = false,
+    ): Outcome {
         val facts = case.facts
         val said = ask(
             case.typed, case.letters, case.keptLetters, case.keys, facts?.inPackDicts == true, case.barSentence, case.packSentence,
@@ -475,11 +553,22 @@ class Replay(
             }
         }
         if (stockWord != null) writes = stockWord
+        // Letters that are no word, where nothing above writes: the keyboard's own first suggestion (design 7.20).
+        // A rebuilt word has no bar of its own: the rule is not asked for it.
+        val suggested = if (case.sort != Sort.REBUILT && stockWord == null) suggested(case, said, rule, Picture(spread, shiftAcross, shiftUp), continuedToo) else null
+        if (suggested != null) {
+            if (suggested.writes != null) writes = suggested.writes
+            if (gap == null && suggested.unknown) gap = Gap.OTHER_LANGUAGE
+            if (gap == null && suggested.noCandidate) gap = Gap.NO_CANDIDATE
+        }
         if (!isReproduced(case)) gap = Gap.NOT_REPRODUCED
         val meant = case.meant
         val heldBy = if (meant == null || same(writes, meant)) null else heldBy(case, meant, said, rule, stockWord != null, continuedHeld)
         val wordFixes = if (said.answer.typedIsWord) said.answer.fixes.map { it.text } else emptyList()
-        return Outcome(writes, said.fix, gap, heldBy, said.nanos, said.byList, wordFixes)
+        return Outcome(
+            writes, said.fix, gap, heldBy, said.nanos, said.byList || suggested?.byList == true, wordFixes,
+            bySuggestion = suggested?.writes != null, couldSuggest = suggested?.could == true, noWord = suggested?.noWord == true,
+        )
     }
 
     /**
@@ -626,18 +715,26 @@ class Replay(
         private const val SESSION_GAP = 100_000_000L
 
         /**
-         * The rule of the keyboard that says it is [version] ("0.8.0-recording"): since 0.12.0
+         * The rule of the keyboard that says it is [version] ("0.8.0-recording"): since 0.14.0
+         * letters that are no word may be written as the keyboard's own first suggestion, since 0.12.0
          * a digit is read as a letter of a word of another language, since 0.11.0 the names of
          * the pack are read, from 0.8.0 on it is [FixRule.KEYBOARD], before that [FixRule.TAPS].
          * A version that cannot be read is taken as the newest.
          */
         fun ruleOf(version: String): FixRule {
             val named = FixRule.KEYBOARD.withNames()
-            val newest = named.withOtherLanguageDigits()
+            val digits = named.withOtherLanguageDigits()
+            val newest = digits.withFirstSuggestion()
             val numbers = version.takeWhile { it.isDigit() || it == '.' }.split('.').map { it.toIntOrNull() }
             val major = numbers.getOrNull(0) ?: return newest
             val minor = numbers.getOrNull(1) ?: return newest
-            return if (major > 0 || minor >= 12) newest else if (minor >= 11) named else if (minor >= 8) FixRule.KEYBOARD else FixRule.TAPS
+            return when {
+                major > 0 || minor >= 14 -> newest
+                minor >= 12 -> digits
+                minor >= 11 -> named
+                minor >= 8 -> FixRule.KEYBOARD
+                else -> FixRule.TAPS
+            }
         }
         private val DEFAULT_PICTURE = Picture(TapModel.SPREAD, 0.0, 0.0)
     }

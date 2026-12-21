@@ -406,4 +406,133 @@ class ReplayReportTest {
         // On a pack without names the rule with names writes what the rule of the session writes.
         assertHas(with, "0 would be written differently")
     }
+
+    // ---- the first suggestion, counted against the rule of 0.13.1 (design 7.20) -------------------
+
+    private val base = Replay.ruleOf("0.13.1")
+    private val against = listOf(
+        Setting("today", { it }, ofTheSession = true),
+        Setting("as 0.13.1", { base }),
+        Setting("first", { base.withFirstSuggestion() }, against = "as 0.13.1"),
+        Setting("first, against today's", { base.withFirstSuggestion() }),
+    )
+    private val suggestionCounts = mapOf("what" to 190, "wash" to 120, "together" to 150, "into" to 170)
+    private val whatFirst = listOf("what" to "heliboard", "wash" to "heliboard")
+
+    @Test
+    fun aRowIsCountedAgainstTheRowItNames() {
+        // A session of 0.11: its keyboard left the digit slip, 0.12 fixes it. The other word is fixed by the new rule alone.
+        val replay = MadeUpReplay.replayTyped(
+            listOf(
+                MadeUpReplay.TypedWord("toge4her", mapOf(4 to 't'), listOf("together" to "heliboard"), thenTapped = "together"),
+                MadeUpReplay.TypedWord("wjst", mapOf(1 to 'h', 2 to 'a'), whatFirst, thenTapped = "what"),
+            ),
+            suggestionCounts, version = "0.11.0-recording",
+        )
+        val text = ReplayReport.of(replay, against)
+        assertEquals("1+0", cell(text, "Rules, in all", "as 0.13.1", "newly right"))
+        assertEquals("2+0", cell(text, "Rules, in all", "first, against today's", "newly right"))
+        assertEquals("1+0", cell(text, "First suggestion, in all", "first", "newly right"))
+        assertEquals("2", cell(text, "First suggestion, in all", "first", "right"))
+        assertEquals("1", cell(text, "First suggestion, in all", "as 0.13.1", "right"))
+        assertEquals("-", cell(text, "First suggestion, in all", "as 0.13.1", "newly right"))
+        assertEquals("1+0", cell(text, "First suggestion, letters only", "first", "newly right"))
+        assertEquals("0+0", cell(text, "First suggestion, with a digit", "first", "newly right"))
+        assertEquals("1", cell(text, "First suggestion, with a digit", "first", "right"))
+        // a row counted against another row stands in its own block only
+        assertTrue(rows(text, "Rules, in all").none { it[0] == "first" }, text)
+        assertHas(text, "The first suggestion, against \"as 0.13.1\", of 1 sessions")
+        for (word in listOf("toge4her", "together", "wjst")) assertTrue(word !in text, "the report holds \"$word\"")
+    }
+
+    @Test
+    fun theReportSaysFirstHowManyWordsAreUndecidableForTheRule() {
+        val replay = MadeUpReplay.replayTyped(
+            listOf(
+                MadeUpReplay.TypedWord("wjst", mapOf(1 to 'h', 2 to 'a'), whatFirst),
+                MadeUpReplay.TypedWord("qwzx", bar = listOf("qwzxle" to "continuation")),
+                MadeUpReplay.TypedWord("wash", bar = listOf("washle" to "continuation"), listed = true), // a word: the rule could not act
+            ),
+            suggestionCounts,
+        )
+        val text = ReplayReport.of(replay, against)
+        assertHas(text, "undecidable for want of a candidate: 1 of the 2 words the rule could act on")
+        assertTrue(
+            text.indexOf("undecidable for want of a candidate") < text.indexOf("First suggestion, in all"),
+            "the undecidable share comes before any other number of the block",
+        )
+        assertEquals("1 (NO_CANDIDATE 1)", cell(text, "First suggestion, in all", "first", "undecidable"))
+    }
+
+    @Test
+    fun theReportCountsTheKeptStringsARowChanges() {
+        // every word was left as typed and kept: the first two are changed by the rule, the others are not
+        val replay = MadeUpReplay.replayTyped(
+            listOf(
+                MadeUpReplay.TypedWord("wjst", mapOf(1 to 'h', 2 to 'a'), whatFirst),
+                MadeUpReplay.TypedWord("toge4jer", mapOf(4 to 't', 5 to 'h'), listOf("together" to "heliboard")),
+                MadeUpReplay.TypedWord("wjst", bar = whatFirst),
+                MadeUpReplay.TypedWord("ab4c", bar = whatFirst),
+                MadeUpReplay.TypedWord("wash", bar = whatFirst, listed = true),
+            ),
+            suggestionCounts,
+        )
+        val text = ReplayReport.of(replay, against)
+        assertHas(
+            text,
+            "Strings that are no word and were kept: 4 (letters only 2, with a digit 2); changed under \"first\": 2 (letters only 1, with a digit 1)" +
+                "; changed under \"as 0.13.1\" already: 0 (letters only 0, with a digit 0)",
+        )
+        assertEquals("2", cell(text, "First suggestion, in all", "first", "newly broken"))
+        assertEquals("off", cell(text, "First suggestion, in all", "first", "verdict"))
+    }
+
+    @Test
+    fun aKeptStringTheBaseChangesAlreadyIsNotTheRowsChange() {
+        // A session of 0.11 whose keyboard left a digit slip that the owner kept: 0.12's rule changes it, the base does so too.
+        val replay = MadeUpReplay.replayTyped(
+            listOf(
+                MadeUpReplay.TypedWord("toge4her", mapOf(4 to 't'), listOf("together" to "heliboard")),
+                MadeUpReplay.TypedWord("wjst", mapOf(1 to 'h', 2 to 'a'), whatFirst),
+            ),
+            suggestionCounts, version = "0.11.0-recording",
+        )
+        val text = ReplayReport.of(replay, against)
+        assertHas(
+            text,
+            "Strings that are no word and were kept: 2 (letters only 1, with a digit 1); changed under \"first\": 1 (letters only 1, with a digit 0)" +
+                "; changed under \"as 0.13.1\" already: 1 (letters only 0, with a digit 1)",
+        )
+        assertEquals("1", cell(text, "First suggestion, in all", "first", "newly broken"))
+    }
+
+    @Test
+    fun aHalfCountsOnlyItsSessionsInTheBlockOfTheFirstSuggestion() {
+        val replay = MadeUpReplay.replayTyped(listOf(MadeUpReplay.TypedWord("wjst", mapOf(1 to 'h', 2 to 'a'), whatFirst, thenTapped = "what")), suggestionCounts)
+        assertEquals("1+0", cell(ReplayReport.of(replay, against, half = 0), "First suggestion, in all", "first", "newly right"))
+        assertEquals("0+0", cell(ReplayReport.of(replay, against, half = 1), "First suggestion, in all", "first", "newly right"))
+    }
+
+    @Test
+    fun withoutSuchARowTheReportHasNoSuchBlock() = assertTrue("The first suggestion" !in report, report)
+
+    @Test
+    fun theRowsOfTheFirstSuggestionAreWholeRulesOn0131() {
+        val rows = replaySettings.filter { it.against != null }
+        assertEquals(13, rows.size)
+        assertTrue(rows.all { it.against == "as 0.13.1" })
+        val asBefore = replaySettings.single { it.name == "as 0.13.1" }
+        for (ofTheSession in listOf(FixRule.TAPS, FixRule.KEYBOARD, Replay.ruleOf("0.14.0"))) {
+            assertEquals(base, asBefore.change(ofTheSession))
+            for (row in rows) assertTrue(row.change(ofTheSession).firstSuggestion, row.name)
+            assertEquals(base.withFirstSuggestion(), replaySettings.single { it.name == "first suggestion, floor 100" }.change(ofTheSession))
+        }
+        assertEquals(60.0, replaySettings.single { it.name == "first suggestion, floor 60" }.change(base).suggestionFloor)
+        assertEquals(10.0, replaySettings.single { it.name == "first suggestion, second 10 behind" }.change(base).suggestionAhead)
+        assertEquals(2, replaySettings.single { it.name == "first suggestion, from 2 characters" }.change(base).suggestionShortest)
+        assertTrue(replaySettings.single { it.name == "first suggestion, where the bar's language is the pack's" }.change(base).suggestionBarSentence)
+        assertTrue(replaySettings.single { it.name == "first suggestion, in any sentence" }.change(base).suggestionAnySentence)
+        assertTrue(replaySettings.single { it.name == "first suggestion, a continued word too" }.continuedToo)
+        assertTrue(replaySettings.single { it.name == "first suggestion, also over words of another list" }.change(base).suggestionOverWords)
+    }
 }

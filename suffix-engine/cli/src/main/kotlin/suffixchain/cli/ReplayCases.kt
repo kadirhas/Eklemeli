@@ -43,10 +43,28 @@ class RecordedFacts(
     val restore: Boolean? = null, val name: Boolean? = null, val askedSmall: Map<String, Boolean> = emptyMap(),
 )
 
-/** What a `bar` line says. [willWrite]: the place in [words] of the word the space would write, or -1. [stock]: that word is the keyboard's own correction. */
-class RecordedBar(val words: List<String>, val willWrite: Int, val stock: Boolean) {
+/**
+ * What a `bar` line says. [willWrite]: the place in [words] of the word the space would write, or -1.
+ * [stock]: that word is the keyboard's own correction. [kinds]: for each of [words] what the line
+ * calls it (`typed`, `heliboard`, `continuation`, `fix`, `fill`); empty for a line without the field.
+ */
+class RecordedBar(val words: List<String>, val willWrite: Int, val stock: Boolean, val kinds: List<String> = emptyList()) {
     /** The word the space would write instead of the typed letters, or null. */
     val writes: String? get() = words.getOrNull(willWrite)
+
+    /** The words of the keyboard's own list that are not [typed], capitals aside, in the bar's order. */
+    private fun ofTheKeyboard(typed: String): List<String> =
+        words.filterIndexed { index, word -> kinds.getOrNull(index) == "heliboard" && !word.equals(typed, ignoreCase = true) }
+
+    /**
+     * The first word of the keyboard's own list that is not [typed], capitals aside: the word its
+     * own decision about a correction looked at (design 7.20). Null if the line holds none: a bar
+     * line keeps the first six entries, and the engine's own may have filled them.
+     */
+    fun firstOfTheKeyboard(typed: String): String? = ofTheKeyboard(typed).firstOrNull()
+
+    /** The word behind [firstOfTheKeyboard] in the keyboard's own list, as far as the line holds it. */
+    fun secondOfTheKeyboard(typed: String): String? = ofTheKeyboard(typed).getOrNull(1)
 }
 
 enum class Sort {
@@ -415,11 +433,13 @@ object ReplayCases {
                         }
                     }
                     "bar" -> {
-                        val words = line.list("words").map { it.field("w") }
+                        val entries = line.list("words")
+                        val words = entries.map { it.field("w") }
                         // The first word of a bar is the typed letters; a bar that comes late is for other letters.
                         val word = open
                         if (word != null && words.firstOrNull() == word.text) {
-                            word.bar = RecordedBar(words, line.number("willWrite").toInt(), line.flag("stock"))
+                            val kinds = if (entries.all { "kind" in it }) entries.map { it.field("kind") } else emptyList()
+                            word.bar = RecordedBar(words, line.number("willWrite").toInt(), line.flag("stock"), kinds)
                         }
                     }
                     "pick" -> {

@@ -88,6 +88,7 @@ internal val replaySettings: List<Setting> = run {
         // a digit may also be read where it was touched on its own key (the bound of 0.12.0 taken away)
         Setting("digits, other languages, on the key too", { it.withOtherLanguageDigits().copy(otherLanguageDepth = Double.NEGATIVE_INFINITY) }),
     ) +
+        firstSuggestionRows() +
         // a typo that is a word itself: the support its tap needs, and how many times more often the other word is written;
         // with a letter's partner, which is offered and never written
         listOf(0.3, 0.5, 0.8).flatMap { support ->
@@ -95,6 +96,37 @@ internal val replaySettings: List<Setting> = run {
                 Setting("word $support x$times", { it.copy(wordSupport = support, wordTimes = times.toDouble(), mixUpSupport = 0.1) })
             }
         }
+}
+
+/** The name of the row every row of the first suggestion is counted against. */
+private const val AS_0_13_1 = "as 0.13.1"
+
+/**
+ * Letters that are no word, written as the keyboard's own first suggestion (design 7.20). Each
+ * row is a whole rule, the rule of 0.13.1 with the new one, whatever the session's keyboard was,
+ * and is counted against the row of 0.13.1 itself: what 0.12.0 fixes already is no gain of it.
+ */
+private fun firstSuggestionRows(): List<Setting> {
+    val base = Replay.ruleOf("0.13.1")
+    val rule = base.withFirstSuggestion()
+    fun row(name: String, continuedToo: Boolean = false, change: (FixRule) -> FixRule = { it }) =
+        Setting("first suggestion, $name", { change(rule) }, against = AS_0_13_1, continuedToo = continuedToo)
+    return listOf(Setting(AS_0_13_1, { base })) +
+        // the floor a word's count, lowered by what the touches leave open, has to reach
+        listOf(60, 80, 100, 120, 140).map { floor -> row("floor $floor") { it.copy(suggestionFloor = floor.toDouble()) } } +
+        listOf(
+            // how much of the touches' support weighs as one point of the count
+            row("point 1.05") { it.copy(suggestionPoint = 1.05) },
+            row("point 1.12") { it.copy(suggestionPoint = 1.12) },
+            // the conditions, each loosened or tightened alone
+            row("second 10 behind") { it.copy(suggestionAhead = 10.0) },
+            row("from 2 characters") { it.copy(suggestionShortest = 2) },
+            row("where the bar's language is the pack's") { it.copy(suggestionBarSentence = true) },
+            row("in any sentence") { it.copy(suggestionAnySentence = true) },
+            row("a continued word too", continuedToo = true),
+            // no rule of the keyboard: counted for the sentence's language (package 16)
+            row("also over words of another list") { it.copy(suggestionOverWords = true) },
+        )
 }
 
 /** The language added beside the pack's for the measurement of plain typing. */

@@ -320,4 +320,26 @@ class ReplayCasesTest {
             assertTrue(line.facts.asked.isEmpty())
         }
     }
+
+    // ---- the kinds of a bar's words (design 7.20) -------------------------------------------------
+
+    @Test
+    fun aBarLineKeepsTheKindOfEachWord() {
+        val word = MadeUpReplay.TypedWord("wjst", bar = listOf("wjstle" to "continuation", "Wjst" to "heliboard", "what" to "heliboard", "wash" to "heliboard"))
+        val lines = MadeUpReplay.linesTyped(listOf(word))
+        fun barOf(lines: List<String>) = ReplayCases.of(RecordingFile.read(lines.asSequence()), TurkishQ.partners, MadeUpReplay.tr).cases.single().bar!!
+        val bar = barOf(lines)
+        assertEquals(listOf("typed", "continuation", "heliboard", "heliboard", "heliboard"), bar.kinds)
+        // the typed letters with another capital are not a word of the keyboard's for them
+        assertEquals("what", bar.firstOfTheKeyboard("wjst"))
+        assertEquals("wash", bar.secondOfTheKeyboard("wjst"))
+        // a line older than the field
+        val old = barOf(lines.map { it.replace(Regex(""","kind":"(typed|continuation|heliboard)"(?=,"own")"""), "") })
+        assertEquals(emptyList(), old.kinds)
+        assertNull(old.firstOfTheKeyboard("wjst"))
+        assertNull(old.secondOfTheKeyboard("wjst"))
+        // a line with no word of the keyboard's own
+        val none = barOf(MadeUpReplay.linesTyped(listOf(MadeUpReplay.TypedWord("wjst", bar = listOf("wjstle" to "continuation")))))
+        assertNull(none.firstOfTheKeyboard("wjst"))
+    }
 }

@@ -38,6 +38,33 @@ object FirstSuggestion {
     fun score(reading: WordReading, count: Int, rule: FixRule): Double = count + ln(reading.support) / ln(rule.suggestionPoint)
 
     /**
+     * True if the engine knows something for the typed letters it answered [answer] for: a word of
+     * the pack or of the user's, a form of a learned stem, a word of another language with a
+     * suffix chain, a name, a reading with letters restored, letters that begin a known word, or
+     * letters it keeps as typed ([keepsAsTyped], `PersonalEngine.keepsAsTyped`). A search for a
+     * wrong key that found nothing knows nothing.
+     */
+    fun engineKnows(answer: PersonalEngine.Answer, keepsAsTyped: Boolean): Boolean =
+        keepsAsTyped || (answer.source != PersonalEngine.Source.NONE && answer.source != PersonalEngine.Source.CORRECTED) ||
+            answer.typedIsWord || answer.restored || answer.startIsKnown || answer.fixes.any { it.isName }
+
+    /**
+     * True if the rule may be asked about [typed] at all: everything [writes] looks at before it
+     * looks at a suggestion. Where this holds and nobody can name the suggestion, a replay cannot
+     * say what the space would have written.
+     */
+    fun asks(typed: String, rule: FixRule, facts: Facts): Boolean {
+        if (!rule.firstSuggestion || typed.length < rule.suggestionShortest) return false
+        if (!typed.all { it.isLetterOrDigit() } || typed.none { it.isLetter() }) return false
+        if (facts.engineKnowsTyped || facts.leftAlone) return false
+        if (!rule.suggestionAnySentence) {
+            if (facts.packSentence) return false
+            if (facts.barInPackLanguage && !rule.suggestionBarSentence) return false
+        }
+        return !facts.typedIsWordOfAList || rule.suggestionOverWords
+    }
+
+    /**
      * The reading of [typed] as [candidate] if the space may write [candidate], else null.
      *
      * @param candidate the first suggestion of the keyboard's own list that is not the typed
@@ -47,14 +74,8 @@ object FirstSuggestion {
      */
     fun writes(typed: String, candidate: String, count: Int, meant: Meant, facts: Facts, second: Pair<String, Int>? = null): WordReading? {
         val rule = meant.rule
-        if (!rule.firstSuggestion || typed.length < rule.suggestionShortest) return null
-        if (!typed.all { it.isLetterOrDigit() } || typed.none { it.isLetter() }) return null
-        if (count <= 0 || facts.engineKnowsTyped || facts.leftAlone) return null
-        if (!rule.suggestionAnySentence) {
-            if (facts.packSentence) return null
-            if (facts.barInPackLanguage && !rule.suggestionBarSentence) return null
-        }
-        if (facts.typedIsWordOfAList && !(rule.suggestionOverWords && count - facts.typedCount >= rule.otherLanguageAhead)) return null
+        if (count <= 0 || !asks(typed, rule, facts)) return null
+        if (facts.typedIsWordOfAList && count - facts.typedCount < rule.otherLanguageAhead) return null
         val reading = WordReadings.of(typed, candidate, meant) ?: return null
         // The same letters, capitals aside, are no fix; an apostrophe the typist left out is one.
         if (reading.wrong < 1 && candidate.none(WordReadings::isApostrophe)) return null

@@ -657,8 +657,10 @@ class ReplayTest {
         val newest = FixRule.KEYBOARD.withNames().withOtherLanguageDigits()
         assertEquals(newest, Replay.ruleOf("0.12.0"))
         assertEquals(newest, Replay.ruleOf("0.12.0-recording"))
-        assertEquals(newest, Replay.ruleOf("1.0.0"))
-        assertEquals(newest, Replay.ruleOf("a version that cannot be read"))
+        assertEquals(newest, Replay.ruleOf("0.13.1"))
+        // a later version, and one that cannot be read, is the newest rule: since 0.14.0 with the first suggestion
+        assertEquals(newest.withFirstSuggestion(), Replay.ruleOf("1.0.0"))
+        assertEquals(newest.withFirstSuggestion(), Replay.ruleOf("a version that cannot be read"))
         assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("0.11.1"))
         assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("0.11.2-recording"))
     }
@@ -669,5 +671,172 @@ class ReplayTest {
         assertEquals(FixRule.KEYBOARD, Replay.ruleOf("0.10.1"))
         assertEquals(FixRule.KEYBOARD, Replay.ruleOf("0.8.0-recording"))
         assertEquals(FixRule.TAPS, Replay.ruleOf("0.7.1"))
+    }
+
+    // ---- letters that are no word, and the keyboard's own first suggestion (design 7.20) ----------
+
+    private val borders = mapOf(1 to 'h', 2 to 'a')
+    private val whatFirst = listOf("what" to "heliboard", "wash" to "heliboard")
+    private val listCounts = mapOf("what" to 190, "wash" to 120, "today" to 180, "into" to 170, "together" to 150)
+    private val rule0131 = Replay.ruleOf("0.13.1")
+    private val rule014 = rule0131.withFirstSuggestion()
+
+    private fun suggested(vararg words: MadeUpReplay.TypedWord): Replay = MadeUpReplay.replayTyped(words.toList(), listCounts)
+
+    private fun Replay.only(): Case = cases.cases.single { it.sort == Sort.WHOLE }
+
+    @Test
+    fun theFirstSuggestionIsWrittenWhereNothingElseWrites() {
+        val replay = suggested(MadeUpReplay.TypedWord("wjst", borders, whatFirst))
+        val case = replay.only()
+        val before = replay.outcome(case, rule0131)
+        assertEquals("wjst", before.writes)
+        assertFalse(before.bySuggestion)
+        assertNull(before.gap)
+        val now = replay.outcome(case, rule014)
+        assertEquals("what", now.writes)
+        assertTrue(now.bySuggestion)
+        assertNull(now.gap)
+        assertNull(now.engineFix)
+    }
+
+    @Test
+    fun lettersTouchedInTheMiddleOfTheirKeysStayOnTheBench() {
+        val replay = suggested(MadeUpReplay.TypedWord("wjst", bar = whatFirst))
+        val now = replay.outcome(replay.only(), rule014)
+        assertEquals("wjst", now.writes)
+        assertFalse(now.bySuggestion)
+        assertNull(now.gap)
+    }
+
+    @Test
+    fun whereTheKeyboardsOwnCorrectionIsWrittenTheRuleIsNotAsked() {
+        val replay = suggested(MadeUpReplay.TypedWord("wjst", borders, listOf("wash" to "heliboard", "what" to "heliboard"), stock = true))
+        val case = replay.only()
+        for (rule in listOf(rule0131, rule014)) {
+            val outcome = replay.outcome(case, rule)
+            assertEquals("wash", outcome.writes)
+            assertFalse(outcome.bySuggestion)
+        }
+    }
+
+    @Test
+    fun whereTheEngineHasAFixTheRuleIsNotAsked() {
+        // "s" lies beside "d": the engine fixes the letters into a word of the made-up pack
+        val replay = suggested(MadeUpReplay.TypedWord("gelsi", mapOf(3 to 'd'), listOf("geldi" to "fix", "gelin" to "heliboard"), fix = "geldi", barSentence = true))
+        val case = replay.only()
+        for (rule in listOf(rule0131, rule014)) {
+            val outcome = replay.outcome(case, rule)
+            assertEquals("geldi", outcome.writes)
+            assertEquals("geldi", outcome.engineFix)
+            assertFalse(outcome.bySuggestion)
+            assertNull(outcome.gap)
+        }
+    }
+
+    @Test
+    fun aBarWithoutAWordOfTheKeyboardIsUndecidable() {
+        val replay = suggested(MadeUpReplay.TypedWord("wjst", borders, listOf("wjstle" to "continuation")))
+        val case = replay.only()
+        assertNull(replay.outcome(case, rule0131).gap)
+        val now = replay.outcome(case, rule014)
+        assertEquals(Gap.NO_CANDIDATE, now.gap)
+        assertEquals("wjst", now.writes)
+    }
+
+    @Test
+    fun whereTheRuleCouldNotActAMissingCandidateIsNoGap() {
+        // a word of a list, and letters shorter than the rule looks at
+        val replay = suggested(
+            MadeUpReplay.TypedWord("wash", bar = listOf("washle" to "continuation"), listed = true),
+            MadeUpReplay.TypedWord("wj", bar = listOf("wjle" to "continuation")),
+        )
+        for (case in replay.cases.cases) assertNull(replay.outcome(case, rule014).gap, case.typed)
+    }
+
+    @Test
+    fun inASentenceOfThePackTheRuleWritesNothing() {
+        val words = suggested(MadeUpReplay.TypedWord("wjst", borders, whatFirst, packSentence = true))
+        assertEquals("wjst", words.outcome(words.only(), rule014).writes)
+        val bar = suggested(MadeUpReplay.TypedWord("wjst", borders, whatFirst, barSentence = true))
+        assertEquals("wjst", bar.outcome(bar.only(), rule014).writes)
+        assertNull(bar.outcome(bar.only(), rule014).gap)
+        assertEquals("what", bar.outcome(bar.only(), rule014.copy(suggestionBarSentence = true)).writes)
+        assertEquals("what", words.outcome(words.only(), rule014.copy(suggestionAnySentence = true)).writes)
+    }
+
+    @Test
+    fun aSuggestionThatContinuesTheLettersHoldsTheRuleBack() {
+        val replay = suggested(MadeUpReplay.TypedWord("wjst", borders, listOf("what" to "heliboard", "wjstern" to "heliboard")))
+        val case = replay.only()
+        assertEquals("wjst", replay.outcome(case, rule014).writes)
+        assertEquals("what", replay.outcome(case, rule014, continuedToo = true).writes)
+    }
+
+    @Test
+    fun aWordTheListsHaveStaysButOnTheRowForIt() {
+        // the typed letters are a word of a list; "what" is counted 90 points higher and the touch speaks for it
+        fun typed(count: Int) = MadeUpReplay.replayTyped(
+            listOf(MadeUpReplay.TypedWord("wjat", mapOf(1 to 'h'), listOf("what" to "heliboard"), listed = true)), mapOf("wjat" to count, "what" to 190),
+        )
+        val far = typed(100)
+        assertEquals("wjat", far.outcome(far.only(), rule014).writes)
+        val over = far.outcome(far.only(), rule014.copy(suggestionOverWords = true))
+        assertEquals("what", over.writes)
+        assertTrue(over.bySuggestion)
+        // 20 points are not enough
+        val near = typed(170)
+        assertEquals("wjat", near.outcome(near.only(), rule014.copy(suggestionOverWords = true)).writes)
+    }
+
+    @Test
+    fun aStringTakenBackBeforeIsLeftAloneOnTheBench() {
+        val word = MadeUpReplay.TypedWord("wjst", borders, whatFirst)
+        val lines = MadeUpReplay.linesTyped(listOf(word, word))
+        // between the two words the table is told to leave the letters alone, as after a fix taken back
+        val second = lines.indexOfLast { it.contains("\"e\":\"key\"") && it.contains("\"out\":\"w\"") }
+        val told = lines.subList(0, second) + """{"e":"table","t":9000,"what":"leaveAlone","w":"wjst"}""" + lines.subList(second, lines.size)
+        val replay = Replay(
+            MadeUpReplay.engine08(), RecordingFile.read(told.asSequence()), MadeUpReplay.tr, TurkishQ.partners,
+            DictWords.asker(listOf(listCounts.keys)), null, DictWords.counter(listOf(listCounts)),
+        )
+        val (first, again) = replay.cases.cases.filter { it.sort == Sort.WHOLE }
+        assertEquals("what", replay.outcome(first, rule014).writes)
+        assertEquals("wjst", replay.outcome(again, rule014).writes)
+    }
+
+    @Test
+    fun aDigitAndASecondMistakeAreReadOnTheBench() {
+        val replay = suggested(MadeUpReplay.TypedWord("toge4jer", mapOf(4 to 't', 5 to 'h'), listOf("together" to "heliboard")))
+        val case = replay.only()
+        assertEquals("toge4jer", replay.outcome(case, rule0131).writes)
+        val now = replay.outcome(case, rule014)
+        assertEquals("together", now.writes)
+        assertTrue(now.bySuggestion)
+    }
+
+    @Test
+    fun aRuleWithoutTheFirstSuggestionAsksNothingNew() {
+        // A word of the pack whose engine line is missing: the engine asks no list about it, and the rule has to ask one
+        // whether it is a word of another language. A row without the rule must not, or its answer would rest on a list it never used.
+        val lines = MadeUpReplay.linesTyped(listOf(MadeUpReplay.TypedWord("ve"))).filter { "\"e\":\"engine\"" !in it }
+        val replay = Replay(
+            MadeUpReplay.engine08(), RecordingFile.read(lines.asSequence()), MadeUpReplay.tr, TurkishQ.partners,
+            DictWords.asker(listOf(listCounts.keys)), null, DictWords.counter(listOf(listCounts)),
+        )
+        val case = replay.only()
+        assertNull(case.facts)
+        assertTrue(replay.outcome(case, rule014).byWordList)
+        assertFalse(replay.outcome(case, rule0131).byWordList)
+    }
+
+    @Test
+    fun aSessionOf014IsAnsweredUnderTheNewRule() {
+        assertTrue(Replay.ruleOf("0.14.0-recording").firstSuggestion)
+        assertTrue(Replay.ruleOf("0.15.2").firstSuggestion)
+        assertTrue(Replay.ruleOf("1.0.0").firstSuggestion)
+        assertFalse(Replay.ruleOf("0.13.1").firstSuggestion)
+        assertFalse(Replay.ruleOf("0.13.1-recording").firstSuggestion)
+        assertEquals(Replay.ruleOf("0.13.1").withFirstSuggestion(), Replay.ruleOf("0.14.0"))
     }
 }
