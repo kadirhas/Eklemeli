@@ -29,8 +29,19 @@ class FirstSuggestionTest {
 
     @Test
     fun aRareWordNeedsMoreFromTheTouches() {
-        assertNull(what(count = 60))
-        assertNotNull(what(count = 60, rule = MadeUpKeys.rule.copy(suggestionFloor = 40.0)))
+        // touched near the borders, the two wrong letters cost about 8 points
+        assertNull(what(count = 5))
+        assertNotNull(what(count = 60))
+        assertNull(what(count = 60, rule = MadeUpKeys.rule.copy(suggestionFloor = 100.0)))
+    }
+
+    @Test
+    fun oneKeyHitInItsMiddleIsReadForACommonWordOnly() {
+        // a wrong key touched in its middle costs about 104 points: the floor is 0, set on the recordings (docs/wp21-notes.md)
+        fun asked(count: Int) = FirstSuggestion.writes("wjat", "what", count, MadeUpKeys.meantOf("wjat"), facts())
+        assertNotNull(asked(190))
+        assertNull(asked(100))
+        assertEquals(0.0, FixRule.KEYBOARD.suggestionFloor)
     }
 
     @Test

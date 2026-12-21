@@ -109,7 +109,9 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  *     suggestion of the keyboard's own list when the touches and the word's count speak for it
  *     (design 7.20, [FirstSuggestion]). The numbers below belong to that rule alone
  * @param suggestionFloor 7.20: the score such a suggestion must reach: its count in the word
- *     lists (0 to 255), lowered by what the touches leave open ([FirstSuggestion.score])
+ *     lists (0 to 255), lowered by what the touches leave open ([FirstSuggestion.score]). At 0,
+ *     set on the recordings (`docs/wp21-notes.md`), a wrong key touched in its middle (about 104
+ *     points) is read for a common word only, and two such keys for none
  * @param suggestionPoint 7.20: the factor of support that weighs as much as one point of the count
  * @param suggestionShortest 7.20: the fewest typed characters for which the rule is asked
  * @param suggestionWrongShort 7.20: how many letters may be wrong in up to three typed characters
@@ -157,7 +159,7 @@ data class FixRule(
     val otherLanguageAhead: Int = 30,
     val otherLanguageDepth: Double = 0.4,
     val firstSuggestion: Boolean = false,
-    val suggestionFloor: Double = 100.0,
+    val suggestionFloor: Double = 0.0,
     val suggestionPoint: Double = 1.08,
     val suggestionShortest: Int = 3,
     val suggestionWrongShort: Int = 2,

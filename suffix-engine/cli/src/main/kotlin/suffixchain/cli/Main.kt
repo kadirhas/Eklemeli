@@ -113,7 +113,7 @@ private fun firstSuggestionRows(): List<Setting> {
         Setting("first suggestion, $name", { change(rule) }, against = AS_0_13_1, continuedToo = continuedToo)
     return listOf(Setting(AS_0_13_1, { base })) +
         // the floor a word's count, lowered by what the touches leave open, has to reach
-        listOf(60, 80, 100, 120, 140).map { floor -> row("floor $floor") { it.copy(suggestionFloor = floor.toDouble()) } } +
+        listOf(0, 20, 40, 60, 80, 100, 120, 140).map { floor -> row("floor $floor") { it.copy(suggestionFloor = floor.toDouble()) } } +
         listOf(
             // how much of the touches' support weighs as one point of the count
             row("point 1.05") { it.copy(suggestionPoint = 1.05) },

@@ -2,59 +2,55 @@
 
 Design: section 7.20 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard-design.md`. Plan: `docs/superpowers/plans/2026-12-21-wp21-first-suggestion.md`.
 
-## State on 2026-12-21
+## The rule on the four recordings, before the keyboard is touched
 
-The engine and the bench are built (plan Tasks 1 to 3). **Counted as the bench counts, the gate is not met: at its best row the rule gets 11 words newly right and changes 4 strings the owner had kept, where 12 newly right would be needed for 4.** All 4 are strings nobody touched again, so the bench has to take them as meant; whether they were meant or were slips left standing only their typist can say. They are listed, each with what the rule would write and the words around it, in a file outside the repository for the owner to read. The keyboard is not touched (plan Tasks 4 to 6 wait for the owner's word), and no version is made.
-
-## What is built
-
-1. **The engine** says how strongly the touches speak for reading typed letters as a given word (`WordReadings.of`), and decides whether the keyboard's own first suggestion may be written (`FirstSuggestion.writes`): the support of the reading and the count of the word together must clear a floor. The numbers are fields of `FixRule`; the rule is off for every keyboard (`FixRule.firstSuggestion` is false unless `withFirstSuggestion()` is asked for, and no keyboard asks).
-2. **The bench** keeps the kind of each word of a recorded bar line and asks the rule, where neither the keyboard's own correction nor the engine has a fix, with the first word of the keyboard's own list on that line and that word's count in the app's word lists. Thirteen rows, each the whole rule of 0.13.1 with the new rule on top, stand in a block of their own and are counted against 0.13.1 on every session.
-
-Tests: the engine's 424 (396 before the package), the bench's 242 (221 before), all passing.
-
-## The rule on the four recordings
+**The result.** Counted as the bench counts, the rule at its floor of 0 gets 15 words newly right and changes 5 strings the owner had kept: exactly the line of 3 for 1. A kept string is one nobody touched again, so the bench has to take it as meant. **The owner read the five on 2026-12-21, each with what the rule would write and the words around it, in a file outside the repository: all five were slips left standing, and for four of them the word the rule writes is the word that was meant.** Counted so, the rule has 19 newly right and none newly broken over the four recordings, and the gate is met.
 
 **What is counted.** The four recordings of 2026-12-06, 2026-12-10, 2026-12-15 and 2026-12-21, replayed in one call with the app's word lists: 101 sessions, 3,449 whole words, of which the owner meant 922 as another word than the typed letters, typed 2,447 right and left 80 unclear. Counts only; `a+b` is whole words + rebuilt words. The bench prints one report per recording; the tables below are their sums, added up outside the repository.
 
 - **right, wrong, left:** of the words meant as another word, those the row writes as meant, as a third word, and as typed.
 - **newly right, newly broken:** against the rule of 0.13.1 on every session, not against the keyboard that wrote the session, so a digit slip that 0.12.0 reads already is no gain here.
-- **A kept string:** typed letters that are no word of any list and nothing the engine knows, written as typed and not touched again. The bench takes such a string as meant; it can be a slip left standing.
+- **A kept string:** typed letters that are no word of any list and nothing the engine knows, written as typed and not touched again. It can be a slip left standing.
+- **The floor:** a word's count in the lists (0 to 255), lowered by what the touches leave open, has to reach it. On keys of the phone's proportions a wrong key touched in its middle takes about 104 points off, one touched four tenths of the way towards the meant key about 21, a missing letter 51, a letter too many 39.
 
 **Undecidable for want of a candidate: 0 of the 55 words the rule could act on** (10, 13, 14 and 18 in the four recordings). Every bar line of such a word holds a word of the keyboard's own list. 9 other words are undecidable for every row, the base included, because the bench does not reproduce their line of the recording.
 
 ### In all
 
-| Row | right | wrong | left | newly right | newly broken | bars disturbed | verdict |
-|---|---|---|---|---|---|---|---|
-| `as 0.13.1` | 776 | 8 | 130 | - | - | - | - |
-| `first suggestion, floor 60` | 787 | 9 | 118 | 11+0 | 4 | 0 | near the line |
-| `first suggestion, floor 80` | 784 | 9 | 121 | 8+0 | 4 | 0 | off |
-| `first suggestion, floor 100` | 782 | 9 | 123 | 6+0 | 3 | 0 | near the line |
-| `first suggestion, floor 120` | 779 | 9 | 126 | 3+0 | 3 | 0 | off |
-| `first suggestion, floor 140` | 777 | 9 | 128 | 1+0 | 1 | 0 | off |
-| `first suggestion, point 1.05` | 780 | 9 | 125 | 4+0 | 3 | 0 | off |
-| `first suggestion, point 1.12` | 783 | 9 | 122 | 7+0 | 4 | 0 | off |
-| `first suggestion, second 10 behind` | 781 | 9 | 124 | 5+0 | 3 | 0 | off |
-| `first suggestion, from 2 characters` | 782 | 9 | 123 | 6+0 | 4 | 0 | off |
-| `first suggestion, a continued word too` | 782 | 9 | 123 | 6+0 | 4 | 0 | off |
-| `first suggestion, where the bar's language is the pack's` | 783 | 9 | 120 | 7+0 | 3 | 0 | near the line |
-| `first suggestion, in any sentence` | 784 | 9 | 113 | 8+0 | 3 | 0 | near the line |
-| `first suggestion, also over words of another list` | 783 | 9 | 122 | 7+0 | 6 | 0 | off |
+Every row is the whole rule of 0.13.1 with the new rule on top. The rows from `point 1.05` on have the rule's own floor, 0.
 
-The rows `point`, `second`, `from 2 characters`, `a continued word too` and the three after them have the floor of 100. The last two rows with the bar's language and the sentence have 2 and 15 more undecidable words (no word of the keyboard's own on the bar line): in a Turkish sentence the engine fills the bar with its own entries.
+| Row | right | wrong | left | newly right | newly broken | bars disturbed |
+|---|---|---|---|---|---|---|
+| `as 0.13.1` | 776 | 8 | 130 | - | - | - |
+| `first suggestion, floor 0` | 791 | 9 | 114 | 15+0 | 5 | 0 |
+| `first suggestion, floor 20` | 789 | 9 | 116 | 13+0 | 5 | 0 |
+| `first suggestion, floor 40` | 788 | 9 | 117 | 12+0 | 5 | 0 |
+| `first suggestion, floor 60` | 787 | 9 | 118 | 11+0 | 4 | 0 |
+| `first suggestion, floor 80` | 784 | 9 | 121 | 8+0 | 4 | 0 |
+| `first suggestion, floor 100` | 782 | 9 | 123 | 6+0 | 3 | 0 |
+| `first suggestion, floor 120` | 779 | 9 | 126 | 3+0 | 3 | 0 |
+| `first suggestion, floor 140` | 777 | 9 | 128 | 1+0 | 1 | 0 |
+| `first suggestion, point 1.05` | 788 | 9 | 117 | 12+0 | 5 | 0 |
+| `first suggestion, point 1.12` | 793 | 9 | 112 | 17+0 | 5 | 0 |
+| `first suggestion, second 10 behind` | 789 | 9 | 116 | 13+0 | 5 | 0 |
+| `first suggestion, from 2 characters` | 791 | 9 | 114 | 15+0 | 7 | 0 |
+| `first suggestion, a continued word too` | 791 | 10 | 113 | 15+0 | 6 | 0 |
+| `first suggestion, where the bar's language is the pack's` | 792 | 9 | 111 | 16+0 | 5 | 0 |
+| `first suggestion, in any sentence` | 795 | 10 | 101 | 19+0 | 5 | 0 |
+| `first suggestion, also over words of another list` | 793 | 9 | 112 | 17+0 | 9 | 0 |
+
+The rows with the bar's language and with any sentence have 2 and 15 more undecidable words (no word of the keyboard's own on the bar line): in a Turkish sentence the engine fills the bar with its own entries.
+
+One word with a digit that 0.13.1 leaves as typed is written as a word that was not meant, under every floor (the column "wrong" goes from 8 to 9). It needed a fix by hand before and needs one after; the bench does not count it as broken.
 
 ### Letters only, and with a digit
 
 | Row | letters only: newly right | newly broken | with a digit: newly right | newly broken |
 |---|---|---|---|---|
+| `first suggestion, floor 0` | 11+0 | 4 | 4+0 | 1 |
+| `first suggestion, floor 20` | 9+0 | 4 | 4+0 | 1 |
+| `first suggestion, floor 40` | 9+0 | 4 | 3+0 | 1 |
 | `first suggestion, floor 60` | 9+0 | 3 | 2+0 | 1 |
-| `first suggestion, floor 80` | 7+0 | 3 | 1+0 | 1 |
-| `first suggestion, floor 100` | 5+0 | 2 | 1+0 | 1 |
-| `first suggestion, floor 120` | 2+0 | 2 | 1+0 | 1 |
-| `first suggestion, floor 140` | 1+0 | 1 | 0+0 | 0 |
-
-One word with a digit that 0.13.1 leaves as typed is written as a word that was not meant, under every row (the column "wrong" goes from 8 to 9). It needed a fix by hand before and needs one after; the bench does not count it as broken.
 
 ### The kept strings
 
@@ -62,20 +58,19 @@ Strings that are no word and were kept: 86 in the four recordings (69 letters on
 
 | Row | kept strings it changes | letters only | with a digit |
 |---|---|---|---|
-| `first suggestion, floor 60` | 4 | 3 | 1 |
-| `first suggestion, floor 80` | 4 | 3 | 1 |
-| `first suggestion, floor 100` | 3 | 2 | 1 |
-| `first suggestion, floor 120` | 3 | 2 | 1 |
+| `first suggestion, floor 0`, `20` and `40` | 5 | 4 | 1 |
+| `first suggestion, floor 60` and `80` | 4 | 3 | 1 |
+| `first suggestion, floor 100` and `120` | 3 | 2 | 1 |
 | `first suggestion, floor 140` | 1 | 1 | 0 |
 
-**Every newly broken word of the floor rows is such a kept string;** no word that was meant as another word and was right under 0.13.1 is broken. Each of the 4 was typed once in its recording. 3 of the 4 are in the recording of 2026-12-10, which has no newly right word; the other three recordings together have 11 newly right and 1 newly broken at floor 60:
+**Every newly broken word of the floor rows is such a kept string;** no word that was meant as another word and was right under 0.13.1 is broken. Each of the 5 was typed once in its recording. The other 81 kept strings stay as typed at every floor.
 
-| Recording | words the rule could act on | floor 60: newly right | newly broken | floor 100: newly right | newly broken |
-|---|---|---|---|---|---|
-| 2026-12-06 | 10 | 2 | 1 | 1 | 0 |
-| 2026-12-10 | 13 | 0 | 3 | 0 | 3 |
-| 2026-12-15 | 14 | 4 | 0 | 3 | 0 |
-| 2026-12-21 | 18 | 5 | 0 | 2 | 0 |
+| Recording | words the rule could act on | floor 0: newly right | kept strings changed |
+|---|---|---|---|
+| 2026-12-06 | 10 | 4 | 1 |
+| 2026-12-10 | 13 | 0 | 3 |
+| 2026-12-15 | 14 | 5 | 0 |
+| 2026-12-21 | 18 | 6 | 1 |
 
 ### The two halves
 
@@ -84,53 +79,70 @@ Half 0 is the sessions with an even number in their recording (51 sessions), hal
 | Row | half 0: newly right | newly broken | half 1: newly right | newly broken |
 |---|---|---|---|---|
 | words the rule could act on | 17 | | 38 | |
+| `first suggestion, floor 0` | 6 | 2 | 9 | 3 |
+| `first suggestion, floor 20` | 5 | 2 | 8 | 3 |
+| `first suggestion, floor 40` | 4 | 2 | 8 | 3 |
 | `first suggestion, floor 60` | 3 | 2 | 8 | 2 |
 | `first suggestion, floor 80` | 2 | 2 | 6 | 2 |
 | `first suggestion, floor 100` | 2 | 2 | 4 | 1 |
 | `first suggestion, floor 120` | 1 | 2 | 2 | 1 |
 | `first suggestion, floor 140` | 0 | 1 | 1 | 0 |
-| `first suggestion, point 1.05` | 1 | 2 | 3 | 1 |
-| `first suggestion, point 1.12` | 2 | 2 | 5 | 2 |
+| `first suggestion, point 1.05` | 4 | 2 | 8 | 3 |
+| `first suggestion, point 1.12` | 6 | 2 | 11 | 3 |
 
 ### The gate
 
 The line of 7.13, 7.17 and 7.20: at least 5 newly right in all, 3 for each newly broken, and in neither half more newly broken than newly right.
 
-- **Setting the numbers on one half and reading them on the other does not work as counted.** On half 1 the row with the most newly right at 3 for each newly broken is the floor of 60 (8 and 2). On half 0 no row reaches 3 for 1: the best is the floor of 60 with 3 and 2. Half 0 decides 5 words at that floor and fewer at every higher one, which is too few to set a number on.
-- **Over all sessions no row meets the line.** The floor of 60 has 11 newly right and 4 newly broken (12 would be needed), the floor of 100 has 6 and 3 (9 would be needed). In neither half does a floor of 60 to 100 break more than it gets right.
-- **The line turns on the kept strings.** If one of the 4 kept strings that the floor of 60 changes was a slip left standing, the row meets the line (it then has at most 3 newly broken for at least 11 newly right; with the written word being the one that was meant, 12 and 3). If all 4 were meant, it does not. In package 13 the five kept strings of this kind were all slips; that says nothing about these four.
-- **The file for the owner** holds the 4 strings, and a fifth that only a floor of 40 or lower changes, each with what the rule would write and the words around it. It is outside the repository.
+**How it went.** The rows first reached from a floor of 60 to 140, the range of the sketch in 7.20, and the rule's floor was 100. As counted then, no row met the line (the floor of 60: 11 newly right and 4 newly broken, where 12 were needed; the floor of 100: 6 and 3), and every newly broken word was a kept string. The plan stopped there for the owner, who read the four kept strings that the floor of 60 changes and a fifth that only a lower floor changes.
 
-**The numbers.** Nothing is changed in `FixRule`: the floor stays at 100, a point of the count at a factor of 1.08, two wrong letters up to three typed characters and three from four, as Task 1 set them, and the rule stays off. Proposed, if the owner's reading puts the line within reach: the floor of 60, the row with the most newly right among the rows; the other numbers as they are. No other row is clearly better on both halves: `second 10 behind` loses a word and spares none, `from 2 characters` and `a continued word too` break one more and gain none.
+**The owner's reading (2026-12-21).** All five were slips left standing. For four the word the rule writes is the word that was meant; for one (changed from the floor of 120 down, in half 0) another word was meant, so the rule turns one wrong string into another wrong word there. None was a string that was meant.
+
+**The floor, set after that reading.** With the five read, no floor from 0 to 140 breaks a word in either half, and the lowest gets the most right. So three rows below 60 were added, and the numbers are set as the plan says, on each half by itself:
+
+| | half 0 | half 1 | all sessions |
+|---|---|---|---|
+| floor 0, as the bench counts: newly right and newly broken | 6 and 2 | 9 and 3 | 15 and 5 |
+| floor 0, with the owner's reading | 7 and 0 | 12 and 0 | 19 and 0 |
+| floor 60, with the owner's reading | 4 and 0 | 10 and 0 | 14 and 0 |
+| floor 100, with the owner's reading | 3 and 0 | 5 and 0 | 8 and 0 |
+
+- **On both halves the floor of 0 is the row with the most newly right, and it holds the line of 3 for 1 on each even as the bench counts.** The rule's floor is 0.
+- **There is room below it.** A throwaway look outside the repository, which asks the bench's own `Replay` with other numbers and agrees with the bench on every row both have, went on down: from a floor of -20 to -80 the same five kept strings are changed and no sixth, with 15 to 17 newly right; only without any floor are two more kept strings changed (7, with 19 newly right), and from -60 down a second word becomes a wrong word. So the floor of 0 does not sit on the edge of what the owner has read.
+- **The other numbers stay:** a point of the count weighs as a factor of 1.08 of support, two letters may be wrong in up to three typed characters and three from four, the rule is asked from three characters, and a suggestion that continues the typed letters holds it back. `point 1.12` gets 2 more right on half 1 and none on half 0; it is not clearly better on both halves. `second 10 behind` loses 2 words and spares no kept string. `from 2 characters` and `a continued word too` gain nothing and change 2 and 1 more kept strings, which nobody has read.
+- **What the floor of 0 means for a string that was meant:** one key hit in its middle is read as its neighbour only for a word counted above about 104 of 255, two such keys for no word at all. A string changed against its typist's will costs one backspace, once: the letters taken back are left alone from then on (goal 3 of 7.20).
 
 ### What bounds the reach
 
-Of the words meant as another word, the rule of 0.13.1 leaves 130 as typed. For 58 of them the word that was meant is the first word of the keyboard's own list on the bar; for 42 another word stands there, for 28 none, and for 2 the recording has no bar line that names the kind of its words. Of the 58:
+Of the words meant as another word, the rule of 0.13.1 leaves 130 as typed. For 58 of them the word that was meant is the first word of the keyboard's own list on the bar; for 42 another word stands there, for 28 none, and for 2 the recording has no bar line that names the kind of its words. Of the 58, counted at the floor of 60 by the throwaway look:
 
 | | Words |
 |---|---|
 | Written by the rule at the floor of 60 | 11 |
-| The rule could act and the reading stays under the floor of 60 | 4 |
+| The rule could act and the reading stays under the floor of 60 (written at the floor of 0) | 4 |
 | The rule could act and the touches do not read as the word (more than one letter too many or missing, a key that is no neighbour) or speak too weakly for it | 6 |
 | The words before show a Turkish sentence | 21 |
 | The bar's language is Turkish | 9 |
 | Shorter than three characters | 1 |
 | Another condition: the letters are a word of a list or known to the engine, a suggestion continues them, or correction was off | 6 |
 
-- **The sketch in 7.20 got 13 to 17 right; the bench gets 6 to 11.** The sketch counted against the keyboard of each session. Here every row is counted against 0.13.1, which reads a digit slip itself: 34 words with a digit are right under `as 0.13.1` before this rule is asked.
+- **The sketch in 7.20 got 13 to 17 right; the bench gets 15 at the floor of 0 and 6 at the sketch's floor of 100.** The sketch counted against the keyboard of each session. Here every row is counted against 0.13.1, which reads a digit slip itself: 34 words with a digit are right under `as 0.13.1` before this rule is asked.
 - **The words this rule adds have two or three slips.** With one changed letter allowed in a word, the floor of 60 still writes 1 of its 11 (and 1 of its 4 kept strings). Presumably a word with one wrong letter seldom reaches the rule because the keyboard's own correction or the engine has written it; that was not counted.
-
-These counts, the floors below 60 (0, 20 and 40: 15, 13 and 12 newly right, 5 newly broken each) and two more limits at the floor of 60 (one wrong letter up to three typed characters and two from four: 6 newly right and 2 newly broken; from four characters: 8 and 3) come from a throwaway look outside the repository that asks the bench's own `Replay` with other numbers. It agrees with the bench on every row both have. None of them is proposed: each gives up newly right words to spare kept strings whose reading is the open question.
 
 ### The rows that are reported only, and the row for package 16
 
-- **`in any sentence`** (the rule also in a sentence the keyboard takes for Turkish): 8 newly right and 3 newly broken at the floor of 100, 2 more right than the plain row. 15 more words are undecidable there. A non-goal of 7.20; not proposed.
-- **`where the bar's language is the pack's`**: 7 and 3, one more right than the plain row. The bar's language is what protects the first word of a Turkish sentence; not proposed for one word.
-- **`also over words of another list`**, for package 16: typed letters that are a word of some list, with a first suggestion from another list counted at least 30 points higher that passes the test. 7 newly right and 6 newly broken: one more right than the plain row and three more broken, all three of them words that were typed right. A word of a list cannot be told from a slip by the touches and the count alone, which is what 7.20 says of it.
+- **`in any sentence`** (the rule also in a sentence the keyboard takes for Turkish): 19 newly right, 4 more than the rule, with the same five kept strings; one more word becomes a wrong word, and 15 more are undecidable. A non-goal of 7.20; not taken.
+- **`where the bar's language is the pack's`**: 16 newly right, one more than the rule, on half 1. The bar's language is what protects the first word of a Turkish sentence; not taken for one word.
+- **`also over words of another list`**, for package 16: typed letters that are a word of some list, with a first suggestion from another list counted at least 30 points higher that passes the test. 17 newly right and 9 newly broken: 2 more right than the rule and 4 more broken, all four of them words that were typed right. A word of a list cannot be told from a slip by the touches and the count alone, which is what 7.20 says of it.
+
+## What is built so far
+
+1. **The engine** says how strongly the touches speak for reading typed letters as a given word (`WordReadings.of`), and decides whether the keyboard's own first suggestion may be written (`FirstSuggestion.writes`): the support of the reading and the count of the word together must clear the floor. The numbers are fields of `FixRule`.
+2. **The bench** keeps the kind of each word of a recorded bar line and asks the rule, where neither the keyboard's own correction nor the engine has a fix, with the first word of the keyboard's own list on that line and that word's count in the app's word lists. Sixteen rows, each the whole rule of 0.13.1 with the new rule on top, stand in a block of their own and are counted against 0.13.1 on every session.
 
 ## The other reports
 
-The replay of the four recordings is, apart from times, the row `as 0.13.1` and the new block, line for line the report from before the package (2,213 lines compared, none differs): every `today` row and every proof block is unchanged.
+The replay of the four recordings is, apart from times, the row `as 0.13.1` and the new block, line for line the report from before the package (2,213 lines compared, none differs): every `today` row and every proof block is unchanged. The reports `eval` and `plain` differ from those before the package in their lines of times only.
 
 ## Calls made while building
 
@@ -143,3 +155,4 @@ The replay of the four recordings is, apart from times, the row `as 0.13.1` and 
 - **A row counted against another row** stands in its own block only.
 - **Under a rule without the first suggestion the bench asks no word list for it.** The first comparison with the report from before the package showed one word of 989 newly "resting on a word list"; a test holds that now.
 - **The line of kept strings counts what the row changes and the base does not,** and names what the base changes already beside it.
+- **The floor went below the range the plan's rows had,** after the owner's reading took away every newly broken word of that range; the rows for 0, 20 and 40 were added so that the choice can be counted again from the repository.

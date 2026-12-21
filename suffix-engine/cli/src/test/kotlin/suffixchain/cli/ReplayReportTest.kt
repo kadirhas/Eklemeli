@@ -519,15 +519,20 @@ class ReplayReportTest {
     @Test
     fun theRowsOfTheFirstSuggestionAreWholeRulesOn0131() {
         val rows = replaySettings.filter { it.against != null }
-        assertEquals(13, rows.size)
+        assertEquals(16, rows.size)
         assertTrue(rows.all { it.against == "as 0.13.1" })
         val asBefore = replaySettings.single { it.name == "as 0.13.1" }
         for (ofTheSession in listOf(FixRule.TAPS, FixRule.KEYBOARD, Replay.ruleOf("0.14.0"))) {
             assertEquals(base, asBefore.change(ofTheSession))
             for (row in rows) assertTrue(row.change(ofTheSession).firstSuggestion, row.name)
-            assertEquals(base.withFirstSuggestion(), replaySettings.single { it.name == "first suggestion, floor 100" }.change(ofTheSession))
+            // the row at the rule's own floor is the rule the keyboard gets
+            assertEquals(base.withFirstSuggestion(), replaySettings.single { it.name == "first suggestion, floor 0" }.change(ofTheSession))
         }
-        assertEquals(60.0, replaySettings.single { it.name == "first suggestion, floor 60" }.change(base).suggestionFloor)
+        for (floor in listOf(0, 20, 40, 60, 80, 100, 120, 140)) {
+            assertEquals(floor.toDouble(), replaySettings.single { it.name == "first suggestion, floor $floor" }.change(base).suggestionFloor)
+        }
+        // every other row changes one thing of the rule and keeps its floor
+        assertEquals(0.0, replaySettings.single { it.name == "first suggestion, point 1.05" }.change(base).suggestionFloor)
         assertEquals(10.0, replaySettings.single { it.name == "first suggestion, second 10 behind" }.change(base).suggestionAhead)
         assertEquals(2, replaySettings.single { it.name == "first suggestion, from 2 characters" }.change(base).suggestionShortest)
         assertTrue(replaySettings.single { it.name == "first suggestion, where the bar's language is the pack's" }.change(base).suggestionBarSentence)
