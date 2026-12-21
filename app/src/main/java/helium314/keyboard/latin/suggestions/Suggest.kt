@@ -211,9 +211,18 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 typedWordString, fix?.word, fixIsForStart, packSentence, engineFix != null, stockHasAutoCorrection,
                 continuedInPackLanguage, continuedInOtherLanguage, offer?.word, fixIsRestore, fixIsName,
             )
-            if (engineFix != null) hasAutoCorrection = true
-            val merged = SuffixBar.merge(typedWordString, suggestionsContainer, continuations, hasAutoCorrection && engineFix == null,
-                packLanguagePreferred, engineFix, source == PersonalEngine.Source.CORRECTED,
+            // Eklemeli: letters that are no word, for which neither HeliBoard nor the engine has a correction: the first
+            // suggestion of the dictionaries is written if the touches and its count speak for it, under the space's
+            // conditions for unknown letters. A word with a digit is read only as a word without one (design 7.20).
+            val suggestionFix = if (fix == null && !hasAutoCorrection && // Eklemeli
+                SpaceRule.mayWrite(spaceFacts, FixFor.UNKNOWN_LETTERS, packSentence = false, fixReplacesEveryDigit = true)) {
+                SuffixBar.suggestionFix(typedWordString, capsMode, suggestionsContainer.firstOrNull(), suggestionsContainer.getOrNull(1),
+                    touchPointsOnce.value, packSentence)
+            } else null
+            val spaceFix = engineFix ?: suggestionFix // Eklemeli
+            if (spaceFix != null) hasAutoCorrection = true
+            val merged = SuffixBar.merge(typedWordString, suggestionsContainer, continuations, hasAutoCorrection && spaceFix == null,
+                packLanguagePreferred, spaceFix, source == PersonalEngine.Source.CORRECTED,
                 offer) // for a word as typed: the word it may have been meant as; shown, never written
             offeredWord = offer?.word
             if (merged !== suggestionsContainer) {

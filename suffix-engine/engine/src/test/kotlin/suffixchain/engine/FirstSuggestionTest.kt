@@ -90,6 +90,29 @@ class FirstSuggestionTest {
     }
 
     @Test
+    fun aKeyBesideIsReadOnlyFromATouch() {
+        // no letter has a touch point (a keyboard with real keys, text put in by a program): nothing speaks for "h"
+        val untouched = MadeUpKeys.model.reading(emptyList(), MadeUpKeys.rule)
+        assertNull(FirstSuggestion.writes("wjat", "what", 190, untouched, facts()))
+        assertNull(FirstSuggestion.writes("wjst", "what", 250, untouched, facts()))
+        // only the wrong letter lacks its touch point
+        val oneMissing = MadeUpKeys.model.reading(listOf(Tap(1.0, 1.0), null, Tap(0.5, 2.0), Tap(4.0, 1.0)), MadeUpKeys.rule)
+        assertNull(FirstSuggestion.writes("wjat", "what", 190, oneMissing, facts()))
+        // a letter left out is no question of a touch: it is read as before
+        assertNotNull(FirstSuggestion.writes("wat", "what", 190, MadeUpKeys.model.reading(emptyList(), MadeUpKeys.rule), facts()))
+    }
+
+    @Test
+    fun lettersWithADigitBecomeOnlyAWordWithoutOne() {
+        // "j" touched towards "h"; the digit stands in the candidate too: a word with a digit is
+        // changed only by a fix that leaves no digit in it (design 7.17), whoever names the fix
+        val meant = MadeUpKeys.meantOf("wj4t", mapOf(1 to MadeUpKeys.towards('j', 'h')))
+        assertNull(FirstSuggestion.writes("wj4t", "wh4t", 190, meant, facts()))
+        // the same touch with a letter in the digit's place is read
+        assertNotNull(FirstSuggestion.writes("wjat", "what", 190, MadeUpKeys.meantOf("wjat", mapOf(1 to MadeUpKeys.towards('j', 'h'))), facts()))
+    }
+
+    @Test
     fun theSameLettersAreNoFix() {
         // only the capital differs: nothing was mistyped
         assertNull(FirstSuggestion.writes("paris", "Paris", 190, MadeUpKeys.meantOf("paris"), facts()))

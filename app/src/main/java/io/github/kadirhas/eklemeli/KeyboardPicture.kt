@@ -50,13 +50,15 @@ class KeyboardPicture internal constructor(private val grid: KeyGrid, internal v
      * every one of them also reads the names of the pack ([FixRule.withNames]); a pack without
      * names answers as before. Since 0.12.0 every one of them reads a digit as a letter of a word
      * of another enabled language ([FixRule.withOtherLanguageDigits]); a keyboard without another
-     * language, or without digits on it, answers as before.
+     * language, or without digits on it, answers as before. Since 0.14.0 every one of them may
+     * write the first suggestion of the keyboard's own list for letters that are no word
+     * ([FixRule.withFirstSuggestion], design 7.20); a keyboard without another language answers as before.
      */
     val rule: FixRule = when {
         grid.lacking.isEmpty() -> FixRule.KEYBOARD
         ownLanguage -> FixRule.PLAIN
         else -> FixRule.PLAIN.copy(restoreOtherFrom = Long.MAX_VALUE)
-    }.withNames().withOtherLanguageDigits()
+    }.withNames().withOtherLanguageDigits().withFirstSuggestion()
 
     /**
      * What the letters of [typed] may have been meant as, from where each was touched, under

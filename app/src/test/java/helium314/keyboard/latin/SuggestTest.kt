@@ -1057,6 +1057,60 @@ class SuggestTest {
         assertEquals("cat", words(clear)[1])
     }
 
+    // ------- Eklemeli: letters that are no word, and the keyboard's own first suggestion (7.20) ---------
+
+    /** English beside Turkish in a sentence the bar takes for English: the lists count "what" 190 of 255 and "wash" 120. */
+    private fun typeEnglishBesideTurkish() {
+        typeWithTouchPoints()
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        val counts = mapOf("what" to 190, "wash" to 120)
+        val english = Mockito.mock(DictionaryFacilitator::class.java)
+        Mockito.`when`(english.mainLocale).thenReturn(Locale.ENGLISH)
+        Mockito.`when`(english.currentLocale).thenReturn(Locale.ENGLISH)
+        Mockito.`when`(english.isValidWord(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            it.arguments[0] in counts && (it.arguments[1] as Locale).language == "en"
+        }
+        Mockito.`when`(english.mainDictionaryFrequency(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            if ((it.arguments[1] as Locale).language == "en") counts[it.arguments[0]] ?: Dictionary.NOT_A_PROBABILITY else Dictionary.NOT_A_PROBABILITY
+        }
+        SuffixChain.setDictionaries(english) // the next test's keyboard sets its own again
+    }
+
+    @Test fun `the suggestion fix leads the bar and the typed word stays within reach`() {
+        typeEnglishBesideTurkish()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("what", 1000, Locale.ENGLISH), suggestion("wash", 900, Locale.ENGLISH)))
+        val results = typed("wjst", 1 to 'h', 2 to 'a')
+        assert(results.willAutoCorrect)
+        assertEquals("what", results.suggestedWordInfoList[SuggestedWords.INDEX_OF_AUTO_CORRECTION].word)
+        assert(results.suggestedWordInfoList[SuggestedWords.INDEX_OF_AUTO_CORRECTION].sourceDict === SuffixChain.SOURCE)
+        assertEquals("wjst", results.suggestedWordInfoList[2].word) // the typed word, to keep it
+        assertEquals(1, words(results).count { it == "what" })
+        // touched in the middle of the keys the same bar writes nothing
+        val middle = typed("wjst")
+        assert(!middle.willAutoCorrect)
+        assertEquals(listOf("wjst", "what", "wash"), words(middle))
+    }
+
+    @Test fun `a word HeliBoard corrects itself is its own`() {
+        typeEnglishBesideTurkish()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("what", 650000, Locale.ENGLISH), suggestion("wash", 900, Locale.ENGLISH)))
+        val results = typed("wjst", 1 to 'h', 2 to 'a')
+        assert(results.willAutoCorrect)
+        val written = results.suggestedWordInfoList[SuggestedWords.INDEX_OF_AUTO_CORRECTION]
+        assertEquals("what", written.word)
+        assert(written.sourceDict !== SuffixChain.SOURCE) // the entry of the dictionary itself, as before the rule
+        assertEquals(listOf("wjst", "what", "wjst", "wash"), words(results))
+    }
+
+    @Test fun `a suggestion of the pack's language is not written by the rule`() {
+        typeEnglishBesideTurkish()
+        // the same word, but from the Turkish list: the candidate has to be a word of another language's list
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("what", 1000, turkish), suggestion("wash", 900, Locale.ENGLISH)))
+        val results = typed("wjst", 1 to 'h', 2 to 'a')
+        assert(!results.willAutoCorrect)
+        assertEquals(listOf("wjst", "what", "wash"), words(results))
+    }
+
     // ------- Eklemeli: the offer stands where the strip shows it (7.17) ---------
 
     /** While a word is typed: the entries a strip of three shows hold the offer `kalın` for `kalım`. */

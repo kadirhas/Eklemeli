@@ -88,6 +88,8 @@ class TapModel(
             val tap = taps.getOrNull(index) ?: return null
             return tap.y - key.y
         }
+
+        override fun hasTouch(index: Int): Boolean = taps.getOrNull(index) != null
     }
 
     /**

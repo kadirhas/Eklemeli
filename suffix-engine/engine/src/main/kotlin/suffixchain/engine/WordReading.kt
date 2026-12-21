@@ -25,7 +25,8 @@ object WordReadings {
      * [typed] read as [word], or null if it cannot be read so.
      *
      * Capitals do not count, and an apostrophe of [word] costs nothing. A typed letter that
-     * differs counts with what its touch says for the word's letter: a key beside it, the letter
+     * differs counts with what its touch says for the word's letter: a key beside it (only for a
+     * letter that has a touch point: [Meant.hasTouch]), the letter
      * it is mixed up with, or for a digit a letter under it, and a digit only when its touch speaks
      * for the letter with [FixRule.otherLanguageSupport] and lies [FixRule.otherLanguageDepth]
      * below its own key. At most one typed letter is dropped or one letter added. A digit is
@@ -54,7 +55,9 @@ object WordReadings {
         fun guessFor(index: Int, wanted: Char): LetterGuess? {
             val guess = guesses(index).firstOrNull { it.letter == wanted } ?: return null
             return when (guess.change) {
-                Change.NEIGHBOUR, Change.MIX_UP -> guess
+                // Without a touch point nothing speaks for the key beside: every key around counts the same there.
+                Change.NEIGHBOUR -> guess.takeIf { meant.hasTouch(index) }
+                Change.MIX_UP -> guess
                 Change.DIGIT -> {
                     val depth = meant.digitDepth(index, typed[index]) ?: return null
                     if (guess.support >= rule.otherLanguageSupport && depth >= rule.otherLanguageDepth) guess else null

@@ -16,6 +16,7 @@ import helium314.keyboard.latin.utils.Log
 import io.github.kadirhas.eklemeli.recording.Recording
 import suffixchain.engine.CompiledPack
 import suffixchain.engine.EngineOptions
+import suffixchain.engine.FirstSuggestion
 import suffixchain.engine.LetterSwaps
 import suffixchain.engine.Names
 import suffixchain.engine.PersonalEngine
@@ -412,6 +413,61 @@ object SuffixChain {
         return current.personal.keepsAsTyped(typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence)
     }
 
+    /** What [suggestionFix] answers: the word the space may write, how strongly the touches speak for it and how common it is. */
+    class SuggestionFix(val word: String, val support: Double, val count: Int)
+
+    /** The typed letters and the word [suggestionFix] last said yes to: what [fixTakenBack] knows this rule's fix by. */
+    @Volatile
+    private var lastSuggestionFix: Pair<String, String>? = null
+
+    /**
+     * Letters that are no word (design 7.20): [candidate], the first suggestion of the keyboard's
+     * own list, if the touches and its count allow the space to write it for [typed]; else null.
+     * Nothing is written for letters that are a word of a list of an enabled language, for letters
+     * the engine knows something for or has a fix of its own for, for letters taken back before,
+     * in a sentence the words before show to be in the pack's language, or where the bar goes by
+     * the pack's language. The conditions of the space itself are the caller's
+     * (`SpaceRule.mayWrite`), and so is making sure that [candidate] comes from a list of another
+     * language than the pack's: its count is asked of those lists here, and a word they do not
+     * have is never written.
+     *
+     * @param second the suggestion behind [candidate], if any
+     * @param points where the letters of [typed] were touched; null if that is not known
+     * @param packSentence true if the words before show that the sentence is in the pack's language
+     * @param answer the engine's answer for the same letters: it is not asked a second time
+     */
+    fun suggestionFix(
+        typed: String, candidate: String, second: String?, points: TouchPoints?, packSentence: Boolean, answer: PersonalEngine.Answer,
+    ): SuggestionFix? {
+        val current = loaded ?: return null
+        val meant = pinnedSwaps ?: (pinnedPicture ?: keyboardPicture)?.reading(points, typed) ?: return null
+        val rule = meant.rule
+        if (!rule.firstSuggestion) return null
+        // A fix of the engine's own, written or held back, and two words it does not decide between (design 7.17) stay the engine's.
+        if (answer.clearFix() != null || answer.otherLanguage) return null
+        // Not questions for the recording: they are asked for this rule, not by the engine.
+        val isOtherWord = otherWords(current, forRecording = false)
+        val counts = otherWordCounts(current, forRecording = false)
+        val listed = isWordOfDictionaries(typed, current) || isOtherWord(typed.lowercase(current.locale))
+        val facts = FirstSuggestion.Facts(
+            typedIsWordOfAList = listed,
+            engineKnowsTyped = FirstSuggestion.engineKnows(answer, keepsAsTyped(typed, points, packSentence)),
+            leftAlone = current.personal.isLeftAlone(typed),
+            packSentence = packSentence,
+            barInPackLanguage = sentenceIsInPackLanguage(current),
+            typedCount = if (listed && rule.suggestionOverWords) counts(small(typed)) else 0,
+        )
+        if (!FirstSuggestion.asks(typed, rule, facts)) return null
+        val count = counts(small(candidate))
+        val behind = if (second != null && rule.suggestionAhead > 0.0) second to counts(small(second)) else null
+        val reading = FirstSuggestion.writes(typed, candidate, count, meant, facts, behind) ?: return null
+        lastSuggestionFix = typed to candidate
+        return SuggestionFix(candidate, reading.support, count)
+    }
+
+    /** [word] in small letters, letter by letter and by no language's rules, as the lists of the other languages are asked. */
+    private fun small(word: String): String = String(CharArray(word.length) { word[it].lowercaseChar() })
+
     /**
      * Words for slots that would stay empty before a word is typed: the user's most used words
      * that belong to the sentence's language, then, in a sentence of the pack's language, the
@@ -503,7 +559,9 @@ object SuffixChain {
      * Since 0.12.0 in a third: [typed] has digits and [written] is [typed] with every digit read
      * as a letter and nothing else changed, in the pack's language or another (design 7.17):
      * whoever takes that back meant the digit.
-     * A fix that changed a letter marks nothing: that one is trusted once the word was kept
+     * Since 0.14.0 in a fourth: [written] is the first suggestion that [suggestionFix] last allowed
+     * for [typed] (design 7.20): the letters were no word, and whoever takes the word back meant them.
+     * Any other fix that changed a letter marks nothing: that one is trusted once the word was kept
      * twice, as on every keyboard. Where nothing is learned (personalised suggestions off; the
      * caller leaves incognito mode out), no mark is kept either: it is a word the user typed.
      */
@@ -515,7 +573,10 @@ object SuffixChain {
         fun isRestore(plain: String, restored: String) = lacking != null && PlainLetters.isRestoreOf(plain, restored, lacking)
         val plain = current.engine.normalized(typed)
         val restored = current.engine.normalized(written)
+        val suggested = lastSuggestionFix
         val leaves = if (readsOnlyDigits(typed, written, current.locale)) {
+            true
+        } else if (suggested != null && suggested.first.equals(typed, ignoreCase = true) && suggested.second.equals(written, ignoreCase = true)) {
             true
         } else if (plain != null && restored != null && isRestore(plain, restored)) {
             true

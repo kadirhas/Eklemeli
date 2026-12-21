@@ -273,4 +273,10 @@ interface Meant {
      * the digit keys, or [typed] is no digit.
      */
     fun digitDepth(index: Int, typed: Char): Double? = null
+
+    /**
+     * True if the letter at [index] has a touch point: then the guesses of [at] say something
+     * about this touch, and not only which keys lie around the letter's own.
+     */
+    fun hasTouch(index: Int): Boolean = false
 }

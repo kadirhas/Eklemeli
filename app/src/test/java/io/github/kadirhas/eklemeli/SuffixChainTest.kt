@@ -657,6 +657,75 @@ class SuffixChainTest {
         }
     }
 
+    // ---- letters that are no word, and the keyboard's own first suggestion (design 7.20) --------------
+
+    /** Dictionaries of English, in a sentence the bar takes for [sentence]: [words] with their counts. */
+    private fun englishIn(sentence: Locale, vararg words: Pair<String, Int>): DictionaryFacilitator = englishWith(*words).also {
+        Mockito.`when`(it.currentLocale).thenReturn(sentence)
+    }
+
+    @Test
+    fun theFactsOfTheSuggestionRule() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        val lists = englishIn(Locale.ENGLISH, "what" to 190, "wash" to 120)
+        SuffixChain.setDictionaries(lists)
+        // "j" lies beside "h" and "s" beside "a": both touched towards the key that was meant
+        val towards = TurkishKeys.points("wjst", 1 to 'h', 2 to 'a')
+        fun asked(typed: String = "wjst", candidate: String = "what", points: TouchPoints? = towards, packSentence: Boolean = false) =
+            SuffixChain.suggestionFix(typed, candidate, null, points, packSentence, SuffixChain.answer(typed, points, packSentence))
+        val fix = asked()
+        assertEquals("what", fix?.word)
+        assertEquals(190, fix?.count)
+        assertTrue(fix!!.support > 0.0 && fix.support < 1.0, "${fix.support}")
+        // touched in the middle of the keys, or without touch points: the touches do not speak for it
+        assertNull(asked(points = TurkishKeys.points("wjst")))
+        assertNull(asked(points = null))
+        // a candidate that is no word of another language's list
+        assertNull(asked(candidate = "whxt"))
+        // the words before show a Turkish sentence; the bar goes by Turkish
+        assertNull(asked(packSentence = true))
+        SuffixChain.setDictionaries(englishIn(turkish, "what" to 190))
+        assertNull(asked())
+        // the typed letters are a word of a list
+        SuffixChain.setDictionaries(englishIn(Locale.ENGLISH, "what" to 190, "wjst" to 40))
+        assertNull(asked())
+        // a word of the user's, written twice
+        SuffixChain.setDictionaries(null) // without a keyboard around, the test is allowed to learn
+        repeat(2) { SuffixChain.learn("wjst", false) }
+        SuffixChain.setDictionaries(lists)
+        assertNull(asked())
+        SuffixChain.setDictionaries(null)
+        SuffixChain.forget("wjst")
+        SuffixChain.setDictionaries(lists)
+        assertEquals("what", asked()?.word)
+    }
+
+    @Test
+    fun takingBackASuggestionFixLeavesTheLettersAlone() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        val lists = englishIn(Locale.ENGLISH, "what" to 190, "wash" to 190)
+        SuffixChain.setDictionaries(lists)
+        val towards = TurkishKeys.points("wjst", 1 to 'h', 2 to 'a')
+        fun asked() = SuffixChain.suggestionFix("wjst", "what", null, towards, false, SuffixChain.answer("wjst", towards))
+        assertEquals("what", asked()?.word)
+        SuffixChain.setDictionaries(null) // the test is allowed to learn
+        // another word taken back for the same letters is not this rule's fix: nothing is marked
+        SuffixChain.fixTakenBack("wjst", "wash")
+        SuffixChain.setDictionaries(lists)
+        assertEquals("what", asked()?.word)
+        SuffixChain.setDictionaries(null)
+        SuffixChain.fixTakenBack("Wjst", "What") // the capital that started the sentence changes nothing
+        SuffixChain.setDictionaries(lists)
+        assertNull(asked())
+        // removed from the bar, the letters are read again
+        SuffixChain.setDictionaries(null)
+        SuffixChain.forget("wjst")
+        SuffixChain.setDictionaries(lists)
+        assertEquals("what", asked()?.word)
+    }
+
     // ---- names ----------------------------------------------------------------------------------
 
     /**

@@ -213,6 +213,29 @@ object SuffixBar {
             entry(suggestion.text, capsMode, locale, SuggestedWordInfo.MAX_SCORE - 1 - rank, SuggestedWordInfo.KIND_COMPLETION)
         }
 
+    /**
+     * Letters that are no word (design 7.20): the entry the space writes for [typed] if [first],
+     * the first suggestion of the dictionaries themselves, may be written for them; else null.
+     * Asked right after [answer] for the same letters, where neither HeliBoard nor the engine has
+     * a correction. Only a suggestion from a dictionary of another language than the pack's is
+     * looked at: the pack's language has the engine. The entry is a fix as the engine's own are,
+     * with the capital of no language in particular ("Into", as in [answer]).
+     *
+     * @param second the suggestion behind [first], if any
+     * @param points where the letters of [typed] were touched; null if that is not known
+     * @param packSentence true if the words before show that the sentence is in the pack's language
+     */
+    fun suggestionFix(
+        typed: String, capsMode: CapsMode, first: SuggestedWordInfo?, second: SuggestedWordInfo?, points: TouchPoints?, packSentence: Boolean,
+    ): SuggestedWordInfo? {
+        val packLanguage = SuffixChain.locale?.language ?: return null
+        val answer = lastEngineAnswer ?: return null
+        val language = first?.sourceDict?.mLocale?.language ?: return null
+        if (language == packLanguage) return null
+        val fix = SuffixChain.suggestionFix(typed, first.word, second?.word, points, packSentence, answer) ?: return null
+        return entry(fix.word, capsMode, Locale.ROOT, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION)
+    }
+
     private fun entry(word: String, capsMode: CapsMode, locale: Locale, score: Int, kind: Int) = SuggestedWordInfo(
         capitalize(word, capsMode, locale), "", score, kind, SuffixChain.SOURCE,
         SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE,

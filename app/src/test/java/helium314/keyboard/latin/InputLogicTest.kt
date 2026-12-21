@@ -39,6 +39,7 @@ import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.ShadowFacilitator2.Companion.lastAddedWord
+import helium314.keyboard.latin.common.ComposedData
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.common.StringUtils
@@ -46,8 +47,10 @@ import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.inputlogic.InputLogic
 import helium314.keyboard.latin.inputlogic.SpaceState
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
 import helium314.keyboard.latin.suggestions.SuggestedWords
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
+import helium314.keyboard.latin.suggestions.SuggestionResults
 import helium314.keyboard.latin.utils.ScriptUtils
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.getTimestampFormatter
@@ -1227,12 +1230,14 @@ class InputLogicTest {
         handBarOver()
     }
 
-    private fun handBarOver() {
+    /** @param before the word before the one being typed, if the bar is to know it: the harness reads no text before the cursor */
+    private fun handBarOver(before: String? = null) {
         val params = KeyboardParams()
         params.GRID_HEIGHT = 1
         params.GRID_WIDTH = 1
         params.mId = KeyboardLayoutSet.getFakeKeyboardId(KeyboardElement.ALPHABET)
-        val words = inputLogic.mSuggest.getSuggestedWords(composer.copy(), null, NgramContext.EMPTY_PREV_WORDS_INFO,
+        val wordsBefore = if (before == null) NgramContext.EMPTY_PREV_WORDS_INFO else NgramContext(NgramContext.WordInfo(before))
+        val words = inputLogic.mSuggest.getSuggestedWords(composer.copy(), null, wordsBefore,
             Keyboard(params), settingsValues.mSettingsValuesForSuggestion, settingsValues.mAutoCorrectEnabled, InputStyle.TYPING, 0)
         inputLogic.setSuggestedWords(words)
         if (barIsRecorded) Recording.bar(words)
@@ -1322,7 +1327,7 @@ class InputLogicTest {
      * and the digits at the positions in [low], which are touched at the lower edge of their key; a digit that is in both is
      * touched there straight above the given letter.
      */
-    private fun typeTapped(word: String, vararg towards: Pair<Int, Char>, low: Set<Int> = emptySet()) {
+    private fun typeTapped(word: String, vararg towards: Pair<Int, Char>, low: Set<Int> = emptySet(), before: String? = null) {
         val other = towards.toMap()
         word.forEachIndexed { index, letter ->
             if (letter == '\'') return@forEachIndexed press(letter) // no key on the letters: it comes without a place
@@ -1331,7 +1336,7 @@ class InputLogicTest {
                 else -> other[index]?.let { keys.towards(letter, it) } ?: keys.centre(letter)
             })
         }
-        handBarOver()
+        handBarOver(before)
     }
 
     /** The keys that [typeTapped] types on. */
@@ -1834,6 +1839,181 @@ class InputLogicTest {
         } finally {
             keys = TurkishKeys
         }
+    }
+
+    // ------- Eklemeli: letters that are no word, and the keyboard's own first suggestion (design 7.20) ---------
+
+    /**
+     * English beside Turkish on the Turkish keys with the number row, in a sentence the bar takes for English. The keyboard's own
+     * list suggests "what" for "wjst" ("j" lies beside "h", "s" beside "a") and "together" for "toge4jer" ("4" lies over "t").
+     */
+    private fun typeEnglishWithSuggestions() {
+        typeDigitsBesideEnglish()
+        sentenceLocale = english
+        wordsByLanguage = mapOf("en" to setOf("today", "what", "wash", "together", "hear", "heat"))
+        frequenciesByLanguage = mapOf("en" to mapOf("what" to 190))
+        stockSuggestions = mapOf(
+            "wjst" to listOf("what" to "en", "wash" to "en"),
+            "toge4jer" to listOf("together" to "en"),
+            "hea4" to listOf("heat" to "en", "hear" to "en"),
+        )
+    }
+
+    /** "wjst" with the two wrong keys touched towards the keys that were meant. */
+    private fun typeWjstTowardsWhat(word: String = "wjst") = typeTapped(word, 1 to 'h', 2 to 'a')
+
+    private fun typeToday() {
+        typeTapped("today")
+        press(' ')
+    }
+
+    @Test fun `letters that are no word become the first suggestion`() {
+        typeEnglishWithSuggestions()
+        typeToday()
+        typeWjstTowardsWhat()
+        press(' ')
+        assertEquals("today what ", text)
+    }
+
+    @Test fun `a string typed in the middle of its keys stays`() {
+        typeEnglishWithSuggestions()
+        typeToday()
+        typeTapped("wjst")
+        press(' ')
+        assertEquals("today wjst ", text)
+    }
+
+    @Test fun `a suggestion fix keeps the typed capital`() {
+        typeEnglishWithSuggestions()
+        typeWjstTowardsWhat("Wjst")
+        press(' ')
+        assertEquals("What ", text)
+    }
+
+    @Test fun `a digit and a second mistake are fixed`() {
+        typeEnglishWithSuggestions()
+        typeToday()
+        typeTapped("toge4jer", 4 to 't', 5 to 'h', low = setOf(4))
+        press(' ')
+        assertEquals("today together ", text)
+    }
+
+    // The engine reads "hea4" as "hear" and as "heat" and decides for neither (design 7.17): both stay on the bar,
+    // and the rule does not write the one the keyboard's own list puts first.
+    @Test fun `two words for a digit stay undecided`() {
+        typeEnglishWithSuggestions()
+        typeToday()
+        "hea".forEach { tap(it, keys.centre(it)) }
+        tap('4', keys.lowAt('4', (keys.centre('r').first + keys.centre('t').first) / 2, 0.52))
+        handBarOver()
+        press(' ')
+        assertEquals("today hea4 ", text)
+    }
+
+    @Test fun `a suggestion fix taken back is left alone`() {
+        typeEnglishWithSuggestions()
+        typeToday()
+        typeWjstTowardsWhat()
+        press(' ')
+        assertEquals("today what ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("today wjst", text)
+        press(' ')
+        typeWjstTowardsWhat()
+        press(' ')
+        assertEquals("today wjst wjst ", text)
+    }
+
+    // "w" is no letter of the pack's alphabet; neither a digit nor the capital of the sentence's start changes what is left alone.
+    @Test fun `a taken-back string with w is left alone`() {
+        typeEnglishWithSuggestions()
+        typeTapped("toge4jer", 4 to 't', 5 to 'h', low = setOf(4))
+        press(' ')
+        assertEquals("together ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        press(' ')
+        typeTapped("toge4jer", 4 to 't', 5 to 'h', low = setOf(4))
+        press(' ')
+        assertEquals("toge4jer toge4jer ", text)
+        // taken back with the capital of the sentence's start, typed again without it
+        setText("")
+        typeWjstTowardsWhat("Wjst")
+        press(' ')
+        assertEquals("What ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        press(' ')
+        typeWjstTowardsWhat()
+        press(' ')
+        assertEquals("Wjst wjst ", text)
+    }
+
+    @Test fun `where the bar's language is the pack's nothing is written`() {
+        typeEnglishWithSuggestions()
+        sentenceLocale = null // the bar goes by Turkish, the layout's language
+        typeToday()
+        typeWjstTowardsWhat()
+        press(' ')
+        assertEquals("today wjst ", text)
+    }
+
+    @Test fun `after a word only Turkish has nothing is written`() {
+        typeEnglishWithSuggestions()
+        typeTapped("geliyorum")
+        press(' ')
+        typeTapped("wjst", 1 to 'h', 2 to 'a', before = "geliyorum")
+        press(' ')
+        assertEquals("geliyorum wjst ", text)
+        // the same letters after a word of both languages' sentences are read
+        setText("")
+        typeToday()
+        typeTapped("wjst", 1 to 'h', 2 to 'a', before = "today")
+        press(' ')
+        assertEquals("today what ", text)
+    }
+
+    @Test fun `with Turkish alone letters that are no word stay`() {
+        typeTurkishWithTouchPoints()
+        SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
+        sentenceLocale = english
+        wordsByLanguage = mapOf("en" to setOf("today", "what", "wash"))
+        stockSuggestions = mapOf("wjst" to listOf("what" to "en", "wash" to "en"))
+        typeToday()
+        typeWjstTowardsWhat()
+        press(' ')
+        assertEquals("today wjst ", text)
+    }
+
+    // One letter short the word is left ("wjs" has no suggestion); opened again and completed, it is a reopened word.
+    @Test fun `a reopened word is left by the suggestion rule`() {
+        typeEnglishWithSuggestions()
+        typeTapped("wjs", 1 to 'h', 2 to 'a')
+        press(' ')
+        assertEquals("wjs ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("wjs", text)
+        tap('t', keys.centre('t'))
+        handBarOver()
+        press(' ')
+        assertEquals("wjst ", text)
+    }
+
+    @Test fun `a continued word is left by the suggestion rule`() {
+        typeEnglishWithSuggestions()
+        stockSuggestions = mapOf("wjst" to listOf("what" to "en", "wjstle" to "en"))
+        typeToday()
+        typeWjstTowardsWhat()
+        press(' ')
+        assertEquals("today wjst ", text)
+    }
+
+    @Test fun `with correction off the suggestion rule writes nothing`() {
+        typeEnglishWithSuggestions()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTO_CORRECTION, false) }
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        typeToday()
+        typeWjstTowardsWhat()
+        press(' ')
+        assertEquals("today wjst ", text)
     }
 
     @Test fun `two wrong letters near their borders are fixed at the space`() {
@@ -3041,6 +3221,7 @@ class InputLogicTest {
         wordsByLanguage = null
         frequenciesByLanguage = null
         sentenceLocale = null
+        stockSuggestions = null
 
         // reset settings
         latinIME.prefs().edit { clear() }
@@ -3260,6 +3441,19 @@ private var wordsByLanguage: Map<String, Set<String>>? = null // Eklemeli: stand
 // Eklemeli: how common a word of wordsByLanguage is in its list (0 to 255); a word without a number counts 150
 private var frequenciesByLanguage: Map<String, Map<String, Int>>? = null
 private var sentenceLocale: Locale? = null // Eklemeli: the language the sentence is in, if not the layout's
+// Eklemeli: what the dictionaries themselves suggest for typed letters (in small letters), best first: each word with the language of its list
+private var stockSuggestions: Map<String, List<Pair<String, String>>>? = null
+
+/** A word list of [locale] that only says whose suggestion an entry is. */
+private class StockList(locale: Locale) : Dictionary(TYPE_MAIN, locale) {
+    override fun getSuggestions(
+        composedData: ComposedData?, ngramContext: NgramContext?, proximityInfoHandle: Long,
+        settingsValuesForSuggestion: SettingsValuesForSuggestion?, sessionId: Int, weightForLocale: Float,
+        inOutWeightOfLangModelVsSpatialModel: FloatArray?,
+    ): ArrayList<SuggestedWordInfo> = ArrayList()
+
+    override fun isInDictionary(word: String?): Boolean = false
+}
 private val messages = mutableListOf<Message>() // for latinIME / ShadowInputMethodService
 private val delayedMessages = mutableListOf<Message>() // for latinIME / ShadowInputMethodService
 
@@ -3327,6 +3521,26 @@ class ShadowFacilitator2 {
     }
     @Implementation
     fun isValidSpellingWord(word: String): Boolean = wordsByLanguage?.values?.any { word in it } ?: false
+    // Eklemeli: the suggestions of the dictionaries themselves, for the letters stockSuggestions names
+    @Implementation
+    fun getSuggestionResults(
+        composedData: ComposedData, ngramContext: NgramContext, keyboard: Keyboard,
+        settingsValuesForSuggestion: SettingsValuesForSuggestion, sessionId: Int, inputStyle: InputStyle,
+    ): SuggestionResults {
+        val stock = stockSuggestions?.get(composedData.mTypedWord.lowercase(Locale.ROOT))
+            ?: return Shadow.directlyOn<SuggestionResults, DictionaryFacilitatorImpl>(
+                real, DictionaryFacilitatorImpl::class.java, "getSuggestionResults",
+                ClassParameter.from(ComposedData::class.java, composedData), ClassParameter.from(NgramContext::class.java, ngramContext),
+                ClassParameter.from(Keyboard::class.java, keyboard),
+                ClassParameter.from(SettingsValuesForSuggestion::class.java, settingsValuesForSuggestion),
+                ClassParameter.from(Int::class.javaPrimitiveType, sessionId), ClassParameter.from(InputStyle::class.java, inputStyle))
+        return SuggestionResults(18, ngramContext, false).apply {
+            stock.forEachIndexed { rank, (word, language) ->
+                add(SuggestedWordInfo(word, "", 1000 - rank, SuggestedWordInfo.KIND_CORRECTION, StockList(Locale.forLanguageTag(language)),
+                    SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
+            }
+        }
+    }
     @Implementation
     fun getCurrentLocale(): Locale =
         sentenceLocale ?: Shadow.directlyOn<Locale, DictionaryFacilitatorImpl>(real, DictionaryFacilitatorImpl::class.java, "getCurrentLocale")
