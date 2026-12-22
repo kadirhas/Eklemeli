@@ -4,14 +4,14 @@ Design: section 7.21 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard
 
 ## What was built
 
-- **A tool that counts word pairs** (`next-count` and `next-pack` in the model builder, `suffix-engine/build-next-words.sh`): from a text of one sentence per line it counts which word follows which, also across a comma, and which word starts a sentence; a word the text writes with a capital inside a sentence more often than not is taken for a name and left out, except English `I` and its short forms. A word that HeliBoard's own dictionary marks as held back is never a next word, and neither is a Turkish form the pack builds on one ("The review of the branch", below).
+- **A tool that counts word pairs** (`next-count` and `next-pack` in the model builder, `suffix-engine/build-next-words.sh`): from a text of one sentence per line it counts which word follows which, also across a comma, and which word starts a sentence; a word the text writes with a capital inside a sentence more often than not is taken for a name and left out, except English `I` and its short forms. A word that HeliBoard's own dictionary marks as held back gets the same mark in the table, and so does a Turkish form the pack builds on one ("The review of the branch", below).
 - **Three tables**, one per language, in `app/src/main/assets/suffixchain/`: pairs seen at least 20 times in the first 150 million words of the subtitle text, at most 100 next words per word. `suffix-engine/DATA-SOURCES.md` has the source, the credit, the command and the checksums.
 
   | Table | Pairs | behind words | Bytes |
   |---|---|---|---|
-  | `tr.next` | 359,710 | 63,528 | 2,748,897 |
-  | `en.next` | 232,560 | 27,960 | 1,380,155 |
-  | `sv.next` | 183,546 | 22,953 | 1,107,306 |
+  | `tr.next` | 360,422 | 63,586 | 2,753,619 |
+  | `en.next` | 233,770 | 28,079 | 1,387,984 |
+  | `sv.next` | 183,855 | 22,962 | 1,108,956 |
 
 - **The engine** (plain Kotlin): the word before the cursor (`Sentences`), a table and its two questions (`NextWords`), which table answers and what is never a guess (`NextWordGuesses`), and how a guess shares the bar's places (`NextWordBar`).
 - **The bench** (`suffix-engine/next.sh`): rebuilds, for every word of a recording, the bar before its first letter and after one and two letters, and counts how often the word is among the three.
@@ -24,7 +24,7 @@ Design: section 7.21 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard
 - **Behind a tapped form** (7.19): the one place for a guess holds the table's best word; HeliBoard's own guess where the table has none.
 - **While a word is typed:** one place holds the word that the word before and the typed letters point to. A pair HeliBoard learned from the owner's typing comes before the table's word. An engine fix, a correction and an offer keep their places; the guess takes the first place that is left, from the first letter on.
 - **A guess is only shown.** The space writes what it wrote in 0.14.1. A tapped guess is written like any tapped word, with its space.
-- **Never a guess:** a name, a word that neither the pack nor a word list of an enabled language has, the word before itself. A word HeliBoard holds back as offensive is not in the tables at all, whatever "Block offensive words" says on the phone.
+- **Never a guess:** a name, a word that neither the pack nor a word list of an enabled language has, the word before itself. A word HeliBoard holds back as offensive is a guess only where "Block offensive words" is off.
 - **The word before** is read from the text in front of the cursor, across a comma, a quote or a bracket. A dot, a question mark, an exclamation mark, a line break or the start of the field: the table answers for the start of a sentence. Behind a number, and where the word touches a digit, `@`, `_` or `/`: no guess from the table.
 - **Which table:** the sentence's language as the bar takes it (7.19); where that table has nothing behind the word before, the table of another enabled language that has the word. A sentence in a language that has no table (German beside Turkish, say) gets no guess: its bar is that of 0.14.1.
 
@@ -51,7 +51,7 @@ Design: section 7.21 of `docs/superpowers/specs/2026-11-26-suffix-chain-keyboard
 
 **The sentence's language** comes from the recording's `engine` line in 3,101 places and from the word before in 63; in 379 places the bench cannot tell which of the other languages it was and asks their tables in the order of the session's languages. 1,495 places are Turkish, 1,523 English, 146 Swedish.
 
-The numbers are those of the tables as they ship, without the held-back words. Leaving those words out changed no count in this section: the report was run with the tables from before and after, side by side.
+The numbers are those of the tables as they ship, asked as the keyboard asks with "Block offensive words" on. Holding those words back changed no count in this section: the report was run with the tables from before and after, side by side, and again after the marks went in.
 
 ### The values the builder chose, and how
 
@@ -128,25 +128,26 @@ Android 15, Turkish layout with English and Swedish, number row shown, SMS app. 
 
 ## Size and time
 
-- **Size.** The signed APK is 59,130,136 bytes against 53,888,522 for the published 0.14.1: 5.24 MB more, below the 8 MB the design allows. The recording APK is 59,154,578 bytes. `check-apks.sh` passes on both. (Built again after the review's fixes; with the tables as first built it was 59,141,604.)
+- **Size.** The signed APK is 59,144,395 bytes against 53,888,522 for the published 0.14.1: 5.26 MB more, below the 8 MB the design allows. The recording APK is 59,168,892 bytes. `check-apks.sh` passes on both. (The last build, with the marks in the tables.)
 - **Loading.** The three tables are opened in 30 to 66 ms after the pack, mapped from the APK, not read into memory.
 - **Time per bar update,** from the recording builds of both versions typing the same 34 words one after the other on a PC that was busy with other work: while a word is typed a median of 158 ms in both (152 updates each); before a word 170 ms in 0.14.1 and 196 ms in 0.15.0 (33 each). The plan asked for the debug log with and without tables; the two recording builds give the same comparison with the released code.
 - **Time of one question to the tables** (added after the review; the design allows "less than a millisecond per key"). A signed build with a temporary log line around `SuffixChain.nextWords`, which is the table and the questions "does the keyboard know this word", typed the same list on the emulator while the PC was busy (load 13 on 12 cores): 187 questions, a median of 0.69 ms; while a word is typed 0.60 ms (146 questions, one word asked each), before a word 1.18 ms (41 questions, three words asked each); 57 of the 187 took longer than a millisecond, the longest 10.7 ms. So the line holds at the median while typing and is missed before a word on this emulator. Against a whole bar update (158 to 196 ms on the emulator, a median of about 120 ms in the owner's recordings from the phone) it is under 1%; the 26 ms between the two versions before a word are not the tables. The log line is not in the code. The same list on the debug build: a median of 1.5 ms (a debug build runs unoptimised).
-- **The replay** of the four recordings (`replay.sh`) prints what it printed before the package, but for the columns of milliseconds; run again after the review's fixes with the same result.
+- **The replay** of the four recordings (`replay.sh`) prints what it printed before the package, but for the columns of milliseconds; run again after the review's fixes and after the marks went into the tables, with the same result.
 
 ## The review of the branch
 
 One independent review of the whole branch, after the last task. Its verdict: ready with fixes. What it found, and what was done:
 
 - **Offensive words came up as guesses (fixed).** The keyboard took "the main dictionary holds the word with a count of 0" for "HeliBoard holds this word back". HeliBoard holds a word back by a mark of its own on the word (in `suggestions_output_utils.cpp`, `shouldBlockWord`), whatever its count, and the count is all the keyboard's code can ask for. So with "Block offensive words" on, the bar showed such a word before a letter was typed: the tables held 124 marked Turkish words as next words, 402 English and 104 Swedish.
-  - **The fix is in the tables.** `build-next-words.sh` reads the marks from the dictionaries the app ships and leaves those words out as next words: 137 Turkish, 1,345 English (two dictionaries) and 140 Swedish words. For Turkish it also leaves out 333 forms that the pack builds on a marked word (the dictionary has the bare word, a subtitle has it with its suffixes), unless the dictionary has the form as an unmarked word of its own; without that exception the rule would take out `ama`.
-  - **It is stricter than the design,** which says "under its own setting": these words are no guess also where "Block offensive words" is off. A table cannot follow a switch, and typing such a word out works as before.
-  - **What it costs.** HeliBoard's Turkish list of marked words is broad and holds everyday words too (`ilişki`, `motor`, `filmler`, `yetişkin`); those are no guesses now. On the four recordings no count of the bench changed.
-  - **What it does not cover.** HeliBoard's Turkish dictionary marks 137 words only. A coarse word it does not mark is still in the table; HeliBoard itself suggests those while they are typed. Counted with 23 unmistakable coarse beginnings: about 35 such words stand among the first three behind some word (the most frequent behind 8 of the 63,528 words). Leaving them out needs a hand-made list, which is the owner's call.
-  - **Tests.** `HeldBackTest` checks the shipped tables against the shipped dictionaries (it failed on the tables as first built) and the rule for forms; `DictWordsTest` reads the mark; `NextWordsToolTest` leaves a held-back word out.
+  - **The fix is in the tables.** `build-next-words.sh` reads the marks from the dictionaries the app ships and gives those words the same mark in the table: 137 Turkish, 1,345 English (two dictionaries) and 140 Swedish words. For Turkish it also marks 333 forms that the pack builds on a marked word (the dictionary has the bare word, a subtitle has it with its suffixes), unless the dictionary has the form as an unmarked word of its own; without that exception the rule would mark `ama`. Of the words a table can offer, 158 Turkish, 183 English and 41 Swedish ones carry the mark.
+  - **HeliBoard's switch decides** (the owner, 2026-12-23: "heliboard already have a setting for it, let's utilize it"). With "Block offensive words" on, as installed, a marked word is no guess. With it off it is a guess like any other. The first fix had left these words out of the tables altogether, whatever the switch said; that lasted one day and was never released. The table's file is version 2 for the mark.
+  - **What it costs with the switch on.** HeliBoard's Turkish list of marked words is broad and holds everyday words too (`ilişki`, `motor`, `filmler`, `yetişkin`); those are no guesses then. On the four recordings no count of the bench changed.
+  - **What the switch does not reach.** HeliBoard's Turkish dictionary marks 137 words only. A coarse word it does not mark is a guess with the switch on too; HeliBoard itself suggests those while they are typed. Counted with 23 unmistakable coarse beginnings: about 35 such words stand among the first three behind some word. The owner does not mind (2026-12-23), so there is no hand-made list.
+  - **Tests.** `HeldBackTest` checks the marks of the shipped tables against the shipped dictionaries and the pack, and the rule for forms; `DictWordsTest` reads the dictionary's mark; `NextWordsTest` and `NextWordsToolTest` write and read the table's; `SuffixChainTest` turns the switch.
 - **A language without a table got another language's guesses (fixed).** With German enabled beside Turkish, a German sentence got guesses from the Turkish or English table for a word those tables have. Now a sentence in a language that has no table gets no guess (`NextWordGuesses.after`; tests in the engine and in `SuffixChainTest`, both seen failing first). The bench's counts did not change: the recordings hold Turkish, English and Swedish only.
 - **The time per key was not shown (measured now).** See "Size and time".
 - **On the emulator after the fixes.** A list of ten lines on the recording build from before the fixes and on the one after, each from a clean install. Behind `seni` and an `a` the first build offered a word HeliBoard marks, the second offers `ararım`; behind `oh my` and an `a` the first offered a marked word, the second `arm`. Every other bar was the same, and all ten lines wrote the same text.
+- **On the emulator with the switch.** The final recording build, a list of eight lines, once with "Block offensive words" on and once with it off, each from a clean install. On: `ararım` and `arm` as above, and behind `what the` and `fu` the bar showed `further · future`. Off: the marked words came as guesses in all three places. The sentence with the coarse word typed out was written as typed in both runs, and every other bar was the same.
 - **Smaller points, not changed:**
   - A guess that the user removed by a long press comes back for a Turkish word the pack knows.
   - In a field that answers late, the word before can be read from text that is a moment old.
@@ -164,7 +165,6 @@ One independent review of the whole branch, after the last task. Its verdict: re
 - **The user's own most used words before a word** give way to the table's words (above). If the phone shows that they are missed, one of the three places can stay theirs; the bench can count that trade first.
 - **A word that two languages have** (`tack`) is answered by the table of the language the bar goes by. It belongs to package 16, the sentence's language.
 - **A single letter as the word before** gets guesses from the table.
-- **Coarse Turkish words that HeliBoard's dictionary does not mark** can still be guessed (the review, above). A hand-made list is the owner's call.
 - **A small neural model** instead of or beside the tables: the ceiling is measured (above), a model of phone size is not.
 - **A tapped guess of another language** gets its space with the next letter, HeliBoard's way, while a tapped word of the pack gets it at once (7.19).
 - **Not seen on the emulator:** a learned pair in front of the table's word; a table that cannot be read (both rest on unit tests).
