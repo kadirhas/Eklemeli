@@ -28,6 +28,11 @@ private const val USAGE = """usage: build-pack --freq <file> --out <pack.gz> [--
 """
 
 fun main(args: Array<String>) {
+    // The tables of word pairs have commands of their own (design 7.21).
+    when (args.firstOrNull()) {
+        "next-count" -> return NextWordsTool.countCommand(args.drop(1))
+        "next-pack" -> return NextWordsTool.packCommand(args.drop(1))
+    }
     val options = parseOptions(args) ?: run { System.err.print(USAGE); exitProcess(2) }
     val freq = File(options["freq"] ?: run { System.err.print(USAGE); exitProcess(2) })
     val out = File(options["out"] ?: run { System.err.print(USAGE); exitProcess(2) })
@@ -118,7 +123,7 @@ fun main(args: Array<String>) {
     if (compiledOut != null) println("compiled pack size:        ${compiledOut.length() / 1024} KiB")
 }
 
-private fun parseOptions(args: Array<String>): Map<String, String>? {
+internal fun parseOptions(args: Array<String>): Map<String, String>? {
     if (args.size % 2 != 0) return null
     val options = HashMap<String, String>()
     for (i in args.indices step 2) {

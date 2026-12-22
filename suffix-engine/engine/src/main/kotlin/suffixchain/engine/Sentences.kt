@@ -12,16 +12,28 @@ object Sentences {
     /** The start of a sentence, where a word before is asked for. */
     const val START = ""
 
-    private val WORD = Regex("""\p{L}+(?:'\p{L}+)*""")
-    private val SENTENCE_END = Regex("""[.?!…\n\r]+""")
-
     /** The sentences of [line], each as its words as written; a sentence without a word is left out. */
     fun of(line: String): List<List<String>> {
         val text = if (line.indexOf('’') >= 0) line.replace('’', '\'') else line
         val sentences = ArrayList<List<String>>()
-        for (piece in SENTENCE_END.split(text)) {
-            val words = WORD.findAll(piece).map { it.value }.toList()
-            if (words.isNotEmpty()) sentences.add(words)
+        var words = ArrayList<String>()
+        var start = -1 // where the word being read begins
+        for (i in 0..text.length) {
+            val c = if (i < text.length) text[i] else '\n'
+            if (c.isLetter()) {
+                if (start < 0) start = i
+                continue
+            }
+            // an apostrophe between two letters belongs to the word
+            if (start >= 0 && c == '\'' && i + 1 < text.length && text[i + 1].isLetter()) continue
+            if (start >= 0) {
+                words.add(text.substring(start, i))
+                start = -1
+            }
+            if (isSentenceEnd(c) && words.isNotEmpty()) {
+                sentences.add(words)
+                words = ArrayList()
+            }
         }
         return sentences
     }
