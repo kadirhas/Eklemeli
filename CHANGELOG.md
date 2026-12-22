@@ -2,6 +2,23 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.15.0
+
+- **The bar guesses the next word from the word before.** After `teşekkür` and a space the bar shows `ederim` before you type a letter; after `çok` it shows `iyi` and `güzel`, and after `çok` and a `g` it shows `güzel`. The keyboard now carries a table per language (Turkish, English, Swedish) of which word most often follows which, and which words start a sentence.
+- **Before a word.** HeliBoard's own first two guesses keep their places (what it learned from your typing and, for English, its own list of pairs), and the table's best word takes the third. Where HeliBoard has no guess, the table's words fill the bar; your most used words and the common words come after them, as before.
+- **While you type.** One of the places holds the word that the word before and the letters so far point to. A pair HeliBoard has learned from you comes before the table's word. A correction, a fix and an offer keep their places.
+- **After a word tapped from the bar,** the place for a guess, beside the longer forms, holds the table's word.
+- **A guess is only shown.** The space writes what it wrote in 0.14.1. Tap the guess to take it.
+- **Also behind a comma.** HeliBoard's own guesses stop at every mark, so behind a comma the bar had none. The table reads the word before across a comma, a quote or a bracket. After a dot, a question mark or a new line it offers words that start a sentence.
+- **What is never guessed:** a name, a word HeliBoard holds back as offensive, a word that none of your word lists has, and the word before once more.
+- **Which language.** The table of the language the sentence is in, as the bar takes it. For a word that table does not have, the table of another of your languages that has it answers.
+- **No new switch.** The guesses appear where HeliBoard's "Next-word suggestions" is on and the suffix bar is active, also in incognito mode: the tables are the same on every phone and say nothing about you. With either switch off the bar is that of 0.14.1.
+- **Turkish gains less than English.** A table of whole words cannot know every suffixed form, and the bar still builds those step by step. Counted on four recordings of real typing (3,164 words): the next word was among the three on the bar before its first letter for 10.8% of the words in 0.14.1 and is for 15.4% now; after one letter 21.6% and 27.8%. In Turkish sentences alone: 4.1% and 8.0% before the first letter.
+- **The price.** The download grows by 5 MB. Before a word, HeliBoard's third guess and your own most used words give way where the table has words to offer; in the recordings that lost 39 words and won 186.
+- **Where the tables come from.** They are counted from film and series subtitles (`suffix-engine/DATA-SOURCES.md`), so the guesses are spoken, everyday language and lean towards what people say in films.
+- **The `-recording` file** marks a bar entry that came from a table and names the language the bar went by. The reader and the bench on the PC read recordings of 0.7.0 to 0.15.0.
+- **How it was checked.** The bench rebuilt the bar for every word of the four recordings before the keyboard was touched; the numbers above are its counts. On an Android 15 emulator the published 0.14.1 and this version typed the same lines from a clean install: every line wrote the same text, the bars differ where a table answers, and with the suffix bar or "Next-word suggestions" off they are the same. `docs/wp14-notes.md` has the tables and what is open.
+
 ## 0.14.1
 
 - **Holding backspace no longer writes a deleted word again.** In some text fields a held backspace after a word tapped on the bar deleted two letters and then wrote the rest of the word a second time: `başkası` became `başkabaşk`. It was seen in Firefox's address bar and in the chat box of another app. A word typed letter by letter was not affected.

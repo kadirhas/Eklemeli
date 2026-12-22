@@ -44,6 +44,8 @@ I wanted a keyboard that follows the word as it grows. Nobody makes one, so I'm 
 
 **It learns how you write.** A form you wrote once is offered first the next time. Before you type, the bar shows your most used words of the language you are writing in. All of it stays on the phone.
 
+**It guesses the next word.** After `teşekkür` the bar shows `ederim` before you type a letter, and after `çok` and a `g` it shows `güzel`. The guesses come from a table of which word most often follows which, for Turkish, English and Swedish, and what you write often keeps its place in front of them. A guess is only shown: the space never writes it.
+
 **English words with Turkish suffixes.** In a Turkish sentence, `push` offers `pushladım`. Type `branche` once and the keyboard knows that `branch` takes front vowels: `branchi`, `branchten`.
 
 **Turkish letters without Turkish keys.** For writing Turkish on an English layout: the space writes `yaptim` as `yaptım` and `bugun` as `bugün`, and `ogre` offers `öğret`, `öğren` and `öğrenci`. The Turkish layout behaves as before.
@@ -56,7 +58,7 @@ I wanted a keyboard that follows the word as it grows. Nobody makes one, so I'm 
 
 **Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard)** 4.3-beta2, which Eklemeli is a fork of: fully offline, themes, layouts and typing in several languages at once.
 
-The project is early. The suffix bar arrived in 0.2, the capital I in 0.3, learning and foreign stems in 0.4, the fixes for a wrong key in 0.5, 0.6 and 0.8, Turkish letters without Turkish keys in 0.9, the comma and dot in 0.10, names with their apostrophe in 0.11, a digit hit for a letter in English and Swedish words in 0.12, and other slips in such words in 0.14. Since 0.11.2 the settings that all of this needs are on from the start.
+The project is early. The suffix bar arrived in 0.2, the capital I in 0.3, learning and foreign stems in 0.4, the fixes for a wrong key in 0.5, 0.6 and 0.8, Turkish letters without Turkish keys in 0.9, the comma and dot in 0.10, names with their apostrophe in 0.11, a digit hit for a letter in English and Swedish words in 0.12, other slips in such words in 0.14, and the next word from the word before in 0.15. Since 0.11.2 the settings that all of this needs are on from the start.
 
 <br clear="right">
 
