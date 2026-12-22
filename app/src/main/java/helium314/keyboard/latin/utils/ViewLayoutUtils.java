@@ -16,6 +16,8 @@ import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 
 public final class ViewLayoutUtils {
+    private static final String TAG = ViewLayoutUtils.class.getSimpleName();
+
     private ViewLayoutUtils() {
         // This utility class is not publicly instantiable.
     }
@@ -48,7 +50,16 @@ public final class ViewLayoutUtils {
         final WindowManager.LayoutParams params = window.getAttributes();
         if (params != null && params.height != layoutHeight) {
             params.height = layoutHeight;
-            window.setAttributes(params);
+            // Eklemeli: the window keeps the height in any case. Telling the screen about it fails
+            // while the window's view is known to its dialog but not on the screen; Android 17
+            // was seen to leave the keyboard's window like that right after the service started,
+            // and the keyboard stopped (docs/wp19-notes.md, "Changed in 0.14.1"). The height is
+            // used when the window is put on the screen.
+            try {
+                window.setAttributes(params);
+            } catch (final IllegalArgumentException e) {
+                Log.w(TAG, "the window is not on the screen, its height is set for later", e);
+            }
         }
     }
 
