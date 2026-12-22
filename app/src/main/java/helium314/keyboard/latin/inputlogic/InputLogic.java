@@ -1732,7 +1732,7 @@ public final class InputLogic {
                 // If this is an accelerated (i.e., double) deletion, then we need to
                 // consider unlearning here because we may have already reached
                 // the previous word, and will lose it after next deletion.
-                hasUnlearnedWordBeingDeleted |= unlearnWordBeingDeleted(sv);
+                if (!event.isKeyRepeat()) hasUnlearnedWordBeingDeleted |= unlearnWordBeingDeleted(sv); // Eklemeli: see below
                 sendDownUpKeyEvent(KeyEvent.KEYCODE_DEL);
                 totalDeletedLength++;
             }
@@ -1764,7 +1764,7 @@ public final class InputLogic {
                 // If this is an accelerated (i.e., double) deletion, then we need to
                 // consider unlearning here because we may have already reached
                 // the previous word, and will lose it after next deletion.
-                hasUnlearnedWordBeingDeleted |= unlearnWordBeingDeleted(sv);
+                if (!event.isKeyRepeat()) hasUnlearnedWordBeingDeleted |= unlearnWordBeingDeleted(sv); // Eklemeli: see below
                 int codePointBeforeCursorToDeleteAgain = mConnection.getCodePointBeforeCursor();
                 if (codePointBeforeCursorToDeleteAgain != Constants.NOT_A_CODE) {
                     int lengthToDeleteAgain = deleteWord
@@ -1775,6 +1775,19 @@ public final class InputLogic {
                 }
             }
             StatsUtils.onBackspacePressed(totalDeletedLength);
+        }
+        // Eklemeli: while the backspace key repeats, the word at the cursor is neither asked from the
+        // app nor marked. Some fields answer such a question right after a deletion with the text
+        // from before it (Firefox's address bar, seen on the emulator). The keyboard then marked a
+        // word that was no longer there, lost count of the cursor by the length of that word, and
+        // a later repeat wrote the shortened word as new text behind it (docs/wp19-notes.md,
+        // "Changed in 0.14.1"). A held backspace that starts outside an open word therefore only
+        // deletes characters; the word left at the cursor is marked 100 ms after the last repeat,
+        // and a word deleted this way is not unlearned, as HeliBoard already has it for a slow field.
+        if (event.isKeyRepeat()) {
+            mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+            mLatinIME.mHandler.postResumeSuggestions(true /* shouldDelay */);
+            return;
         }
         if (!hasUnlearnedWordBeingDeleted) {
             // Consider unlearning the word being deleted (if we have not done so already).
@@ -2225,6 +2238,12 @@ public final class InputLogic {
         // we just do not resume because it's safer.
         if (word.getHasUrlSpans()) return;
         restartSuggestions(word);
+        // Eklemeli: a held backspace that only took the space of a tap away leaves the marking to
+        // this step; the tapped form is open again as after a single backspace (design 7.19).
+        if (mChainFormReopened != null && mChainFormReopened.equals(mWordComposer.getTypedWord())
+                && !mWordComposer.isCursorFrontOrMiddleOfComposingWord()) {
+            mWordComposer.setKeptOpenAfterTap();
+        }
     }
 
     private void restartSuggestions(TextAtCursor.WordAtCursor word) {

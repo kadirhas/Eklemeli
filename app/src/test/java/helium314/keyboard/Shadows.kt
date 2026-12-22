@@ -135,6 +135,18 @@ class ShadowInputMethodService {
         var currentInputType = InputType.TYPE_CLASS_TEXT
         var currentImeOptions = 0 // Eklemeli: for a field whose Enter writes a line break
 
+        // Eklemeli: a field that answers late, as Firefox's address bar was seen to do on the emulator
+        // (docs/wp19-notes.md, "Changed in 0.14.1"). After a deletion it tells the keyboard the text and the cursor from
+        // before that deletion until it has caught up; and asked to mark a region that starts at or
+        // behind the end of its text it takes the mark off instead (one that only ends behind the end
+        // is cut to the text).
+        var answersLate = false
+        private var beforeLastDeletion: Triple<String, Int, Int>? = null
+        fun catchUp() { beforeLastDeletion = null }
+        private val answeredText get() = beforeLastDeletion?.first ?: text
+        private val answeredSelectionStart get() = beforeLastDeletion?.second ?: selectionStart
+        private val answeredSelectionEnd get() = beforeLastDeletion?.third ?: selectionEnd
+
         // convenience for access
         val textBeforeCursor get() = text.substring(0, selectionStart)
         val textAfterCursor get() = text.substring(selectionEnd)
@@ -154,6 +166,8 @@ class ShadowInputMethodService {
             composingEnd = -1
             currentInputType = InputType.TYPE_CLASS_TEXT
             currentImeOptions = 0
+            answersLate = false
+            beforeLastDeletion = null
         }
     }
 
@@ -174,9 +188,9 @@ class ShadowInputMethodService {
         // bad return value here is likely the cause for that weird bug improved/fixed by fixIncorrectLength
         // Eklemeli: the characters next to the cursor, as an editor gives them; the first ones were taken
         // here, which only shows once a test's text is longer than what the keyboard asks for
-        override fun getTextBeforeCursor(p0: Int, p1: Int): CharSequence = textBeforeCursor.takeLast(p0)
+        override fun getTextBeforeCursor(p0: Int, p1: Int): CharSequence = answeredText.substring(0, answeredSelectionStart).takeLast(p0)
         // pretty clear (though this may be slow depending on the editor)
-        override fun getTextAfterCursor(p0: Int, p1: Int): CharSequence = textAfterCursor.take(p0)
+        override fun getTextAfterCursor(p0: Int, p1: Int): CharSequence = answeredText.substring(answeredSelectionEnd).take(p0)
         // pretty clear
         override fun getSelectedText(p0: Int): CharSequence? = if (selectionStart == selectionEnd) null
         else text.substring(selectionStart, selectionEnd)
@@ -212,8 +226,13 @@ class ShadowInputMethodService {
         }
         override fun setComposingRegion(p0: Int, p1: Int): Boolean {
             println("setComposingRegion, $p0, $p1")
+            if (answersLate && p0 >= text.length) {
+                composingStart = -1
+                composingEnd = -1
+                return true
+            }
             composingStart = p0
-            composingEnd = p1
+            composingEnd = if (answersLate) minOf(p1, text.length) else p1
             return true // never checked
         }
         // sets composing text empty, but doesn't change actual text
@@ -257,6 +276,7 @@ class ShadowInputMethodService {
         // chars, not codepoints or glyphs
         // todo: may delete only one half of a surrogate pair, but this should be avoided by RichInputConnection (maybe throw error)
         override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+            if (answersLate) beforeLastDeletion = Triple(text, selectionStart, selectionEnd)
             // delete only before or after selection
             text = textBeforeCursor.substring(0, textBeforeCursor.length - beforeLength) +
                 text.substring(selectionStart, selectionEnd) +
@@ -312,8 +332,8 @@ class ShadowInputMethodService {
         override fun getExtractedText(p0: ExtractedTextRequest?, p1: Int): ExtractedText {
             return ExtractedText().also {
                 it.startOffset = 0
-                it.selectionStart = selectionStart
-                it.selectionEnd = selectionEnd
+                it.selectionStart = answeredSelectionStart
+                it.selectionEnd = answeredSelectionEnd
             }
         }
         // only effect is flashing, so whatever...

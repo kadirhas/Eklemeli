@@ -2378,6 +2378,109 @@ class InputLogicTest {
         assertEquals("geliyor", composingText)
     }
 
+    // ------- Eklemeli: a held backspace over words that are not open (docs/wp19-notes.md, "Changed in 0.14.1") ---------
+
+    // One repeat of a held backspace. Only what the keyboard does at once is done; its delayed
+    // steps wait, as they do between two repeats 50 ms apart. A field that answers late has
+    // caught up before the next repeat.
+    private fun backspaceRepeats() {
+        latinIME.onEvent(Event.createSoftwareKeypressEvent(Event.NOT_A_CODE_POINT, KeyCode.DELETE, 0,
+            Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, true))
+        handleImmediateMessages()
+        ShadowInputMethodService.catchUp()
+    }
+
+    private fun handleImmediateMessages() {
+        while (messages.isNotEmpty()) {
+            latinIME.mHandler.handleMessage(messages.first())
+            messages.removeAt(0)
+        }
+    }
+
+    // A delayed step of the keyboard comes due; a newer one of its kind replaces the older ones.
+    private fun delayedStepComesDue(what: Int) {
+        val due = delayedMessages.filter { it.what == what }
+        delayedMessages.removeAll(due)
+        due.lastOrNull()?.let { latinIME.mHandler.handleMessage(it) }
+        handleImmediateMessages()
+    }
+    private val theBarIsUpdated = 2 // MSG_UPDATE_SUGGESTION_STRIP
+    private val theWordAtTheCursorIsMarked = 4 // MSG_RESUME_SUGGESTIONS
+
+    // Firefox's address bar on the emulator, in the order of its log: the keyboard deleted a
+    // letter, asked for the word at the cursor, got the one from before the deletion and marked
+    // that; the bar's update then read the right text and emptied the keyboard's copy of the
+    // marked word; the next repeat counted the whole word as new, the mark was asked for behind
+    // the end of the text, the field took it off, and the repeat after that wrote the word again.
+    @Test fun `a held backspace in a field that answers late does not write the word again`() {
+        setText("geliyorlar ")
+        ShadowInputMethodService.answersLate = true
+        backspaceRepeats() // takes the space
+        latinIME.onUpdateSelection(11, 11, 10, 10, composingStart, composingEnd) // the field reports it
+        handleImmediateMessages()
+        assertEquals("geliyorlar", text)
+        backspaceRepeats()
+        assertEquals("geliyorla", text)
+        delayedStepComesDue(theBarIsUpdated)
+        backspaceRepeats()
+        assertEquals("geliyorl", text)
+        delayedStepComesDue(theWordAtTheCursorIsMarked)
+        backspaceRepeats()
+        assertEquals("geliyor", text)
+        backspaceRepeats()
+        assertEquals("geliyo", text)
+        handleMessages()
+        checkConnectionConsistency()
+    }
+
+    @Test fun `a held backspace marks no word until the hold is over`() {
+        setText("ben geliyorlar ")
+        repeat(3) {
+            backspaceRepeats()
+            assertEquals("", composingText)
+        }
+        assertEquals("ben geliyorl", text)
+        delayedStepComesDue(theWordAtTheCursorIsMarked)
+        assertEquals("geliyorl", composingText)
+        handleMessages()
+        checkConnectionConsistency()
+    }
+
+    @Test fun `a held backspace goes through the words before without marking them`() {
+        setText("ben ")
+        chainInput("gel")
+        repeat(6) { backspaceRepeats() }
+        assertEquals("b", text)
+        assertEquals("", composingText)
+        handleMessages()
+        assertEquals("b", composingText)
+        checkConnectionConsistency()
+    }
+
+    @Test fun `a held backspace shortens a word that is being typed as before`() {
+        chainInput("geliyorum")
+        repeat(3) { backspaceRepeats() }
+        assertEquals("geliyo", text)
+        assertEquals("geliyo", composingText)
+        assertEquals(false, composer.isResumed)
+        handleMessages()
+        checkConnectionConsistency()
+    }
+
+    // A hold so short that it only takes the space of a tap is the single backspace of design 7.19.
+    @Test fun `one repeat of the backspace after a tap opens the tapped form like a single backspace`() {
+        chainInput("gel")
+        pickContinuation("geliyor")
+        assertEquals("geliyor ", text)
+        backspaceRepeats()
+        assertEquals("geliyor", text)
+        delayedStepComesDue(theWordAtTheCursorIsMarked)
+        assertEquals("geliyor", composingText)
+        assertEquals(true, composer.isKeptOpenAfterTap)
+        handleMessages()
+        checkConnectionConsistency()
+    }
+
     // ------- helper functions ---------
 
     // should be called before every test, so the same state is guaranteed
