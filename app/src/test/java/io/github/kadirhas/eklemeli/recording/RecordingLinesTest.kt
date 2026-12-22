@@ -63,7 +63,7 @@ class RecordingLinesTest {
                 BarWord("yap", "continuation", false),
                 BarWord("yapıyorum", "continuation", true),
             ),
-            of = 3, willWrite = -1, stock = false, ms = 21, shown = listOf(1, 2),
+            of = 3, willWrite = -1, stock = false, ms = 21, shown = listOf(1, 2), lang = "tr",
         ),
         "pick" to RecordingLines.pick(2000, 2, "yapıyorum", "continuation", open = true, autoSpace = true),
         "word" to RecordingLines.word(4000, "yaoacak", "yapacak", "engine", " "),
@@ -152,11 +152,20 @@ class RecordingLinesTest {
 
     @Test fun `a bar line says which of its words the strip shows`() {
         val words = listOf("kalım", "kalım", "kalımı", "kalın", "kalıma").mapIndexed { index, word -> BarWord(word, if (index < 2) "typed" else "continuation", false) }
-        val line = RecordingLines.bar(5, words, of = 5, willWrite = -1, stock = false, ms = 3, shown = listOf(1, 2, 3))
+        val line = RecordingLines.bar(5, words, of = 5, willWrite = -1, stock = false, ms = 3, shown = listOf(1, 2, 3), lang = "tr")
         assertEquals(listOf(1, 2, 3), parse(line)["shown"]!!.jsonArray.map { it.jsonPrimitive.content.toInt() })
-        assertEquals(""""ms":3,"shown":[1,2,3]}""", line.takeLast(23))
+        assertEquals(""""ms":3,"shown":[1,2,3],"lang":"tr"}""", line.takeLast(35))
         // a bar that shows nothing but hides the typed word
-        assertEquals(""""shown":[]}""", RecordingLines.bar(5, words.take(1), of = 1, willWrite = -1, stock = false, ms = 3, shown = emptyList()).takeLast(11))
+        assertEquals(""""shown":[],"lang":"tr"}""",
+            RecordingLines.bar(5, words.take(1), of = 1, willWrite = -1, stock = false, ms = 3, shown = emptyList(), lang = "tr").takeLast(23))
+    }
+
+    // since 0.15.0 (design 7.21)
+    @Test fun `a bar line names the language the bar went by`() {
+        val words = listOf(BarWord("güzel", "next", false), BarWord("bir", "fill", false))
+        val line = parse(RecordingLines.bar(5, words, of = 2, willWrite = -1, stock = false, ms = 3, shown = listOf(0, 1), lang = "en"))
+        assertEquals("en", line["lang"]!!.jsonPrimitive.content)
+        assertEquals("next", line["words"]!!.jsonArray[0].jsonObject["kind"]!!.jsonPrimitive.content)
     }
 
     @Test fun `an engine line says how common a word was said to be`() {

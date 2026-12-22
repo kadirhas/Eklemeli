@@ -55,6 +55,7 @@ import helium314.keyboard.latin.utils.ScriptUtils
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.getTimestampFormatter
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.latin.utils.TextAtCursor
 import org.junit.runner.RunWith
 import org.mockito.Mockito
 import org.robolectric.Robolectric
@@ -1100,7 +1101,7 @@ class InputLogicTest {
         tapContinuation("yap")
         assertEquals("yap yap ", text)
         assert(SuffixChain.usuallyEndsAfter("yap")) // the tap is the second such use: 4.4 of 8
-        val bar = inputLogic.barBehindTheTapsSpace(guess).let { words -> (0 until words.size).map { words.getWord(it) } }
+        val bar = inputLogic.barBehindTheTapsSpace(guess, true).let { words -> (0 until words.size).map { words.getWord(it) } }
         assertEquals(3, bar.indexOf("ben"), "three longer forms, then the guess: $bar")
     }
 
@@ -1114,7 +1115,7 @@ class InputLogicTest {
         tapContinuation("geliyor")
         press(',')
         assert(text.startsWith("geliyor,")) { text }
-        assertEquals(guess, inputLogic.barBehindTheTapsSpace(guess))
+        assertEquals(guess, inputLogic.barBehindTheTapsSpace(guess, true))
     }
 
     // After a tap the first typed space is the one that is there already. It still counts as the
@@ -2122,6 +2123,204 @@ class InputLogicTest {
         assert("figma" !in chainSuggestions("fig"))
     }
 
+    // ------- Eklemeli: the next word from the word before (design 7.21) ---------
+
+    /**
+     * Turkish with English added and the made-up tables of word pairs. The lists know the tables'
+     * words but `zzzq`; of them the made-up pack has `iyi` and `kitap`. Call after [setText],
+     * which restarts the input and with it the typing language.
+     */
+    private fun typeWithTables() {
+        val subtype = SubtypeSettings.getResourceSubtypesForLocale("tr".constructLocale()).first().toSettingsSubtype()
+            .with(Constants.Subtype.ExtraValue.SECONDARY_LOCALES, "en-US")
+        latinIME.prefs().edit { putString(Settings.PREF_ADDITIONAL_SUBTYPES, SubtypeSettings.createPrefSubtypes(listOf(subtype))) }
+        latinIME.switchToSubtype(subtype.toAdditionalSubtype())
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setNextWordsForTest(listOf(TestPack.turkishNextWords(), TestPack.englishNextWords()))
+        wordsByLanguage = mapOf("tr" to setOf("güzel", "geldim", "bu", "çok"), "en" to setOf("good", "I", "in", "the", "very", "when"))
+    }
+
+    /** The bar as the keyboard builds it now: the text before the cursor is read from the field, as on a phone. */
+    private fun barFromTheField(): List<SuggestedWordInfo> {
+        val params = KeyboardParams()
+        params.GRID_HEIGHT = 1
+        params.GRID_WIDTH = 1
+        params.mId = KeyboardLayoutSet.getFakeKeyboardId(KeyboardElement.ALPHABET)
+        val wordsBefore = inputLogic.mConnection.getNgramContextFromNthPreviousWord(settingsValues.mSpacingAndPunctuations, if (composer.isComposingWord) 2 else 1)
+        composer.adviseCapitalizedModeBeforeFetchingSuggestions(keyboardCapsMode) // as the keyboard does before it asks: what its shift key shows
+        val words = inputLogic.mSuggest.getSuggestedWords(composer.copy(), TextAtCursor(textBeforeCursor, ""), wordsBefore,
+            Keyboard(params), settingsValues.mSettingsValuesForSuggestion, settingsValues.mAutoCorrectEnabled, InputStyle.TYPING, 0)
+        inputLogic.setSuggestedWords(words)
+        if (barIsRecorded) Recording.bar(words)
+        return words.suggestedWordInfoList
+    }
+
+    /** The words the strip shows of [barFromTheField]: three before a word, the three behind the typed letters while one is typed. */
+    private fun shownFromTheField(): List<String> = barFromTheField().let { bar ->
+        (if (composer.isComposingWord) bar.drop(1) else bar).take(SuffixBar.SLOTS).map { it.word }
+    }
+
+    private fun tapOnTheBar(word: String) {
+        latinIME.pickSuggestionManually(barFromTheField().first { it.word == word })
+        handleMessages()
+        checkConnectionConsistency()
+    }
+
+    @Test fun `before a word the bar shows the word that follows the word before`() {
+        setText("çok ")
+        typeWithTables()
+        assertEquals(listOf("güzel", "iyi"), shownFromTheField().take(2)) // HeliBoard has no guess here: the table's words lead, fill words follow
+        assert("zzzq" !in barFromTheField().map { it.word }) // a word nobody knows is no guess
+    }
+
+    @Test fun `the word before is read across a comma`() {
+        setText("çok, ")
+        typeWithTables()
+        assert("güzel" in shownFromTheField())
+    }
+
+    @Test fun `behind a number there is no guess from the table`() {
+        setText("çok 5 ")
+        typeWithTables()
+        assert(barFromTheField().none { SuffixChain.isFromTable(it) })
+    }
+
+    @Test fun `at the start of a field the bar shows a word that starts sentences`() {
+        typeWithTables()
+        keyboardCapsMode = CapsMode.AUTO // the shift key is lit at the start of a field
+        assertEquals(listOf("Bu", "İyi"), shownFromTheField().take(2))
+        setText("Geldim. ")
+        typeWithTables()
+        keyboardCapsMode = CapsMode.AUTO
+        assertEquals(listOf("Bu", "İyi"), shownFromTheField().take(2))
+    }
+
+    @Test fun `a tapped guess that is a word of the pack is written with its space`() {
+        setText("çok ")
+        typeWithTables()
+        tapOnTheBar("iyi")
+        assertEquals("çok iyi ", text)
+        assertEquals("", composingText)
+    }
+
+    @Test fun `a tapped guess that only a list has is written as HeliBoard writes its own`() {
+        setText("çok ")
+        typeWithTables()
+        tapOnTheBar("güzel")
+        assertEquals("çok güzel", text)
+        assertEquals("", composingText)
+        input('b')
+        assertEquals("çok güzel b", text)
+    }
+
+    @Test fun `while a word is typed the bar shows the word the word before points to`() {
+        setText("çok ")
+        typeWithTables()
+        chainInput("i")
+        assert("iyi" in shownFromTheField()) { shownFromTheField() }
+        tapOnTheBar("iyi")
+        assertEquals("çok iyi ", text)
+        assertEquals("", composingText)
+    }
+
+    @Test fun `a guess of a word only a list has is tapped while typing`() {
+        setText("çok ")
+        typeWithTables()
+        chainInput("g")
+        assertEquals("güzel", shownFromTheField().first()) // before the chain's own entries for "g"
+        tapOnTheBar("güzel")
+        assertEquals("çok güzel", text)
+        assertEquals("", composingText)
+    }
+
+    @Test fun `in an English sentence the guess is tapped like a suggestion`() {
+        setText("very ")
+        typeWithTables()
+        sentenceLocale = english
+        assert("good" in shownFromTheField())
+        chainInput("g")
+        assert("good" in shownFromTheField()) { shownFromTheField() }
+        tapOnTheBar("good")
+        assertEquals("very good", text)
+        input('b')
+        assertEquals("very good b", text)
+    }
+
+    @Test fun `the space after a guess that was only shown writes the typed letters`() {
+        setText("çok ")
+        typeWithTables()
+        chainInput("g")
+        assert("güzel" in shownFromTheField())
+        press(' ')
+        assertEquals("çok g ", text)
+    }
+
+    @Test fun `with the suffix bar off the table is not asked`() {
+        setText("çok ")
+        typeWithTables()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_SUFFIX_SUGGESTIONS, false) }
+        val before = barFromTheField().map { it.word }
+        chainInput("g")
+        val typing = barFromTheField().map { it.word }
+        SuffixChain.setNextWordsForTest(emptyList())
+        assertEquals(barFromTheField().map { it.word }, typing)
+        assert("güzel" !in before && "güzel" !in typing)
+    }
+
+    @Test fun `with next-word suggestions off no guess is shown`() {
+        setText("çok ")
+        typeWithTables()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_BIGRAM_PREDICTIONS, false) }
+        assert(barFromTheField().none { SuffixChain.isFromTable(it) })
+        chainInput("g")
+        assert(barFromTheField().none { SuffixChain.isFromTable(it) })
+        // and none behind a tapped form
+        setText("")
+        typeWithTables()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_BIGRAM_PREDICTIONS, false) }
+        val bar = inputLogic.barBehindTheTapsSpace(SuggestedWords.emptyInstance, settingsValues.mBigramPredictionEnabled)
+        assert(bar.suggestedWordInfoList.none { SuffixChain.isFromTable(it) })
+    }
+
+    @Test fun `behind a tapped form the one guess is the table's word`() {
+        typeWithTables()
+        chainInput("yap")
+        tapContinuation("yapacak")
+        assertEquals("yapacak ", text)
+        val bar = inputLogic.barBehindTheTapsSpace(SuggestedWords.emptyInstance, true).suggestedWordInfoList
+        assertEquals(listOf("yapacağım", "yapacaklar", "kitap"), bar.take(3).map { it.word })
+        assert(SuffixChain.isFromTable(bar[2]))
+        val without = inputLogic.barBehindTheTapsSpace(SuggestedWords.emptyInstance, false).suggestedWordInfoList
+        assert(without.none { SuffixChain.isFromTable(it) })
+    }
+
+    @Test fun `in incognito mode the table still answers`() {
+        setText("çok ")
+        typeWithTables()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }
+        assert("güzel" in shownFromTheField())
+    }
+
+    @Test fun `beside the typed word shown in the middle the guess keeps a place`() {
+        setText("çok ")
+        typeWithTables()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER, true) }
+        chainInput("g")
+        assertEquals(listOf("g", "güzel"), shownFromTheField().take(2)) // the typed letters, the guess, one of the chain's entries
+    }
+
+    @Test fun `a recorded bar marks the table's guess and names its language`() {
+        setText("çok ")
+        typeWithTables()
+        startRecording()
+        barIsRecorded = true
+        tapOnTheBar("iyi")
+        val bar = recorded("bar").first()
+        assertEquals("tr", bar.string("lang"))
+        assertEquals(listOf("next", "next"), bar["words"]!!.jsonArray.take(2).map { it.jsonObject.string("kind") })
+        assertEquals("next", recorded("pick").single().string("kind"))
+    }
+
     // ------- Eklemeli: an automatic capital I or İ follows the word's language ---------
 
     private val english = Locale.forLanguageTag("en-US")
@@ -2618,7 +2817,7 @@ class InputLogicTest {
             UsKeys.keys.map { KeyRect(it.code, it.code.toChar().toString(), it.centreX - 54, it.centreY - 82, 108, 164) }, lacks, ownLanguage,
         )
         // 0.9.0 did not say whether a fix is a name (since 0.11.0): its lines end with "restore".
-        val written = recordedLines.toList().map { withoutFieldsOf012(withoutFieldsOf014(it)).replace(""","name":false}""", "}") }.toMutableList().also { it.add(1, keyboard) }
+        val written = recordedLines.toList().map(::withoutFieldsOf015).map { withoutFieldsOf012(withoutFieldsOf014(it)).replace(""","name":false}""", "}") }.toMutableList().also { it.add(1, keyboard) }
         // What differs from run to run or from version to version is made up as well.
         written[0] = withTheShareBefore013(written[0]).replace(Regex(""""at":"[^"]*","version":"[^"]*","versionCode":\d+"""), """"at":"2026-03-09T20:15:00","version":"0.9.0-recording","versionCode":14""")
         java.io.File("build/made-up-recording-0.9.txt").writeText(written.joinToString("\n", postfix = "\n"))
@@ -2668,7 +2867,7 @@ class InputLogicTest {
             TurkishKeys.keys.map { KeyRect(it.code, it.code.toChar().toString(), it.centreX - 45, it.centreY - 82, 90, 164) }, lacks, ownLanguage,
         )
         // 0.11.0 did not say which words the strip shows, nor where the typed word stands (since 0.12.0).
-        val written = recordedLines.toList().map { withoutFieldsOf012(withoutFieldsOf014(it)) }.toMutableList().also { it.add(1, keyboard) }
+        val written = recordedLines.toList().map(::withoutFieldsOf015).map { withoutFieldsOf012(withoutFieldsOf014(it)) }.toMutableList().also { it.add(1, keyboard) }
         // What differs from run to run or from version to version is made up as well.
         written[0] = withTheShareBefore013(written[0]).replace(Regex(""""at":"[^"]*","version":"[^"]*","versionCode":\d+"""), """"at":"2026-05-11T20:15:00","version":"0.11.0-recording","versionCode":17""")
         java.io.File("build/made-up-recording-0.11.txt").writeText(written.joinToString("\n", postfix = "\n"))
@@ -2677,6 +2876,9 @@ class InputLogicTest {
 
     /** A session line as a recorder before 0.13.0 wrote it: a tap got its space from an end share of 50%, since then every tap gets it. */
     private fun withTheShareBefore013(line: String) = line.replace(""""autoSpaceShare":0,""", """"autoSpaceShare":50,""")
+
+    /** A line as a recorder before 0.15.0 wrote it: a `bar` line without the language the bar went by. */
+    private fun withoutFieldsOf015(line: String) = line.replace(Regex(""","lang":"[a-z]*"}$"""), "}")
 
     /** A line as a recorder before 0.14.0 wrote it: an `engine` line without the suggestion the rule looked at, which none of the older sessions has. */
     private fun withoutFieldsOf014(line: String) = line.replace(""","suggestion":null}""", "}")
@@ -2736,7 +2938,7 @@ class InputLogicTest {
             lacks, ownLanguage,
         )
         // 0.12.0 did not name the suggestion the rule of 0.14.0 looked at.
-        val written = recordedLines.toList().map { withoutFieldsOf014(it) }.toMutableList().also { it.add(1, keyboard) }
+        val written = recordedLines.toList().map(::withoutFieldsOf015).map { withoutFieldsOf014(it) }.toMutableList().also { it.add(1, keyboard) }
         // What differs from run to run or from version to version is made up as well.
         written[0] = withTheShareBefore013(written[0]).replace(Regex(""""at":"[^"]*","version":"[^"]*","versionCode":\d+"""), """"at":"2026-06-08T20:15:00","version":"0.12.0-recording","versionCode":20""")
         java.io.File("build/made-up-recording-0.12.txt").writeText(written.joinToString("\n", postfix = "\n"))
@@ -2789,7 +2991,7 @@ class InputLogicTest {
                 TurkishKeys.keys.map { KeyRect(it.code, it.code.toChar().toString(), it.centreX - 45, it.centreY - 82, 90, 164) },
             lacks, ownLanguage,
         )
-        val written = recordedLines.toList().toMutableList().also { it.add(1, keyboard) }
+        val written = recordedLines.toList().map(::withoutFieldsOf015).toMutableList().also { it.add(1, keyboard) }
         // the rule's word, with what the rule knew of it; the same letters in the middle of their keys are looked at and left
         val engine = written.filter { it.startsWith("""{"e":"engine"""") && """"typed":"wjst"""" in it }
         assertEquals(listOf(true, false), engine.map { """"suggestion":{"w":"what",""" in it && """"count":190,"writes":true}""" in it })

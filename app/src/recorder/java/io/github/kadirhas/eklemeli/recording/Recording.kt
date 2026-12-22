@@ -467,12 +467,14 @@ object Recording {
             list.size, willWrite, stock = willWrite >= 0 && list[willWrite].sourceDict !== SuffixChain.SOURCE, ms = ms,
             // while a word is typed the strip leaves the typed word out; otherwise it shows the list from its start
             shown = if (words.inputStyle == InputStyle.TYPING) SuffixBar.shownWhileTyping(list.size) else (0 until minOf(list.size, SuffixBar.SLOTS)).toList(),
+            lang = SuffixChain.barLanguage(),
         ))
     }
 
     private fun kindOf(info: SuggestedWordInfo): String = when {
         info.isKindOf(SuggestedWordInfo.KIND_TYPED) -> "typed"
         info.sourceDict === SuffixChain.FILL_SOURCE -> "fill"
+        SuffixChain.isFromTable(info) -> "next" // since 0.15.0: a guess from a table of word pairs (design 7.21)
         info.sourceDict !== SuffixChain.SOURCE -> "heliboard"
         info.isKindOf(SuggestedWordInfo.KIND_CORRECTION) -> "fix"
         else -> "continuation"

@@ -222,9 +222,9 @@ public final class InputLogic {
      * The guesses come back on another thread, and after 200 ms the keyboard goes on without
      * them: by then the next key can have taken the space. Then the guesses are all there is.
      */
-    public SuggestedWords barBehindTheTapsSpace(final SuggestedWords predictions) {
+    public SuggestedWords barBehindTheTapsSpace(final SuggestedWords predictions, final boolean nextWordGuesses) {
         final String form = mChainFormBeforeSpace; // read once
-        return form == null ? predictions : SuffixBar.barAfterAutomaticSpace(form, predictions, mChainFormUsuallyEnds);
+        return form == null ? predictions : SuffixBar.barAfterAutomaticSpace(form, predictions, mChainFormUsuallyEnds, nextWordGuesses);
     }
 
     /** Eklemeli: true while the cursor sits right behind a form and its automatic space. */
@@ -2119,7 +2119,7 @@ public final class InputLogic {
                 ? mChainFormBeforeSpace : null;
         if (!mWordComposer.isComposingWord() && !settingsValues.mBigramPredictionEnabled) {
             if (chainForm != null) {
-                final SuggestedWords continuations = barBehindTheTapsSpace(SuggestedWords.getEmptyInstance());
+                final SuggestedWords continuations = barBehindTheTapsSpace(SuggestedWords.getEmptyInstance(), false);
                 if (!continuations.isEmpty()) {
                     mSuggestionStripViewAccessor.setSuggestions(continuations);
                     return;
@@ -2143,7 +2143,7 @@ public final class InputLogic {
                 // suggestions with the new typed word. Exception: if the length of the
                 // typed word is <= 1 (after a deletion typically) we clear old suggestions.
                 if (chainForm != null) { // Eklemeli
-                    holder.set(barBehindTheTapsSpace(suggestedWords));
+                    holder.set(barBehindTheTapsSpace(suggestedWords, settingsValues.mBigramPredictionEnabled));
                 } else if (suggestedWords.size() > 1 || typedWordString.length() <= 1) {
                     holder.set(suggestedWords);
                 } else {

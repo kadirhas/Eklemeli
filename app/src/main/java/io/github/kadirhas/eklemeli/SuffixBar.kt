@@ -142,13 +142,16 @@ object SuffixBar {
      * next-word guesses. Returns [predictions] itself when [form] has no continuations.
      * @param usuallyEnds [SuffixChain.usuallyEndsAfter] for [form], as it was before the tap that
      *     wrote the form was counted
+     * @param nextWordGuesses false where "Next-word suggestions" is off: then the tables of word pairs are not asked
      */
     @JvmStatic
-    fun barAfterAutomaticSpace(form: String, predictions: SuggestedWords, usuallyEnds: Boolean): SuggestedWords {
+    @JvmOverloads
+    fun barAfterAutomaticSpace(form: String, predictions: SuggestedWords, usuallyEnds: Boolean, nextWordGuesses: Boolean = true): SuggestedWords {
         val continuations = continuations(form, capsModeOf(form))
         if (continuations.isEmpty()) return predictions
         // The one place for a guess takes the table's best word behind the form, and HeliBoard's first where it has none (design 7.21).
-        val guesses = NextWordBar.behindForm(nextWords(form, CapsMode.OFF, limit = 1), predictions.suggestedWordInfoList) { it.word }
+        val table = if (nextWordGuesses) nextWords(form, CapsMode.OFF, limit = 1) else emptyList()
+        val guesses = NextWordBar.behindForm(table, predictions.suggestedWordInfoList) { it.word }
         val entries = ArrayList(afterAutomaticSpace(continuations, guesses, usuallyEnds))
         return SuggestedWords(entries, null, null, false, false, false, InputStyle.PREDICTION, predictions.sequenceNumber)
     }

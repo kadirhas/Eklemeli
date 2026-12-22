@@ -376,6 +376,34 @@ class RecordingTest {
         assertEquals("false", bar.text("stock"))
     }
 
+    // ---- since 0.15.0 (design 7.21) ----
+
+    @Test fun `a guess from a table of word pairs has a kind of its own on the bar and in a tap`() {
+        start()
+        SuffixChain.setEngineForTest(TestPack.engine())
+        try {
+            val ofPack = info("iyi", SuggestedWordInfo.KIND_PREDICTION, SuffixChain.NEXT_SOURCE)
+            val other = info("good", SuggestedWordInfo.KIND_PREDICTION, SuffixChain.NEXT_OTHER_SOURCE)
+            val bar = SuggestedWords(arrayListOf(info("ben", SuggestedWordInfo.KIND_PREDICTION, Dictionary.PhonyDictionary("main")), ofPack, other),
+                null, null, false, false, false, InputStyle.PREDICTION, 0)
+            Recording.bar(bar)
+            assertEquals(listOf("heliboard", "next", "next"), last("bar")["words"]!!.jsonArray.map { it.jsonObject.text("kind") })
+            assertEquals(SuffixChain.barLanguage(), last("bar").text("lang"))
+            assertEquals(2, last("bar").text("lang").length) // a language: here the keyboard's, which the bar goes by
+            Recording.pick(bar, ofPack, true, true)
+            assertEquals("next", last("pick").text("kind"))
+            assertEquals("1", last("pick").text("slot"))
+        } finally {
+            SuffixChain.setEngineForTest(null)
+        }
+    }
+
+    @Test fun `without a pack the bar line's language is empty`() {
+        start()
+        Recording.bar(suggestions(info("ya", SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED)))
+        assertEquals("", last("bar").text("lang"))
+    }
+
     // ---- since 0.12.0 (design 7.17) ----
 
     @Test fun `the bar line says which entries the strip shows`() {

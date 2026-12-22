@@ -158,6 +158,14 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             (SuffixChain.keepsAsTyped(typedWordString, touchPointsOnce.value, packSentenceOnce.value) || // Eklemeli
                 SuffixChain.dropsMark(typedWordString, suggestionsContainer.firstOrNull()?.word ?: ""))) // Eklemeli
         var offeredWord: String? = null // Eklemeli: the word offered for the word as typed, to keep it on the strip below
+        // Eklemeli: the word in front of the cursor in its sentence, also across a comma, for the tables of word pairs (design 7.21)
+        val wordBeforeOnce = lazy(LazyThreadSafetyMode.NONE) {
+            SuffixChain.wordBefore(textAtCursor?.let { it.text.subSequence(0, it.cursorPosition) }, typedWordString, ngramContext)
+        }
+        // Eklemeli: whether the strip will show the typed word among its three: the conditions under which it is added a second time below
+        val typedWordWasCapitalized = capitalizedTypedWord != typedWordString
+        fun typedWordTakesASlot(willCorrect: Boolean) =
+            willCorrect || (settingsValues.mCenterSuggestionTextToEnter && !wordComposer.isResumed) || typedWordWasCapitalized
         if (chainActive && !resultsArePredictions && !wordComposer.isCursorFrontOrMiddleOfComposingWord) {
             val packSentence = packSentenceOnce.value
             val (continuations, source, fix, fixIsForStart, offer, fixIsRestore, fixIsName) = // Eklemeli
@@ -223,9 +231,18 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             )
             val spaceFix = engineFix ?: suggestionFix // Eklemeli
             if (spaceFix != null) hasAutoCorrection = true
+            // Eklemeli: one guess from the word before and the typed letters, where next-word suggestions are on (design 7.21).
+            // A pair HeliBoard has for this word before, learned or its own, comes before the table's word.
+            val guess = if (settingsValues.mBigramPredictionEnabled) {
+                val learned = ArrayList(getNextWordSuggestions(ngramContext, keyboard, inputStyleIfNotPrediction, settingsValuesForSuggestion)
+                    .filter { SuffixBar.continuesTyped(it.word, typedWordString) }.take(1))
+                capitalizeAndAddTrailingSingleQuotes(learned, capsMode, trailingSingleQuotesCount, mDictionaryFacilitator.mainLocale)
+                SuffixBar.guessWhileTyping(typedWordString, capsMode, wordBeforeOnce.value, learned)
+            } else null
             val merged = SuffixBar.merge(typedWordString, suggestionsContainer, continuations, hasAutoCorrection && spaceFix == null,
                 packLanguagePreferred, spaceFix, source == PersonalEngine.Source.CORRECTED,
-                offer) // for a word as typed: the word it may have been meant as; shown, never written
+                offer, // for a word as typed: the word it may have been meant as; shown, never written
+                guess, if (typedWordTakesASlot(hasAutoCorrection)) SuffixBar.SLOTS - 1 else SuffixBar.SLOTS) // Eklemeli: shown, never written
             offeredWord = offer?.word
             if (merged !== suggestionsContainer) {
                 val copy = ArrayList(merged)
@@ -233,6 +250,16 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 suggestionsContainer.addAll(copy)
             }
         } else if (chainActive && typedWordString.isEmpty()) {
+            // Eklemeli: the word that most often follows the word before takes the third place, behind
+            // HeliBoard's first two guesses (design 7.21), where next-word suggestions are on.
+            if (settingsValues.mBigramPredictionEnabled) {
+                val withTable = SuffixBar.beforeWord(suggestionsContainer, capsMode, wordBeforeOnce.value)
+                if (withTable !== suggestionsContainer) {
+                    val copy = ArrayList(withTable)
+                    suggestionsContainer.clear()
+                    suggestionsContainer.addAll(copy)
+                }
+            }
             // Eklemeli: before a word is typed the bar is never empty: likely words fill the slots
             // that the next-word guesses leave free.
             suggestionsContainer.addAll(SuffixBar.fill(suggestionsContainer, capsMode, ngramContext.getNthPrevWord(1)?.toString()))
@@ -258,15 +285,11 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
 
         // If there is an incoming autocorrection, make sure typed word is shown, so user is able to override it.
         // Otherwise, if the relevant setting is enabled, show the typed word in the middle.
-        val typedWordWasCapitalized = capitalizedTypedWord != typedWordString
         val correctToCapitalizedWord = typedWordWasCapitalized && isCorrectionEnabled && Settings.getValues().mAutoCorrectCapitalizedSuggestion
             && !wordComposer.isCursorFrontOrMiddleOfComposingWord && typedWordString.drop(1).none { it.isUpperCase() }
         val indexOfTypedWord = 1 + if (hasAutoCorrection) SuggestedWords.INDEX_OF_AUTO_CORRECTION else SuggestedWords.INDEX_OF_TYPED_WORD
-        if (
-            (hasAutoCorrection
-                || (Settings.getValues().mCenterSuggestionTextToEnter && !wordComposer.isResumed)
-                || typedWordWasCapitalized
-            ) && suggestionsList.size >= indexOfTypedWord && capitalizedTypedWord.isNotEmpty()) {
+        if (typedWordTakesASlot(hasAutoCorrection) // Eklemeli: the conditions are asked above as well
+            && suggestionsList.size >= indexOfTypedWord && capitalizedTypedWord.isNotEmpty()) {
             if (typedWordFirstOccurrenceWordInfo != null) {
                 addDebugInfo(typedWordFirstOccurrenceWordInfo, capitalizedTypedWord)
                 suggestionsList.add(indexOfTypedWord, typedWordFirstOccurrenceWordInfo)

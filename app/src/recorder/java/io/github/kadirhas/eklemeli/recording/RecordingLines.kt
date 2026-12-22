@@ -194,9 +194,10 @@ object RecordingLines {
     /** [willWrite]: the index of the word the space would write, or -1. [stock]: that word is HeliBoard's own correction. */
     /**
      * [words]: the first words of the bar's list; [of]: how many words the list had. Since 0.12.0
-     * also [shown]: which of [words], by their place from 0, the strip shows.
+     * also [shown]: which of [words], by their place from 0, the strip shows. Since 0.15.0 also
+     * [lang]: the language the bar went by, the pack's or HeliBoard's current one.
      */
-    fun bar(t: Long, words: List<BarWord>, of: Int, willWrite: Int, stock: Boolean, ms: Long, shown: List<Int>) = line("bar", t) {
+    fun bar(t: Long, words: List<BarWord>, of: Int, willWrite: Int, stock: Boolean, ms: Long, shown: List<Int>, lang: String) = line("bar", t) {
         putJsonArray("words") {
             words.forEach { word ->
                 add(buildJsonObject {
@@ -211,6 +212,7 @@ object RecordingLines {
         put("stock", stock)
         put("ms", ms)
         putJsonArray("shown") { shown.forEach { add(it) } }
+        put("lang", lang)
     }
 
     fun pick(t: Long, slot: Int, word: String, kind: String, open: Boolean, autoSpace: Boolean) = line("pick", t) {

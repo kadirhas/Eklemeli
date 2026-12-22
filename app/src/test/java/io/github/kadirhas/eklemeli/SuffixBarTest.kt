@@ -558,5 +558,8 @@ class SuffixBarTest {
         assertEquals(listOf("yapacağım", "yapacaklar", "kitap", "ama"), bar("yapacak"))
         assertEquals(listOf("Yapacağım", "Yapacaklar", "kitap", "ama"), bar("Yapacak")) // the guess is a new word inside the sentence
         assertEquals(listOf("geliyorum", "ama"), bar("geliyor")) // the table has nothing behind it
+        // with "Next-word suggestions" off the table is not asked
+        val off = SuffixBar.barAfterAutomaticSpace("yapacak", SuggestedWords.emptyInstance, usuallyEnds = true, nextWordGuesses = false)
+        assertEquals(listOf("yapacağım", "yapacaklar"), off.suggestedWordInfoList.map { it.word })
     }
 }
