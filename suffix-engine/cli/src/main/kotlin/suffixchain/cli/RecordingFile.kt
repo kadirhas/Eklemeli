@@ -66,7 +66,9 @@ class RecSession(val lines: List<RecLine>, val autoCorrection: Boolean, val vers
  * whether the typed word is shown in the middle (`typedWordShown`). Since 0.14.0 an `engine` line
  * names the first suggestion the rule for letters that are no word looked at (`suggestion`: its
  * word `w`, the `support` of the touches for it, its `count` and whether the space `writes` it;
- * null where the rule was not asked), and a `word` line may say `suggestion` for who decided. A real
+ * null where the rule was not asked), and a `word` line may say `suggestion` for who decided. Since
+ * 0.15.0 a word of a `bar` line and a `pick` line may be of kind `next` (a guess from the table of
+ * word pairs), and a `bar` line names the language the bar went by (`lang`). A real
  * recording is the owner's private text: it is read where the owner keeps it, never copied into
  * the repository.
  */

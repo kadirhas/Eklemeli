@@ -1,0 +1,135 @@
+{"e":"session","t":40,"at":"2026-08-01T10:00:00","version":"0.15.0-recording","versionCode":26,"app":"com.example.chat","languages":["tr","en-US"],"settings":{"autoCorrection":true,"autoSpaceShare":0,"autospaceAfterPunctuation":true,"personalised":true,"oneHanded":false,"landscape":false,"typedWordShown":false}}
+{"e":"field","t":80,"kind":"text","inputType":1,"before":"","after":""}
+{"e":"bar","t":120,"words":[{"w":"Ben","kind":"heliboard","own":false},{"w":"Bu","kind":"continuation","own":false},{"w":"Bir","kind":"continuation","own":false}],"of":3,"willWrite":-1,"stock":false,"ms":30,"shown":[0,1,2],"lang":"tr"}
+{"e":"key","t":160,"c":98,"out":"b","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":200,"typed":"b","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":240,"words":[{"w":"b","kind":"typed","own":false},{"w":"bu","kind":"continuation","own":false},{"w":"bir","kind":"continuation","own":false},{"w":"ben","kind":"continuation","own":false}],"of":4,"willWrite":-1,"stock":false,"ms":30,"shown":[1,2,3],"lang":"tr"}
+{"e":"key","t":280,"c":117,"out":"u","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":320,"typed":"bu","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":360,"words":[{"w":"bu","kind":"typed","own":false},{"w":"bunu","kind":"continuation","own":false},{"w":"bulut","kind":"continuation","own":false},{"w":"buna","kind":"continuation","own":false}],"of":4,"willWrite":-1,"stock":false,"ms":30,"shown":[1,2,3],"lang":"tr"}
+{"e":"key","t":400,"c":103,"out":"g","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":440,"typed":"bug","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":480,"words":[{"w":"bug","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"tr"}
+{"e":"key","t":520,"c":252,"out":"ü","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":560,"typed":"bugü","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":600,"words":[{"w":"bugü","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"tr"}
+{"e":"key","t":640,"c":110,"out":"n","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":680,"typed":"bugün","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":720,"words":[{"w":"bugün","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"tr"}
+{"e":"key","t":760,"c":32,"out":" ","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"word","t":800,"typed":"bugün","written":"bugün","by":"typed","sep":" "}
+{"e":"bar","t":840,"words":[{"w":"hava","kind":"heliboard","own":false},{"w":"de","kind":"heliboard","own":false},{"w":"bir","kind":"continuation","own":false}],"of":3,"willWrite":-1,"stock":false,"ms":30,"shown":[0,1,2],"lang":"tr"}
+{"e":"key","t":880,"c":231,"out":"ç","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":920,"typed":"ç","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":960,"words":[{"w":"ç","kind":"typed","own":false},{"w":"çay","kind":"continuation","own":false},{"w":"çünkü","kind":"continuation","own":false},{"w":"çiçek","kind":"continuation","own":false}],"of":4,"willWrite":-1,"stock":false,"ms":30,"shown":[1,2,3],"lang":"tr"}
+{"e":"key","t":1000,"c":111,"out":"o","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":1040,"typed":"ço","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":1080,"words":[{"w":"ço","kind":"typed","own":false},{"w":"çocuk","kind":"continuation","own":false},{"w":"çoğu","kind":"continuation","own":false},{"w":"çorap","kind":"continuation","own":false}],"of":4,"willWrite":-1,"stock":false,"ms":30,"shown":[1,2,3],"lang":"tr"}
+{"e":"key","t":1120,"c":107,"out":"k","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":1160,"typed":"çok","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":1200,"words":[{"w":"çok","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"tr"}
+{"e":"word","t":1240,"typed":"çok","written":"çok","by":"typed","sep":","}
+{"e":"key","t":1280,"c":32,"out":" ","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"bar","t":1320,"words":[{"w":"iyi","kind":"heliboard","own":false},{"w":"da","kind":"heliboard","own":false},{"w":"güzel","kind":"next","own":false}],"of":3,"willWrite":-1,"stock":false,"ms":30,"shown":[0,1,2],"lang":"tr"}
+{"e":"pick","t":1360,"slot":2,"w":"güzel","kind":"next","open":true,"autoSpace":true}
+{"e":"word","t":1400,"typed":"","written":"güzel","by":"pick","sep":" "}
+{"e":"bar","t":1440,"words":[{"w":"oldu","kind":"continuation","own":false},{"w":"olur","kind":"continuation","own":false},{"w":"ama","kind":"heliboard","own":false}],"of":3,"willWrite":-1,"stock":false,"ms":30,"shown":[0,1,2],"lang":"tr"}
+{"e":"key","t":1480,"c":103,"out":"g","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":1520,"typed":"g","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":1560,"words":[{"w":"g","kind":"typed","own":false},{"w":"git","kind":"continuation","own":false},{"w":"gör","kind":"continuation","own":false},{"w":"gün","kind":"continuation","own":false}],"of":4,"willWrite":-1,"stock":false,"ms":30,"shown":[1,2,3],"lang":"tr"}
+{"e":"key","t":1600,"c":101,"out":"e","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":1640,"typed":"ge","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":1680,"words":[{"w":"ge","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"tr"}
+{"e":"key","t":1720,"c":108,"out":"l","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":1760,"typed":"gel","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":1800,"words":[{"w":"gel","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"tr"}
+{"e":"key","t":1840,"c":32,"out":" ","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"word","t":1880,"typed":"gel","written":"gel","by":"typed","sep":" "}
+{"e":"backspace","t":1920,"deleted":" ","what":"letter","repeat":false}
+{"e":"backspace","t":1960,"deleted":"l","what":"letter","repeat":false}
+{"e":"key","t":2000,"c":108,"out":"l","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":2040,"typed":"gel","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":2080,"words":[{"w":"gel","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"tr"}
+{"e":"key","t":2120,"c":100,"out":"d","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":2160,"typed":"geld","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":2200,"words":[{"w":"geld","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"tr"}
+{"e":"key","t":2240,"c":105,"out":"i","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":2280,"typed":"geldi","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":2320,"words":[{"w":"geldi","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"tr"}
+{"e":"key","t":2360,"c":32,"out":" ","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"word","t":2400,"typed":"geldi","written":"geldi","by":"typed","sep":" "}
+{"e":"bar","t":2440,"words":[{"w":"bir","kind":"continuation","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[0],"lang":"tr"}
+{"e":"key","t":2480,"c":53,"out":"5","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":2520,"typed":"5","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":2560,"words":[{"w":"5","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"tr"}
+{"e":"key","t":2600,"c":116,"out":"t","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":2640,"typed":"5t","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":2680,"words":[{"w":"5t","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"tr"}
+{"e":"key","t":2720,"c":101,"out":"e","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":2760,"typed":"5te","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":2800,"words":[{"w":"5te","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"tr"}
+{"e":"key","t":2840,"c":32,"out":" ","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"word","t":2880,"typed":"5te","written":"5te","by":"typed","sep":" "}
+{"e":"bar","t":2920,"words":[{"w":"bir","kind":"continuation","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[0],"lang":"tr"}
+{"e":"key","t":2960,"c":118,"out":"v","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":3000,"typed":"v","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":3040,"words":[{"w":"v","kind":"typed","own":false},{"w":"ve","kind":"continuation","own":false},{"w":"ver","kind":"continuation","own":false}],"of":3,"willWrite":-1,"stock":false,"ms":30,"shown":[1,2],"lang":"tr"}
+{"e":"key","t":3080,"c":97,"out":"a","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":3120,"typed":"va","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":3160,"words":[{"w":"va","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"tr"}
+{"e":"key","t":3200,"c":114,"out":"r","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":3240,"typed":"var","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":3280,"words":[{"w":"var","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"tr"}
+{"e":"word","t":3320,"typed":"var","written":"var","by":"typed","sep":"\n"}
+{"e":"bar","t":3360,"words":[{"w":"Ben","kind":"heliboard","own":false},{"w":"The","kind":"heliboard","own":false},{"w":"Bu","kind":"continuation","own":false}],"of":3,"willWrite":-1,"stock":false,"ms":30,"shown":[0,1,2],"lang":"en"}
+{"e":"key","t":3400,"c":118,"out":"v","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":3440,"typed":"v","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":false,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":3480,"words":[{"w":"v","kind":"typed","own":false},{"w":"ve","kind":"continuation","own":false},{"w":"ver","kind":"continuation","own":false}],"of":3,"willWrite":-1,"stock":false,"ms":30,"shown":[1,2],"lang":"en"}
+{"e":"key","t":3520,"c":101,"out":"e","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":3560,"typed":"ve","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":false,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":3600,"words":[{"w":"ve","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"en"}
+{"e":"key","t":3640,"c":114,"out":"r","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":3680,"typed":"ver","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":false,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":3720,"words":[{"w":"ver","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"en"}
+{"e":"key","t":3760,"c":121,"out":"y","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":3800,"typed":"very","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":false,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":3840,"words":[{"w":"very","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"en"}
+{"e":"key","t":3880,"c":32,"out":" ","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"word","t":3920,"typed":"very","written":"very","by":"typed","sep":" "}
+{"e":"bar","t":3960,"words":[{"w":"much","kind":"heliboard","own":false},{"w":"well","kind":"heliboard","own":false},{"w":"nice","kind":"heliboard","own":false},{"w":"big","kind":"heliboard","own":false}],"of":4,"willWrite":-1,"stock":false,"ms":30,"shown":[0,1,2],"lang":"en"}
+{"e":"key","t":4000,"c":103,"out":"g","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":4040,"typed":"g","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":false,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":4080,"words":[{"w":"g","kind":"typed","own":false},{"w":"go","kind":"heliboard","own":false},{"w":"get","kind":"heliboard","own":false},{"w":"got","kind":"heliboard","own":false}],"of":4,"willWrite":-1,"stock":false,"ms":30,"shown":[1,2,3],"lang":"en"}
+{"e":"key","t":4120,"c":111,"out":"o","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":4160,"typed":"go","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":false,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":4200,"words":[{"w":"go","kind":"typed","own":false},{"w":"got","kind":"heliboard","own":false},{"w":"going","kind":"heliboard","own":false},{"w":"gone","kind":"heliboard","own":false}],"of":4,"willWrite":-1,"stock":false,"ms":30,"shown":[1,2,3],"lang":"en"}
+{"e":"key","t":4240,"c":111,"out":"o","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":4280,"typed":"goo","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":false,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":4320,"words":[{"w":"goo","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"en"}
+{"e":"key","t":4360,"c":100,"out":"d","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":4400,"typed":"good","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":false,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":4440,"words":[{"w":"good","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"en"}
+{"e":"key","t":4480,"c":32,"out":" ","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"word","t":4520,"typed":"good","written":"good","by":"typed","sep":" "}
+{"e":"bar","t":4560,"words":[{"w":"for","kind":"heliboard","own":false},{"w":"to","kind":"heliboard","own":false},{"w":"and","kind":"heliboard","own":false}],"of":3,"willWrite":-1,"stock":false,"ms":30,"shown":[0,1,2],"lang":"en"}
+{"e":"key","t":4600,"c":116,"out":"t","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":4640,"typed":"t","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":false,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":4680,"words":[{"w":"t","kind":"typed","own":false},{"w":"the","kind":"heliboard","own":false},{"w":"to","kind":"heliboard","own":false},{"w":"that","kind":"heliboard","own":false}],"of":4,"willWrite":-1,"stock":false,"ms":30,"shown":[1,2,3],"lang":"en"}
+{"e":"key","t":4720,"c":111,"out":"o","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":4760,"typed":"to","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":false,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":4800,"words":[{"w":"to","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"en"}
+{"e":"key","t":4840,"c":32,"out":" ","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"word","t":4880,"typed":"to","written":"to","by":"typed","sep":" "}
+{"e":"bar","t":4920,"words":[{"w":"be","kind":"heliboard","own":false},{"w":"the","kind":"heliboard","own":false},{"w":"do","kind":"heliboard","own":false}],"of":3,"willWrite":-1,"stock":false,"ms":30,"shown":[0,1,2],"lang":"en"}
+{"e":"key","t":4960,"c":115,"out":"s","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":5000,"typed":"s","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":false,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":5040,"words":[{"w":"s","kind":"typed","own":false},{"w":"so","kind":"heliboard","own":false},{"w":"she","kind":"heliboard","own":false},{"w":"some","kind":"heliboard","own":false}],"of":4,"willWrite":-1,"stock":false,"ms":30,"shown":[1,2,3],"lang":"en"}
+{"e":"key","t":5080,"c":101,"out":"e","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":5120,"typed":"se","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":false,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":5160,"words":[{"w":"se","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"en"}
+{"e":"key","t":5200,"c":101,"out":"e","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"engine","t":5240,"typed":"see","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":false,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
+{"e":"bar","t":5280,"words":[{"w":"see","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"en"}
+{"e":"key","t":5320,"c":32,"out":" ","x":100,"y":100,"repeat":false,"popup":false}
+{"e":"word","t":5360,"typed":"see","written":"see","by":"typed","sep":" "}
+{"e":"end","t":5400,"why":"key"}

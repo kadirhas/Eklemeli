@@ -75,6 +75,13 @@ class NextWordGuessesTest {
         assertNull(guesses.after("de", listOf("en"), Sentences.START, known = known))
     }
 
+    @Test
+    fun aTableIsAskedWhetherItHasAWord() {
+        assertTrue(guesses.has("en", "Very"))
+        assertFalse(guesses.has("tr", "very"))
+        assertFalse(guesses.has("de", "very"))
+    }
+
     @Test fun noWordBeforeNoAnswer() = assertNull(guesses.after("tr", listOf("en"), null, known = known))
 
     @Test fun typedLettersAreHandedOn() = assertEquals(listOf("güzel"), guesses.after("tr", emptyList(), "çok", letters = "g", known = known)!!.words)

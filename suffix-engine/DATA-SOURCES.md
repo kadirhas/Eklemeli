@@ -1,6 +1,6 @@
 # Data sources
 
-The Turkish language pack is built from two outside sources. The pack stores word forms and
+The Turkish language pack is built from two outside sources, and the tables of word pairs from a third (last section). The pack stores word forms and
 counts only; it contains no text from the collection.
 
 ## Zemberek-NLP 0.20.1
@@ -36,3 +36,22 @@ counts only; it contains no text from the collection.
 ## The pack in the app
 
 `../app/src/main/assets/suffixchain/tr.pack` is built by `./build-release-pack.sh`: the same sources and minimum count, but from all occurrences, with nothing held back for testing. Since 0.11.0 it carries the names, under the same switches as `./build-pack.sh` (format 5: 537,358 word forms and 8,490 class chains, every line of them as in the pack of 0.10.1; 7,936 plain names, 2,091 double words and 5,412 name chains in 24 sets, with 1,407 names struck: 1,101 of them everyday words of English, and since 0.11.1 another 233 that are a word of English and a name at once, and `Whit`; 31.4 MB, SHA-256 `84ea9289e120b7ed807c4d07c6ba38a5ca8c07a479293b88769bfa4212b96ced`). The pack of 0.9.0 to 0.10.1 was format 4, 30.7 MB, SHA-256 `a3720c4277dd58c2028b240c9e0dcba8eff976dd4da08cee1fe10b589edc1e33`.
+
+## The tables of word pairs (since 0.15.0)
+
+`../app/src/main/assets/suffixchain/tr.next`, `en.next` and `sv.next` hold, for every word and for the start of a sentence, the words that most often follow it, with how often. They hold counts of word pairs only, no text of the collection.
+
+- Use: the bar's guess for the next word from the word before (design 7.21).
+- Source: the subtitle collection OpenSubtitles 2018 as published by OPUS (http://opus.nlpl.eu/OpenSubtitles2018.php), the one-language text files of Turkish, English and Swedish; of each the first 150 million words.
+- Credit: http://www.opensubtitles.org/, and P. Lison and J. Tiedemann, 2016, "OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles", in Proceedings of the 10th International Conference on Language Resources and Evaluation (LREC 2016).
+- Built by `./build-next-words.sh <folder with tr.txt.gz, en.txt.gz and sv.txt.gz>`: pairs seen at least 20 times, at most 100 next words per word. A word that the text writes with a capital inside a sentence more often than not is left out as a name (English `I`, `I'm`, `I'll`, `I've` and `I'd` are kept and shown with their capital). The tool takes any text of one or more sentences a line, so a table can be rebuilt from another text without a change to the code.
+
+Build of 2026-12-22:
+
+| | Words read | Pairs seen 20 times or more | Words struck as names | Pairs in the table | Words with a next word | Size | SHA-256 |
+|---|---|---|---|---|---|---|---|
+| `tr.next` | 150,000,000 | 690,338 | 44,119 | 360,422 | 63,586 | 2,752,547 bytes | `7130150ae5e3436b975d465085039dce79a0901d44de6bbc1164a90a47853f39` |
+| `en.next` | 150,000,008 | 475,673 | 23,715 | 233,770 | 28,079 | 1,386,652 bytes | `6fd24c057580a6d086c65d1736ebea6b35d966dfb9828b8b023d4bccdda6f199` |
+| `sv.next` | 150,000,003 | 399,839 | 27,023 | 183,855 | 22,962 | 1,108,636 bytes | `9d02e7181a2e5c509924593a833a0b900bfb7f0bceec1a136039eaf51b93e56c` |
+
+The three files together are 5.2 MB (5,247,835 bytes).

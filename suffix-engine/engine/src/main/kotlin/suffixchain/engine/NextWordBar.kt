@@ -13,9 +13,10 @@ object NextWordBar {
 
     /**
      * While a word is typed: from this many typed letters the guess stands before today's first
-     * entry, with fewer behind it. Chosen on the bench (docs/wp14-notes.md).
+     * entry, with fewer behind it. Chosen on the bench (docs/wp14-notes.md): from the first
+     * letter on, which was right at least as often on either half of the recorded sessions.
      */
-    const val GUESS_FIRST_FROM = 2
+    const val GUESS_FIRST_FROM = 1
 
     fun guessFirst(typedLetters: Int): Boolean = typedLetters >= GUESS_FIRST_FROM
 

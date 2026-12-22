@@ -200,6 +200,7 @@ private fun run(args: Array<String>) {
                 print(ReplayReport.of(replay, replaySettings, replayArgs.half, replayArgs.sheet, replayArgs.names))
             }
         }
+        args.isNotEmpty() && args[0] == "next" -> nextReport(args.drop(1))
         args.size in 4..5 && args[0] == "taps" && args.last() == "--us" -> {
             val engine = SuffixEngine(Eval.openPack(File(args[1])), EngineOptions(slots = Replay.SLOTS))
             val fingers = listOf(0.20, 0.25, 0.30).map { Finger(it, layout = Layout.US, plainLetters = engine.plainLetters) }
@@ -281,4 +282,58 @@ private fun run(args: Array<String>) {
             exitProcess(2)
         }
     }
+}
+
+private const val NEXT_USAGE = "next <pack> --tables <folder> [--tables <folder> ...] --dicts <folder> [--half 0|1] <file> [<file> ...]"
+
+/**
+ * The report of design 7.21 on recordings: the bar that the tables of word pairs would have built.
+ * `--tables`: a folder with one `<language>.next` per language; the first folder is the one that
+ * ships, every further one gets a row of its own. `--dicts`: the keyboard's own dictionaries.
+ */
+private fun nextReport(args: List<String>) {
+    val plain = ArrayList<String>()
+    val folders = ArrayList<File>()
+    var dicts: File? = null
+    var half: Int? = null
+    var at = 0
+    fun value(option: String): String = args.getOrNull(++at) ?: throw IllegalArgumentException("$option needs a value\nusage: $NEXT_USAGE")
+    while (at < args.size) {
+        when (val arg = args[at]) {
+            "--tables" -> folders.add(File(value(arg)))
+            "--dicts" -> dicts = File(value(arg))
+            "--half" -> half = value(arg).toIntOrNull()?.takeIf { it == 0 || it == 1 } ?: throw IllegalArgumentException("--half takes 0 or 1\nusage: $NEXT_USAGE")
+            else -> if (arg.startsWith("--")) throw IllegalArgumentException("unknown option $arg\nusage: $NEXT_USAGE") else plain.add(arg)
+        }
+        at++
+    }
+    if (plain.size < 2 || folders.isEmpty() || dicts == null) throw IllegalArgumentException("usage: $NEXT_USAGE")
+    val pack = Eval.openPack(File(plain[0]))
+    val engine = SuffixEngine(pack)
+    val packLanguage = Locale.forLanguageTag(pack.language).language
+    val tables = folders.map { folder ->
+        val files = folder.listFiles { file -> file.name.endsWith(".next") }?.sortedBy { it.name } ?: emptyList()
+        if (files.isEmpty()) throw IllegalArgumentException("no table of word pairs in ${folder.path}")
+        folder.name to suffixchain.engine.NextWordGuesses(files.map { suffixchain.engine.NextWords.open(java.nio.ByteBuffer.wrap(it.readBytes())) })
+    }
+    var places = NextPlaces.Places(emptyList(), 0, 0, 0, 0)
+    val tags = LinkedHashSet<String>()
+    tags.add(pack.language)
+    plain.drop(1).forEachIndexed { index, name ->
+        val sessions = try {
+            File(name).useLines(Charsets.UTF_8) { RecordingFile.read(it) }
+        } catch (e: RecordingFormatException) {
+            throw IllegalArgumentException("recording ${index + 1} is not a recording of the keyboard: ${e.message}")
+        }
+        tags.addAll(ReplayArgs.otherLanguages(sessions, pack.language))
+        // a half is taken of each recording's own sessions, as the replay does
+        places += NextPlaces.of(sessions.filterIndexed { number, _ -> half == null || number % 2 == half }, places.sessions)
+    }
+    val lists = HashMap<String, Map<String, Int>>()
+    for (tag in tags) {
+        val dictionary = ReplayArgs.dictionary(dicts, tag)
+        if (dictionary == null) println("no word list for the language $tag in the folder of dictionaries")
+        dictionary?.let { lists[Locale.forLanguageTag(tag).language] = DictWords.readCounted(it.readBytes()) }
+    }
+    print(NextReport.of(places, tables, lists, engine::knows, packLanguage))
 }

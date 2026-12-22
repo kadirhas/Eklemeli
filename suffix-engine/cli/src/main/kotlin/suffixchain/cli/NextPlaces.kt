@@ -1,0 +1,265 @@
+package suffixchain.cli
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import suffixchain.engine.NextWordBar
+import suffixchain.engine.Sentences
+import java.util.Locale
+
+/**
+ * What a strip showed at one moment.
+ *
+ * @param words the entries for words, in the strip's order, without the typed letters
+ * @param kinds the kind of each of [words], as the recording names it
+ * @param typed while a word is typed: the letters typed so far; null before a word
+ * @param places how many places the strip had for [words]: three, less those that held the typed letters
+ * @param kept how many entries at the front the space was about to write: a correction or a fix
+ * @param offer while a word is typed: the word the engine offered for the letters as typed, if any
+ * @param lang the language the bar went by, in recordings since 0.15.0
+ */
+class BarSeen(val words: List<String>, val kinds: List<String>, val typed: String?, val places: Int, val kept: Int, val offer: String?, val lang: String?)
+
+/**
+ * A place where a word begins and was kept (design 7.21).
+ *
+ * @param session the number of its session, counted over all files
+ * @param languages the session's enabled languages, the keyboard's first
+ * @param word the word as it was written
+ * @param before the word before as [Sentences.wordBefore] would give it: [Sentences.START], or
+ *     null behind a moved cursor, a word that is not letters or a deleted stretch
+ * @param wordsBefore the up to four kept words before it in its session
+ * @param barBefore the bar before the first letter; null if the keyboard had shown none yet
+ * @param stockBefore every entry of that bar line that is a guess of HeliBoard's own (up to six)
+ * @param fillBefore the fill words among the three that were shown
+ * @param behindTap the word before was tapped and the keyboard wrote its space
+ * @param barAfter the bar after one and after two letters, for a word typed straight through
+ * @param packSentence what the word's first `engine` line says of the bar's language; null for a word without one
+ * @param tapped the word was tapped from the bar before its first letter
+ */
+class Place(
+    val session: Int, val languages: List<String>, val word: String, val before: String?, val wordsBefore: List<String>,
+    val barBefore: BarSeen?, val stockBefore: List<String>, val fillBefore: List<String>, val behindTap: Boolean,
+    val barAfter: Map<Int, BarSeen>, val packSentence: Boolean?, val tapped: Boolean,
+) {
+    val lang: String? get() = barBefore?.lang
+}
+
+/**
+ * Finds the places where a word begins in a recording, with the words before and the bars that
+ * were on screen: before the first letter, after one letter and after two. The rules are those
+ * of the measurement this package was designed on: a place is a `word` line; it is kept if its
+ * word is letters and no backspace took it back; a word typed again after a backspace into it
+ * counts once, with the bar of its first letter.
+ */
+object NextPlaces {
+    class Places(val kept: List<Place>, val wordLines: Int, val takenBack: Int, val notLetters: Int, val sessions: Int) {
+        operator fun plus(other: Places) =
+            Places(kept + other.kept, wordLines + other.wordLines, takenBack + other.takenBack, notLetters + other.notLetters, sessions + other.sessions)
+    }
+
+    private val WORD = Regex("""\p{L}+(?:'\p{L}+)*""")
+    private const val SENTENCE_ENDS = ".?!\n"
+    private val START = Any()
+    private val UNKNOWN = Any()
+
+    private class Draft(val session: Int, val languages: List<String>, val word: String?, val before: String?) {
+        var barBefore: BarSeen? = null
+        var stock: List<String> = emptyList()
+        var fill: List<String> = emptyList()
+        var behindTap = false
+        var barAfter: Map<Int, BarSeen> = emptyMap()
+        var packSentence: Boolean? = null
+        var tapped = false
+        var gone = false
+    }
+
+    /** @param firstSession the number of the first of [sessions] */
+    fun of(sessions: List<RecSession>, firstSession: Int = 0): Places {
+        val drafts = ArrayList<Draft>()
+        sessions.forEachIndexed { index, session -> read(session, firstSession + index, drafts) }
+        val kept = ArrayList<Place>()
+        val recent = ArrayList<String>()
+        var session = -1
+        for (draft in drafts) {
+            if (draft.word == null || draft.gone) continue
+            if (draft.session != session) recent.clear()
+            session = draft.session
+            kept.add(
+                Place(
+                    draft.session, draft.languages, draft.word, draft.before, recent.takeLast(4), draft.barBefore, draft.stock, draft.fill,
+                    draft.behindTap, draft.barAfter, draft.packSentence, draft.tapped,
+                ),
+            )
+            recent.add(draft.word)
+        }
+        return Places(kept, drafts.size, drafts.count { it.gone }, drafts.count { it.word == null }, sessions.size)
+    }
+
+    private fun read(session: RecSession, number: Int, drafts: ArrayList<Draft>) {
+        val languages = session.lines.firstOrNull { it.kind == "session" }?.let { line ->
+            (line.json["languages"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }
+        }.orEmpty().map { Locale.forLanguageTag(it).language }.distinct()
+        // what stands before the cursor: START, UNKNOWN, or the number of a draft
+        var context = arrayListOf<Any>(START)
+        var opened = 0 // letters of the word being typed
+        var tail = "" // what was written behind the last word
+        var lastBar: RecLine? = null // the last bar line with no word open
+        var before: RecLine? = null // the bar before the first letter
+        var tapped = false
+        var inherit: Draft? = null // the word that a backspace opened again
+        var clean = false // typed straight through so far
+        var after = HashMap<Int, BarSeen>()
+        var firstEngine: Boolean? = null
+        var offer: String? = null
+        var behindTap = false // the word before was tapped and got its space
+        var tapWithSpace = false
+
+        fun reset(token: Any) {
+            context = arrayListOf(token)
+            opened = 0; tail = ""; lastBar = null; before = null; tapped = false; inherit = null
+            clean = false; after = HashMap(); firstEngine = null; offer = null; behindTap = false; tapWithSpace = false
+        }
+
+        for (line in session.lines) {
+            when (line.kind) {
+                "field" -> reset(START)
+                "cursor" -> reset(UNKNOWN)
+                "bar" -> when {
+                    opened == 0 -> lastBar = line
+                    opened <= 2 && clean -> after[opened] = whileTyping(line, offer)
+                }
+                "engine" -> {
+                    if (firstEngine == null) firstEngine = line.flag("barSentence")
+                    offer = if (line.has("offer")) line.textOrNull("offer") else null
+                }
+                "key" -> {
+                    val out = line.text("out")
+                    if (out.length == 1 && (out[0].isLetterOrDigit() || (out == "'" && opened > 0))) {
+                        if (opened == 0) {
+                            before = lastBar
+                            clean = true
+                            after = HashMap()
+                        }
+                        opened++
+                        offer = null
+                    } else if (out.isNotEmpty() && opened == 0) {
+                        tail += out
+                        if (out.any { it in SENTENCE_ENDS } && context.last() !== START) context.add(START)
+                    }
+                }
+                "space" -> if (opened == 0) tail += " "
+                "pick" -> {
+                    if (opened == 0) {
+                        before = lastBar
+                        tapped = true
+                    }
+                    clean = false
+                    opened = maxOf(1, line.text("w").length)
+                    tapWithSpace = line.flag("autoSpace")
+                }
+                "word" -> {
+                    val written = line.text("written").replace('’', '\'')
+                    val isWord = WORD.matches(written)
+                    val draft = Draft(
+                        number, languages, written.takeIf { isWord },
+                        when (val last = context.last()) {
+                            START -> Sentences.START
+                            UNKNOWN -> null
+                            else -> drafts[last as Int].word
+                        },
+                    )
+                    val first = inherit
+                    if (first != null) {
+                        draft.barBefore = first.barBefore; draft.stock = first.stock; draft.fill = first.fill
+                        draft.behindTap = first.behindTap; draft.tapped = first.tapped; draft.packSentence = first.packSentence ?: firstEngine
+                    } else {
+                        val bar = before
+                        if (bar != null) {
+                            val entries = bar.list("words")
+                            draft.barBefore = beforeWord(bar, entries)
+                            draft.stock = entries.filter { kind(it) == "heliboard" }.map(::text)
+                            draft.fill = entries.take(NextWordBar.SLOTS).filter { kind(it) == "fill" || kind(it) == "continuation" }.map(::text)
+                        }
+                        draft.behindTap = behindTap
+                        draft.tapped = tapped
+                        draft.packSentence = firstEngine
+                        if (clean) draft.barAfter = after
+                    }
+                    drafts.add(draft)
+                    context.add(if (isWord) drafts.size - 1 else UNKNOWN)
+                    opened = 0
+                    tail = line.text("sep")
+                    lastBar = null; before = null; tapped = false; inherit = null
+                    clean = false; after = HashMap(); firstEngine = null; offer = null
+                    behindTap = tapWithSpace
+                    tapWithSpace = false
+                    if (tail.any { it in SENTENCE_ENDS }) context.add(START)
+                }
+                "backspace" -> {
+                    clean = false
+                    var left = maxOf(1, line.text("deleted").length)
+                    if (line.text("what") == "word" && opened == 0 && tail.isEmpty()) left = Int.MAX_VALUE
+                    val ofWord = minOf(left, opened)
+                    opened -= ofWord
+                    left -= ofWord
+                    if (left > 0 && opened == 0) {
+                        val ofTail = minOf(left, tail.length)
+                        tail = tail.dropLast(ofTail)
+                        left -= ofTail
+                        if (ofTail > 0 && context.last() === START && context.size > 1 && tail.none { it in SENTENCE_ENDS }) context.removeLast()
+                        if (left > 0 && tail.isEmpty() && context.size > 1) {
+                            val last = context.removeLast()
+                            if (last is Int) {
+                                val taken = drafts[last]
+                                taken.gone = true
+                                val stays = taken.word!!.length.toLong() - left
+                                if (stays > 0) {
+                                    opened = stays.toInt()
+                                    inherit = taken
+                                } else {
+                                    opened = 0
+                                    inherit = null
+                                }
+                            }
+                            before = null
+                            lastBar = null
+                            behindTap = false
+                        } else if (left > 0 && context.size == 1) {
+                            context = arrayListOf(UNKNOWN)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun text(entry: JsonObject) = (entry["w"] as JsonPrimitive).content
+    private fun kind(entry: JsonObject) = (entry["kind"] as? JsonPrimitive)?.content ?: ""
+
+    private fun beforeWord(bar: RecLine, entries: List<JsonObject>): BarSeen {
+        val shown = entries.take(NextWordBar.SLOTS)
+        return BarSeen(shown.map(::text), shown.map(::kind), null, NextWordBar.SLOTS, 0, null, if (bar.has("lang")) bar.text("lang") else null)
+    }
+
+    /**
+     * The strip while a word is typed. Since 0.12.0 the line says which entries it showed; before
+     * that they are the first three different words of the list, which holds the typed letters twice.
+     */
+    private fun whileTyping(bar: RecLine, offer: String?): BarSeen {
+        val entries = bar.list("words")
+        val shown = if (bar.has("shown")) {
+            (bar.json["shown"] as JsonArray).mapNotNull { (it as? JsonPrimitive)?.content?.toIntOrNull() }.mapNotNull(entries::getOrNull)
+        } else {
+            entries.distinctBy(::text).take(NextWordBar.SLOTS)
+        }
+        val words = shown.filter { kind(it) != "typed" }
+        val typedShown = shown.size - words.size
+        val typed = entries.firstOrNull()?.takeIf { kind(it) == "typed" }?.let(::text)
+        val kept = if (bar.number("willWrite") >= 0 || words.firstOrNull()?.let(::kind) == "fix") 1 else 0
+        return BarSeen(
+            words.map(::text), words.map(::kind), typed, NextWordBar.SLOTS - minOf(typedShown, NextWordBar.SLOTS), kept, offer,
+            if (bar.has("lang")) bar.text("lang") else null,
+        )
+    }
+}
