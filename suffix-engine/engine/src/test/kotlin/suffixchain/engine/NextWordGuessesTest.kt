@@ -68,11 +68,15 @@ class NextWordGuessesTest {
         assertEquals(listOf("bu", "ben"), answer.words)
     }
 
+    /** A sentence in a language that has no table gets no guess: another language's words do not belong in it. */
     @Test
-    fun aLanguageWithoutATableAsksTheOthers() {
-        assertEquals("en", guesses.after("de", listOf("en"), "very", known = known)!!.language)
+    fun aLanguageWithoutATableGetsNoGuess() {
+        assertNull(guesses.after("de", listOf("en"), "very", known = known))
+        assertNull(guesses.after("de", listOf("en", "tr"), "çok", letters = "g", known = known))
         assertNull(guesses.after("de", emptyList(), "very", known = known))
         assertNull(guesses.after("de", listOf("en"), Sentences.START, known = known))
+        // while a language with a table still gets the other table's answer for a word its own lacks
+        assertEquals("en", guesses.after("tr", listOf("en"), "very", known = known)!!.language)
     }
 
     @Test

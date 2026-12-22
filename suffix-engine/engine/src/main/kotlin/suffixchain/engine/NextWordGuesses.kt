@@ -6,7 +6,8 @@ import java.util.Locale
  * The tables of word pairs of every language that has one, and the rule for which of them
  * answers (design 7.21): the table of the sentence's language where it has the word before,
  * else that of another enabled language that has it. The word before says more about the next
- * word than the count of the sentence so far.
+ * word than the count of the sentence so far. A language without a table of its own gets no
+ * answer at all.
  */
 class NextWordGuesses(tables: List<NextWords>) {
     private val byLanguage: Map<String, NextWords> = tables.associateBy { it.language }
@@ -30,15 +31,17 @@ class NextWordGuesses(tables: List<NextWords>) {
      * @param otherTables false: only the table of [language] is asked
      * @param known whether the keyboard has a word in the language of the table that names it,
      *     and does not hold it back; a word it denies is no guess
-     * @return null if no table has [before] or nothing is left of its words. The start of a
-     *     sentence is answered by the sentence's own table only.
+     * @return null if [language] has no table, no table has [before] or nothing is left of its
+     *     words. The start of a sentence is answered by the sentence's own table only.
      */
     fun after(
         language: String, others: List<String>, before: String?, letters: String = "", limit: Int = 3, otherTables: Boolean = true,
         known: (word: String, language: String) -> Boolean,
     ): Answer? {
         if (before == null) return null
-        val table = byLanguage[language]?.takeIf { it.has(before) }
+        // A sentence in a language without a table gets no guess: the words of another language do not belong in it.
+        val own = byLanguage[language] ?: return null
+        val table = own.takeIf { it.has(before) }
             ?: (if (otherTables && before != Sentences.START) others.firstNotNullOfOrNull { other -> byLanguage[other]?.takeIf { it.has(before) } } else null)
             ?: return null
         val locale = Locale.forLanguageTag(table.language)

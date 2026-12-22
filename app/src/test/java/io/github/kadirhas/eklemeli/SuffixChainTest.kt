@@ -990,6 +990,15 @@ class SuffixChainTest {
         assertEquals(listOf("bu", "iyi"), SuffixChain.nextWords(Sentences.START)!!.words)
     }
 
+    /** German beside Turkish and English: it has no table, so its sentence gets no guess from theirs. */
+    @Test
+    fun aSentenceInALanguageWithoutATableGetsNoGuess() {
+        withTables(Locale.GERMAN)
+        assertNull(SuffixChain.nextWords("very"))
+        assertNull(SuffixChain.nextWords("çok", letters = "g"))
+        assertNull(SuffixChain.nextWords(Sentences.START))
+    }
+
     @Test
     fun withoutATableOrDictionariesThereIsNoGuess() {
         withTables()
