@@ -90,7 +90,7 @@ object NextReport {
                 }
                 fun right(bar: List<String>) = bar.any { fold(it, pack) == fold(place.word, pack) }
                 fun table(letters: String, limit: Int) =
-                    guesses.after(language, others, place.before, letters, limit, setting.otherTables, known)?.words ?: emptyList()
+                    guesses.after(language, others, place.before, letters, limit, setting.otherTables, known = known)?.words ?: emptyList()
 
                 // before the first letter
                 val guessed = table("", NextWordBar.SLOTS)

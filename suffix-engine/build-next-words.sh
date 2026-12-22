@@ -5,8 +5,9 @@
 # The text is read once per language (about 150 million words, a few minutes each); what was
 # counted is kept in data/next/, so that a table with other limits is made in seconds.
 # Without an out folder the tables go into the app's assets.
-# A word that the keyboard's own dictionary holds back as offensive is never a next word, and
-# neither is a form the pack builds on such a word: the list is made from the app's dictionaries.
+# A word that the keyboard's own dictionary holds back as offensive gets a mark in the table, and
+# so does a form the pack builds on such a word: the keyboard guesses a marked word only where
+# "Block offensive words" is off. The list of them is made from the app's dictionaries.
 set -e
 [ $# -ge 1 ] || { echo "usage: $0 <text folder> [seen at least] [at most per word] [out folder]" >&2; exit 2; }
 TEXT=$(cd "$1" && pwd)

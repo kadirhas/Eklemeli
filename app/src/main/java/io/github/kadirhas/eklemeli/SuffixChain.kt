@@ -597,10 +597,11 @@ object SuffixChain {
      * a word that the main dictionary holds with a count of 0, a word it never suggests itself,
      * is no guess whoever else knows it.
      *
-     * That is not what keeps offensive words off the bar: HeliBoard marks those with a flag of
-     * their own in the dictionary, whatever their count, and the count is all that can be asked
-     * here. The tables are made without them (`build-next-words.sh`, and `HeldBackTest` on the
-     * PC checks the shipped ones against the shipped dictionaries).
+     * Offensive words follow HeliBoard's own switch. HeliBoard marks them with a flag of their
+     * own in the dictionary, whatever their count, and the count is all that can be asked here;
+     * so the tables carry the same mark (`build-next-words.sh`; `HeldBackTest` on the PC checks
+     * the shipped tables against the shipped dictionaries). With "Block offensive words" on, a
+     * marked word is no guess; with it off it is a guess like any other.
      *
      * @param before the word before as [wordBefore] gives it; null where none can be told
      * @param letters the letters typed so far: a guess starts with them and is longer
@@ -618,7 +619,7 @@ object SuffixChain {
         val sentence = if (sentenceIsInPackLanguage(current)) packLanguage else facilitator.currentLocale.language
         val others = enabled.map { it.language }.filter { it != sentence }
         val block = pinnedBlockOffensive ?: Settings.getValues()?.mBlockPotentiallyOffensive ?: true
-        return tables.after(sentence, others, before, letters, limit) { word, language ->
+        return tables.after(sentence, others, before, letters, limit, heldBack = !block) { word, language ->
             val locale = enabled.firstOrNull { it.language == language } ?: return@after false
             val asWritten = facilitator.mainDictionaryFrequency(word, locale)
             val withCapital = facilitator.mainDictionaryFrequency(StringUtils.capitalizeFirstCodePoint(word, locale), locale)

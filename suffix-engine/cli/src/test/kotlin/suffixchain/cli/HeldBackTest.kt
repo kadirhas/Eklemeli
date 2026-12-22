@@ -42,18 +42,28 @@ class HeldBackTest {
         assertEquals(setOf("zor", "zorları"), held)
     }
 
-    /** The tables in the app, against the dictionaries in the app: what `build-next-words.sh` left out stays out. */
+    /**
+     * The tables in the app, against the dictionaries and the pack in the app: every word a table
+     * can offer that the keyboard holds back carries the mark, and no other word does. A table
+     * built before a dictionary changed fails here.
+     */
     @Test
-    fun theShippedTablesOfferNoWordTheKeyboardHoldsBack() {
+    fun theShippedTablesMarkTheWordsTheKeyboardHoldsBack() {
         val assets = File("../../app/src/main/assets")
+        val pack = Eval.openPack(File(assets, "suffixchain/tr.pack"))
         for ((language, dictionaries) in mapOf("tr" to listOf("tr"), "en" to listOf("en-US", "en-GB"), "sv" to listOf("sv"))) {
-            val table = File(assets, "suffixchain/$language.next")
-            assertTrue(table.isFile, "the shipped table is at ${table.absolutePath}")
-            val locale = Locale.forLanguageTag(language)
-            val heldBack = dictionaries.flatMap { DictWords.readHeldBack(File(assets, "dicts/main_$it.dict").readBytes()) }.map { it.lowercase(locale) }.toSet()
-            assertTrue(heldBack.size > 50, "$language: ${heldBack.size} words held back")
-            val offered = NextWords.open(ByteBuffer.wrap(table.readBytes())).followers()
-            assertEquals(emptySet(), offered.intersect(heldBack), "$language: words the table offers although the keyboard holds them back")
+            val file = File(assets, "suffixchain/$language.next")
+            assertTrue(file.isFile, "the shipped table is at ${file.absolutePath}")
+            val table = NextWords.open(ByteBuffer.wrap(file.readBytes()))
+            val bytes = dictionaries.map { File(assets, "dicts/main_$it.dict").readBytes() }
+            val marked = bytes.flatMapTo(HashSet()) { DictWords.readHeldBack(it) }
+            assertTrue(marked.size > 50, "$language: ${marked.size} words held back")
+            val offered = table.followers()
+            val held = HeldBack.of(language, marked, bytes.flatMapTo(HashSet()) { DictWords.read(it) }, if (language == "tr") pack::stemsOf else null, offered)
+            assertTrue(offered.intersect(held).size > 20, "$language: ${offered.intersect(held).size} of the table's next words are held back")
+            assertEquals(offered.intersect(held), table.heldBackWords().intersect(offered), "$language: the marked next words")
+            // and asked as the keyboard asks with "Block offensive words" on, none of them comes
+            assertEquals(emptySet(), table.after(suffixchain.engine.Sentences.START, 100_000).map { it.lowercase(Locale.forLanguageTag(language)) }.toSet().intersect(held))
         }
     }
 }

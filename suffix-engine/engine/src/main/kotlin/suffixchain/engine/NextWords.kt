@@ -5,6 +5,7 @@ import java.io.OutputStream
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.BitSet
 import java.util.Locale
 import kotlin.math.ln
 import kotlin.math.roundToInt
@@ -13,10 +14,11 @@ import kotlin.math.roundToInt
  * One language's table of word pairs (design 7.21): for a word, and for the start of a sentence,
  * the words that most often follow it in a text collection, most frequent first.
  *
- * The file (version 1, big-endian): `EKNW`, a version byte, the language tag (a length byte and
+ * The file (version 2, big-endian): `EKNW`, a version byte, the language tag (a length byte and
  * UTF-8), the number of words N, N+1 offsets into the words' bytes and those bytes (the words in
  * UTF-8, sorted by their bytes), the spellings to show (a count, then a word's number, a length
- * byte and the spelling each), N+2 numbers that say where each word's pairs begin (the last word
+ * byte and the spelling each), the words the keyboard holds back while "Block offensive words"
+ * is on (a count, then their numbers), N+2 numbers that say where each word's pairs begin (the last word
  * number, N, is the start of a sentence), and the pairs, four bytes each: three for the next
  * word's number and one for how often, `min(255, round(10 * log2(count)))`.
  *
@@ -30,6 +32,7 @@ class NextWords private constructor(
     private val wordOffsets: Int,
     private val wordBytes: Int,
     private val shown: Map<Int, String>,
+    private val heldBack: BitSet,
     private val pairOffsets: Int,
     private val pairs: Int,
     val pairCount: Int,
@@ -46,9 +49,10 @@ class NextWords private constructor(
      * The words that most often follow [before], most frequent first, at most [limit]. With
      * [letters], only words that start with them and are longer. Both are taken in any capitals
      * and lowered by the rules of the table's language. A word comes back in small letters, or as
-     * the table shows it ("I").
+     * the table shows it ("I"). A word the keyboard holds back as offensive comes only with
+     * [heldBack]; as the word [before] it is answered like any other, since the user typed it.
      */
-    fun after(before: String, limit: Int, letters: String = ""): List<String> {
+    fun after(before: String, limit: Int, letters: String = "", heldBack: Boolean = false): List<String> {
         if (limit <= 0) return emptyList()
         val id = idOf(before)
         if (id < 0) return emptyList()
@@ -56,6 +60,7 @@ class NextWords private constructor(
         val found = ArrayList<String>(minOf(limit, 8))
         for (pair in pairStart(id) until pairStart(id + 1)) {
             val next = nextWord(pair)
+            if (!heldBack && this.heldBack.get(next)) continue
             if (prefix.isNotEmpty() && !startsWith(next, prefix)) continue
             found.add(shown[next] ?: word(next))
             if (found.size == limit) break
@@ -72,6 +77,9 @@ class NextWords private constructor(
         for (pair in 0 until pairCount) ids.add(nextWord(pair))
         return ids.mapTo(HashSet()) { word(it) }
     }
+
+    /** The words of the table that carry the mark "held back", in the table's small letters. For checking a table on the PC. */
+    fun heldBackWords(): Set<String> = heldBack.stream().toArray().mapTo(HashSet()) { word(it) }
 
     /** The number of [word], lowered; [wordCount] for the start of a sentence; -1 for a word the table lacks. */
     private fun idOf(word: String): Int {
@@ -119,7 +127,7 @@ class NextWords private constructor(
 
     companion object {
         internal const val MAGIC = 0x454B4E57 // EKNW
-        internal const val VERSION = 1
+        internal const val VERSION = 2
         private val NO_BYTES = ByteArray(0)
 
         /**
@@ -155,6 +163,14 @@ class NextWords private constructor(
                     require(id in 0 until wordCount) { "a table of word pairs with a spelling for no word" }
                     shown[id] = String(ByteArray(data.get().toInt() and 0xFF).also { data.get(it) }, Charsets.UTF_8)
                 }
+                val heldBackCount = data.getInt()
+                require(heldBackCount in 0..wordCount) { "a table of word pairs with a wrong number of held-back words" }
+                val heldBack = BitSet(wordCount)
+                repeat(heldBackCount) {
+                    val id = data.getInt()
+                    require(id in 0 until wordCount) { "a table of word pairs that holds back no word" }
+                    heldBack.set(id)
+                }
                 val pairOffsets = data.position()
                 skip(data, 4L * (wordCount + 2))
                 val pairs = data.position()
@@ -168,7 +184,7 @@ class NextWords private constructor(
                 for (pair in 0 until last) {
                     require(data.getInt(pairs + 4 * pair) ushr 8 < wordCount) { "a table of word pairs that names a word it does not have" }
                 }
-                return NextWords(data, language, wordCount, wordOffsets, wordBytes, shown, pairOffsets, pairs, last)
+                return NextWords(data, language, wordCount, wordOffsets, wordBytes, shown, heldBack, pairOffsets, pairs, last)
             } catch (e: BufferUnderflowException) {
                 throw IllegalArgumentException("a table of word pairs that is cut short")
             } catch (e: IndexOutOfBoundsException) {
@@ -190,8 +206,13 @@ object NextWordsWriter {
      *     sentence) its next words in small letters, each with how often it follows, in any order
      * @param shown for the words that are written with a capital wherever they stand: small
      *     letters to the spelling to show ("i" to "I")
+     * @param heldBack the words, in small letters, that the keyboard holds back while "Block
+     *     offensive words" is on; those the table has get the mark
      */
-    fun write(language: String, followers: Map<String, List<Pair<String, Long>>>, shown: Map<String, String>, out: OutputStream) {
+    fun write(
+        language: String, followers: Map<String, List<Pair<String, Long>>>, shown: Map<String, String>, out: OutputStream,
+        heldBack: Set<String> = emptySet(),
+    ) {
         val all = HashSet<String>()
         for ((before, next) in followers) {
             if (before != Sentences.START) all.add(before)
@@ -219,6 +240,9 @@ object NextWordsWriter {
             data.writeInt(ids.getValue(word))
             writeShort(data, spelling)
         }
+        val marked = heldBack.mapNotNull { ids[it] }.sorted()
+        data.writeInt(marked.size)
+        for (id in marked) data.writeInt(id)
         // each word's next words, most frequent first; the start of a sentence is the last "word"
         val lists = (encoded.map { it.first } + Sentences.START).map { before ->
             (followers[before] ?: emptyList()).sortedWith(compareByDescending<Pair<String, Long>> { it.second }.thenBy { ids.getValue(it.first) })

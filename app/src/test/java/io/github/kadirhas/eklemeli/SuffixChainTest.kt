@@ -962,7 +962,23 @@ class SuffixChainTest {
         assertNull(SuffixChain.nextWords("kalem")) // no table has the word before
     }
 
-    /** Not the guard against offensive words: those are left out when the tables are made (`HeldBackTest` on the PC). */
+    /**
+     * HeliBoard's own switch decides (the owner, 2026-12-23): a word the table marks as held back
+     * is no guess while "Block offensive words" is on, and a guess like any other with it off.
+     */
+    @Test
+    fun aWordTheTableHoldsBackIsAGuessOnlyWithBlockOffensiveWordsOff() {
+        withTables()
+        SuffixChain.setNextWordsForTest(listOf(TestPack.nextWords("tr", Triple("çok", "güzel", 90L), Triple("çok", "iyi", 80L), heldBack = setOf("güzel"))))
+        assertEquals(listOf("iyi"), SuffixChain.nextWords("çok")!!.words) // the switch as it is installed: on
+        assertEquals(listOf("iyi"), SuffixChain.nextWords("çok", letters = "")!!.words)
+        assertNull(SuffixChain.nextWords("çok", letters = "g"))
+        SuffixChain.setBlockOffensiveForTest(false)
+        assertEquals(listOf("güzel", "iyi"), SuffixChain.nextWords("çok")!!.words)
+        assertEquals(listOf("güzel"), SuffixChain.nextWords("çok", letters = "g")!!.words)
+    }
+
+    /** The marks in the tables are what keeps offensive words back (`HeldBackTest` on the PC); this is a second, smaller net. */
     @Test
     fun aWordTheListCountsAsZeroIsNoGuess() {
         withTables(turkish, "tr iyi" to 0) // the list holds the word with a count of 0; the pack knows it

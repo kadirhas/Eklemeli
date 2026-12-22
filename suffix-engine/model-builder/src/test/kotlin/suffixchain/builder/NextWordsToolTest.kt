@@ -72,19 +72,6 @@ class NextWordsToolTest {
         assertTrue("ali" in kept.getValue("gel").map { it.first })
     }
 
-    /** A word the keyboard holds back is no next word, with names kept too; it stays a word before. */
-    @Test
-    fun aHeldBackWordIsNoNextWordButStaysAWordBefore() {
-        val tr = counted("tr")
-        val all = NextWordsTool.table("tr", tr.pairs.asSequence(), emptySet(), minCount = 2, maxPerWord = 100, keepNames = true)
-        assertTrue("gelsin" in all.getValue("ali").map { it.first })
-        val table = NextWordsTool.table("tr", tr.pairs.asSequence(), emptySet(), minCount = 2, maxPerWord = 100, keepNames = true, heldBack = setOf("gelsin", "ali"))
-        assertNull(table["gel"]) // its only next word is held back
-        assertFalse(table.values.any { list -> list.any { it.first == "gelsin" || it.first == "ali" } })
-        assertEquals(all.keys - "gel", table.keys) // `ali` stays a word before: another word follows it too
-        assertEquals(listOf("veli'yi"), table.getValue("ali").map { it.first })
-    }
-
     @Test
     fun aWordAlwaysWrittenWithACapitalIsKept() {
         val en = counted("en")
@@ -124,6 +111,13 @@ class NextWordsToolTest {
                 assertEquals(listOf("geldim"), read.after("ben", 1))
                 assertEquals(listOf("ben", "sen"), read.after(Sentences.START, 5)) // "ali" is a name
                 if (language == "en") assertEquals(listOf("gel", "I"), read.after("de", 3))
+                // the words the keyboard holds back stay in the table, marked
+                val held = File(folder, "$language.held-back.txt").also { it.writeText("geldim\nyok\n", Charsets.UTF_8) }
+                main(arrayOf("next-pack", "--pairs", pairs.path, "--names", names.path, "--language", language, "--held-back", held.path, "--out", table.path, "--min-count", "2", "--max-per-word", "100"))
+                val marked = NextWords.open(ByteBuffer.wrap(table.readBytes()))
+                assertEquals(setOf("geldim"), marked.heldBackWords())
+                assertEquals(listOf("de"), marked.after("ben", 1)) // the next one in line
+                assertEquals(listOf("geldim"), marked.after("ben", 1, heldBack = true))
             }
         } finally {
             folder.deleteRecursively()

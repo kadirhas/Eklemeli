@@ -111,19 +111,16 @@ object NextWordsTool {
     /**
      * The table's content: for every word before its next words seen at least [minCount] times,
      * most frequent first, at most [maxPerWord]. Without [keepNames] a word of [names] is no next
-     * word (it stays a word before), except the words of [SHOWN]. A word of [heldBack], the words
-     * the keyboard never offers unasked, is no next word either way.
+     * word (it stays a word before), except the words of [SHOWN].
      */
     fun table(
         language: String, pairs: Sequence<Triple<String, String, Long>>, names: Set<String>, minCount: Int, maxPerWord: Int, keepNames: Boolean,
-        heldBack: Set<String> = emptySet(),
     ): Map<String, List<Pair<String, Long>>> {
         val shown = SHOWN[language] ?: emptyMap()
         val followers = HashMap<String, ArrayList<Pair<String, Long>>>()
         for ((before, next, count) in pairs) {
             if (count < minCount) continue
             if (!keepNames && next in names && next !in shown) continue
-            if (next in heldBack) continue
             followers.getOrPut(before) { ArrayList() }.add(next to count)
         }
         return followers.mapValues { (_, list) -> list.sortedWith(compareByDescending<Pair<String, Long>> { it.second }.thenBy { it.first }).take(maxPerWord) }
@@ -143,7 +140,9 @@ object NextWordsTool {
 
   --pairs, --names  what next-count wrote
   --out             the table the keyboard reads
-  --held-back       words that are never a next word, one a line (the bench's `held-back` writes it)
+  --held-back       words the keyboard holds back while "Block offensive words" is on, one a line
+                    (the bench's `held-back` writes it): they get a mark in the table, and the
+                    keyboard guesses them only with that setting off
   --min-count       leave out pairs seen fewer times (default 20)
   --max-per-word    keep this many next words per word (default 100)
   --keep-names      names stay next words (default false)
@@ -185,11 +184,11 @@ object NextWordsTool {
                 language,
                 lines.map { it.split('\t') }.filter { it.size == 3 }.map { Triple(if (it[0] == START_SIGN) Sentences.START else it[0], it[1], it[2].toLong()) },
                 struck, (options["min-count"] ?: "20").toInt(), (options["max-per-word"] ?: "100").toInt(), options["keep-names"] == "true",
-                heldBack,
             )
         }
-        out.outputStream().use { NextWordsWriter.write(language, followers, SHOWN[language] ?: emptyMap(), it) }
-        println("$language: ${followers.values.sumOf { it.size }} pairs behind ${followers.size} words, ${out.length()} bytes")
+        out.outputStream().use { NextWordsWriter.write(language, followers, SHOWN[language] ?: emptyMap(), it, heldBack) }
+        val marked = followers.values.flatMapTo(HashSet()) { list -> list.map { it.first } }.count { it in heldBack }
+        println("$language: ${followers.values.sumOf { it.size }} pairs behind ${followers.size} words, $marked next words marked as held back, ${out.length()} bytes")
     }
 
     /** The lines of [text]; a line that is not UTF-8 is read with the signs it has. */

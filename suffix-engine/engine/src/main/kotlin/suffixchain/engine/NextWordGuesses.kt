@@ -29,6 +29,8 @@ class NextWordGuesses(tables: List<NextWords>) {
      * @param before the word before, as [Sentences.wordBefore] gives it; null where none can be told
      * @param letters the letters typed so far: a guess starts with them and is longer
      * @param otherTables false: only the table of [language] is asked
+     * @param heldBack true where "Block offensive words" is off: the words the tables mark as
+     *     held back are guesses too
      * @param known whether the keyboard has a word in the language of the table that names it,
      *     and does not hold it back; a word it denies is no guess
      * @return null if [language] has no table, no table has [before] or nothing is left of its
@@ -36,7 +38,7 @@ class NextWordGuesses(tables: List<NextWords>) {
      */
     fun after(
         language: String, others: List<String>, before: String?, letters: String = "", limit: Int = 3, otherTables: Boolean = true,
-        known: (word: String, language: String) -> Boolean,
+        heldBack: Boolean = false, known: (word: String, language: String) -> Boolean,
     ): Answer? {
         if (before == null) return null
         // A sentence in a language without a table gets no guess: the words of another language do not belong in it.
@@ -46,7 +48,7 @@ class NextWordGuesses(tables: List<NextWords>) {
             ?: return null
         val locale = Locale.forLanguageTag(table.language)
         val small = before.lowercase(locale)
-        val words = table.after(before, ASKED, letters).asSequence()
+        val words = table.after(before, ASKED, letters, heldBack).asSequence()
             .filter { it.lowercase(locale) != small && known(it, table.language) }
             .take(limit).toList()
         return if (words.isEmpty()) null else Answer(table.language, words)

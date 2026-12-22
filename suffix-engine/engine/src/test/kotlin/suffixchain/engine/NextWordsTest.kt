@@ -9,13 +9,16 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class NextWordsTest {
-    private fun bytes(language: String, vararg pairs: Triple<String, String, Long>, shown: Map<String, String> = emptyMap()): ByteArray {
+    private fun bytes(
+        language: String, vararg pairs: Triple<String, String, Long>, shown: Map<String, String> = emptyMap(), heldBack: Set<String> = emptySet(),
+    ): ByteArray {
         val followers = pairs.groupBy({ it.first }, { it.second to it.third })
-        return ByteArrayOutputStream().also { NextWordsWriter.write(language, followers, shown, it) }.toByteArray()
+        return ByteArrayOutputStream().also { NextWordsWriter.write(language, followers, shown, it, heldBack) }.toByteArray()
     }
 
-    private fun table(language: String, vararg pairs: Triple<String, String, Long>, shown: Map<String, String> = emptyMap()) =
-        NextWords.open(ByteBuffer.wrap(bytes(language, *pairs, shown = shown)))
+    private fun table(
+        language: String, vararg pairs: Triple<String, String, Long>, shown: Map<String, String> = emptyMap(), heldBack: Set<String> = emptySet(),
+    ) = NextWords.open(ByteBuffer.wrap(bytes(language, *pairs, shown = shown, heldBack = heldBack)))
 
     private val trPairs = arrayOf(
         Triple("çok", "güzel", 900L), Triple("çok", "iyi", 2000L), Triple("çok", "gü", 30L), Triple("çok", "geç", 400L),
@@ -30,6 +33,23 @@ class NextWordsTest {
     @Test fun theMostFrequentWordsComeFirst() = assertEquals(listOf("iyi", "güzel", "geç"), tr.after("çok", 3))
 
     @Test fun theLimitHolds() = assertEquals(listOf("iyi"), tr.after("çok", 1))
+
+    /**
+     * A word the keyboard holds back while "Block offensive words" is on is in the table with a
+     * mark: it is a next word only for who asks for such words too, and a word before for all.
+     */
+    @Test
+    fun aHeldBackWordComesOnlyWhenAskedFor() {
+        val marked = table("tr", *trPairs, heldBack = setOf("iyi", "gü", "ışık", "yok"))
+        assertEquals(listOf("güzel", "geç"), marked.after("çok", 3))
+        assertEquals(listOf("iyi", "güzel", "geç"), marked.after("çok", 3, heldBack = true))
+        assertEquals(listOf("güzel", "geç"), marked.after("çok", 5, "g"))
+        assertEquals(listOf("güzel", "geç", "gü"), marked.after("çok", 5, "g", heldBack = true))
+        assertEquals(listOf("var"), marked.after("ışık", 3)) // typed by the user: its next words come
+        assertEquals(setOf("iyi", "gü", "ışık"), marked.heldBackWords()) // `yok` is no word of the table
+        assertEquals(emptySet(), tr.heldBackWords())
+        assertEquals(tr.after("çok", 3), tr.after("çok", 3, heldBack = true))
+    }
 
     /** For checking a table that ships: every word it can offer, whatever stands before. */
     @Test

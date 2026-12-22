@@ -9,9 +9,17 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NextWordGuessesTest {
-    private fun table(language: String, vararg pairs: Triple<String, String, Long>): NextWords {
+    private fun table(language: String, vararg pairs: Triple<String, String, Long>, heldBack: Set<String> = emptySet()): NextWords {
         val followers = pairs.groupBy({ it.first }, { it.second to it.third })
-        return NextWords.open(ByteBuffer.wrap(ByteArrayOutputStream().also { NextWordsWriter.write(language, followers, emptyMap(), it) }.toByteArray()))
+        return NextWords.open(ByteBuffer.wrap(ByteArrayOutputStream().also { NextWordsWriter.write(language, followers, emptyMap(), it, heldBack) }.toByteArray()))
+    }
+
+    /** With "Block offensive words" off the keyboard asks for the held-back words too. */
+    @Test
+    fun heldBackWordsAreGuessesOnlyWhereTheKeyboardAsksForThem() {
+        val marked = NextWordGuesses(listOf(table("tr", Triple("çok", "iyi", 40L), Triple("çok", "güzel", 30L), heldBack = setOf("iyi"))))
+        assertEquals(listOf("güzel"), marked.after("tr", emptyList(), "çok", known = known)!!.words)
+        assertEquals(listOf("iyi", "güzel"), marked.after("tr", emptyList(), "çok", heldBack = true, known = known)!!.words)
     }
 
     private val guesses = NextWordGuesses(
