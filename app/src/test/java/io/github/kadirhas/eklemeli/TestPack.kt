@@ -14,6 +14,10 @@ import suffixchain.engine.PackEntry
 import suffixchain.engine.PackWriter
 import suffixchain.engine.StemRule
 import suffixchain.engine.SuffixEngine
+import suffixchain.engine.NextWords
+import suffixchain.engine.NextWordsWriter
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 
 /**
  * A hand-made Turkish pack for tests. End shares, which decide the automatic space:
@@ -189,6 +193,30 @@ object TestPack {
 
     /** [engine] with the words for typing without the Turkish letters. */
     fun engineForPlainTyping(): SuffixEngine = SuffixEngine(LanguagePack.of("tr", entries + plainEntries, rule, plainLetters), EngineOptions(slots = 6))
+
+    /** A made-up table of word pairs: each triple is a word before ("" for the start of a sentence), a next word and how often. */
+    fun nextWords(language: String, vararg pairs: Triple<String, String, Long>, shown: Map<String, String> = emptyMap()): NextWords =
+        NextWords.open(ByteBuffer.wrap(nextWordsBytes(language, *pairs, shown = shown)))
+
+    fun nextWordsBytes(language: String, vararg pairs: Triple<String, String, Long>, shown: Map<String, String> = emptyMap()): ByteArray =
+        ByteArrayOutputStream().also { out ->
+            NextWordsWriter.write(language, pairs.groupBy({ it.first }, { it.second to it.third }), shown, out)
+        }.toByteArray()
+
+    /** The Turkish table of the tests: `iyi` and `kitap` are words of the made-up pack, `güzel`, `geldim` and `bu` are not, `zzzq` is no word. */
+    fun turkishNextWords(): NextWords = nextWords(
+        "tr",
+        Triple("çok", "güzel", 90L), Triple("çok", "iyi", 80L), Triple("çok", "zzzq", 70L),
+        Triple("ben", "geldim", 50L), Triple("yapacak", "kitap", 40L),
+        Triple("", "bu", 60L), Triple("", "iyi", 30L),
+    )
+
+    /** The English table of the tests; `I` is shown with its capital. */
+    fun englishNextWords(): NextWords = nextWords(
+        "en",
+        Triple("very", "good", 90L), Triple("when", "i", 80L), Triple("", "in", 70L), Triple("", "the", 60L),
+        shown = mapOf("i" to "I"),
+    )
 
     private fun entry(key: String, surface: String, count: Long): PackEntry {
         val parts = key.split('|')

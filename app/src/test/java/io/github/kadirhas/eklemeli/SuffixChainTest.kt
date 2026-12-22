@@ -11,7 +11,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import suffixchain.engine.LetterSwaps
 import suffixchain.engine.PersonalEngine
+import suffixchain.engine.Sentences
 import java.io.File
+import java.nio.ByteBuffer
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -914,5 +916,158 @@ class SuffixChainTest {
         assertFalse(SuffixChain.acceptsSpelling("Ankara'ya", Locale.GERMAN)) // the engine is not in use for that language
         SuffixChain.setEngineForTest(TestPack.engine())
         assertFalse(SuffixChain.acceptsSpelling("Ankara'ya", turkish))
+    }
+
+    // ---- the tables of word pairs (design 7.21) ------------------------------------------------
+
+    /**
+     * An English layout with Turkish added, in a sentence of [sentence]. The main dictionaries
+     * count the words of [counts], named as language and word; every other word they lack.
+     */
+    private fun countingDictionaries(sentence: Locale, vararg counts: Pair<String, Int>): DictionaryFacilitator {
+        val byWord = counts.toMap()
+        val mock = Mockito.mock(DictionaryFacilitator::class.java)
+        Mockito.`when`(mock.mainLocale).thenReturn(Locale.ENGLISH)
+        Mockito.`when`(mock.currentLocale).thenReturn(sentence)
+        Mockito.`when`(mock.mainDictionaryFrequency(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            byWord["${(it.arguments[1] as Locale).language} ${it.arguments[0]}"] ?: Dictionary.NOT_A_PROBABILITY
+        }
+        return mock
+    }
+
+    private val listed = arrayOf("tr güzel" to 120, "tr geldim" to 90, "tr bu" to 200, "en good" to 150, "en I" to 220, "en in" to 210, "en the" to 250)
+
+    private fun withTables(sentence: Locale = turkish, vararg more: Pair<String, Int>) {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setNextWordsForTest(listOf(TestPack.turkishNextWords(), TestPack.englishNextWords()))
+        SuffixChain.setDictionaries(countingDictionaries(sentence, *listed, *more))
+    }
+
+    @AfterTest
+    fun withoutTables() {
+        SuffixChain.setNextWordsForTest(emptyList())
+        SuffixChain.setBlockOffensiveForTest(null)
+    }
+
+    @Test
+    fun thePackLanguagesTableAnswersInItsSentence() {
+        withTables()
+        val answer = SuffixChain.nextWords("çok")!!
+        assertEquals("tr", answer.language)
+        assertEquals(listOf("güzel", "iyi"), answer.words) // a list has the first, the pack the second; nobody has the third
+        assertEquals(listOf("güzel"), SuffixChain.nextWords("Çok", letters = "g")!!.words)
+        assertEquals(listOf("güzel"), SuffixChain.nextWords("çok", limit = 1)!!.words)
+        assertNull(SuffixChain.nextWords("çok", letters = "x"))
+        assertNull(SuffixChain.nextWords(null))
+        assertNull(SuffixChain.nextWords("kalem")) // no table has the word before
+    }
+
+    @Test
+    fun aWordHeldBackAsOffensiveIsNoGuess() {
+        withTables(turkish, "tr iyi" to 0) // the list holds the word with a count of 0; the pack knows it
+        assertEquals(listOf("güzel"), SuffixChain.nextWords("çok")!!.words)
+        SuffixChain.setBlockOffensiveForTest(false) // "Block offensive words" switched off
+        assertEquals(listOf("güzel", "iyi"), SuffixChain.nextWords("çok")!!.words)
+    }
+
+    @Test
+    fun anotherLanguagesTableAnswersForItsWord() {
+        withTables()
+        val answer = SuffixChain.nextWords("very")!!
+        assertEquals("en", answer.language)
+        assertEquals(listOf("good"), answer.words)
+        assertEquals(listOf("I"), SuffixChain.nextWords("when")!!.words) // the list has it with its capital
+    }
+
+    @Test
+    fun inASentenceOfAnotherLanguageItsTableIsAskedFirst() {
+        withTables(Locale.ENGLISH)
+        val start = SuffixChain.nextWords(Sentences.START)!!
+        assertEquals("en", start.language)
+        assertEquals(listOf("in", "the"), start.words)
+        assertEquals("tr", SuffixChain.nextWords("çok")!!.language) // English has nothing behind it
+        withTables(turkish)
+        assertEquals(listOf("bu", "iyi"), SuffixChain.nextWords(Sentences.START)!!.words)
+    }
+
+    @Test
+    fun withoutATableOrDictionariesThereIsNoGuess() {
+        withTables()
+        SuffixChain.setNextWordsForTest(emptyList())
+        assertNull(SuffixChain.nextWords("çok"))
+        withTables()
+        SuffixChain.setDictionaries(null)
+        assertNull(SuffixChain.nextWords("çok"))
+        withTables()
+        SuffixChain.setEngineForTest(null)
+        assertNull(SuffixChain.nextWords("çok"))
+    }
+
+    @Test
+    fun aDamagedTableIsLeftOutAndTheOthersAreOpened() {
+        val good = TestPack.nextWordsBytes("en", Triple("very", "good", 90L))
+        val opened = SuffixChain.openTables(listOf("tr.next", "en.next", "sv.next")) { name ->
+            when (name) {
+                "tr.next" -> ByteBuffer.wrap(ByteArray(10))        // not a table
+                "en.next" -> ByteBuffer.wrap(good)
+                else -> throw java.io.IOException("cannot be read") // as a file stored compressed would be
+            }
+        }
+        assertEquals(listOf("en"), opened.map { it.language })
+        assertTrue(SuffixChain.openTables(emptyList()) { ByteBuffer.wrap(good) }.isEmpty())
+    }
+
+    private fun wordsBefore(word: String) = NgramContext(NgramContext.WordInfo(word))
+
+    @Test
+    fun theWordBeforeIsReadFromTheTextWithoutTheTypedLetters() {
+        val none = NgramContext.EMPTY_PREV_WORDS_INFO
+        assertEquals("çok", SuffixChain.wordBefore("çok, g", "g", none)) // across the comma
+        assertEquals("çok", SuffixChain.wordBefore("çok ", "", none))
+        assertEquals(Sentences.START, SuffixChain.wordBefore("Geldim. ", "", none))
+        assertEquals(Sentences.START, SuffixChain.wordBefore("", "", none))
+        assertEquals(Sentences.START, SuffixChain.wordBefore("g", "g", none))
+        assertNull(SuffixChain.wordBefore("saat 5 g", "g", none)) // a number in between
+    }
+
+    @Test
+    fun withoutATextTheKeyboardsOwnWordBeforeIsTaken() {
+        assertEquals("çok", SuffixChain.wordBefore(null, "", wordsBefore("çok")))
+        assertEquals(Sentences.START, SuffixChain.wordBefore(null, "g", NgramContext.BEGINNING_OF_SENTENCE))
+        assertNull(SuffixChain.wordBefore(null, "", NgramContext.EMPTY_PREV_WORDS_INFO))
+        // a text that does not end with the typed letters is out of step with the typing: it is not read
+        assertEquals("çok", SuffixChain.wordBefore("başka bir", "g", wordsBefore("çok")))
+    }
+
+    @Test
+    fun aWordAtTheStartOfACutTextIsNotTaken() {
+        val none = NgramContext.EMPTY_PREV_WORDS_INFO
+        val cut = "x".repeat(40) + " güzel g" // as long as the keyboard asks for: the text may begin inside a word
+        assertEquals(48, cut.length)
+        assertEquals("güzel", SuffixChain.wordBefore(cut, "g", none))
+        assertNull(SuffixChain.wordBefore("x".repeat(46) + " g", "g", none))
+        assertEquals("xx", SuffixChain.wordBefore("xx g", "g", none))
+        assertNull(SuffixChain.wordBefore(" ".repeat(48), "", none)) // nothing can be told from it, not even a start
+    }
+
+    @Test
+    fun aTappedGuessOfThePackFollowsTheChainRuleAndAnotherDoesNot() {
+        withTables()
+        fun guess(source: Dictionary) = info("iyi", source, SuggestedWordInfo.KIND_PREDICTION)
+        assertTrue(SuffixChain.handles(guess(SuffixChain.NEXT_SOURCE), turkish, emptyList(), enabledBySetting = true))
+        assertFalse(SuffixChain.handles(guess(SuffixChain.NEXT_OTHER_SOURCE), turkish, emptyList(), enabledBySetting = true))
+        assertTrue(SuffixChain.isFromTable(guess(SuffixChain.NEXT_SOURCE)))
+        assertTrue(SuffixChain.isFromTable(guess(SuffixChain.NEXT_OTHER_SOURCE)))
+        assertFalse(SuffixChain.isFromTable(guess(SuffixChain.SOURCE)))
+    }
+
+    @Test
+    fun theBarsLanguageIsTheSentences() {
+        withTables(Locale.ENGLISH)
+        assertEquals("en", SuffixChain.barLanguage())
+        withTables(turkish)
+        assertEquals("tr", SuffixChain.barLanguage())
+        SuffixChain.setEngineForTest(null)
+        assertEquals("", SuffixChain.barLanguage())
     }
 }

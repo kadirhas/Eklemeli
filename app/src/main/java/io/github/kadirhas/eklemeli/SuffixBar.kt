@@ -6,6 +6,7 @@ import helium314.keyboard.latin.InputStyle
 import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import helium314.keyboard.latin.suggestions.SuggestedWords
+import suffixchain.engine.NextWordBar
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.Suggestion
 import java.util.Locale
@@ -21,6 +22,9 @@ object SuffixBar {
     /** Below every real next-word guess. */
     private const val FILL_SCORE = 100
 
+    /** The guesses of a table of word pairs: above the fill words. Only the order on the bar matters. */
+    private const val NEXT_SCORE = 200
+
     /**
      * Mixes the engine's continuations into HeliBoard's suggestions for the word being typed.
      *
@@ -35,7 +39,12 @@ object SuffixBar {
      * @param offer for typed letters that are a word: the far more common word they may have
      *     been meant as. It is never written by the space; it takes the third slot, beside what
      *     the bar shows for the word as typed
-     * @return the list to show; [stock] itself when [engine] is empty and there is no [fix] and no [offer]
+     * @param guess the one guess for the word being typed from the word before ([guessWhileTyping]),
+     *     if any. It is only shown: it takes the first place that neither a fix nor HeliBoard's
+     *     correction holds, and none where the offer needs the last one (design 7.21)
+     * @param places how many entries the strip shows beside the typed letters: [SLOTS], or one
+     *     less where the typed word takes a slot itself
+     * @return the list to show; [stock] itself when [engine] is empty and there is no [fix], no [offer] and no [guess]
      */
     fun merge(
         typed: String,
@@ -46,8 +55,17 @@ object SuffixBar {
         fix: SuggestedWordInfo? = null,
         correcting: Boolean = false,
         offer: SuggestedWordInfo? = null,
+        guess: SuggestedWordInfo? = null,
+        places: Int = SLOTS,
     ): List<SuggestedWordInfo> {
-        if (offer != null) return withOffer(merge(typed, stock, engine, stockWillAutoCorrect, engineLanguagePreferred, fix, correcting), offer)
+        if (offer != null) {
+            return withOffer(merge(typed, stock, engine, stockWillAutoCorrect, engineLanguagePreferred, fix, correcting, null, guess, places - 1), offer)
+        }
+        if (guess != null) {
+            val bar = merge(typed, stock, engine, stockWillAutoCorrect, engineLanguagePreferred, fix, correcting)
+            val kept = if (fix != null || (stockWillAutoCorrect && stock.isNotEmpty())) 1 else 0
+            return NextWordBar.whileTyping(bar, guess, { it.word }, places, kept, NextWordBar.guessFirst(typed.length))
+        }
         // A fix leads the bar even when the engine has no continuation to show with it.
         if (engine.isEmpty() && fix == null) return stock
         val packLanguage = SuffixChain.locale?.language
@@ -129,7 +147,9 @@ object SuffixBar {
     fun barAfterAutomaticSpace(form: String, predictions: SuggestedWords, usuallyEnds: Boolean): SuggestedWords {
         val continuations = continuations(form, capsModeOf(form))
         if (continuations.isEmpty()) return predictions
-        val entries = ArrayList(afterAutomaticSpace(continuations, predictions.suggestedWordInfoList, usuallyEnds))
+        // The one place for a guess takes the table's best word behind the form, and HeliBoard's first where it has none (design 7.21).
+        val guesses = NextWordBar.behindForm(nextWords(form, CapsMode.OFF, limit = 1), predictions.suggestedWordInfoList) { it.word }
+        val entries = ArrayList(afterAutomaticSpace(continuations, guesses, usuallyEnds))
         return SuggestedWords(entries, null, null, false, false, false, InputStyle.PREDICTION, predictions.sequenceNumber)
     }
 
@@ -275,6 +295,48 @@ object SuffixBar {
             )
         }
     }
+
+    /**
+     * The guesses of the tables of word pairs for the word behind [before] (design 7.21), best first.
+     * A word of the pack's language gets the capital the place asks for by that language's rules,
+     * any other word by no language's in particular ("In", not "İn"); a word the table shows with
+     * a capital keeps it ("I"). A guess that is a word of the pack follows the chain rule when
+     * tapped; any other is picked the way HeliBoard picks its own guesses.
+     *
+     * @param before the word before as [SuffixChain.wordBefore] gives it
+     * @param letters the letters typed so far, if a word is being typed
+     */
+    fun nextWords(before: String?, capsMode: CapsMode, letters: String = "", limit: Int = SLOTS): List<SuggestedWordInfo> {
+        val locale = SuffixChain.locale ?: return emptyList()
+        val answer = SuffixChain.nextWords(before, letters, limit) ?: return emptyList()
+        val inPackLanguage = answer.language == locale.language
+        return answer.words.mapIndexed { rank, word ->
+            SuggestedWordInfo(
+                capitalize(word, capsMode, if (inPackLanguage) locale else Locale.ROOT), "", NEXT_SCORE - rank,
+                if (letters.isEmpty()) SuggestedWordInfo.KIND_PREDICTION else SuggestedWordInfo.KIND_COMPLETION,
+                if (inPackLanguage && SuffixChain.knows(word)) SuffixChain.NEXT_SOURCE else SuffixChain.NEXT_OTHER_SOURCE,
+                SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE,
+            )
+        }
+    }
+
+    /**
+     * The bar before a word is typed: HeliBoard's first two guesses of [stock], the table's best
+     * word behind [before] that is not among them, then what is left of both. [stock] itself
+     * where no table answers.
+     */
+    fun beforeWord(stock: List<SuggestedWordInfo>, capsMode: CapsMode, before: String?): List<SuggestedWordInfo> {
+        val table = nextWords(before, capsMode)
+        return if (table.isEmpty()) stock else NextWordBar.beforeWord(stock, table) { it.word }
+    }
+
+    /**
+     * The one guess for the word being typed from the word before it: an entry of [learned],
+     * HeliBoard's own guesses behind [before], that starts with [typed] and is longer, as it is;
+     * else the table's best such word. Null where neither has one.
+     */
+    fun guessWhileTyping(typed: String, capsMode: CapsMode, before: String?, learned: List<SuggestedWordInfo>): SuggestedWordInfo? =
+        NextWordBar.guess(typed, learned, emptyList()) { it.word } ?: nextWords(before, capsMode, typed, 1).firstOrNull()
 
     /** The caps mode that reproduces how [word] is written: all capitals, first capital, or plain. */
     fun capsModeOf(word: String): CapsMode = when {

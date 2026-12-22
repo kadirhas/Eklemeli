@@ -8,6 +8,7 @@ import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.common.decapitalize
 import helium314.keyboard.latin.define.DebugFlags
+import helium314.keyboard.latin.define.DecoderSpecificConstants
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
@@ -19,14 +20,18 @@ import suffixchain.engine.EngineOptions
 import suffixchain.engine.FirstSuggestion
 import suffixchain.engine.LetterSwaps
 import suffixchain.engine.Names
+import suffixchain.engine.NextWordGuesses
+import suffixchain.engine.NextWords
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.PersonalTable
 import suffixchain.engine.PlainLetters
+import suffixchain.engine.Sentences
 import suffixchain.engine.Suggestion
 import suffixchain.engine.SuffixEngine
 import suffixchain.engine.WordReadings
 import java.io.File
 import java.io.FileInputStream
+import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -55,9 +60,24 @@ object SuffixChain {
     @JvmField
     val FILL_SOURCE: Dictionary = Dictionary.PhonyDictionary("suffix_chain_fill")
 
+    /**
+     * Marks a guess for the next word from a table of word pairs (design 7.21) that is a word of
+     * the pack: tapped, it follows the chain rule. It is never asked for suggestions itself.
+     */
+    @JvmField
+    val NEXT_SOURCE: Dictionary = Dictionary.PhonyDictionary("suffix_chain_next")
+
+    /** Marks any other guess from a table of word pairs: tapped, it is picked like one of HeliBoard's own guesses. */
+    @JvmField
+    val NEXT_OTHER_SOURCE: Dictionary = Dictionary.PhonyDictionary("suffix_chain_next_other")
+
     private const val TAG = "SuffixChain"
     private const val ASSET_DIRECTORY = "suffixchain"
     private const val PACK_SUFFIX = ".pack"
+    private const val NEXT_SUFFIX = ".next"
+
+    /** How much text before the cursor the keyboard asks a field for: a text this long may begin inside a word. */
+    private const val TEXT_BEFORE_CURSOR = DecoderSpecificConstants.DICTIONARY_MAX_WORD_LENGTH
     private const val PERSONAL_FILE = "suffixchain_personal.tsv"
     private const val SAVE_DELAY_SECONDS = 3L
 
@@ -68,6 +88,14 @@ object SuffixChain {
 
     @Volatile
     private var loaded: Loaded? = null
+
+    /** The tables of word pairs of the languages that have one; null while there is none. */
+    @Volatile
+    private var nextTables: NextWordGuesses? = null
+
+    /** For tests: stands in for the setting "Block offensive words". */
+    @Volatile
+    private var pinnedBlockOffensive: Boolean? = null
     private val started = AtomicBoolean(false)
 
     /** HeliBoard's dictionaries: they say what is a word of another language and which language the sentence is in. */
@@ -163,6 +191,38 @@ object SuffixChain {
                 "in ${System.currentTimeMillis() - startMillis} ms")
         } catch (e: Exception) {
             Log.w(TAG, "language pack not loaded, continuing without suffix suggestions", e)
+            return
+        }
+        // The tables of word pairs come after the pack, which the bar needs first. Like the pack
+        // they are stored uncompressed and mapped.
+        try {
+            val startMillis = System.currentTimeMillis()
+            val names = context.assets.list(assetDirectory)?.filter { it.endsWith(NEXT_SUFFIX) }?.sorted() ?: emptyList()
+            val tables = openTables(names) { name ->
+                context.assets.openFd("$assetDirectory/$name").use { descriptor ->
+                    FileInputStream(descriptor.fileDescriptor).channel.use { channel ->
+                        channel.map(FileChannel.MapMode.READ_ONLY, descriptor.startOffset, descriptor.length)
+                    }
+                }
+            }
+            nextTables = if (tables.isEmpty()) null else NextWordGuesses(tables)
+            Log.i(TAG, "loaded ${tables.size} tables of word pairs (${tables.joinToString { "${it.language}: ${it.pairCount} pairs" }}) " +
+                "in ${System.currentTimeMillis() - startMillis} ms")
+        } catch (e: Exception) {
+            Log.w(TAG, "the tables of word pairs were not loaded, continuing without their guesses", e)
+        }
+    }
+
+    /**
+     * Opens the tables of word pairs named [names], each by itself: a table that is damaged or
+     * cannot be read is logged and left out, and the others answer.
+     */
+    internal fun openTables(names: List<String>, open: (String) -> ByteBuffer): List<NextWords> = names.mapNotNull { name ->
+        try {
+            NextWords.open(open(name))
+        } catch (e: Exception) {
+            Log.w(TAG, "the table of word pairs $name was not loaded", e)
+            null
         }
     }
 
@@ -201,9 +261,9 @@ object SuffixChain {
      */
     @JvmStatic
     fun handles(info: SuggestedWordInfo, mainLocale: Locale, secondaryLocales: Collection<Locale>, enabledBySetting: Boolean): Boolean {
-        if (info.sourceDict === SOURCE) return true
+        if (info.sourceDict === SOURCE || info.sourceDict === NEXT_SOURCE) return true
         val current = loaded ?: return false
-        if (info.sourceDict === FILL_SOURCE) return false
+        if (info.sourceDict === FILL_SOURCE || info.sourceDict === NEXT_OTHER_SOURCE) return false
         if (!isActiveFor(secondaryLocales + mainLocale, enabledBySetting)) return false
         if (info.isKindOf(SuggestedWordInfo.KIND_APP_DEFINED)) return false
         val sourceLanguage = info.sourceDict.mLocale?.language
@@ -519,6 +579,79 @@ object SuffixChain {
         }
     }
 
+    // ---- the next word from the word before (design 7.21) -------------------------------------
+
+    /** True if [info] is a guess from a table of word pairs. */
+    @JvmStatic
+    fun isFromTable(info: SuggestedWordInfo): Boolean = info.sourceDict === NEXT_SOURCE || info.sourceDict === NEXT_OTHER_SOURCE
+
+    /**
+     * The words that may follow [before], best first, with the language of the table that named
+     * them. The table of the sentence's language is asked first: the pack's where the sentence is
+     * taken to be in its language, else that of HeliBoard's current language; then those of the
+     * other enabled languages, in the keyboard's order.
+     *
+     * A word is a guess only if the keyboard knows it in the table's language: the pack or the
+     * user's own table has it (the pack's language), or the main dictionary of that language
+     * counts it above 0, as written or with a first capital. Where "Block offensive words" is on,
+     * a word that the main dictionary holds with a count of 0, which is how it marks such words,
+     * is no guess whoever else knows it.
+     *
+     * @param before the word before as [wordBefore] gives it; null where none can be told
+     * @param letters the letters typed so far: a guess starts with them and is longer
+     * @return null without a pack, tables or dictionaries, and where no table has an answer
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun nextWords(before: String?, letters: String = "", limit: Int = SuffixBar.SLOTS): NextWordGuesses.Answer? {
+        if (before == null) return null
+        val current = loaded ?: return null
+        val tables = nextTables ?: return null
+        val facilitator = dictionaries ?: return null
+        val packLanguage = current.locale.language
+        val enabled = (listOf(facilitator.mainLocale) + (Settings.getValues()?.mSecondaryLocales ?: emptyList()) + current.locale).distinctBy { it.language }
+        val sentence = if (sentenceIsInPackLanguage(current)) packLanguage else facilitator.currentLocale.language
+        val others = enabled.map { it.language }.filter { it != sentence }
+        val block = pinnedBlockOffensive ?: Settings.getValues()?.mBlockPotentiallyOffensive ?: true
+        return tables.after(sentence, others, before, letters, limit) { word, language ->
+            val locale = enabled.firstOrNull { it.language == language } ?: return@after false
+            val asWritten = facilitator.mainDictionaryFrequency(word, locale)
+            val withCapital = facilitator.mainDictionaryFrequency(StringUtils.capitalizeFirstCodePoint(word, locale), locale)
+            when {
+                block && (asWritten == 0 || withCapital == 0) -> false
+                asWritten > 0 || withCapital > 0 -> true
+                else -> language == packLanguage && current.personal.knows(word)
+            }
+        }
+    }
+
+    /**
+     * The word in front of the cursor, for [nextWords]: read from [textBeforeCursor] without the
+     * [typed] letters at its end, in the same sentence and also across a comma
+     * ([Sentences.wordBefore]); [Sentences.START] where a sentence starts. HeliBoard's own word
+     * before stops at every such mark, so it is asked only where there is no text, or where the
+     * text does not end with the typed letters and so is out of step with the typing.
+     */
+    @JvmStatic
+    fun wordBefore(textBeforeCursor: CharSequence?, typed: String, ngramContext: NgramContext): String? {
+        if (textBeforeCursor == null || !textBeforeCursor.endsWith(typed)) {
+            if (ngramContext.isBeginningOfSentenceContext) return Sentences.START
+            return ngramContext.getNthPrevWord(1)?.toString()?.takeIf { it.isNotEmpty() }
+        }
+        val text = textBeforeCursor.subSequence(0, textBeforeCursor.length - typed.length)
+        // A text as long as the keyboard asks for may begin inside a word or a sentence. With a
+        // digit in front of it nothing that touches its start is taken for a word, and a text
+        // without a word is not taken for the start of a sentence.
+        return Sentences.wordBefore(if (textBeforeCursor.length >= TEXT_BEFORE_CURSOR) "0$text" else text)
+    }
+
+    /** The language the bar goes by, for the recording: the pack's or HeliBoard's current one; empty without a pack. */
+    @JvmStatic
+    fun barLanguage(): String {
+        val current = loaded ?: return ""
+        return if (sentenceIsInPackLanguage(current)) current.locale.language else dictionaries?.currentLocale?.language ?: ""
+    }
+
     // ---- learning ----------------------------------------------------------------------------
 
     /**
@@ -781,7 +914,20 @@ object SuffixChain {
         keyboardPicture = null
         pinnedPicture = null
         pinnedSwaps = null
+        nextTables = null
         loaded = engine?.let { Loaded(it, PersonalEngine(it, readTable(personalFile), CANDIDATES), Locale.forLanguageTag(language), personalFile) }
+    }
+
+    /** For tests: use [tables] as the tables of word pairs; an empty list for none. Set after the engine, which clears them. */
+    @JvmStatic
+    fun setNextWordsForTest(tables: List<NextWords>) {
+        nextTables = if (tables.isEmpty()) null else NextWordGuesses(tables)
+    }
+
+    /** For tests: take "Block offensive words" as [block]; null to follow the setting again. */
+    @JvmStatic
+    fun setBlockOffensiveForTest(block: Boolean?) {
+        pinnedBlockOffensive = block
     }
 
     /** For tests: use [picture] instead of the picture of the keys on screen; null to follow the keyboard again. */

@@ -122,6 +122,7 @@ android {
     // Eklemeli: language packs are memory-mapped straight from the APK, which needs them stored as they are.
     androidResources {
         noCompress += "pack"
+        noCompress += "next" // Eklemeli: the tables of word pairs are mapped like the pack
     }
 
     buildFeatures {
