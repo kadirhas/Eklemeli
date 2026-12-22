@@ -117,6 +117,25 @@ class CompiledPack private constructor(private val buffer: ByteBuffer) {
         }
     }
 
+    /**
+     * How the words that [form] is built on are written without their suffixes, one for every
+     * reading of the form. None for a form that is a bare word in every reading, and none for a
+     * reading whose bare word the pack never saw alone.
+     */
+    fun stemsOf(form: String): List<String> {
+        val surface = findSurface(form)
+        if (surface < 0) return emptyList()
+        val stems = LinkedHashSet<String>()
+        for (slot in firstNodeSlot(surface) until firstNodeSlot(surface + 1)) {
+            val node = nodeInSlot(slot)
+            var top = node
+            while (parent(top) >= 0) top = parent(top)
+            val at = surfaceOf(top)
+            if (top != node && at >= 0) stems.add(surface(at))
+        }
+        return stems.toList()
+    }
+
     // ---- nodes -----------------------------------------------------------------------------
 
     internal fun parent(node: Int): Int = buffer.getInt(parentAt + 4 * node)

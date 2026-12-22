@@ -63,6 +63,16 @@ class NextWords private constructor(
         return found
     }
 
+    /**
+     * Every word the table can offer, behind whatever word, in the table's small letters. It walks
+     * all pairs: for checking a table on the PC, not for a key press.
+     */
+    fun followers(): Set<String> {
+        val ids = HashSet<Int>()
+        for (pair in 0 until pairCount) ids.add(nextWord(pair))
+        return ids.mapTo(HashSet()) { word(it) }
+    }
+
     /** The number of [word], lowered; [wordCount] for the start of a sentence; -1 for a word the table lacks. */
     private fun idOf(word: String): Int {
         if (word == Sentences.START) return wordCount

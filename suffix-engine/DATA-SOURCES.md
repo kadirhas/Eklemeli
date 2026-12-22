@@ -45,13 +45,14 @@ counts only; it contains no text from the collection.
 - Source: the subtitle collection OpenSubtitles 2018 as published by OPUS (http://opus.nlpl.eu/OpenSubtitles2018.php), the one-language text files of Turkish, English and Swedish; of each the first 150 million words.
 - Credit: http://www.opensubtitles.org/, and P. Lison and J. Tiedemann, 2016, "OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles", in Proceedings of the 10th International Conference on Language Resources and Evaluation (LREC 2016).
 - Built by `./build-next-words.sh <folder with tr.txt.gz, en.txt.gz and sv.txt.gz>`: pairs seen at least 20 times, at most 100 next words per word. A word that the text writes with a capital inside a sentence more often than not is left out as a name (English `I`, `I'm`, `I'll`, `I've` and `I'd` are kept and shown with their capital). The tool takes any text of one or more sentences a line, so a table can be rebuilt from another text without a change to the code.
+- Words the keyboard holds back are never a next word. HeliBoard's dictionaries in `../app/src/main/assets/dicts/` mark the words it does not suggest unasked while "Block offensive words" is on. The script reads those marks (`main_tr.dict`; `main_en-US.dict` and `main_en-GB.dict`; `main_sv.dict`) and leaves the marked words out as next words. For Turkish it also leaves out a form that the pack builds on a marked word, unless the dictionary has that form as a word of its own without the mark. Such a word stays a word before. `HeldBackTest` in the bench checks the three shipped tables against the shipped dictionaries.
 
 Build of 2026-12-22:
 
-| | Words read | Pairs seen 20 times or more | Words struck as names | Pairs in the table | Words with a next word | Size | SHA-256 |
-|---|---|---|---|---|---|---|---|
-| `tr.next` | 150,000,000 | 690,338 | 44,119 | 360,422 | 63,586 | 2,752,547 bytes | `7130150ae5e3436b975d465085039dce79a0901d44de6bbc1164a90a47853f39` |
-| `en.next` | 150,000,008 | 475,673 | 23,715 | 233,770 | 28,079 | 1,386,652 bytes | `6fd24c057580a6d086c65d1736ebea6b35d966dfb9828b8b023d4bccdda6f199` |
-| `sv.next` | 150,000,003 | 399,839 | 27,023 | 183,855 | 22,962 | 1,108,636 bytes | `9d02e7181a2e5c509924593a833a0b900bfb7f0bceec1a136039eaf51b93e56c` |
+| | Words read | Pairs seen 20 times or more | Words struck as names | Words held back | Pairs in the table | Words with a next word | Size | SHA-256 |
+|---|---|---|---|---|---|---|---|---|
+| `tr.next` | 150,000,000 | 690,338 | 44,119 | 470 (137 marked, 333 forms) | 359,710 | 63,528 | 2,748,897 bytes | `9622c4e49b19566606882420e166c578763f0d8c8edd9e32cbcd55ca949539be` |
+| `en.next` | 150,000,008 | 475,673 | 23,715 | 1,345 | 232,560 | 27,960 | 1,380,155 bytes | `eedd7cd9873defa37b009a77168f3494c2080b0662dda5cfa520058a6790d8a7` |
+| `sv.next` | 150,000,003 | 399,839 | 27,023 | 140 | 183,546 | 22,953 | 1,107,306 bytes | `46712574efe07545399588e41009a0ed98de0ef4c82b23da0ac611ba2b6cf095` |
 
 The three files together are 5.2 MB (5,247,835 bytes).

@@ -111,16 +111,19 @@ object NextWordsTool {
     /**
      * The table's content: for every word before its next words seen at least [minCount] times,
      * most frequent first, at most [maxPerWord]. Without [keepNames] a word of [names] is no next
-     * word (it stays a word before), except the words of [SHOWN].
+     * word (it stays a word before), except the words of [SHOWN]. A word of [heldBack], the words
+     * the keyboard never offers unasked, is no next word either way.
      */
     fun table(
         language: String, pairs: Sequence<Triple<String, String, Long>>, names: Set<String>, minCount: Int, maxPerWord: Int, keepNames: Boolean,
+        heldBack: Set<String> = emptySet(),
     ): Map<String, List<Pair<String, Long>>> {
         val shown = SHOWN[language] ?: emptyMap()
         val followers = HashMap<String, ArrayList<Pair<String, Long>>>()
         for ((before, next, count) in pairs) {
             if (count < minCount) continue
             if (!keepNames && next in names && next !in shown) continue
+            if (next in heldBack) continue
             followers.getOrPut(before) { ArrayList() }.add(next to count)
         }
         return followers.mapValues { (_, list) -> list.sortedWith(compareByDescending<Pair<String, Long>> { it.second }.thenBy { it.first }).take(maxPerWord) }
@@ -136,10 +139,11 @@ object NextWordsTool {
   --min-count   default 20
 """
 
-    private const val PACK_USAGE = """usage: next-pack --pairs <tsv> --names <file> --language <tag> --out <table> [--min-count N] [--max-per-word N] [--keep-names true]
+    private const val PACK_USAGE = """usage: next-pack --pairs <tsv> --names <file> --language <tag> --out <table> [--held-back <file>] [--min-count N] [--max-per-word N] [--keep-names true]
 
   --pairs, --names  what next-count wrote
   --out             the table the keyboard reads
+  --held-back       words that are never a next word, one a line (the bench's `held-back` writes it)
   --min-count       leave out pairs seen fewer times (default 20)
   --max-per-word    keep this many next words per word (default 100)
   --keep-names      names stay next words (default false)
@@ -175,11 +179,13 @@ object NextWordsTool {
             exitProcess(2)
         }
         val struck = names.readLines(Charsets.UTF_8).filter { it.isNotEmpty() }.toSet()
+        val heldBack = options["held-back"]?.let { File(it).readLines(Charsets.UTF_8).filter(String::isNotEmpty).toSet() } ?: emptySet()
         val followers = pairs.useLines(Charsets.UTF_8) { lines ->
             table(
                 language,
                 lines.map { it.split('\t') }.filter { it.size == 3 }.map { Triple(if (it[0] == START_SIGN) Sentences.START else it[0], it[1], it[2].toLong()) },
                 struck, (options["min-count"] ?: "20").toInt(), (options["max-per-word"] ?: "100").toInt(), options["keep-names"] == "true",
+                heldBack,
             )
         }
         out.outputStream().use { NextWordsWriter.write(language, followers, SHOWN[language] ?: emptyMap(), it) }

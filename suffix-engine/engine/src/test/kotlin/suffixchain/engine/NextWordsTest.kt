@@ -31,6 +31,13 @@ class NextWordsTest {
 
     @Test fun theLimitHolds() = assertEquals(listOf("iyi"), tr.after("çok", 1))
 
+    /** For checking a table that ships: every word it can offer, whatever stands before. */
+    @Test
+    fun everyWordThatFollowsAnotherIsListed() {
+        assertEquals(setOf("güzel", "iyi", "gü", "geç", "var", "ben", "bu"), tr.followers())
+        assertEquals(setOf("i", "i'm", "it", "am"), en.followers())
+    }
+
     @Test fun typedLettersNarrowTheWords() = assertEquals(listOf("güzel", "geç", "gü"), tr.after("çok", 5, "g"))
 
     @Test fun aWordIsLongerThanTheTypedLetters() = assertEquals(listOf("güzel"), tr.after("çok", 5, "gü"))

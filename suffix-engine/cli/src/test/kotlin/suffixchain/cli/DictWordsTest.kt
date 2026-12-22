@@ -25,6 +25,19 @@ class DictWordsTest {
     @Test
     fun readsTheWordsAndSkipsWhatIsNotAWord() = assertEquals(setOf("at", "ate", "Bo", "ş"), DictWords.read(dict))
 
+    /** The keyboard holds a word back by a mark of its own on the word (`FLAG_IS_POSSIBLY_OFFENSIVE`), not by its number. */
+    @Test
+    fun theWordsTheListHoldsBackAreRead() {
+        assertEquals(emptySet(), DictWords.readHeldBack(dict))
+        val marked = dict.copyOf()
+        val ate = marked.indexOfLast { it == 0x3C.toByte() } - 2 // the flags of `e` under `at`
+        assertEquals(0x10, marked[ate].toInt())
+        marked[ate] = 0x11
+        marked[1 + 12] = 0x71 // and `at` itself
+        assertEquals(setOf("at", "ate"), DictWords.readHeldBack(marked))
+        assertEquals(DictWords.readCounted(dict), DictWords.readCounted(marked)) // the numbers say nothing of it
+    }
+
     @Test
     fun anotherFileIsRefused() {
         assertFailsWith<IllegalArgumentException> { DictWords.read(bytes(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)) }

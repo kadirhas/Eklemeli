@@ -20,6 +20,7 @@ object DictWords {
     private const val HAS_SHORTCUTS = 0x08
     private const val HAS_NEXT_WORDS = 0x04
     private const val NOT_A_WORD = 0x02
+    private const val HELD_BACK = 0x01 // the keyboard's FLAG_IS_POSSIBLY_OFFENSIVE
     private const val LETTERS_END = 0x1F
     private const val SMALLEST_ONE_BYTE_LETTER = 0x20
     private const val LINK_HAS_NEXT = 0x80
@@ -32,11 +33,20 @@ object DictWords {
      * Every word of the dictionary in [bytes], as it is spelled there, with the number the list
      * gives it for how common it is: 0 to 255, and 0 for a word the keyboard does not suggest.
      */
-    fun readCounted(bytes: ByteArray): Map<String, Int> {
+    fun readCounted(bytes: ByteArray): Map<String, Int> = HashMap<String, Int>().also { words -> walk(bytes) { word, number, _ -> words[word] = number } }
+
+    /**
+     * The words of the dictionary in [bytes] that the keyboard holds back while "Block offensive
+     * words" is on: it suggests such a word only when it was typed out in full. The mark is one
+     * of the word's own; its number says nothing of it.
+     */
+    fun readHeldBack(bytes: ByteArray): Set<String> = HashSet<String>().also { words -> walk(bytes) { word, _, heldBack -> if (heldBack) words.add(word) } }
+
+    /** Calls [found] for every word of the dictionary in [bytes]: its spelling, its number and whether it is held back. */
+    private fun walk(bytes: ByteArray, found: (word: String, number: Int, heldBack: Boolean) -> Unit) {
         fun byte(at: Int) = bytes[at].toInt() and 0xFF
         fun number(at: Int, size: Int): Int = (0 until size).fold(0) { sum, i -> (sum shl 8) or byte(at + i) }
         require(bytes.size > HEADER_SIZE_AT + 4 && number(0, 4) == MAGIC) { "not a dictionary of the keyboard" }
-        val words = HashMap<String, Int>()
         // node arrays still to read: where each starts and the letters that lead to it
         val open = ArrayDeque<Pair<Int, String>>()
         open.add(number(HEADER_SIZE_AT, 4) to "")
@@ -82,13 +92,12 @@ object DictWords {
                             at += (link and LINK_ADDRESS_MASK) shr 4
                         } while (link and LINK_HAS_NEXT != 0)
                     }
-                    if (ends && flags and NOT_A_WORD == 0) words[letters.toString()] = number
+                    if (ends && flags and NOT_A_WORD == 0) found(letters.toString(), number, flags and HELD_BACK != 0)
                 }
             }
         } catch (e: IndexOutOfBoundsException) {
             throw IllegalArgumentException("not a dictionary of the keyboard: it ends inside a word")
         }
-        return words
     }
 
     /**

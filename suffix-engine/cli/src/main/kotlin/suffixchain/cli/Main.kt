@@ -201,6 +201,7 @@ private fun run(args: Array<String>) {
             }
         }
         args.isNotEmpty() && args[0] == "next" -> nextReport(args.drop(1))
+        args.isNotEmpty() && args[0] == "held-back" -> heldBack(args.drop(1))
         args.size in 4..5 && args[0] == "taps" && args.last() == "--us" -> {
             val engine = SuffixEngine(Eval.openPack(File(args[1])), EngineOptions(slots = Replay.SLOTS))
             val fingers = listOf(0.20, 0.25, 0.30).map { Finger(it, layout = Layout.US, plainLetters = engine.plainLetters) }
@@ -282,6 +283,37 @@ private fun run(args: Array<String>) {
             exitProcess(2)
         }
     }
+}
+
+private const val HELD_BACK_USAGE = "held-back --language <tag> --dict <main.dict> [--dict <main.dict> ...] [--pack <pack>] --pairs <tsv> --out <file>"
+
+/**
+ * Writes the words a table of word pairs must not offer (design 7.21), one a line, for
+ * `next-pack --held-back`: the words the keyboard's dictionaries (`--dict`) hold back and, with
+ * `--pack`, the forms among the next words of `--pairs` that the pack builds on such a word.
+ */
+private fun heldBack(args: List<String>) {
+    val dicts = ArrayList<File>()
+    val options = HashMap<String, String>()
+    var at = 0
+    while (at < args.size) {
+        val name = args[at].removePrefix("--")
+        val value = args.getOrNull(at + 1)
+        if (!args[at].startsWith("--") || value == null || name !in setOf("language", "dict", "pack", "pairs", "out")) throw IllegalArgumentException("usage: $HELD_BACK_USAGE")
+        if (name == "dict") dicts.add(File(value)) else options[name] = value
+        at += 2
+    }
+    val language = options["language"]
+    val pairs = options["pairs"]?.let(::File)
+    val out = options["out"]?.let(::File)
+    if (language == null || pairs == null || out == null || dicts.isEmpty()) throw IllegalArgumentException("usage: $HELD_BACK_USAGE")
+    val bytes = dicts.map { it.readBytes() }
+    val pack = options["pack"]?.let { Eval.openPack(File(it)) }
+    val nextWords = pairs.useLines(Charsets.UTF_8) { lines -> lines.map { it.split('\t') }.filter { it.size == 3 }.mapTo(HashSet()) { it[1] } }
+    val marked = bytes.flatMapTo(HashSet()) { DictWords.readHeldBack(it) }
+    val held = HeldBack.of(language, marked, bytes.flatMapTo(HashSet()) { DictWords.read(it) }, pack?.let { it::stemsOf }, nextWords)
+    out.bufferedWriter(Charsets.UTF_8).use { writer -> held.sorted().forEach { writer.write(it + "\n") } }
+    println("$language: ${marked.size} words held back by ${dicts.size} ${if (dicts.size == 1) "dictionary" else "dictionaries"}, ${held.size} in the list, ${held.count { it in nextWords }} of them among the ${nextWords.size} next words")
 }
 
 private const val NEXT_USAGE = "next <pack> --tables <folder> [--tables <folder> ...] --dicts <folder> [--half 0|1] <file> [<file> ...]"

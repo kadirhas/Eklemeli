@@ -962,8 +962,9 @@ class SuffixChainTest {
         assertNull(SuffixChain.nextWords("kalem")) // no table has the word before
     }
 
+    /** Not the guard against offensive words: those are left out when the tables are made (`HeldBackTest` on the PC). */
     @Test
-    fun aWordHeldBackAsOffensiveIsNoGuess() {
+    fun aWordTheListCountsAsZeroIsNoGuess() {
         withTables(turkish, "tr iyi" to 0) // the list holds the word with a count of 0; the pack knows it
         assertEquals(listOf("güzel"), SuffixChain.nextWords("çok")!!.words)
         SuffixChain.setBlockOffensiveForTest(false) // "Block offensive words" switched off

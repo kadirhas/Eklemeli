@@ -72,6 +72,19 @@ class NextWordsToolTest {
         assertTrue("ali" in kept.getValue("gel").map { it.first })
     }
 
+    /** A word the keyboard holds back is no next word, with names kept too; it stays a word before. */
+    @Test
+    fun aHeldBackWordIsNoNextWordButStaysAWordBefore() {
+        val tr = counted("tr")
+        val all = NextWordsTool.table("tr", tr.pairs.asSequence(), emptySet(), minCount = 2, maxPerWord = 100, keepNames = true)
+        assertTrue("gelsin" in all.getValue("ali").map { it.first })
+        val table = NextWordsTool.table("tr", tr.pairs.asSequence(), emptySet(), minCount = 2, maxPerWord = 100, keepNames = true, heldBack = setOf("gelsin", "ali"))
+        assertNull(table["gel"]) // its only next word is held back
+        assertFalse(table.values.any { list -> list.any { it.first == "gelsin" || it.first == "ali" } })
+        assertEquals(all.keys - "gel", table.keys) // `ali` stays a word before: another word follows it too
+        assertEquals(listOf("veli'yi"), table.getValue("ali").map { it.first })
+    }
+
     @Test
     fun aWordAlwaysWrittenWithACapitalIsKept() {
         val en = counted("en")

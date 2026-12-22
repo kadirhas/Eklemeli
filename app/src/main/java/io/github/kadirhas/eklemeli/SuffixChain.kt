@@ -594,8 +594,13 @@ object SuffixChain {
      * A word is a guess only if the keyboard knows it in the table's language: the pack or the
      * user's own table has it (the pack's language), or the main dictionary of that language
      * counts it above 0, as written or with a first capital. Where "Block offensive words" is on,
-     * a word that the main dictionary holds with a count of 0, which is how it marks such words,
+     * a word that the main dictionary holds with a count of 0, a word it never suggests itself,
      * is no guess whoever else knows it.
+     *
+     * That is not what keeps offensive words off the bar: HeliBoard marks those with a flag of
+     * their own in the dictionary, whatever their count, and the count is all that can be asked
+     * here. The tables are made without them (`build-next-words.sh`, and `HeldBackTest` on the
+     * PC checks the shipped ones against the shipped dictionaries).
      *
      * @param before the word before as [wordBefore] gives it; null where none can be told
      * @param letters the letters typed so far: a guess starts with them and is longer

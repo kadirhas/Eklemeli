@@ -20,6 +20,14 @@ class CompiledPackTest {
         TinyPack.entries.flatMap { entry -> (1..entry.surface.length).map { entry.surface.substring(0, it) } }.toSet()
 
     @Test
+    fun theWordAFormIsBuiltOnIsTold() {
+        val pack = CompiledPack.open(ByteBuffer.wrap(compiled()))
+        assertEquals(listOf("kitap"), pack.stemsOf("kitabı"))
+        assertEquals(emptyList(), pack.stemsOf("kitap")) // a bare word
+        assertEquals(emptyList(), pack.stemsOf("kitab")) // no form
+    }
+
+    @Test
     fun keepsLanguageAndFormCount() {
         val pack = CompiledPack.open(ByteBuffer.wrap(compiled()))
         assertEquals("tr", pack.language)
