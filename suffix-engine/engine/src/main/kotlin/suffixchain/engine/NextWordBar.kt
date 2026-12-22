@@ -1,0 +1,72 @@
+package suffixchain.engine
+
+/**
+ * How a guess for the next word shares the bar's places with what the bar shows today (design
+ * 7.21). The keyboard and the bench both go by this, each with its own kind of entry: [T] is an
+ * entry of the bar, and `word` gives its text.
+ */
+object NextWordBar {
+    const val SLOTS = 3
+
+    /** Before a word, the keyboard's own guesses keep this many places in front of the table's. */
+    const val KEPT_STOCK = 2
+
+    /**
+     * While a word is typed: from this many typed letters the guess stands before today's first
+     * entry, with fewer behind it. Chosen on the bench (docs/wp14-notes.md).
+     */
+    const val GUESS_FIRST_FROM = 2
+
+    fun guessFirst(typedLetters: Int): Boolean = typedLetters >= GUESS_FIRST_FROM
+
+    /**
+     * The bar before a word: the first [KEPT_STOCK] of [stock], the keyboard's own guesses, then
+     * the first of [table] that is not among them, then what is left of both. No word twice.
+     */
+    fun <T> beforeWord(stock: List<T>, table: List<T>, word: (T) -> String): List<T> {
+        val head = stock.take(KEPT_STOCK)
+        val best = table.firstOrNull { guess -> head.none { same(word(it), word(guess)) } }
+        return distinct(head + listOfNotNull(best) + stock.drop(KEPT_STOCK) + table, word)
+    }
+
+    /** The guesses behind a tapped form, where one is shown: the table's first, then the keyboard's own. */
+    fun <T> behindForm(table: List<T>, stock: List<T>, word: (T) -> String): List<T> = distinct(table.take(1) + stock, word)
+
+    /**
+     * The one guess while [typed] is being typed: a word of [learned], the keyboard's own guesses
+     * for the word before, that starts with the typed letters and is longer, else the first of
+     * [table], whose words were asked for with those letters.
+     */
+    fun <T> guess(typed: String, learned: List<T>, table: List<T>, word: (T) -> String): T? =
+        learned.firstOrNull { word(it).length > typed.length && word(it).startsWith(typed, ignoreCase = true) } ?: table.firstOrNull()
+
+    /**
+     * The bar while a word is typed, with [guess] in it if a place is left.
+     *
+     * @param bar today's entries for longer words, best first, without the typed letters and
+     *     without an offer
+     * @param places how many of them the strip has room for
+     * @param kept how many entries at the front keep their place: a correction or a fix
+     * @param guessFirst true: the guess takes the first place that is not kept; false: the place
+     *     behind today's entry there
+     * @return [bar] itself where there is no guess, where its word is among the first [places],
+     *     or where its place would lie behind them
+     */
+    fun <T> whileTyping(bar: List<T>, guess: T?, word: (T) -> String, places: Int, kept: Int, guessFirst: Boolean): List<T> {
+        if (guess == null) return bar
+        val shown = bar.indexOfFirst { same(word(it), word(guess)) }
+        if (shown in 0 until places) return bar
+        val at = if (guessFirst) minOf(kept, bar.size) else minOf(kept + 1, bar.size)
+        if (at >= places) return bar
+        val rest = if (shown < 0) bar else bar.filterIndexed { index, _ -> index != shown }
+        return rest.subList(0, at) + guess + rest.subList(at, rest.size)
+    }
+
+    private fun same(a: String, b: String) = a.equals(b, ignoreCase = true)
+
+    private fun <T> distinct(entries: List<T>, word: (T) -> String): List<T> {
+        val kept = ArrayList<T>(entries.size)
+        for (entry in entries) if (kept.none { same(word(it), word(entry)) }) kept.add(entry)
+        return kept
+    }
+}

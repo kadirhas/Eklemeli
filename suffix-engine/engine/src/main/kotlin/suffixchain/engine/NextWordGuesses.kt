@@ -1,0 +1,53 @@
+package suffixchain.engine
+
+import java.util.Locale
+
+/**
+ * The tables of word pairs of every language that has one, and the rule for which of them
+ * answers (design 7.21): the table of the sentence's language where it has the word before,
+ * else that of another enabled language that has it. The word before says more about the next
+ * word than the count of the sentence so far.
+ */
+class NextWordGuesses(tables: List<NextWords>) {
+    private val byLanguage: Map<String, NextWords> = tables.associateBy { it.language }
+
+    /** The languages that have a table. */
+    val languages: Set<String> get() = byLanguage.keys
+
+    /** [words]: the guesses, best first, as the table of [language] spells them. Never empty. */
+    class Answer(val language: String, val words: List<String>)
+
+    /**
+     * The words that may follow [before], best first, at most [limit].
+     *
+     * @param language the language the sentence is taken to be in
+     * @param others the other enabled languages, in the keyboard's order
+     * @param before the word before, as [Sentences.wordBefore] gives it; null where none can be told
+     * @param letters the letters typed so far: a guess starts with them and is longer
+     * @param otherTables false: only the table of [language] is asked
+     * @param known whether the keyboard has a word in the language of the table that names it,
+     *     and does not hold it back; a word it denies is no guess
+     * @return null if no table has [before] or nothing is left of its words. The start of a
+     *     sentence is answered by the sentence's own table only.
+     */
+    fun after(
+        language: String, others: List<String>, before: String?, letters: String = "", limit: Int = 3, otherTables: Boolean = true,
+        known: (word: String, language: String) -> Boolean,
+    ): Answer? {
+        if (before == null) return null
+        val table = byLanguage[language]?.takeIf { it.has(before) }
+            ?: (if (otherTables && before != Sentences.START) others.firstNotNullOfOrNull { other -> byLanguage[other]?.takeIf { it.has(before) } } else null)
+            ?: return null
+        val locale = Locale.forLanguageTag(table.language)
+        val small = before.lowercase(locale)
+        val words = table.after(before, ASKED, letters).asSequence()
+            .filter { it.lowercase(locale) != small && known(it, table.language) }
+            .take(limit).toList()
+        return if (words.isEmpty()) null else Answer(table.language, words)
+    }
+
+    companion object {
+        /** How many of a table's words are looked at for the few that are shown. */
+        const val ASKED = 12
+    }
+}
