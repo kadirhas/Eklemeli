@@ -13,6 +13,7 @@ import helium314.keyboard.keyboard.KeyboardLayoutSet
 import helium314.keyboard.keyboard.internal.KeyboardParams
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.CapsMode
+import helium314.keyboard.latin.InputAttributes
 import helium314.keyboard.latin.InputStyle
 import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.LatinIME
@@ -1454,5 +1455,233 @@ class RecordingTest {
         assertFalse(Recording.wantsRing)
         Recording.fieldOpened(box)
         assertTrue(Recording.wantsRing)
+    }
+
+    // ------- since 0.17.0: the start by itself (design 7.23) -------
+
+    /** A box opens as the keyboard reports it: first the box, then, once its settings are loaded, that it is ready. */
+    private fun open(app: String?, type: Int) {
+        Recording.fieldOpened(info(app, type))
+        Recording.fieldReady()
+    }
+
+    @Test fun `a text box of the automatic app starts by itself`() {
+        withAutomaticApp()
+        open(auto, text)
+        assertTrue(Recording.isOn)
+        assertTrue(Recording.wantsMark)
+        assertFalse(Recording.wantsRing)
+        val session = recorded().single()
+        assertEquals("session", session.text("e"))
+        assertEquals("auto", session.text("start"))
+        assertEquals(auto, session.text("app"))
+        assertEquals(listOf(R.string.recording_on_auto), messages)
+        assertTrue(memory.apps.isEmpty()) // a start by itself adds nothing to the list
+        assertTrue(Recording.owesFieldLine())
+    }
+
+    @Test fun `nothing starts by itself where a condition does not hold`() {
+        withAutomaticApp()
+        open("a", text) // another app
+        assertFalse(Recording.isOn)
+        open(auto, password)
+        assertFalse(Recording.isOn)
+        open(auto, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        assertFalse(Recording.isOn)
+        prefs.edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }
+        open(auto, text)
+        assertFalse(Recording.isOn)
+        prefs.edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, false) }
+        prefs.edit { putBoolean(Recording.PREF_MODE, false) }
+        open(auto, text)
+        assertFalse(Recording.isOn)
+        prefs.edit { putBoolean(Recording.PREF_MODE, true) }
+        assertTrue(lines.isEmpty())
+        assertTrue(messages.isEmpty())
+
+        open(auto, text)
+        assertTrue(Recording.isOn)
+        open(auto, text) // a recording already runs here
+        Recording.fieldReady()
+        assertEquals(1, sessions().size)
+        assertEquals(listOf(R.string.recording_on_auto), messages)
+    }
+
+    @Test fun `the built-in automatic app is the Google app`() {
+        open("com.google.android.googlequicksearchbox", text)
+        assertEquals("auto", sessions().single().text("start"))
+    }
+
+    @Test fun `a box without an app does not start by itself`() {
+        withAutomaticApp()
+        Recording.fieldReady() // before any box
+        open(null, text)
+        Recording.fieldOpened(null)
+        Recording.fieldReady()
+        assertFalse(Recording.isOn)
+        assertTrue(lines.isEmpty())
+        assertTrue(messages.isEmpty())
+    }
+
+    @Test fun `the owner's stop holds through a restart, and a tap takes it back`() {
+        withAutomaticApp()
+        open(auto, text)
+        Recording.markTapped() // the dot
+        assertFalse(Recording.isOn)
+        lines.clear()
+        open(auto, text)
+        assertFalse(Recording.isOn)
+        assertTrue(lines.isEmpty())
+
+        Recording.resetForTest() // the keyboard, or the phone, was started again
+        attach()
+        startRecorder()
+        open(auto, text)
+        assertFalse(Recording.isOn)
+        assertTrue(lines.isEmpty())
+        assertTrue(Recording.wantsRing)
+
+        Recording.markTapped() // the ring
+        assertEquals("ring", sessions().single().text("start"))
+        open("b", text)
+        assertEquals("app", last("end").text("why"))
+        lines.clear()
+        open(auto, text) // the next visit
+        assertEquals("auto", sessions().single().text("start"))
+    }
+
+    @Test fun `it ends 15 minutes after its last line and starts again at the next box`() {
+        withAutomaticApp()
+        open(auto, text)
+        clock = RecordingState.LIMIT_MS - 1
+        key()
+        clock = 2 * RecordingState.LIMIT_MS - 2
+        assertTrue(Recording.live())
+        clock = 2 * RecordingState.LIMIT_MS - 1 // left alone
+        lines.clear()
+        messages.clear()
+        open(auto, text)
+        assertEquals(listOf("end", "session"), kinds())
+        assertEquals("idle", last("end").text("why"))
+        assertEquals("auto", last("session").text("start"))
+        assertEquals("0", last("session").text("t"))
+        assertEquals(listOf(R.string.recording_on_auto), messages) // only the start's message
+        assertTrue(Recording.live())
+    }
+
+    @Test fun `coming from another app only the start's message is shown`() {
+        withAutomaticApp()
+        Recording.toggle(info("a", text))
+        lines.clear()
+        messages.clear()
+        open(auto, text)
+        assertEquals(listOf("end", "session"), kinds())
+        assertEquals("app", last("end").text("why"))
+        assertEquals("auto", last("session").text("start"))
+        assertEquals(listOf(R.string.recording_on_auto), messages)
+    }
+
+    @Test fun `leaving the automatic app ends the recording there and says so`() {
+        withAutomaticApp()
+        open(auto, text)
+        messages.clear()
+        open("b", text)
+        assertFalse(Recording.isOn)
+        assertEquals("app", last("end").text("why"))
+        assertEquals(listOf(R.string.recording_stopped_app), messages)
+        assertTrue(memory.startsItself(auto))
+    }
+
+    @Test fun `a recording ended at a box where nothing starts by itself says why`() {
+        withAutomaticApp()
+        open(auto, text)
+        memory.stoppedByHand(auto) // as if the owner had stopped there before; this recording runs on
+        clock = RecordingState.LIMIT_MS
+        messages.clear()
+        open(auto, text)
+        assertFalse(Recording.isOn)
+        assertEquals(listOf(R.string.recording_stopped_idle), messages)
+    }
+
+    @Test fun `the session line holds the settings of its own box`() {
+        withAutomaticApp()
+        fun load(box: EditorInfo) =
+            Settings.getInstance().loadSettings(latinIME, Locale.forLanguageTag("tr"), InputAttributes(box, false, latinIME.packageName))
+        load(info("a", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)) // the box before: an address, never corrected
+        assertFalse(Settings.getValues().mAutoCorrectEnabled)
+
+        val box = info(auto, text)
+        Recording.fieldOpened(box) // the keyboard says so before it loads the new box's settings
+        assertTrue(lines.isEmpty())
+        load(box)
+        Recording.fieldReady()
+        assertEquals("true", sessions().single()["settings"]!!.jsonObject.text("autoCorrection"))
+    }
+
+    @Test fun `with a full file nothing starts and the message shows once a day`() {
+        withAutomaticApp()
+        size = RecordingFile.FULL_BYTES
+        open(auto, text)
+        open(auto, text)
+        assertFalse(Recording.isOn)
+        assertTrue(lines.isEmpty())
+        assertEquals(listOf(R.string.recording_full), messages)
+        assertTrue(Recording.wantsRing)
+        today = today.plusDays(1)
+        open(auto, text)
+        assertEquals(listOf(R.string.recording_full, R.string.recording_full), messages)
+        assertTrue(lines.isEmpty())
+    }
+
+    @Test fun `a start by itself with the file almost full says so once a day`() {
+        withAutomaticApp()
+        size = RecordingFile.ALMOST_FULL_BYTES
+        open(auto, text)
+        open("b", text)
+        messages.clear()
+        open(auto, text)
+        assertEquals(listOf(R.string.recording_on_auto), messages)
+        assertEquals(listOf("auto", "auto"), sessions().map { it.text("start") })
+    }
+
+    @Test fun `the almost full message of a start by itself is the first one of the day`() {
+        withAutomaticApp()
+        size = RecordingFile.ALMOST_FULL_BYTES
+        open(auto, text)
+        assertEquals(listOf(R.string.recording_on_almost_full), messages)
+    }
+
+    @Test fun `Delete does not set the owner's stop`() {
+        withAutomaticApp()
+        open(auto, text)
+        deleteRecording(latinIME)
+        assertFalse(Recording.isOn)
+        lines.clear()
+        open(auto, text)
+        assertEquals("auto", sessions().single().text("start"))
+    }
+
+    @Test fun `the mode switched off ends it without the owner's stop`() {
+        withAutomaticApp()
+        Recording.setMode(latinIME, true)
+        open(auto, text)
+        Recording.setMode(latinIME, false)
+        assertFalse(Recording.isOn)
+        assertEquals("off", last("end").text("why"))
+        assertTrue(memory.startsItself(auto))
+        lines.clear()
+        open(auto, text)
+        assertTrue(lines.isEmpty()) // the mode is off
+
+        Recording.setMode(latinIME, true)
+        open(auto, text)
+        assertEquals("auto", sessions().single().text("start"))
+    }
+
+    @Test fun `a box whose settings are loaded redraws the arrow's place`() {
+        Recording.fieldOpened(info("a", text))
+        marksRefreshed = 0
+        Recording.fieldReady()
+        assertEquals(1, marksRefreshed)
     }
 }

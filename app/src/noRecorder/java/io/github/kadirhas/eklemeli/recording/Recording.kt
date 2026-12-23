@@ -25,6 +25,7 @@ object Recording {
     @JvmStatic fun live(): Boolean = false
     fun toggle(editorInfo: EditorInfo?) = Unit
     @JvmStatic fun fieldOpened(editorInfo: EditorInfo?) = Unit
+    @JvmStatic fun fieldReady() = Unit
 
     // what is recorded while typing
     @JvmStatic fun keyboard(keyboard: Keyboard) = Unit

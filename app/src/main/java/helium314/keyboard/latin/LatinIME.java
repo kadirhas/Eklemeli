@@ -803,6 +803,8 @@ public class LatinIME extends InputMethodService implements
             if (hasSuggestionStripView())
                 mSuggestionStripView.updateVoiceKey();
         }
+        // Eklemeli: the new box's settings are loaded: here a recording starts by itself, where it does (design 7.23)
+        io.github.kadirhas.eklemeli.recording.Recording.fieldReady(); // Eklemeli
 
         mKeyboardSwitcher.updateKeyboardTheme(mDisplayContext);
         MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();

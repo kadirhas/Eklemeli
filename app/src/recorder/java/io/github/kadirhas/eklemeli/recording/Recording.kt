@@ -220,7 +220,11 @@ object Recording {
         }
     }
 
-    /** A field opens, or its kind changed (incognito mode): stops in another app, pauses where nothing is recorded. */
+    /**
+     * A field opens, or its kind changed (incognito mode): stops in another app, pauses where nothing is recorded.
+     * Where the box that opens will start a recording by itself in [fieldReady], a recording that ends here
+     * ends without its message: the keyboard shows one message at a time, and the start's is the later one.
+     */
     @JvmStatic
     fun fieldOpened(editorInfo: EditorInfo?) {
         val context = context ?: return
@@ -230,16 +234,49 @@ object Recording {
             return
         }
         if (state.expired()) {
-            stop(state.expiry)
+            stop(state.expiry, quiet = startsItselfHere(context))
             return
         }
         val reason = state.fieldOpened(boxApp, boxKind)
         if (reason != null) {
-            stopped(reason)
+            stopped(reason, quiet = startsItselfHere(context))
             return
         }
         fieldLineOwed = true
         refreshMark()
+    }
+
+    /**
+     * The settings of the box that [fieldOpened] was told about are loaded: here a recording
+     * starts by itself (design 7.23), so that its session line holds the settings of its own
+     * box. It adds nothing to the list of apps and does not touch the owner's stop.
+     */
+    @JvmStatic
+    fun fieldReady() {
+        val context = context ?: return
+        if (state.isOn) return
+        val app = boxApp
+        if (app == null || boxKind != FieldKind.TEXT || !modeEnabled(context) || !memory(context).startsItself(app)) {
+            refreshMark() // the settings the bar draws by are the new box's only now
+            return
+        }
+        val memory = memory(context)
+        val size = fileSize(context)
+        if (size >= RecordingFile.FULL_BYTES) { // the ring stands, and says why once a day
+            refreshMark()
+            if (memory.mayShow(DailyMessage.FULL, today())) show(R.string.recording_full)
+            return
+        }
+        begin(context, app, Start.AUTO, idle = true)
+        refreshMark()
+        show(startMessage(memory, size) ?: R.string.recording_on_auto)
+    }
+
+    /** The box on screen is one in which [fieldReady] starts a recording, once nothing is recorded. */
+    private fun startsItselfHere(context: Context): Boolean {
+        val app = boxApp ?: return false
+        return boxKind == FieldKind.TEXT && modeEnabled(context) && memory(context).startsItself(app) &&
+            fileSize(context) < RecordingFile.FULL_BYTES
     }
 
     private fun rememberBox(editorInfo: EditorInfo?, context: Context) {
@@ -270,17 +307,20 @@ object Recording {
     private fun incognito(context: Context) =
         context.prefs().getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE)
 
-    /** Ends a running recording. May be called from any thread (the file's writer calls it at the size limit). */
-    fun stop(reason: StopReason) {
+    /**
+     * Ends a running recording. May be called from any thread (the file's writer calls it at the size limit).
+     * It never sets the owner's stop: that comes from the two taps themselves ([stopByHand]). [quiet]: without a message.
+     */
+    fun stop(reason: StopReason, quiet: Boolean = false) {
         synchronized(state) {
             if (!state.isOn) return
             state.stop()
         }
-        stopped(reason)
+        stopped(reason, quiet)
     }
 
-    /** Recording has just been switched off in [state]: the end line, the dot, the message. */
-    private fun stopped(reason: StopReason) {
+    /** Recording has just been switched off in [state]: the end line, the dot, the message unless [quiet]. */
+    private fun stopped(reason: StopReason, quiet: Boolean = false) {
         writeHeldUndo()
         write(RecordingLines.end(sinceStart(), reason.word), last = true)
         onMainThread {
@@ -294,7 +334,7 @@ object Recording {
                 StopReason.FILE -> R.string.recording_stopped_file
                 StopReason.MODE_OFF -> R.string.recording_stopped_off
                 StopReason.IDLE -> R.string.recording_stopped_idle
-            }?.let { show(it) }
+            }?.takeUnless { quiet }?.let { show(it) }
         }
     }
 
