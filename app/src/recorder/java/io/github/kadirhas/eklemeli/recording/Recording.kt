@@ -70,8 +70,16 @@ object Recording {
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
-    /** Stops recording while nothing is typed. It can be late after sleep, so [live] and [fieldOpened] check the time too. */
-    private val timeUp = Runnable { if (state.expired()) stop(StopReason.TIME) }
+    /**
+     * Stops recording while nothing is typed. It can be late after sleep, so [live] and [fieldOpened] check the time too.
+     * A recording that counts from its last line (design 7.23) is asked again when its time would be over.
+     */
+    private val timeUp = object : Runnable {
+        override fun run() {
+            if (state.expired()) stop(state.expiry)
+            else if (state.isOn && timerForTest) mainHandler.postDelayed(this, state.remaining())
+        }
+    }
 
     /** What [markOnScreen] said when the main thread last asked; other threads must not ask the views. */
     @Volatile private var markWasOnScreen = false
@@ -104,7 +112,7 @@ object Recording {
     fun live(): Boolean {
         if (!state.isOn) return false
         if (state.expired()) {
-            stop(StopReason.TIME)
+            stop(state.expiry)
             return false
         }
         if (!state.fieldAllows) return false
@@ -139,7 +147,7 @@ object Recording {
     fun fieldOpened(editorInfo: EditorInfo?) {
         if (!state.isOn) return
         if (state.expired()) {
-            stop(StopReason.TIME)
+            stop(state.expiry)
             return
         }
         val context = context ?: return
@@ -193,6 +201,7 @@ object Recording {
                 StopReason.SIZE -> R.string.recording_stopped_size
                 StopReason.FILE -> R.string.recording_stopped_file
                 StopReason.MODE_OFF -> R.string.recording_stopped_off
+                StopReason.IDLE -> R.string.recording_stopped_idle
             }?.let { show(it) }
         }
     }
@@ -317,10 +326,10 @@ object Recording {
 
     /** Once per field, and only once the dot is on screen: the kind of field and the text around the cursor. */
     @JvmStatic
-    fun fieldShown(inputType: Int, before: CharSequence?, after: CharSequence?) {
+    fun fieldShown(inputType: Int, imeOptions: Int, before: CharSequence?, after: CharSequence?) {
         if (!fieldLineOwed || !live()) return
         fieldLineOwed = false
-        write(RecordingLines.field(sinceStart(), FieldKind.TEXT.word, inputType, shownAround(before), shownAround(after)))
+        write(RecordingLines.field(sinceStart(), FieldKind.TEXT.word, inputType, imeOptions, shownAround(before), shownAround(after)))
     }
 
     /**
@@ -636,6 +645,7 @@ object Recording {
     private fun sinceStart(): Long = now() - state.startedAt
 
     private fun write(line: String, last: Boolean = false) {
+        state.wrote()
         val test = linesForTest
         if (test != null) {
             test.add(line)
@@ -667,6 +677,7 @@ object Recording {
             oneHanded = settings.mOneHandedModeEnabled,
             landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
             typedWordShown = settings.mCenterSuggestionTextToEnter,
+            start = Start.KEY.word,
         )
     }
 }

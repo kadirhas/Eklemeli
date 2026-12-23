@@ -3,7 +3,12 @@ package io.github.kadirhas.eklemeli.recording
 
 /** Why a recording ended; [word] is what the file's `end` line says. */
 enum class StopReason(val word: String) {
-    KEY("key"), OTHER_APP("app"), TIME("time"), SIZE("size"), FILE("file"), MODE_OFF("off")
+    KEY("key"), OTHER_APP("app"), TIME("time"), SIZE("size"), FILE("file"), MODE_OFF("off"), IDLE("idle")
+}
+
+/** How a recording began (design 7.23): the Record key, a tap on the ring, or by itself. [word] is what the `session` line says. */
+enum class Start(val word: String) {
+    KEY("key"), RING("ring"), AUTO("auto")
 }
 
 /** What kind of field is being typed in; only [TEXT] is recorded. [word] is what the file says. */
@@ -18,7 +23,12 @@ enum class FieldKind(val word: String) {
  * while the time keeps running. Everything is kept in memory only, so a restarted keyboard
  * starts with recording off.
  *
- * Changed on the main thread only; [isOn] is also read from other threads.
+ * Since design 7.23 there is a second kind, fixed at the start: an idle recording, begun in an
+ * app where recording starts by itself, ends [LIMIT_MS] after the last line that was written
+ * instead, so it does not stop while the owner types.
+ *
+ * Changed on the main thread only; [isOn] is also read from other threads, and [wrote] may
+ * come from any thread.
  */
 class RecordingState(private val now: () -> Long) {
     @Volatile
@@ -31,15 +41,24 @@ class RecordingState(private val now: () -> Long) {
 
     private var app: String? = null
     private var kind = FieldKind.NOT_TEXT
+    private var idle = false
+    @Volatile private var lastLineAt = 0L
 
-    /** false, and stays off, unless [field] is TEXT. */
-    fun start(app: String, field: FieldKind): Boolean {
+    /** false, and stays off, unless [field] is TEXT. [idle]: the 15 minutes count from the last line, not from here. */
+    fun start(app: String, field: FieldKind, idle: Boolean = false): Boolean {
         if (field != FieldKind.TEXT) return false
         this.app = app
         kind = field
+        this.idle = idle
         startedAt = now()
+        lastLineAt = startedAt
         isOn = true
         return true
+    }
+
+    /** A line was written. */
+    fun wrote() {
+        lastLineAt = now()
     }
 
     fun stop() {
@@ -58,8 +77,16 @@ class RecordingState(private val now: () -> Long) {
         return null
     }
 
-    /** true once LIMIT_MS have passed since start; the caller stops. */
-    fun expired(): Boolean = isOn && now() - startedAt >= LIMIT_MS
+    /** true once LIMIT_MS have passed since the start, for an idle recording since its last line; the caller stops. */
+    fun expired(): Boolean = isOn && now() - countedFrom() >= LIMIT_MS
+
+    /** The reason to stop with when [expired]. */
+    val expiry: StopReason get() = if (idle) StopReason.IDLE else StopReason.TIME
+
+    /** Milliseconds until [expired], never below 0. */
+    fun remaining(): Long = (LIMIT_MS - (now() - countedFrom())).coerceAtLeast(0)
+
+    private fun countedFrom() = if (idle) lastLineAt else startedAt
 
     /** on, and the field last opened is TEXT. */
     val fieldAllows: Boolean get() = isOn && kind == FieldKind.TEXT

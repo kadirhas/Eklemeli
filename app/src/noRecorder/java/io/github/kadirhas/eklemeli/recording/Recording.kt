@@ -27,7 +27,7 @@ object Recording {
     // what is recorded while typing
     @JvmStatic fun keyboard(keyboard: Keyboard) = Unit
     @JvmStatic fun owesFieldLine(): Boolean = false
-    @JvmStatic fun fieldShown(inputType: Int, before: CharSequence?, after: CharSequence?) = Unit
+    @JvmStatic fun fieldShown(inputType: Int, imeOptions: Int, before: CharSequence?, after: CharSequence?) = Unit
     @JvmStatic fun key(codePoint: Int, keyCode: Int, x: Int, y: Int, repeat: Boolean) = Unit
     @JvmStatic fun backspace(before: CharSequence?, after: CharSequence?, selection: CharSequence?, word: Boolean, repeat: Boolean) = Unit
     @JvmStatic fun engine(

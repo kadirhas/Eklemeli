@@ -10,6 +10,7 @@
     <string name="recording_stopped_size">Recording stopped: the recording file is full. Share it, then delete it.</string>
     <string name="recording_stopped_file">Recording stopped: the file could not be written.</string>
     <string name="recording_stopped_off">Recording stopped: the recording mode was switched off.</string>
+    <string name="recording_stopped_idle">Recording stopped: nothing was typed for 15 minutes.</string>
     <!-- The debug settings page -->
     <string name="recording_mode">Recording mode</string>
     <string name="recording_mode_summary">Puts a Record key into the toolbar. While recording is on, everything typed in that app is written to a file on this phone.</string>

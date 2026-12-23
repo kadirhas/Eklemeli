@@ -40,13 +40,13 @@ class RecordingLinesTest {
         "session" to RecordingLines.session(
             0, "2026-01-05T20:15:00", "0.7.0", 11, "com.example.chat", listOf("tr", "en", "sv"),
             autoCorrection = true, autoSpaceShare = 50, autospaceAfterPunctuation = false,
-            personalised = true, oneHanded = false, landscape = false, typedWordShown = false,
+            personalised = true, oneHanded = false, landscape = false, typedWordShown = false, start = "key",
         ),
         "keyboard" to RecordingLines.keyboard(
             0, "letters", 1080, 760, 1,
             listOf(KeyRect(121, "y", 540, 0, 98, 150), KeyRect(97, "a", 0, 150, 98, 150)), lacks = "", ownLanguage = true,
         ),
-        "field" to RecordingLines.field(1, "text", 1, "", ""),
+        "field" to RecordingLines.field(1, "text", 1, 0, "", ""),
         "key" to RecordingLines.key(900, 121, "y", 588, 70, repeat = false),
         "backspace" to RecordingLines.backspace(2600, " ", "letter", repeat = false),
         "engine" to RecordingLines.engine(
@@ -144,7 +144,7 @@ class RecordingLinesTest {
         fun settings(shown: Boolean) = parse(RecordingLines.session(
             0, "2026-01-05T20:15:00", "0.12.0", 20, "com.example.chat", listOf("tr", "en"),
             autoCorrection = true, autoSpaceShare = 50, autospaceAfterPunctuation = false,
-            personalised = true, oneHanded = false, landscape = false, typedWordShown = shown,
+            personalised = true, oneHanded = false, landscape = false, typedWordShown = shown, start = "key",
         ))["settings"]!!.jsonObject
         assertTrue(settings(true)["typedWordShown"]!!.jsonPrimitive.boolean)
         assertFalse(settings(false)["typedWordShown"]!!.jsonPrimitive.boolean)
@@ -292,5 +292,23 @@ class RecordingLinesTest {
         // not asked: the field is there and empty, and it is the line's last
         assertEquals("null", line(null, false)["suggestion"].toString())
         assertEquals("suggestion", line(null, false).keys.last())
+    }
+
+    // ---- since 0.17.0 (design 7.23) ----
+
+    @Test fun `the session line says how the recording was started`() {
+        fun start(how: String) = parse(RecordingLines.session(
+            0, "2026-01-05T20:15:00", "0.17.0", 28, "com.example.chat", listOf("tr", "en"),
+            autoCorrection = true, autoSpaceShare = 0, autospaceAfterPunctuation = false,
+            personalised = true, oneHanded = false, landscape = false, typedWordShown = false, start = how,
+        ))["start"]!!.jsonPrimitive
+        assertEquals(listOf("key", "ring", "auto"), listOf("key", "ring", "auto").map { start(it).content })
+        assertTrue(start("auto").isString)
+    }
+
+    @Test fun `the field line holds the box's imeOptions as a number`() {
+        val options = parse(RecordingLines.field(1, "text", 2801665, 0x40000003, "", ""))["imeOptions"]!!.jsonPrimitive
+        assertFalse(options.isString)
+        assertEquals(0x40000003, options.content.toInt())
     }
 }

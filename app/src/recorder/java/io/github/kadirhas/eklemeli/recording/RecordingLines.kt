@@ -47,12 +47,13 @@ object RecordingLines {
     fun session(
         t: Long, at: String, version: String, versionCode: Int, app: String, languages: List<String>,
         autoCorrection: Boolean, autoSpaceShare: Int, autospaceAfterPunctuation: Boolean,
-        personalised: Boolean, oneHanded: Boolean, landscape: Boolean, typedWordShown: Boolean,
+        personalised: Boolean, oneHanded: Boolean, landscape: Boolean, typedWordShown: Boolean, start: String,
     ) = line("session", t) {
         put("at", at)
         put("version", version)
         put("versionCode", versionCode)
         put("app", app)
+        put("start", start) // since 0.17.0: key, ring or auto (design 7.23)
         putJsonArray("languages") { languages.forEach { add(it) } }
         putJsonObject("settings") {
             put("autoCorrection", autoCorrection)
@@ -96,9 +97,10 @@ object RecordingLines {
         }
     }
 
-    fun field(t: Long, kind: String, inputType: Int, before: String, after: String) = line("field", t) {
+    fun field(t: Long, kind: String, inputType: Int, imeOptions: Int, before: String, after: String) = line("field", t) {
         put("kind", kind)
         put("inputType", inputType)
+        put("imeOptions", imeOptions) // since 0.17.0: with inputType it tells one kind of box of an app from another
         put("before", before)
         put("after", after)
     }

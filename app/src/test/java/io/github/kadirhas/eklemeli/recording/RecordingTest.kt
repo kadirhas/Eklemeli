@@ -120,6 +120,11 @@ class RecordingTest {
         assertEquals(1, marksRefreshed)
     }
 
+    @Test fun `the session line of the Record key says key`() {
+        Recording.toggle(info("a", text))
+        assertEquals("key", recorded().first().text("start"))
+    }
+
     @Test fun `the key does nothing while the mode is disabled`() {
         prefs.edit { putBoolean(Recording.PREF_MODE, false) }
         Recording.toggle(info("a", text))
@@ -924,17 +929,17 @@ class RecordingTest {
         markOnScreen = false
         lines.clear()
         assertFalse(Recording.owesFieldLine())
-        Recording.fieldShown(text, "before", "after") // too early: the dot is not on screen
+        Recording.fieldShown(text, 0, "before", "after") // too early: the dot is not on screen
         assertTrue(lines.isEmpty())
 
         markOnScreen = true
         assertTrue(Recording.owesFieldLine())
-        Recording.fieldShown(text, "before", "after")
+        Recording.fieldShown(text, 3, "before", "after")
         val field = last("field")
-        assertEquals(listOf("text", "1", "before", "after"), listOf("kind", "inputType", "before", "after").map { field.text(it) })
+        assertEquals(listOf("text", "1", "3", "before", "after"), listOf("kind", "inputType", "imeOptions", "before", "after").map { field.text(it) })
 
         assertFalse(Recording.owesFieldLine()) // once per field
-        Recording.fieldShown(text, "before", "after")
+        Recording.fieldShown(text, 0, "before", "after")
         assertEquals(1, lines.size)
 
         Recording.fieldOpened(info("a", text)) // the next field of the same app
@@ -1039,7 +1044,7 @@ class RecordingTest {
             Recording.cursor(1, 0, 0, "", "ya")
             Recording.other("paste", 3, null)
             Recording.table("learn", "ya")
-            Recording.fieldShown(text, "ya", "")
+            Recording.fieldShown(text, 0, "ya", "")
         }
         everything() // off
         assertTrue(lines.isEmpty())
@@ -1073,7 +1078,7 @@ class RecordingTest {
 
     @Test fun `a field line over text that was not typed holds dots`() {
         start()
-        Recording.fieldShown(text, "eski yazı ", " sonra")
+        Recording.fieldShown(text, 0, "eski yazı ", " sonra")
         assertEquals("•••• •••• ", last("field").text("before"))
         assertEquals(" •••••", last("field").text("after"))
     }

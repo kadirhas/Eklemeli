@@ -1348,6 +1348,7 @@ public class LatinIME extends InputMethodService implements
         if (!io.github.kadirhas.eklemeli.recording.Recording.owesFieldLine()) return;
         final EditorInfo field = getCurrentInputEditorInfo();
         io.github.kadirhas.eklemeli.recording.Recording.fieldShown(field == null ? 0 : field.inputType,
+                field == null ? 0 : field.imeOptions, // Eklemeli: since 0.17.0 (design 7.23)
                 mInputLogic.mConnection.getTextBeforeCursor(100, 0), mInputLogic.mConnection.getTextAfterCursor(40, 0));
     }
 
