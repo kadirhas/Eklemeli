@@ -280,7 +280,7 @@ class LanguageReadingTest {
         repeat(SentenceLanguage.LIMIT) { facilitator.write("geldim") }
         assertEquals("tr ${SentenceLanguage.LIMIT}, en_US 0", facilitator.localesAndConfidences())
         facilitator.adjustConfidences("the", false, true)
-        assertEquals("tr 0, en_US 1", facilitator.localesAndConfidences())
+        assertEquals("tr ${SentenceLanguage.START_FALL - 2}, en_US 1", facilitator.localesAndConfidences())   // level: English gained alone
         assertEquals(en, facilitator.currentLocale)
     }
 

@@ -170,8 +170,12 @@ class SentenceLanguage(
         const val NEAR = 30
         /** The highest number a language reaches. Set on the bench (design 7.22, "As built"). */
         const val LIMIT = 6
-        /** Before the first word of a sentence, numbers above this fall to it. */
-        const val START_FALL = 2
+        /**
+         * Before the first word of a sentence, numbers above this fall to it. Set on the bench (design
+         * 7.22, "As built"): from 2, one word the old language lacks as a sentence's second word turned
+         * the reading for a word.
+         */
+        const val START_FALL = 3
         /** How many apps are remembered. */
         const val APPS = 200
 

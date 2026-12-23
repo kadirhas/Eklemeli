@@ -434,7 +434,9 @@ private fun languageReport(args: List<String>) {
     val truth = LanguageReport.hindsight(words, counts, order)
 
     val main = if (near != null && limit != null) LanguageSetting(near, limit) else LanguageSetting()
-    val settings = listOf(main, LanguageSetting(main.near, main.limit, startFall = null), LanguageSetting(main.near, main.limit, perApp = false)) +
+    // The fall at the start of a sentence both ways (design 7.22), and its neighbours: 2 is the design's first value.
+    val falls = listOf(null, 2, 3, 4).map { LanguageSetting(main.near, main.limit, startFall = it) }.filter { it.name != main.name }
+    val settings = listOf(main) + falls + LanguageSetting(main.near, main.limit, perApp = false) +
         if (near != null) emptyList() else listOf(20, 30, 40).flatMap { n -> listOf(3, 4, 6).map { l -> LanguageSetting(n, l) } }.filter { it.name != main.name }
     val rows = LanguageReport.rows(words, truth, counts, order, packLanguage, settings, half)
     val all = rows.first()

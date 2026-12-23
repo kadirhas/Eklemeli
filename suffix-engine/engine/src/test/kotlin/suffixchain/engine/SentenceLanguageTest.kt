@@ -46,8 +46,21 @@ class SentenceLanguageTest {
     @Test fun oneForeignWordInsideASentenceDoesNotTurnIt() { val r = settled("tr"); r.written(mapOf("en" to 150), false); assertEquals("tr", r.language); assertEquals(listOf(top - 2, 1, 0), numbers(r)) }
 
     @Test fun aSentenceInAnotherLanguageIsFollowedFromItsSecondWord() {
-        val r = settled("tr"); r.written(mapOf("sv" to 146, "en" to 62), true)   // tr falls to 2, then loses 2
-        assertEquals("sv", r.language)
+        val r = settled("tr"); r.written(mapOf("sv" to 146, "en" to 62), true)   // tr falls to 3, then loses 2: level with sv, which gained alone
+        assertEquals(listOf(1, 0, 1), numbers(r)); assertEquals("sv", r.language)
+    }
+
+    // The anti-goal of design 7.22, where the sentence starts: `Bugün meeting var mı` in an empty box.
+    @Test fun oneForeignWordAsASentencesSecondWordDoesNotTurnIt() {
+        val r = settled("tr"); r.written(mapOf("tr" to 180), true)   // tr falls to 3, then gains: 4
+        r.written(mapOf("en" to 150), false)                         // a word Turkish lacks: tr 2, en 1
+        assertEquals(listOf(2, 1, 0), numbers(r)); assertEquals("tr", r.language)
+    }
+
+    // `Okay ben de geliyorum`: the first word is far more common in English, and Turkish has it too.
+    @Test fun aSentenceWhoseFirstWordTheOldLanguageHasAsARarerWordStaysForOneMoreWord() {
+        val r = settled("tr"); r.written(mapOf("en" to 170, "tr" to 90), true)
+        assertEquals(listOf(2, 1, 0), numbers(r)); assertEquals("tr", r.language)
     }
 
     @Test fun withoutTheFallItTakesTwoWords() {
@@ -56,7 +69,7 @@ class SentenceLanguageTest {
         r.written(mapOf("sv" to 194), false); assertEquals("sv", r.language)   // level at 2: the tie goes to the one that last gained alone
     }
 
-    @Test fun theFallComesEvenWhenTheFirstWordIsOfNoList() { val r = settled("tr"); r.written(emptyMap(), true); assertEquals(2, r.number("tr")) }
+    @Test fun theFallComesEvenWhenTheFirstWordIsOfNoList() { val r = settled("tr"); r.written(emptyMap(), true); assertEquals(3, r.number("tr")) }
 
     @Test fun aTieGoesToTheLanguageThatLastGainedAlone() {
         val r = fresh(); r.written(mapOf("en" to 150, "sv" to 10, "tr" to 10), false)   // en 2, tr 0, sv 0
