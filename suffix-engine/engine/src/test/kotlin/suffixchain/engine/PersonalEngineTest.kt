@@ -1891,4 +1891,15 @@ class PersonalEngineTest {
         engine.unlearn("figma")
         assertEquals(listOf("figma"), engine.texts("fig"))
     }
+
+    // A word of the pack written with a capital (the name Deniz, a heading) does not hide the
+    // pack's own word: both are offered, as before the duplicate of a learned stem's form was removed.
+    @Test
+    fun aPackWordWrittenWithACapitalDoesNotHideTheSmallOne() {
+        val engine = personal()
+        engine.type("Yapacak")
+        val bar = engine.texts("yapa")
+        assertTrue("Yapacak" in bar, "$bar")
+        assertTrue("yapacak" in bar, "$bar")
+    }
 }

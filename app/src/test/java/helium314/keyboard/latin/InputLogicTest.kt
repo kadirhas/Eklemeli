@@ -1163,6 +1163,17 @@ class InputLogicTest {
         assertEquals("Ispanak ", text, "the first letter of a word taken up again by backspace was rewritten")
     }
 
+    // The word being typed is sometimes marked again without having ended (the cursor reported
+    // elsewhere and back, an app that restarts the input): its first letter is still decided at its end.
+    @Test fun `a word that is marked again while it is typed still gets its capital decided`() {
+        typeTwoLanguages("tr", "en-US")
+        typeShifted("İ")
+        setCursorPosition(0)
+        setCursorPosition(1)
+        typeShifted("f", CapsMode.OFF)
+        assertEquals("If", text)
+    }
+
     @Test fun `in incognito mode a deleted automatic space is not remembered for the form`() {
         typeTurkish()
         latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }

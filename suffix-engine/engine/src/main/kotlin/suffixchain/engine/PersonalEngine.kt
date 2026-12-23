@@ -792,9 +792,15 @@ class PersonalEngine(
             }
         }
         if (source == Source.NONE && mine.isNotEmpty()) source = Source.OWN_WORD
-        // The same word is offered once, in the user's spelling: their forms come first, and a form of a
-        // learned stem or of the pack comes in small letters ("Slackte", then no "slackte").
-        return Answer(all.filter { engine.normalized(it.text) != text }.distinctBy { engine.normalized(it.text) ?: it.text }.take(slots), source)
+        // A form of a learned stem is offered once, in the user's spelling: their forms come first, and
+        // the stem's form comes in small letters ("Slackte", then no "slackte"). A word of the pack
+        // stays beside the user's capital spelling of it: "Deniz" the name and "deniz" the sea.
+        return Answer(
+            all.filter { engine.normalized(it.text) != text }
+                .distinctBy { suggestion -> engine.normalized(suggestion.text)?.takeUnless(engine::knows) ?: suggestion.text }
+                .take(slots),
+            source,
+        )
     }
 
     /**

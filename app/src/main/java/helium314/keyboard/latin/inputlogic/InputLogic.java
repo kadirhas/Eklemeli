@@ -185,6 +185,8 @@ public final class InputLogic {
     // the keyboard capitalised that letter by itself and the enabled languages would write it
     // differently (I or İ). NOT_A_CODE otherwise.
     private int mKeyedAutomaticCapital = Constants.NOT_A_CODE;
+    // Eklemeli: where in the text the word with that capital begins
+    private int mKeyedAutomaticCapitalAt = -1;
 
     /**
      * Eklemeli: the word being typed with its automatic capital decided by the word's language.
@@ -1301,6 +1303,7 @@ public final class InputLogic {
                 mKeyedAutomaticCapital = inputTransaction.getShiftState() == CapsMode.AUTO
                         && CapitalLetter.dependsOnLanguage(codePoint, settingsValues.mLocale, languages)
                         ? codePoint : Constants.NOT_A_CODE;
+                mKeyedAutomaticCapitalAt = mConnection.getExpectedSelectionStart();
             }
             setComposingTextInternal(getTextWithUnderline(mWordComposer.getTypedWord()), 1);
         } else {
@@ -2255,8 +2258,11 @@ public final class InputLogic {
         int expectedCursorPosition = mConnection.getExpectedSelectionStart();
         if (numberOfCharsInWordBeforeCursor > expectedCursorPosition) return;
         // Eklemeli: a word taken up from the text was not capitalised by the keyboard in this go; the key
-        // remembered for the last typed word must not re-decide this word's first letter (Irmak, not İrmak)
-        mKeyedAutomaticCapital = Constants.NOT_A_CODE;
+        // remembered for the last typed word must not re-decide this word's first letter (Irmak, not İrmak).
+        // The word being typed, marked again where it began, keeps its decision.
+        if (expectedCursorPosition - numberOfCharsInWordBeforeCursor != mKeyedAutomaticCapitalAt) {
+            mKeyedAutomaticCapital = Constants.NOT_A_CODE;
+        }
         ArrayList<SuggestedWordInfo> suggestions = new ArrayList<>();
         String typedWordString = word.getWord().toString();
         SuggestedWordInfo typedWordInfo = new SuggestedWordInfo(typedWordString,
