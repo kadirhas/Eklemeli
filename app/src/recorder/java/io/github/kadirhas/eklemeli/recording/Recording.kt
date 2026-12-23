@@ -31,18 +31,24 @@ import io.github.kadirhas.eklemeli.SuffixBar
 import io.github.kadirhas.eklemeli.SuffixChain
 import suffixchain.engine.PersonalEngine
 import java.lang.ref.WeakReference
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /**
- * The recording mode (design 7.12): the one object the keyboard calls. This file is compiled
+ * The recording mode (design 7.12, 7.23): the one object the keyboard calls. This file is compiled
  * only into the build types that carry the recorder (`recording`, and those used for tests and
  * the emulator). The normal APK gets the empty stand-in of the same name from
  * `app/src/noRecorder/`. Every function that shared code calls exists in both files.
  *
  * Whether recording runs is kept in memory only ([RecordingState]), so a restarted keyboard
  * always comes back with recording off. Nothing is recorded unless [live] says so.
+ *
+ * Since design 7.23 the recorder also decides what stands in the place of the bar's arrow: the
+ * dot while recording ([wantsMark]), a ring where the owner has recorded before and nothing is
+ * recorded now ([wantsRing]); a tap there comes back as [markTapped]. What it has to remember
+ * for that is [RecordingMemory], a small file beside the recording.
  */
 object Recording {
     /** The recorder is part of this build. */
@@ -67,6 +73,15 @@ object Recording {
     private var recordingFile: RecordingFile? = null
     private var linesForTest: MutableList<String>? = null
     private var timerForTest = true
+
+    private var recordingMemory: RecordingMemory? = null
+    private var memoryForTest: RecordingMemory? = null
+    private var sizeForTest: (() -> Long)? = null
+    private var today: () -> LocalDate = { LocalDate.now() }
+
+    /** The box on screen: its app and its kind, remembered also while nothing is recorded. */
+    private var boxApp: String? = null
+    private var boxKind = FieldKind.NOT_TEXT
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
@@ -96,12 +111,26 @@ object Recording {
         // a keyboard that was started again is off, and writes no end line
         state.stop()
         mainHandler.removeCallbacks(timeUp)
+        boxApp = null
+        boxKind = FieldKind.NOT_TEXT
     }
 
     @JvmStatic val isOn: Boolean get() = state.isOn
 
     /** The dot is to be drawn: on, and the field allows it. */
     @JvmStatic val wantsMark: Boolean get() = state.fieldAllows
+
+    /**
+     * The ring is to be drawn: the mode is enabled, nothing is recorded, the box on screen is an
+     * ordinary text box and its app is listed. Asked whenever the bar is drawn, so the cheap
+     * questions come first; nothing here reads the disk once the memory has been read.
+     */
+    @JvmStatic val wantsRing: Boolean get() {
+        if (state.isOn || boxKind != FieldKind.TEXT) return false
+        val app = boxApp ?: return false
+        val context = context ?: return false
+        return modeEnabled(context) && memory(context).isListed(app)
+    }
 
     /**
      * The one check of every recording call: on, the field allows it, the dot is on screen, and
@@ -122,36 +151,89 @@ object Recording {
 
     /** The Record key: starts in an ordinary text field while the mode is enabled; stops when on. */
     fun toggle(editorInfo: EditorInfo?) {
+        context?.let { rememberBox(editorInfo, it) }
+        if (state.isOn) stopByHand(byDot = false) else startByHand(Start.KEY)
+    }
+
+    /** A tap on the ring (starts) or on the dot (stops, with a message). Where neither is to be drawn it does nothing. */
+    @JvmStatic
+    fun markTapped() {
         if (state.isOn) {
-            stop(StopReason.KEY)
-            return
-        }
+            if (state.fieldAllows) stopByHand(byDot = true)
+        } else if (wantsRing) startByHand(Start.RING)
+    }
+
+    /**
+     * A start by the Record key or the ring, in the box on screen. The file's size is asked here,
+     * so that a start at the limit is refused instead of leaving a lone end line.
+     */
+    private fun startByHand(how: Start) {
         val context = context ?: return
-        if (!context.prefs().getBoolean(PREF_MODE, Defaults.PREF_RECORDING_MODE)) return
-        val app = editorInfo?.packageName
-        if (app == null || !state.start(app, fieldKindOf(editorInfo, incognito(context)))) {
+        if (!modeEnabled(context)) return
+        val app = boxApp
+        if (app == null || boxKind != FieldKind.TEXT) {
             show(R.string.recording_not_here)
             return
         }
+        val size = fileSize(context)
+        if (size >= RecordingFile.FULL_BYTES) {
+            show(R.string.recording_full)
+            return
+        }
+        val memory = memory(context)
+        // begun in an app where recording starts by itself, it counts its 15 minutes from the last line
+        val automatic = memory.isAutomatic(app)
+        begin(context, app, how, idle = automatic)
+        memory.startedByHand(app)
+        refreshMark()
+        show(startMessage(memory, size) ?: if (automatic) R.string.recording_on_here else R.string.recording_on)
+    }
+
+    /** The message "almost full" if it is due: from 8 MB, at most once a day, and counted as shown only when it is. */
+    private fun startMessage(memory: RecordingMemory, size: Long): Int? =
+        R.string.recording_on_almost_full.takeIf { size >= RecordingFile.ALMOST_FULL_BYTES && memory.mayShow(DailyMessage.ALMOST_FULL, today()) }
+
+    /** Recording is switched on in the box on screen, and the session's first line is written. */
+    private fun begin(context: Context, app: String, how: Start, idle: Boolean) {
+        state.start(app, boxKind, idle)
         if (linesForTest == null) file(context).begin()
         sessionBegins()
-        write(sessionLine(context, app))
+        write(sessionLine(context, app, how))
         mainHandler.removeCallbacks(timeUp)
         if (timerForTest) mainHandler.postDelayed(timeUp, RecordingState.LIMIT_MS)
-        refreshMark()
-        show(R.string.recording_on)
+    }
+
+    /**
+     * A stop by the Record key or the dot. In an app where recording starts by itself this is
+     * the owner's stop, which holds until they start there by hand; it is set here and not by
+     * the reason, because Delete on the debug page ends a recording with the same reason.
+     */
+    private fun stopByHand(byDot: Boolean) {
+        val context = context
+        val app = boxApp
+        val staysOff = context != null && app != null && memory(context).isAutomatic(app)
+        if (staysOff) memory(context!!).stoppedByHand(app!!)
+        stop(StopReason.KEY)
+        when {
+            staysOff -> show(R.string.recording_stopped_stays_off)
+            byDot -> show(R.string.recording_stopped_dot) // one tap can happen by accident
+        }
     }
 
     /** A field opens, or its kind changed (incognito mode): stops in another app, pauses where nothing is recorded. */
     @JvmStatic
     fun fieldOpened(editorInfo: EditorInfo?) {
-        if (!state.isOn) return
+        val context = context ?: return
+        rememberBox(editorInfo, context)
+        if (!state.isOn) {
+            refreshMark() // the ring or the arrow, by the new box
+            return
+        }
         if (state.expired()) {
             stop(state.expiry)
             return
         }
-        val context = context ?: return
-        val reason = state.fieldOpened(editorInfo?.packageName, fieldKindOf(editorInfo, incognito(context)))
+        val reason = state.fieldOpened(boxApp, boxKind)
         if (reason != null) {
             stopped(reason)
             return
@@ -159,6 +241,16 @@ object Recording {
         fieldLineOwed = true
         refreshMark()
     }
+
+    private fun rememberBox(editorInfo: EditorInfo?, context: Context) {
+        boxApp = editorInfo?.packageName
+        boxKind = fieldKindOf(editorInfo, incognito(context))
+    }
+
+    private fun modeEnabled(context: Context) = context.prefs().getBoolean(PREF_MODE, Defaults.PREF_RECORDING_MODE)
+
+    /** Asked at a start and nowhere on the path of a key. */
+    private fun fileSize(context: Context): Long = sizeForTest?.invoke() ?: file(context).size
 
     /** As HeliBoard's study decided where it may run (`isBackgroundGatheringUsed`). */
     fun fieldKindOf(editorInfo: EditorInfo?, incognito: Boolean): FieldKind {
@@ -223,18 +315,29 @@ object Recording {
         KeyboardSwitcher.getInstance().setThemeNeedsReload()
     }
 
+    /** What the recorder remembers besides the recording (design 7.23). Read from its file once per process. */
+    fun memory(context: Context): RecordingMemory =
+        memoryForTest ?: recordingMemory ?: RecordingMemory(RecordingMemory.of(context)).also { recordingMemory = it }
+
     /** The recording file, with the one writer thread that Share and Delete must also go through. */
     fun file(context: Context): RecordingFile =
         recordingFile ?: RecordingFile(RecordingFile.of(context)) { stop(it) }.also { recordingFile = it }
 
-    /** The lines go to [lines] instead of the file, and the time comes from [now]. Recording stays off. */
+    /**
+     * The lines go to [lines] instead of the file, and the time comes from [now]. Recording stays off.
+     * [size]: the size of the recording file. [memory]: in the place of the one read from the phone. [today]: the day for the daily messages.
+     */
     fun startForTest(
         lines: MutableList<String>, now: () -> Long = { 0 }, markOnScreen: () -> Boolean = { true }, timer: Boolean = true,
+        size: () -> Long = { 0 }, memory: RecordingMemory? = null, today: () -> LocalDate = { LocalDate.now() },
     ) {
         linesForTest = lines
         this.now = now
         this.markOnScreen = markOnScreen
         timerForTest = timer
+        sizeForTest = size
+        memoryForTest = memory
+        this.today = today
         state.stop()
     }
 
@@ -251,6 +354,12 @@ object Recording {
         timerForTest = true
         recordingFile = null
         markWasOnScreen = false
+        recordingMemory = null
+        memoryForTest = null
+        sizeForTest = null
+        today = { LocalDate.now() }
+        boxApp = null
+        boxKind = FieldKind.NOT_TEXT
     }
 
     // ------- what is recorded while typing -------
@@ -659,7 +768,7 @@ object Recording {
         if (Looper.myLooper() == Looper.getMainLooper()) action() else mainHandler.post(action)
     }
 
-    private fun sessionLine(context: Context, app: String): String {
+    private fun sessionLine(context: Context, app: String, how: Start): String {
         val settings = Settings.getValues()
         val languages = (listOf(RichInputMethodManager.getInstance().currentSubtypeLocale) + settings.mSecondaryLocales)
             .map { it.toLanguageTag() }
@@ -677,7 +786,7 @@ object Recording {
             oneHanded = settings.mOneHandedModeEnabled,
             landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
             typedWordShown = settings.mCenterSuggestionTextToEnter,
-            start = Start.KEY.word,
+            start = how.word,
         )
     }
 }

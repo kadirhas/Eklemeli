@@ -122,7 +122,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val incognitoIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.INCOGNITO.name, context)
     private val toolbarArrowIcon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
     private val recordingDot = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_record_dot) // Eklemeli
-    private var recordingDotIsDrawn = false // Eklemeli
+    private val recordingRing = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_record_ring) // Eklemeli: design 7.23
+    private var recordingMarkIsDrawn = false // Eklemeli: the dot or the ring
     private val defaultToolbarBackground: Drawable = toolbarExpandKey.background
     private val enabledToolKeyBackground = GradientDrawable()
     private var direction = 1 // 1 if LTR, -1 if RTL
@@ -283,6 +284,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     /** Eklemeli: the red dot of the recording mode is drawn and can be seen now. */
     fun isRecordingMarkShown(): Boolean = toolbarExpandKey.drawable === recordingDot && toolbarExpandKey.isShown
 
+    /** Eklemeli: the dot or the ring of the recording mode stands in the arrow's place (design 7.23). */
+    private fun recordingMarkIsInArrowsPlace(): Boolean =
+        toolbarExpandKey.drawable.let { it != null && (it === recordingDot || it === recordingRing) }
+
     /** Eklemeli: recording was switched on or off, or pauses: redraw the dot or the arrow, and the Record key. */
     fun refreshRecordingMark() {
         updateKeys()
@@ -344,11 +349,18 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val tag = view.tag
         if (tag is ToolbarKey) {
             onClickToolbarKey(view) { listener.onCodeInput(it, Constants.SUGGESTION_STRIP_COORDINATE, Constants.SUGGESTION_STRIP_COORDINATE, false) }
+            // Eklemeli: after the Record key the toolbar closes, so that the bar shows its words again (design 7.23)
+            if (tag == ToolbarKey.RECORD && view.parent === toolbar && Settings.getValues().mToolbarMode == ToolbarMode.EXPANDABLE) // Eklemeli
+                setToolbarVisibility(false) // Eklemeli
             return
         }
         AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS)
         if (view === toolbarExpandKey) {
-            setToolbarVisibility(toolbarContainer.visibility != VISIBLE)
+            // Eklemeli: an open toolbar closes whatever is drawn; else the dot and the ring take the tap; else as before (design 7.23)
+            val toolbarIsExpandable = Settings.getValues().mToolbarMode == ToolbarMode.EXPANDABLE // Eklemeli
+            if (toolbarIsExpandable && toolbarContainer.visibility == VISIBLE) setToolbarVisibility(false) // Eklemeli
+            else if (recordingMarkIsInArrowsPlace()) Recording.markTapped() // Eklemeli
+            else setToolbarVisibility(toolbarContainer.visibility != VISIBLE)
         }
 
         // tag for word views is set in SuggestionStripLayoutHelper (setupWordViewsTextAndColor, layoutPunctuationSuggestions)
@@ -367,6 +379,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             return true
         }
         AudioAndHapticFeedbackManager.getInstance().performHapticFeedback(this, HapticEvent.KEY_LONG_PRESS)
+        if (view === toolbarExpandKey) { // Eklemeli: a hold on the dot or the ring opens the toolbar, which a tap there no longer does (design 7.23)
+            setToolbarVisibility(true) // Eklemeli
+            return true // Eklemeli
+        } // Eklemeli
         return if (view is TextView && wordViews.contains(view)) {
             onLongClickSuggestion(view)
         } else {
@@ -529,19 +545,23 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         } else if (Recording.wantsMark) { // Eklemeli: while recording, a red dot takes the arrow's place in every toolbar mode
             toolbarExpandKey.setImageDrawable(recordingDot)
             toolbarExpandKey.isVisible = true
+        } else if (Recording.wantsRing) { // Eklemeli: a red ring where the owner has recorded before and nothing is recorded now (design 7.23)
+            toolbarExpandKey.setImageDrawable(recordingRing) // Eklemeli
+            toolbarExpandKey.isVisible = true // Eklemeli
         } else {
             toolbarExpandKey.setImageDrawable(toolbarArrowIcon)
             toolbarExpandKey.isVisible = toolbarIsExpandable
         }
-        // Eklemeli: the dot keeps its own red; the arrow and the incognito icon take the theme's colour
-        val dot = toolbarExpandKey.drawable === recordingDot
-        if (dot != recordingDotIsDrawn) {
-            recordingDotIsDrawn = dot
-            if (dot) toolbarExpandKey.colorFilter = null
+        // Eklemeli: the dot and the ring keep their own red; the arrow and the incognito icon take the theme's colour
+        val mark = recordingMarkIsInArrowsPlace()
+        if (mark != recordingMarkIsDrawn) {
+            recordingMarkIsDrawn = mark
+            if (mark) toolbarExpandKey.colorFilter = null
             else settingsValues.mColors.setColor(toolbarExpandKey, ColorType.TOOL_BAR_EXPAND_KEY)
         }
 
-        toolbarExpandKey.setOnClickListener(if (!toolbarIsExpandable) null else this)
+        toolbarExpandKey.setOnClickListener(if (!toolbarIsExpandable && !mark) null else this) // Eklemeli: the dot and the ring take a tap in every toolbar mode
+        toolbarExpandKey.setOnLongClickListener(if (mark && toolbarIsExpandable) this else null) // Eklemeli: a hold there opens the toolbar
         pinnedKeys.visibility = suggestionsStrip.visibility
         isExternalSuggestionVisible = false
     }

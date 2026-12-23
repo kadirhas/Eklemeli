@@ -503,7 +503,8 @@ public class LatinIME extends InputMethodService implements
         io.github.kadirhas.eklemeli.recording.Recording.INSTANCE.attach(this,
                 () -> hasSuggestionStripView() && mSuggestionStripView.isRecordingMarkShown(),
                 () -> { if (hasSuggestionStripView()) mSuggestionStripView.refreshRecordingMark(); return kotlin.Unit.INSTANCE; },
-                message -> { KeyboardSwitcher.getInstance().showToast(getString(message), false); return kotlin.Unit.INSTANCE; });
+                // Eklemeli: the recorder's later message takes the place of its earlier one (design 7.23)
+                message -> { KeyboardSwitcher.getInstance().showToast(getString(message), false, true); return kotlin.Unit.INSTANCE; });
         mClipboardHistoryManager.onCreate();
         mHandler.onCreate();
         mReceiver.register(this);

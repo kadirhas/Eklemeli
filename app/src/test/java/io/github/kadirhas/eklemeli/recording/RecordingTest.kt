@@ -47,6 +47,9 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
+import java.io.File
+import java.nio.file.Files
+import java.time.LocalDate
 import java.util.Collections
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
@@ -83,19 +86,42 @@ class RecordingTest {
 
     private fun attach() = Recording.attach(latinIME, { markOnScreen }, { marksRefreshed++ }, { messages.add(it) })
 
+    // since 0.17.0 (design 7.23): the recorder's memory, the size of the file and the day, as the test sets them
+    private val stateFolder: File = Files.createTempDirectory("recording-state").toFile()
+    private val stateFile = File(stateFolder, "state.json")
+    private lateinit var memory: RecordingMemory
+    private var size = 0L
+    private var today: LocalDate = LocalDate.of(2026, 3, 9)
+    private val auto = "org.example.auto"
+
+    /** The recorder as a keyboard that has just started: off, with a memory read from the state file. */
+    private fun startRecorder() {
+        memory = RecordingMemory(stateFile)
+        Recording.startForTest(lines, { clock }, { markOnScreen }, size = { size }, memory = memory, today = { today })
+    }
+
+    /** The state file names [auto] as the app in which recording starts by itself. */
+    private fun withAutomaticApp() {
+        stateFile.writeText("""{"automatic":["$auto"]}""")
+        startRecorder()
+    }
+
     @BeforeTest
     fun setUp() {
         prefs.edit { clear() }
         Recording.resetForTest()
         attach()
-        Recording.startForTest(lines, { clock }, { markOnScreen })
+        startRecorder()
         prefs.edit { putBoolean(Recording.PREF_MODE, true) }
         messages.clear()
         marksRefreshed = 0
     }
 
     @AfterTest
-    fun tearDown() = Recording.resetForTest()
+    fun tearDown() {
+        Recording.resetForTest()
+        stateFolder.deleteRecursively()
+    }
 
     @Test fun `off, nothing is live and nothing is written`() {
         assertFalse(Recording.isOn)
@@ -116,6 +142,7 @@ class RecordingTest {
         assertEquals("session", session.text("e"))
         assertEquals("0", session.text("t"))
         assertEquals("a", session.text("app"))
+        assertEquals("key", session.text("start"))
         assertEquals(listOf(R.string.recording_on), messages)
         assertEquals(1, marksRefreshed)
     }
@@ -1154,5 +1181,278 @@ class RecordingTest {
         Recording.other("paste", 5, null)
         Recording.cursor(0, 13, 13, "yap gizli şey", "")
         assertEquals("yap ••••• •••", last("cursor").text("before"))
+    }
+
+    // ------- since 0.17.0: the ring, its tap, and starts by hand (design 7.23) -------
+
+    private fun key(letter: Char = 'y') = Recording.key(letter.code, Event.NOT_A_KEY_CODE, 588, 70, false)
+    private fun sessions() = recorded().filter { it.text("e") == "session" }
+
+    @Test fun `the arrow's place in each situation`() {
+        val box = info("a", text)
+        Recording.fieldOpened(box) // an app not on the list
+        assertFalse(Recording.wantsRing)
+        assertFalse(Recording.wantsMark)
+
+        Recording.toggle(box) // recording
+        assertTrue(Recording.wantsMark)
+        assertFalse(Recording.wantsRing)
+        Recording.fieldOpened(info("a", password)) // a recording that pauses
+        assertFalse(Recording.wantsMark)
+        assertFalse(Recording.wantsRing)
+        Recording.fieldOpened(box)
+
+        Recording.toggle(box) // stopped: the app is on the list now
+        assertTrue(Recording.wantsRing)
+        assertFalse(Recording.wantsMark)
+
+        Recording.fieldOpened(info("a", password))
+        assertFalse(Recording.wantsRing)
+        Recording.fieldOpened(info("a", InputType.TYPE_CLASS_NUMBER))
+        assertFalse(Recording.wantsRing)
+
+        prefs.edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }
+        Recording.fieldOpened(box)
+        assertFalse(Recording.wantsRing)
+        prefs.edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, false) }
+
+        Recording.fieldOpened(info("b", text)) // another app
+        assertFalse(Recording.wantsRing)
+        assertFalse(Recording.wantsMark)
+
+        Recording.fieldOpened(box)
+        assertTrue(Recording.wantsRing)
+    }
+
+    @Test fun `a box that opens redraws the arrow's place, also while nothing is recorded`() {
+        Recording.fieldOpened(info("a", text))
+        assertEquals(1, marksRefreshed)
+        assertTrue(lines.isEmpty())
+        assertTrue(messages.isEmpty())
+    }
+
+    @Test fun `a tap on the ring starts, the session says ring, and the app need not be tapped twice`() {
+        val box = info("a", text)
+        Recording.toggle(box)
+        Recording.toggle(box)
+        Recording.fieldOpened(box) // the app was closed and opened again
+        lines.clear()
+        messages.clear()
+        marksRefreshed = 0
+
+        Recording.markTapped()
+        assertTrue(Recording.isOn)
+        assertTrue(Recording.wantsMark)
+        assertFalse(Recording.wantsRing)
+        assertEquals("session", recorded().single().text("e"))
+        assertEquals("ring", recorded().single().text("start"))
+        assertEquals("a", recorded().single().text("app"))
+        assertEquals(listOf(R.string.recording_on), messages)
+        assertEquals(1, marksRefreshed)
+    }
+
+    @Test fun `a tap on the dot stops with the reason key and a message, the Record key stops without one`() {
+        val box = info("a", text)
+        Recording.toggle(box)
+        messages.clear()
+        Recording.markTapped()
+        assertFalse(Recording.isOn)
+        assertEquals("key", last("end").text("why"))
+        assertEquals(listOf(R.string.recording_stopped_dot), messages)
+        assertTrue(Recording.wantsRing)
+
+        Recording.markTapped() // the ring
+        messages.clear()
+        Recording.toggle(box)
+        assertFalse(Recording.isOn)
+        assertTrue(messages.isEmpty())
+    }
+
+    @Test fun `a tap where a recording pauses does nothing`() {
+        Recording.toggle(info("a", text))
+        Recording.fieldOpened(info("a", password))
+        lines.clear()
+        messages.clear()
+        Recording.markTapped()
+        assertTrue(Recording.isOn)
+        assertTrue(lines.isEmpty())
+        assertTrue(messages.isEmpty())
+    }
+
+    @Test fun `an app joins the list at a start by hand`() {
+        Recording.toggle(info("a", text)) // the Record key, in a box the recorder was not told about before
+        assertEquals(setOf("a"), memory.apps)
+        Recording.toggle(info("a", text))
+        assertTrue(Recording.wantsRing)
+
+        Recording.toggle(info("b", password)) // no start, no place on the list
+        assertEquals(setOf("a"), memory.apps)
+        assertEquals(setOf("a"), RecordingMemory(stateFile).apps)
+    }
+
+    @Test fun `no start with a full file, a message and no line`() {
+        size = RecordingFile.FULL_BYTES
+        Recording.toggle(info("b", text)) // the Record key
+        assertFalse(Recording.isOn)
+        assertFalse(Recording.wantsMark)
+        assertTrue(lines.isEmpty())
+        assertEquals(listOf(R.string.recording_full), messages)
+        assertTrue(memory.apps.isEmpty())
+
+        memory.startedByHand("a")
+        Recording.fieldOpened(info("a", text))
+        assertTrue(Recording.wantsRing)
+        messages.clear()
+        Recording.markTapped() // the ring
+        assertFalse(Recording.isOn)
+        assertTrue(lines.isEmpty())
+        assertEquals(listOf(R.string.recording_full), messages)
+        assertTrue(Recording.wantsRing)
+
+        size = RecordingFile.FULL_BYTES - 1
+        Recording.markTapped()
+        assertTrue(Recording.isOn)
+    }
+
+    @Test fun `the almost full message once a day`() {
+        val box = info("a", text)
+        fun startAndStop(): List<Int> {
+            messages.clear()
+            Recording.toggle(box)
+            val said = messages.toList()
+            Recording.toggle(box)
+            return said
+        }
+        size = RecordingFile.ALMOST_FULL_BYTES - 1
+        assertEquals(listOf(R.string.recording_on), startAndStop())
+        size = RecordingFile.ALMOST_FULL_BYTES
+        assertEquals(listOf(R.string.recording_on_almost_full), startAndStop())
+        assertEquals(listOf(R.string.recording_on), startAndStop())
+        Recording.fieldOpened(box)
+        messages.clear()
+        Recording.markTapped() // the ring, the same day
+        assertEquals(listOf(R.string.recording_on), messages)
+        Recording.markTapped()
+        today = today.plusDays(1)
+        assertEquals(listOf(R.string.recording_on_almost_full), startAndStop())
+    }
+
+    @Test fun `in an automatic app a start by hand counts from the last line and a stop by hand stays off`() {
+        withAutomaticApp()
+        val box = info(auto, text)
+        Recording.fieldOpened(box)
+        assertTrue(Recording.wantsRing) // always on the list
+        Recording.toggle(box)
+        assertEquals(listOf(R.string.recording_on_here), messages)
+        assertEquals("key", sessions().single().text("start"))
+        assertTrue(memory.apps.isEmpty()) // without being written on it
+
+        clock = RecordingState.LIMIT_MS - 1
+        key()
+        clock = 2 * RecordingState.LIMIT_MS - 2
+        assertTrue(Recording.live())
+
+        messages.clear()
+        Recording.toggle(box)
+        assertFalse(Recording.isOn)
+        assertEquals("key", last("end").text("why"))
+        assertEquals(listOf(R.string.recording_stopped_stays_off), messages)
+        assertFalse(memory.startsItself(auto))
+        assertTrue(Recording.wantsRing)
+
+        Recording.markTapped() // the ring takes the stop back
+        assertEquals("ring", sessions().last().text("start"))
+        assertTrue(memory.startsItself(auto))
+        messages.clear()
+        Recording.markTapped() // the dot
+        assertEquals(listOf(R.string.recording_stopped_stays_off), messages)
+        assertFalse(memory.startsItself(auto))
+        assertFalse(RecordingMemory(stateFile).startsItself(auto))
+    }
+
+    @Test fun `a recording begun in an automatic app, left alone, ends with idle and says so`() {
+        withAutomaticApp()
+        Recording.toggle(info(auto, text))
+        clock = 1000
+        key()
+        messages.clear()
+        clock = 1000 + RecordingState.LIMIT_MS
+        assertFalse(Recording.live())
+        assertFalse(Recording.isOn)
+        assertEquals("idle", last("end").text("why"))
+        assertEquals(listOf(R.string.recording_stopped_idle), messages)
+        assertTrue(memory.startsItself(auto)) // not the owner's stop
+    }
+
+    @Test fun `the timer asks again while a recording that counts from its last line is written to`() {
+        withAutomaticApp()
+        Recording.toggle(info(auto, text))
+        clock = RecordingState.LIMIT_MS - 1000
+        key()
+        clock = RecordingState.LIMIT_MS
+        ShadowLooper.idleMainLooper(RecordingState.LIMIT_MS, TimeUnit.MILLISECONDS)
+        assertTrue(Recording.isOn)
+        clock = 2 * RecordingState.LIMIT_MS - 1000
+        ShadowLooper.idleMainLooper(RecordingState.LIMIT_MS - 1000, TimeUnit.MILLISECONDS)
+        assertFalse(Recording.isOn)
+        assertEquals("idle", last("end").text("why"))
+    }
+
+    @Test fun `a stop by hand in an app that is not automatic is not the owner's stop`() {
+        val box = info("a", text)
+        Recording.toggle(box)
+        Recording.markTapped()
+        assertFalse("\"stopped\":[\"a" in stateFile.readText())
+    }
+
+    @Test fun `a box without an app shows the arrow and never starts`() {
+        memory.startedByHand("a")
+        for (box in listOf(null, info(null, text))) {
+            Recording.fieldOpened(info("a", text))
+            assertTrue(Recording.wantsRing)
+            Recording.fieldOpened(box)
+            assertFalse(Recording.wantsRing)
+            assertFalse(Recording.wantsMark)
+            Recording.markTapped()
+            Recording.toggle(box)
+            assertFalse(Recording.isOn)
+            assertFalse(Recording.wantsRing)
+        }
+        assertTrue(lines.isEmpty())
+        assertEquals(setOf("a"), memory.apps)
+    }
+
+    @Test fun `no ring while the mode is disabled`() {
+        val box = info("a", text)
+        Recording.setMode(latinIME, true)
+        Recording.toggle(box)
+        Recording.toggle(box)
+        Recording.fieldOpened(box)
+        assertTrue(Recording.wantsRing)
+        lines.clear()
+        messages.clear()
+
+        Recording.setMode(latinIME, false)
+        assertFalse(Recording.wantsRing)
+        Recording.fieldOpened(box)
+        assertFalse(Recording.wantsRing)
+        Recording.markTapped()
+        assertFalse(Recording.isOn)
+        assertTrue(lines.isEmpty())
+        assertTrue(messages.isEmpty())
+
+        Recording.setMode(latinIME, true) // the list was kept
+        assertTrue(Recording.wantsRing)
+    }
+
+    @Test fun `a keyboard that was started again shows the arrow until a box opens`() {
+        val box = info("a", text)
+        Recording.toggle(box)
+        Recording.toggle(box)
+        assertTrue(Recording.wantsRing)
+        attach()
+        assertFalse(Recording.wantsRing)
+        Recording.fieldOpened(box)
+        assertTrue(Recording.wantsRing)
     }
 }

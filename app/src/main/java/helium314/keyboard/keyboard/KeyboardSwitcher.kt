@@ -402,23 +402,32 @@ class KeyboardSwitcher private constructor() {
      * @param text The text to display in the toast message.
      * @param briefToast If true, the toast duration will be short; otherwise, it will last longer.
      */
-    fun showToast(text: String, briefToast: Boolean) {
+    // Eklemeli: with [replace] the text takes the place of a message that is still up and gets its own full time;
+    // without it a message that comes while another is up is dropped, as before (design 7.23, "One message at a time")
+    @JvmOverloads // Eklemeli
+    fun showToast(text: String, briefToast: Boolean, replace: Boolean = false) { // Eklemeli: replace
         // In API 32 and below, toasts can be shown without a notification permission.
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
             val toastLength = if (briefToast) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
             val toast = Toast.makeText(latinIME, text, toastLength)
             toast.setGravity(Gravity.CENTER, 0, 0)
+            if (replace) replaceableToast?.cancel() // Eklemeli
+            if (replace) replaceableToast = toast // Eklemeli
             toast.show()
         } else {
             val toastLength = if (briefToast) 2000 else 3500
-            showFakeToast(text, toastLength)
+            showFakeToast(text, toastLength, replace) // Eklemeli: replace
         }
     }
 
+    private var replaceableToast: Toast? = null // Eklemeli: the last message shown with replace
+    private var hideFakeToast: Runnable? = null // Eklemeli: what takes the message on screen away when its time is over
+
     // Displays a toast-like message with the provided text for a specified duration.
-    private fun showFakeToast(text: String, timeMillis: Int) {
+    private fun showFakeToast(text: String, timeMillis: Int, replace: Boolean) { // Eklemeli: replace
         val fakeToast = inputView?.fakeToast?.root ?: return
-        if (fakeToast.isVisible) return
+        if (fakeToast.isVisible && !replace) return // Eklemeli: replace
+        hideFakeToast?.let { fakeToast.removeCallbacks(it) } // Eklemeli: the earlier message's end must not take the new one away
 
         val appIcon = fakeToast.compoundDrawables[0]
         if (appIcon != null) {
@@ -431,10 +440,13 @@ class KeyboardSwitcher private constructor() {
         fakeToast.bringToFront()
         fakeToast.startAnimation(AnimationUtils.loadAnimation(latinIME, R.anim.fade_in))
 
-        fakeToast.postDelayed({
+        val hide = Runnable { // Eklemeli: kept, so that a message that replaces this one can cancel it
             fakeToast.startAnimation(AnimationUtils.loadAnimation(latinIME, R.anim.fade_out))
             fakeToast.isGone = true
-        }, timeMillis.toLong())
+            hideFakeToast = null // Eklemeli
+        }
+        hideFakeToast = hide // Eklemeli
+        fakeToast.postDelayed(hide, timeMillis.toLong())
     }
 
     fun setBackgroundGatheringIndicator(enabled: Boolean, hasData: Boolean, saving: Boolean) {

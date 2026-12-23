@@ -129,6 +129,10 @@ class RecordingFile(
 
     companion object {
         const val LIMIT_BYTES = 10L * 1024 * 1024
+        /** From this size a start says that the file is almost full (design 7.23). */
+        const val ALMOST_FULL_BYTES = 8L * 1024 * 1024
+        /** Nothing starts with less room than this: a recording that could hold a few words at most would leave little but its two lines. */
+        const val FULL_BYTES = LIMIT_BYTES - 64 * 1024
         private const val FLUSH_AT = 256
 
         fun of(context: Context) = File(context.noBackupFilesDir, "recording/recording.txt")
