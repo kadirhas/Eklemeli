@@ -2,6 +2,24 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.17.0
+
+Only the `-recording` file changes. The normal APK behaves exactly as 0.16.0: it gets the new number and nothing else.
+
+- **A red ring reminds you.** In an app in which you have started a recording before, the arrow at the left of the bar is a red ring for as long as nothing is recorded. One tap on the ring starts a recording. While it runs the ring is the red dot, and one tap on the dot stops it; a short message says so each time, because one tap can happen by accident. In every other app the arrow is the arrow.
+- **The toolbar is a hold away.** Where the ring or the dot stands, hold it to open the toolbar; a tap closes it again. Where the arrow stands, a tap opens it as before.
+- **The list of apps starts empty.** The first recording in each app is started as before: the arrow, then the Record key. From then on that app shows the ring. The debug page has a new line, "Forget the apps", which names the apps and empties the list after one question.
+- **The Record key closes the toolbar.** After a tap on it, to start or to stop, the bar shows its words again.
+- **In the Google app recording starts by itself.** When the keyboard opens in a text box of the Google app (Gemini's box, the search box), the dot turns red and a message says that recording started. A password box and a box that asks for no learning are not recorded, there as everywhere.
+- **Your stop there holds.** A tap on the dot or the Record key in the Google app stops the recording, and the message says that it stays off in this app. The ring then stands there and nothing starts by itself, also after the keyboard or the phone was restarted, until you tap the ring.
+- **When a recording ends by itself.** In the Google app: when you type in another app, or 15 minutes after the last thing was written to the file, so never while you type; it starts again the next time the keyboard opens there. Everywhere else as before: 15 minutes after the start, or another app.
+- **Text you did not type is not readable in the file.** The lines with the text around the cursor and with what a backspace deleted show only what you typed through the keyboard in this recording. Everything else in the box, such as a piece pasted through the app's menu, a draft from before the recording or text the app wrote, is written as dots (`•`), one per character, with its spaces. The keyboard also takes up the word the cursor rests on as if you were typing it, a pasted one too; the lines about that word are left out as long as you have not changed it. Not covered: a pasted word of which you delete or add a letter. From then on the file names what is left of that word.
+- **The file tells you before it is full.** From 8 MB a message at the start of a recording asks you to share and delete the file, at most once a day. With the file at its 10 MB limit nothing starts, and a tap on the ring or the Record key says why. In 0.16.0 such a start turned the dot red for a moment and recorded nothing.
+- **What is kept on the phone:** one more small file beside the recording, in the keyboard's private folder and in no backup: the names of the apps on the list, whether you stopped the automatic start, and the day the two messages about the file were last shown. No text.
+- **The file's lines.** A session says how it was started (`key`, `ring` or `auto`), a box's line holds its `imeOptions` next to its `inputType`, and a session can end with `idle`. The reader and the bench on the PC read recordings of 0.7.0 to 0.17.0.
+- **Also fixed:** while a recording ran, a box without suggestions that was opened right after a password box (a browser's address bar) kept the password box's icon and lost its first key. The dot is now back as soon as the box opens.
+- **How it was checked.** On an Android 15 emulator with the debug build and with the signed `-recording` file, installed over 0.16.0: the ring, the taps and the holds in the message app; the automatic start with a browser standing in for the Google app, which the emulator does not have; a recording left alone for 16 minutes; pasted text; a file padded to 8 MB and to the limit. `docs/wp23-notes.md` has what was seen and what only your phone can show: that Gemini and the search box start by themselves, and that a stop there holds over a day.
+
 ## 0.16.0
 
 For keyboards with more than one language. A keyboard with one language behaves as in 0.15.0.

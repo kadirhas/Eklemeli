@@ -16,11 +16,15 @@ Date: 2026-12-04. Design: section 7.12 of `docs/superpowers/specs/2026-11-26-suf
 
 ## How to use it
 
+As it is since 0.17.0 (design 7.23, `docs/wp23-notes.md`).
+
 1. Install `Eklemeli_<version>-recording.apk` over the normal one. Enable the mode once, as above.
-2. In a chat where nothing matters: tap the arrow at the left of the bar, then the Record key (pin the key in the toolbar settings to make it one tap). The dot turns red.
-3. Type. Tap the key again to stop, or just leave the app.
-4. Debug settings → "Share recording", and send the file to yourself.
-5. On the PC, outside this folder: `<path to>/suffix-engine/recording.sh <the file>`.
+2. **The first time in an app:** in a chat where nothing matters, tap the arrow at the left of the bar, then the Record key. The toolbar closes and the dot turns red. From then on this app is on the list.
+3. **Every later time in that app:** while nothing is recorded, a red ring stands in the arrow's place. Tap it once to start; tap the red dot once to stop. A short message confirms both. Hold the ring or the dot to open the toolbar; tap there again to close it.
+4. **In the Google app** (Gemini, the search box) recording starts by itself when the keyboard opens. Tap the dot to stop: it then stays off in that app, also after a restart, until you tap the ring.
+5. A recording also ends by itself: when you type in another app, and after 15 minutes (in the Google app 15 minutes after the last thing was written, everywhere else 15 minutes after the start).
+6. Debug settings → "Share recording", and send the file to yourself. From 8 MB the keyboard asks for this once a day; at 10 MB nothing more is recorded until the file is deleted ("Delete recording"). "Forget the apps" on the same page empties the list of apps that show the ring.
+7. On the PC, outside this folder: `<path to>/suffix-engine/recording.sh <the file>`.
 
 ## Checked on the emulator (2026-12-04)
 
@@ -91,7 +95,7 @@ Seen once during this check, not part of this change: right after the update was
 
 ## Known limits
 
-- **Pasted text can still end up in the file.** A paste with the keyboard's own key, and a tapped clipboard suggestion, leave only their length. But the lines that hold the text around the cursor (field opened, cursor moved, backspace) show whatever is in the field, and that includes text pasted earlier, text pasted through the app's own menu, and text an app writes into the field by itself. Until this is changed, do not paste anything that matters while the dot is red.
+- **Text that was not typed is not readable, with one exception** (since 0.17.0). The lines that hold the text around the cursor (field opened, cursor moved, backspace) show only what was typed through the keyboard in the running recording; everything else in the box (pasted through the app's own menu, written by the app, a draft from before the recording) is written as `•`, one per character, blanks kept. The keyboard also takes up the word the cursor rests on as the word being typed; the `engine`, `bar` and `word` lines about such a word are left out as long as it was not typed in this recording and no letter of it was deleted or added. A paste with the keyboard's own key, and a tapped clipboard suggestion, leave only their length, as before. The exception: a pasted word of which a letter is deleted or added. From that key on the lines name what is left of the word. The dots also cost something: a word typed before the recording began shows as dots, and its lines are missing until it is changed.
 - **"Fixes written by the engine" is a narrow count.** It counts words the engine's fix decided. Where HeliBoard's own correction wrote the same word, the line says `heliboard`.
 - **After a held backspace** every delete is marked as a repeat, also the first: that is how HeliBoard sends them.
 - **Cut** deletes the selection without a `backspace` line; its key line is there.

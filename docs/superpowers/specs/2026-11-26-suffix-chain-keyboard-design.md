@@ -1752,6 +1752,16 @@ any other app                       [>]  yapacak | yapacaklar | yapacağım    a
 
 **Left to the builder.** The wording of the messages. How the words of a recording are kept and matched, and which character stands for a dot if `•` turns out to be in the way. The look of the ring. The format of the state file. How the 15 minutes after the last line are timed. Whether the message at an automatic start is shown at every start or less often, if it turns out to be in the way on the emulator. How the app names are shown on "Forget the apps". Test strategy beyond the list above.
 
+**As built (2026-12-23, version 0.17.0, `docs/wp23-notes.md`).** What differs from the section above:
+
+- **More than the text around the cursor is kept out of the file.** On the emulator the keyboard took up the word the cursor rests behind right after a paste, and that word was in the `engine` and `bar` lines, and in a `word` line once a space was typed behind it, though nobody had touched it. The lines about the word the keyboard holds (`engine`, `bar`, `word`, and an `undo` or `table` line of such a word) are now left out while that word was not typed in this recording and no letter was typed into it or deleted from it since the keyboard took it up. The price named above shrinks to: a pasted word of which the owner deletes or adds a letter is named from that key on.
+- **The automatic start is decided in a second call,** `Recording.fieldReady`, right after the box's settings are loaded (the section offered this as one of two ways). The same call redraws the arrow's place, also while a recording runs: before, a box without suggestions that was opened after a password box kept the password box's icon and lost its first key (0.16.0 does that too).
+- **A message of the recorder replaces the one before it** (`KeyboardSwitcher.showToast` got a `replace` argument, shared code), so that a start right after a stop shows the start. The section only said that the later one wins.
+- **A recording started by hand in an automatic app is not written on the list of apps:** that app counts as on the list anyway.
+- **"Forget the apps" shows the apps' names** as the phone gives them, and the package name where the phone gives none.
+- **Only observed, not solved:** with the keyboard left open for more than 15 minutes in an automatic app, the recording ends with `idle`, the ring stands, and the next key is not recorded. A recording starts where a box opens or at a tap on the ring, not at a key.
+- **Seen twice on the emulator and not understood:** in the browser, a text box entered right after its password box kept the password box's bar (no suggestions, the incognito icon) until the box was entered again; 21 further tries of the same steps did not show it, and no log of a failing try exists. Nothing is recorded in that state. Whether 0.16.0 does the same is not known.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -1845,6 +1855,8 @@ Each is a stopping point. The detailed plan is written separately.
 | 23 | The recorder reminds, and starts by itself in Gemini (7.23; owner's decision, 2026-12-23). Built in one piece; only the recording APK changes | In an app recorded in before, a red ring stands in the arrow's place and one tap starts the recording; in the Google app (Gemini, and its search) the dot is red without a tap; the Record key closes the toolbar; text that was not typed is dots in the file |
 
 **State on 2026-12-23 (night):** package 23 (7.23), the recorder that reminds and starts by itself in Gemini, was designed, with the owner's two answers of the same night (the whole Google app records by itself; pasted text is written as dots); nothing of it is built.
+
+**State on 2026-12-23 (night):** package 23 (7.23) is built as version 0.17.0: the recording APK reminds with a red ring, starts by itself in the Google app and writes dots for what was not typed; the normal APK does not change. Checked on the emulator with the debug build and the signed recording APK (`docs/wp23-notes.md`). It is not merged and not released: each waits for the owner's word. Only the owner's phone can show that Gemini and the search box start by themselves and that a stop there holds over a day.
 
 **State on 2026-12-23 (evening):** package 16 (7.22) is built as version 0.16.0 on the bench and in the keyboard, and typed on the emulator against 0.15.0 (`docs/wp16-notes.md`). The bench's proof was reached on the four recordings. It is not merged and not released: each waits for the owner's word. Open for the owner: the two values that differ from 7.22 (the highest number 6, the fall at the start of a sentence to 3) and the builder's calls of the section.
 
