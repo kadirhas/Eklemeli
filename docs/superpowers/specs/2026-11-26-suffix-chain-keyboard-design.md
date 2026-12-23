@@ -1503,6 +1503,106 @@ The owner chose approach A on 2026-12-22.
 
 **As built (2026-12-22, `docs/wp14-notes.md`).** Pairs seen at least 20 times, at most 100 next words per word: three tables of 2.8, 1.4 and 1.1 MB, and an APK 5.26 MB larger. While a word is typed the guess takes the first place that a fix or a correction does not hold, from the first letter on: 8 places better after one letter than "from two letters", on both halves of the sessions. The bench's line was met: before the first letter 488 of 3,164 places (15.4%; today 10.8%), after one letter 448 of 1,613 (27.8%; today 21.6%, counted without the bars that already held the whole word as typed), and Turkish sentences above today at both moments (8.0% against 4.1%, 19.1% against 13.4%). The table is mapped from the APK, and a table that cannot be read is left out while the pack still loads. The recording's kind is `next` and its bar line names the language as `lang`. Behind a tapped form the table is not asked where "Next-word suggestions" is off. Two points changed after the review of the branch. HeliBoard holds a word back as offensive by a mark on the word in its dictionary, not by its count, and the keyboard cannot ask for that mark; so the tables carry the mark themselves, on the dictionaries' marked words and, for Turkish, on the forms the pack builds on one (470, 1,345 and 140 words). A marked word is a guess only where "Block offensive words" is off: HeliBoard's own switch decides, as this section says and as the owner asked again on 2026-12-23 ("heliboard already have a setting for it, let's utilize it"). The bench's counts did not change by one place. And a sentence in a language that has no table gets no guess from another language's table.
 
+### 7.22 The sentence's language (owner's decision, 2026-12-23)
+
+**Intent.** The owner on 2026-12-15: "the language detection is not perfect. When I start typing very obvious swedish word such as jag and start my second word, it fixes based on turkish for example. if I write ar it writes ar and does not even suggest är", and in English `i` and forms like `ill` are sometimes left where SwiftKey writes `I` and `I'll`. On 2026-12-17 the owner added the English words that show as fill words before a word in a Turkish sentence (`is`, `in`, `on`; 7.19). All of these ask the same question: which language is this sentence in. On 2026-12-23, shown the counts below, the owner chose to make the answer to that question better, for the whole keyboard, and to leave out a rule of its own for `ill` and Swedish letters from plain typing.
+
+**What 0.15.0 does today.** With more than one language on a keyboard, HeliBoard keeps a number per language (`DictionaryFacilitatorImpl.adjustConfidences`; all start at 1). After each written word, a language whose dictionaries have the word gains 1, without limit. A language that lacks it falls to 2 if it was above 2, else loses 1, and loses 1 more if another language has the word. The language with the highest number is the sentence's language; a tie goes to the keyboard's first language. The numbers live as long as the keyboard's process and are the same in every app and every text box.
+
+Everything that asks for the language asks this number:
+
+- HeliBoard's own suggestions: those of a language at 0 count 0.7, at 1 0.85, from 2 in full (`getWeightForLocale`).
+- HeliBoard's own correction, where the typed letters are a word of one language and the first suggestion a word of another: the suggestion is written only if its language is the sentence's (`Suggest.shouldBeAutoCorrected`). `i` is a word of the Swedish list and `im` of the Turkish and the Swedish, so `I` and `I'm` are written only while the number stands on English.
+- The language whose typing history learns a word (`findDictGroupForAddingWord`).
+- Eklemeli: whether the sentence is in the pack's language (`SuffixChain.sentenceIsInPackLanguage`), which decides the engine's fixes, what is learned, the fill words (7.19) and the table of word pairs (7.21).
+
+Three things make the number go wrong:
+
+- **Yes or no.** The lists overlap. `ar` is a word of the Turkish list and of the Swedish (counted 104 and 105 on the dictionaries' scale of 0 to 255, where `är` has 205), `jag` is in the English list (62; Swedish 146), `ben` in the Swedish, `is`, `on` and `car` in the Turkish. Of the 3,164 words below, about half are in more than one of the three lists (counted with a Turkish list that is larger than the pack). A word that every list has moves nothing, and a word typed without its Swedish letter counts for the language it happens to be a word of.
+- **The tie.** After Turkish text (Turkish above 2), `jag` leaves Turkish, English and Swedish at 1 each, and Turkish keeps the sentence. `ar` then gains for Turkish and Swedish alike.
+- **One number for every app.** Opening an app in which the owner writes English, after one in which they write Turkish, starts with Turkish.
+
+**What the recordings say.** Counted on 2026-12-23 by scripts outside the repository, not by the bench; counts only. Unit: a word that stayed in the text, in the four recordings (2026-12-06 to 2026-12-21): 3,164 words, of which 3,107 have the keyboard's reading on record ("Turkish" or "another language"; which other language is not recorded before 0.15.0). The language a word was really written in is taken with hindsight, from the word, the two before and the two after, as in 7.21: 1,475 Turkish, 1,533 English, 156 Swedish (155 of them in one app). Hindsight is itself not always right.
+
+| The sentence was | Words with a reading | Read wrong | Typed again after a backspace: read wrong | read right |
+|---|---|---|---|---|
+| English | 1,499 | 81 (as Turkish) | 26 of 81 (32%) | 100 of 1,418 (7.1%) |
+| Turkish | 1,454 | 50 (as another language) | 9 of 50 (18%) | 130 of 1,404 (9.3%) |
+| Swedish | 154 | 8 (as Turkish) | 3 of 8 | 17 of 146 (11.6%) |
+| All | 3,107 | 139 (4.5%) | | |
+
+- **Where.** 53 of the 139 are among the first four words of a stay in an app (368 such words with a reading). The other 86 are spread over 2,739 later words, in 59 stretches: 40 of one word, 13 of two, 6 longer.
+- **The language goes with the app.** Inside one stay in an app it changed 4 times in 3,164 words. One app is Turkish for 1,295 of 1,314 words, another English for 1,469 of 1,510.
+- **English or Swedish.** HeliBoard's rule, run on the PC over the written words with the three main dictionaries (it then agrees with the recorded reading for 97.7% of word lines), has the right one of the three languages for 2,958 of 3,164 words (93.5%); 45 English words were typed while it stood on Swedish, 16 Swedish words while it stood on English.
+- **`i` and `im`,** outside the app with Swedish: `i` was typed small 59 times and left small 6 times, 3 of them in a sentence read as Turkish. `im` was typed 14 times: the keyboard wrote `I'm` for 6, the owner tapped it for 2, 6 stayed (2 read as Turkish). For those read as "another language" the recording cannot say whether the number stood on English or on Swedish.
+- **`ill` and `id`** were typed once each in 3,565 words.
+- **Swedish words typed without their letter** (`a` for `ä` or `å`): 3. Two got their letter (one by HeliBoard's correction, one by a tap), one stayed, in a sentence read as Turkish.
+- **What the rule below reaches,** run on the PC on the same words, with a public Turkish count list standing in for the pack: the reading "Turkish or not" is wrong for 38 words in place of 139 (46 with the softer start of a sentence); the right one of three languages for 3,116 words (98.5%) in place of 2,958; of the first four words of a stay in an app 349 of 373 in place of 283; Turkish words read as Turkish 1,470 of 1,475 in place of 1,428. Without the memory per app: wrong for 96, and 271 of the 373. These numbers come from the recordings the rule was made on, so they flatter it; the bench repeats them with the real pack (below).
+
+**Goals.**
+
+1. The keyboard is wrong about the sentence's language for at most half as many words as today, measured by the bench on the four recordings before the keyboard is touched.
+2. One reading for the whole keyboard: HeliBoard's suggestions and correction, the typing history, the engine's fixes, the fill words and the word pairs all go by it, as they go by HeliBoard's number today.
+3. An app starts in the language that was last written in it.
+4. A word that several languages have shows as a fill word only in sentences of a language in which it is common.
+
+**Non-goals.**
+
+- A rule that writes `I'll` for `ill` and `I'd` for `id` by the word before. Tried on the PC on 2026-12-23 with the shipped table of 7.21 against Tatoeba's English sentences: it writes `I'll` for 16,264 of 17,954 places and wrongly changes 56 of 1,203 places where `ill` was meant. The owner typed `ill` once in the recordings, so nothing can be said for or against it from their typing; left out at the owner's word, to be taken up if it is missed on the phone.
+- Swedish letters from plain typing as 7.14 does for Turkish. This package only checks on the emulator whether HeliBoard's own correction writes `är` once the sentence is read as Swedish, and reports it.
+- The engine's own questions "is this a word of another language" (7.10, 7.11, 7.17, 7.20) and the rule of the words before (`SuffixChain.wordsBeforeShowPackLanguage`). They stay as they are.
+- A language per chat or per text box, the language an app asks for (`EditorInfo.hintLocales`), a setting, anything shown on the keyboard about the language.
+- Keyboards with one language: nothing changes for them.
+
+**Anti-goals.** Turkish sentences read as Turkish less often than today. A reading that turns on one word of another language inside a sentence (`bugün meeting var mı` stays Turkish from the first word to the last).
+
+**Approaches** (2026-12-23).
+
+1. **A reading of Eklemeli's own in place of HeliBoard's number, for the whole keyboard. Chosen.** It counts a word for the languages in which it is common, remembers the language per app, and gives a tie to the language written last. HeliBoard's three uses read their number from it.
+2. *Keep HeliBoard's number and change only the tie and the memory per app.* On the PC: the right one of three languages for 3,004 words (94.9%) where the chosen rule has 3,116. `jag ar` still counts `ar` for Turkish and Swedish alike. Not chosen.
+3. *A reading used by Eklemeli's own parts only, beside HeliBoard's number.* The fill words and the engine's fixes would follow it; `I`, `I'm` and `är` are written by HeliBoard's own correction and would not. Two readings could also disagree on one screen. Not chosen.
+
+**The reading.** A number per enabled language, from 0 to 4, all 1 at first. After each written word (where HeliBoard changes its number today):
+
+- For each language the keyboard asks how common the word is there, on the dictionaries' scale of 0 to 255: the count of the language's main dictionary, for the word as written, in small letters by the language's rules, or with a first capital, whichever is highest. For the pack's language the count comes from the pack and the user's own table (`PersonalEngine`), brought onto the same scale; HeliBoard's Turkish dictionary counts `ben` and `var` far too low to be compared with the other lists (134 and 155; Swedish `ben` has 134 too).
+- A word no enabled language has changes nothing (a name, a typo, a word of the user's own). So does a word found in the contacts or the app names, as today.
+- Otherwise the languages in which the word is within 30 points of its highest count gain 1, up to 4. A language that has the word with a lower count loses 1; a language that lacks it loses 2; never below 0.
+- **The sentence's language** is the one with the highest number. A tie goes to the language that last gained alone; if that one is not among the highest, to the first in the keyboard's order.
+- **The start of a sentence.** Before the first word of a sentence is counted, numbers above 2 fall to 2, so that a sentence in another language is followed from its second word and not from its third. On the PC this costs 8 words in 3,107 (46 read wrong in place of 38) and gives nothing that the recordings can show, since the language changed inside an app 4 times. It is in because the owner's report is this case. **For the owner to confirm;** without it the first two words of such a sentence are read in the old language.
+
+What that does, from a keyboard that has been in Turkish (run on the PC with the stand-in list; the language is the one the word is typed under):
+
+```
+jag[tr] har[sv] katt[sv] i[sv] kött[sv]          i stays small
+jag[tr] ar[sv] trott[sv]                         whether är is then written is HeliBoard's correction: checked on the emulator
+maybe[tr] i[en] should[en] go[en]
+the[tr] meeting[en] is[en] on[en] monday[en]
+bugün[tr] meeting[tr] var[tr] mı[tr]
+ben[tr] hayriye[tr] swishledim[tr] dedim[tr]
+okay[tr] ben[en] de[tr] geliyorum[tr]            the price of the softer start: one word
+ok[tr] im[tr] coming[tr]                         not helped: ok and im are common in the Turkish list
+```
+
+HeliBoard's three uses read the reading's numbers in place of their own, by their own formulas: the weight of a language's suggestions, the correction between two languages, and the history that learns a word.
+
+**Each app.** When a text box of another app opens, the numbers of the app that is left are kept under its name, and the numbers kept for the new app are taken; an app not seen before starts with all numbers at 1 and the tie rule above. The numbers are stored on the phone with the keyboard's settings, as HeliBoard already stores a layout per app (`Settings.saveSubtypeForApp`), so that they outlast the keyboard's process. What is stored per app is its name and a number per language; it leaves with "clear typing history" and when the keyboard's languages change. Nothing is stored for an app while its text box asks for no learning (incognito); the reading itself still follows the typing there, as today.
+
+**Fill words.** 7.19's rule stays, with one change: where it says a word "is in the dictionaries" of a language or "the pack knows" it, a word that several enabled languages have counts only for those in which it is within the same 30 points of its highest count. `is`, `in`, `on` and `car` are then English words only, and `ben` a Turkish one. The price: a Turkish word that is far more common in English (`on`, ten) no longer shows before a word in a Turkish sentence, where it showed only if it was among the user's most used words. It is still suggested while it is typed.
+
+**The recording** writes the reading with every word: the language and the numbers. The reader on the PC takes files with and without them.
+
+**The bench** gets a report for this section (`suffix-engine/`, in the style of `next.sh`): the reading run over the recorded words with the real pack and the shipped dictionaries, against today's reading as recorded, per language, for the first four words of a stay in an app and for later words, with hindsight as above built from the same counts. It also counts the small `i` and the `im` of English sentences that were typed while the reading stood on English, today (as far as recorded) and by the rule; HeliBoard's own correction is not replayed, so this row says what becomes possible, not what is written. The reading is a class of the engine module without Android code, so that bench and keyboard run the same lines.
+
+**Proof, before the keyboard is touched.** On the four recordings the bench must show: words read wrong ("Turkish or not") at most half of today's 139, on all sessions and on each half of them; Turkish words read as another language no more than today's 50; the values (30 points, the limit of 4, the fall to 2) set on one half of the sessions and read on the other. If that is not reached, the build stops and the owner hears the numbers.
+
+**Tests and the emulator.** Engine tests of the reading with made-up counts: the sentences above, a tie, a word no language has, the start of a sentence, a change of app and back. Tests that HeliBoard's three uses follow the reading (`SuggestTest` in the style of its tests of several languages; the existing ones are rewritten where they expect the old numbers, not deleted). `SuffixChainTest` for the fill words with a word of two languages. On the emulator against 0.15.0, Turkish with English and Swedish: the sentences above typed after Turkish text; `jag ar` and what is written; `maybe i should go`; an English sentence with `im`; one app left in English and another in Turkish, each opened again; the bar before a word in a Turkish sentence with `is` and `on` among the most used words; the keyboard stopped and started between two apps.
+
+**Version.** Package 16, version 0.16.0 (version code 27): the reading and the bench first, the proof, then the keyboard, one independent review of the whole branch. Merge, push and release each wait for the owner's word.
+
+**The builder's calls in this section** (the owner has not spoken to them one by one): the reading replaces HeliBoard's number instead of standing beside it; the numbers 30, 4 and 2, to be set on the bench; a word of no list changes nothing, where today it pulls every language down; the numbers per app are stored on the phone and leave with the typing history; nothing is stored for a box that asks for no learning; the fill words go by the same 30 points.
+
+**Left to the builder.** How the pack's counts are brought onto the dictionaries' scale. What a language without a main dictionary counts. How many apps are remembered. The names. Where exactly the start of a sentence is taken from. The form of the reading in the recording.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -1594,6 +1694,8 @@ Each is a stopping point. The detailed plan is written separately.
 | 21 | Letters that are no word, and the keyboard's own first suggestion (7.20; owner's decision, 2026-12-21). Built in one piece: bench and engine first, then the keyboard | In an English sentence `wjst` and a space give `what` when the touches speak for it, and a random string stays; a table that says how many of the recorded typos are now fixed and how many kept strings are changed |
 | 14 | The next word from the word before (7.21; owner's decision, 2026-12-22). Built in one piece: builder tool, table and bench first, then the keyboard | Before a word and after its first letters the bar shows a word that often follows the word before (`teşekkür` → `ederim`); a table that says how often the new bar would have been right in the recordings |
 
+**State on 2026-12-23:** package 16 (7.22), the sentence's language, was designed; nothing of it is built.
+
 **State on 2026-12-22 (evening):** package 14 (7.21) is built as version 0.15.0 on the bench and in the keyboard, and typed on the emulator against 0.14.1 (`docs/wp14-notes.md`). The bench's line was met on the four recordings. It is not merged and not released: each waits for the owner's word. Open for the owner: the builder's calls of 7.21, the guess taking the first free place from the first letter on, and the result of the neural comparison.
 
 **State on 2026-12-22:** package 14 (7.21), the next word from the word before, was designed; nothing of it is built. The owner approved the section and chose the subtitle text for the table the same day.
@@ -1622,7 +1724,7 @@ Each is a stopping point. The detailed plan is written separately.
 - Designed as package 12 (7.16): proper nouns with an apostrophe before the suffix (`Ankara'ya`), from a built-in list. Left for later there: names the list lacks, abbreviations and numbers before a suffix (`TBMM'de`, `5'te`).
 - Built as package 14 (7.21, version 0.15.0): the next word from the word before, from a table of word pairs. Left for later there: a neural model on the phone (measured on the PC as a ceiling), more than one word before, a Turkish stem guessed without its suffixes, tables for other languages.
 - Proposed as package 15 (owner's wish, 2026-12-15; not designed): suffix suggestions that fit the sentence. Today a word's continuations are ranked by the word alone (7.3), so after `ben bunu yap` the bar may show `yaparsın` beside `yaparım`. It starts with a count on the recordings of how often the words before say which person is meant.
-- Proposed as package 16 (owner's report, 2026-12-15; not designed): the sentence's language. The owner sees a Swedish sentence treated as Turkish after its first word (`jag`), `ar` left as it is with no `är` on the bar, and in English `i` and `ill` sometimes left where they should become `I` and `I'll`. Read from the code: the language comes from HeliBoard's counter per language (`DictionaryFacilitatorImpl.adjustConfidences`), which after Turkish text needs two words of another language to leave Turkish, gives a tie to the keyboard's first language, and counts a Swedish word typed with `a` for `ä` or `å` as the Turkish word it also is; and no letter of Swedish is restored from plain typing as Turkish letters are (7.14). In the three recordings: 30 times `i` alone, 4 left small, each without `I` on the bar; 12 of `ill`, `im`, `ive`, `id`, 7 corrected, 3 tapped, 2 left; about 40 words in a Swedish sentence, too few to judge. It starts with a replay of that counter over the recordings with the app's word lists.
+- Designed as package 16 (7.22, 2026-12-23): the sentence's language. Left for later there: a rule that writes `I'll` for `ill` by the word before, and Swedish letters from plain typing. As it was proposed on 2026-12-15: The owner sees a Swedish sentence treated as Turkish after its first word (`jag`), `ar` left as it is with no `är` on the bar, and in English `i` and `ill` sometimes left where they should become `I` and `I'll`. Read from the code: the language comes from HeliBoard's counter per language (`DictionaryFacilitatorImpl.adjustConfidences`), which after Turkish text needs two words of another language to leave Turkish, gives a tie to the keyboard's first language, and counts a Swedish word typed with `a` for `ä` or `å` as the Turkish word it also is; and no letter of Swedish is restored from plain typing as Turkish letters are (7.14). In the three recordings: 30 times `i` alone, 4 left small, each without `I` on the bar; 12 of `ill`, `im`, `ive`, `id`, 7 corrected, 3 tapped, 2 left; about 40 words in a Swedish sentence, too few to judge. It starts with a replay of that counter over the recordings with the app's word lists.
 - Learning the user's own tapping habits for fixing wrong letters, possibly with a heat map of where keys are really hit (7.10). It was planned as package 8, on the numbers per key of 7.11, until the first recording showed it would break about twice as many words as it fixes; package 8 was re-aimed at the corrections the keyboard missed (7.13).
 - Missing, extra or swapped letters, and a missed space bar (left out of 7.11).
 - No capital after a number and a dot (`3. kat`), left out of 7.19: no case in three recordings. HeliBoard has the rule for German only.
