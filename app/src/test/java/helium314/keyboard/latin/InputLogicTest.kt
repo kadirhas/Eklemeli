@@ -3131,6 +3131,21 @@ class InputLogicTest {
         assertEquals("••••• ••••", recorded("cursor").last().string("before"))
     }
 
+    // Found by the review of 0.17.0: a tap on the ring reaches no code but the recorder, and the line
+    // about the box was written after the first key, where the PC reader drops the word that is open.
+    @Test fun `a recording started on the ring writes the line about its box before the first key`() {
+        reset()
+        startRecording() // by the key: the app is on the list
+        Recording.toggle(EditorInfo().apply { packageName = "com.example.chat"; inputType = InputType.TYPE_CLASS_TEXT })
+        assertTrue(Recording.wantsRing)
+        recordedLines.clear()
+        Recording.markTapped()
+        chainInput("gel")
+        val kinds = recorded().map { it.string("e") }.filter { it != "keyboard" }
+        assertEquals(listOf("session", "field", "key"), kinds.take(3), kinds.toString())
+        assertEquals("", recorded("field").single().string("before"))
+    }
+
     // Seen on the emulator: the keyboard takes up the word the cursor rests on, also one that was
     // pasted or stood there before the recording, and its engine, bar and word lines named it.
     @Test fun `a word from before the recording that the keyboard takes up is in no line`() {

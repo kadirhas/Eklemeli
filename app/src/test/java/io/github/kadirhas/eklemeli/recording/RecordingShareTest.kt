@@ -127,7 +127,7 @@ class RecordingShareTest {
     @Test fun `delete removes the file and ends a running recording`() {
         val lines = mutableListOf<String>()
         write("{\"e\":\"session\",\"t\":0}")
-        Recording.attach(latinIME, { true }, {}, {})
+        Recording.attach(latinIME, { true }, {}, {}, {})
         Recording.startForTest(lines)
         prefs.edit { putBoolean(Recording.PREF_MODE, true) }
         Recording.toggle(android.view.inputmethod.EditorInfo().apply {
@@ -197,7 +197,7 @@ class RecordingShareTest {
 
     @Test fun `forgetting takes the ring away where it stood`() {
         var redrawn = 0
-        Recording.attach(latinIME, { true }, { redrawn++ }, {})
+        Recording.attach(latinIME, { true }, { redrawn++ }, {}, {})
         prefs.edit { putBoolean(Recording.PREF_MODE, true) }
         memory().startedByHand("a")
         Recording.fieldOpened(EditorInfo().apply { packageName = "a"; inputType = InputType.TYPE_CLASS_TEXT })

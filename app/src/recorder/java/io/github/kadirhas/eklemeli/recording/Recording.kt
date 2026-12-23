@@ -65,6 +65,8 @@ object Recording {
     private var markOnScreen: () -> Boolean = { false }
     private var refreshMark: () -> Unit = {}
     private var show: (Int) -> Unit = {}
+    /** Has the keyboard write the line about the box now, if one is owed ([owesFieldLine]). */
+    private var fieldLine: () -> Unit = {}
 
     /** Counts while the phone sleeps, so the 15 minutes are real minutes. */
     private var now: () -> Long = { SystemClock.elapsedRealtime() }
@@ -103,11 +105,12 @@ object Recording {
      * From LatinIME.onCreate. [markOnScreen]: the dot is drawn and visible now. [refreshMark]:
      * redraw the bar's arrow. [show]: show a short message (a string resource) on the keyboard.
      */
-    fun attach(context: Context, markOnScreen: () -> Boolean, refreshMark: () -> Unit, show: (Int) -> Unit) {
+    fun attach(context: Context, markOnScreen: () -> Boolean, refreshMark: () -> Unit, show: (Int) -> Unit, fieldLine: () -> Unit) {
         this.context = context.applicationContext ?: context
         this.markOnScreen = markOnScreen
         this.refreshMark = refreshMark
         this.show = show
+        this.fieldLine = fieldLine
         // a keyboard that was started again is off, and writes no end line
         state.stop()
         mainHandler.removeCallbacks(timeUp)
@@ -149,6 +152,14 @@ object Recording {
         return markWasOnScreen
     }
 
+    /**
+     * What the keyboard asks its dictionaries on behalf of [word] (the letters being typed, a
+     * word the space is about to keep, a word it learns) is kept for the next engine line. Not
+     * for a word nobody typed here: its questions would name it on a line of another word.
+     */
+    @JvmStatic
+    fun asksAbout(word: String): Boolean = state.isOn && typedText.mayAskAbout(word)
+
     /** The Record key: starts in an ordinary text field while the mode is enabled; stops when on. */
     fun toggle(editorInfo: EditorInfo?) {
         context?.let { rememberBox(editorInfo, it) }
@@ -186,6 +197,9 @@ object Recording {
         begin(context, app, how, idle = automatic)
         memory.startedByHand(app)
         refreshMark()
+        // the dot is drawn: the line about the box comes before the first key. The Record key's own path
+        // has the keyboard write it (`KeyboardActionListenerImpl`); a tap on the ring reaches no other code.
+        if (how == Start.RING) fieldLine()
         show(startMessage(memory, size) ?: if (automatic) R.string.recording_on_here else R.string.recording_on)
     }
 
@@ -399,6 +413,7 @@ object Recording {
         markOnScreen = { false }
         refreshMark = {}
         show = {}
+        fieldLine = {}
         now = { SystemClock.elapsedRealtime() }
         linesForTest = null
         timerForTest = true
@@ -565,7 +580,7 @@ object Recording {
         }
         // judged before the letters are taken from what was typed: a letter of the word being typed is still known here
         val shown = if (what == "selection") typedText.shown(deleted, openStart = false, openEnd = false) else typedText.shownDeleted(was, deleted)
-        typedText.deleted(deleted)
+        typedText.deleted(deleted, left = if (what == "selection") was else was.dropLast(deleted.length))
         write(RecordingLines.backspace(t, shown, what, repeat))
         if (fixTakenBack != null) write(fixTakenBack)
     }
@@ -605,10 +620,9 @@ object Recording {
         if (!live()) return
         engineFix = fix.takeIf { mayWrite }
         suggestionFix = suggestion.takeIf { suggestionWrites }
-        if (typedText.hides(typed)) { // a word nobody typed here, taken up at the cursor: nothing about it is written
-            SuffixChain.takeAsked(); SuffixChain.takeAskedSmall(); SuffixChain.takeAskedCounts() // nor with a later line
-            return
-        }
+        // a word nobody typed here, taken up at the cursor: nothing about it is written. What was asked on its
+        // behalf was not kept ([asksAbout]); what waits to be written belongs to a word that was typed.
+        if (typedText.hides(typed)) return
         val answer = SuffixBar.lastEngineAnswer
         val (inPackDicts, inOtherLanguage, barSentence) = SuffixChain.factsForRecording(typed)
         write(RecordingLines.engine(
@@ -791,7 +805,8 @@ object Recording {
     fun table(what: String, word: String) {
         if (!live()) return
         // of a word whose line was left out; a word dropped on the bin is the owner's own act on the bar
-        if (what != "forget" && !typedText.knows(word)) return
+        // (the table keeps a word without the capital that began its sentence)
+        if (what != "forget" && !typedText.knowsWithoutCapitals(word)) return
         write(RecordingLines.table(sinceStart(), what, word))
     }
 

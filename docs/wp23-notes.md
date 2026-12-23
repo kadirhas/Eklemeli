@@ -84,6 +84,8 @@ Android 15 emulator, Turkish keys with English and Swedish, number row shown, re
 
 **The debug page** (debug build): "Forget the apps" showed the message app's name as the phone gives it, asked "Forget these apps? The ring shows again after the next recording you start in each.", and after the yes showed "No app yet. …"; the message app showed the arrow again; the automatic app stayed.
 
+**After the review's fixes** (signed recording build): see the end of this section.
+
 **The PC reader:** `suffix-engine/recording.sh` read the recordings of both runs (19 and 12 sessions; ended by `key`, `app` and `idle`, one without an `end` line where the keyboard was reinstalled).
 
 **The APKs:** `.github/check-apks.sh` passes (the normal APK has no recorder, the recording APK has it; same certificate, version code 28). The signed recording APK installed over `0.16.0-recording` and kept the languages, the number row, the recording mode and the old recording; with no state file yet the message app showed the arrow. The signed normal APK, installed over it, shows the arrow in the message app and in the browser although the state file of the recording APK is still there and names both; a password box shows the incognito icon as before.
@@ -102,6 +104,19 @@ No slowdown; the two runs of a build differ as much as the builds do. The emulat
 **Seen and not understood.** Twice, with the debug build and nothing being recorded, the browser's text box entered right after its password box kept the password box's bar: the incognito icon and no suggestions, also after three letters were typed. 21 further tries of the same steps did not show it, and no log of a failing try exists. In that state nothing is recorded and no ring shows. It looks like the box the browser reports to the keyboard, not like the recorder (the recorder does not decide whether the bar has suggestions), but that is a guess. Whether 0.16.0 does it is not known.
 
 **Smaller things seen:** the browser opens a box several times in a row, so a session there can begin with two or three `field` lines; right after a paste the first `cursor` line has an empty `before` (the keyboard has not read the new text yet); the file is written in batches, so a line can reach the disk a few seconds after its key. A normal APK installed over the recording one with only the Record key in its toolbar shows an empty toolbar, as before this package.
+
+## Found by the review and fixed
+
+One independent review of the whole branch, after the emulator run. Verdict "with fixes"; each fix has a test that failed first.
+
+1. **What the keyboard asked about a pasted word was written on a later line.** When a word ends, the keyboard asks its English and Swedish dictionaries about it (to decide what the space writes, and when it learns the word), and those questions travel in the `asked` field of the next `engine` line. For a pasted English word that nobody touched, followed by a space and a typed letter, that field named the word. The emulator run had pasted a Turkish word of the pack, which is not asked about. **Now** the questions are kept only for a word that was typed here (`Recording.asksAbout`, asked in `SuffixChain.answer`, `keepsAsTyped` and `learn`). The questions of a typed word that still wait are no longer thrown away when the cursor comes to rest on a pasted word.
+2. **`table` lines of words typed with a capital were missing.** The table keeps `Bugün` as `bugün`, and the hidden-word rule compared exactly, so the first word of every sentence lost its `learn` line. The bench rebuilds the owner's table from these lines. **Now** `table` lines are matched capitals aside.
+3. **A held backspace through pasted text could uncover the word it stopped in front of** (it deletes two characters at a time after the first twenty, and the last piece could be a blank and a letter), and so could a selection deleted behind a word. **Now** only a deletion that cuts into the word left at the cursor counts as a change of it.
+4. **After a tap on the ring the `field` line came after the first key.** The PC reader drops the word that is open at a `field` line, so the first word of every recording started on the ring was lost as a case. **Now** a start on the ring writes the line at once.
+
+Fixing 3 took the `word` line of `her` out of the bench's made-up digit recordings (after a fix of `toge4her` is taken back, the keyboard takes up the letters behind the digit). The stretches of letters beside a digit in a typed word now count as typed words, and those lines are written as in 0.16.0.
+
+Not changed, from the review's smaller points: the normal APK's arrow becomes long-clickable for an accessibility service, with no action behind it; the state file is renamed without a sync, so a power loss right after a stop can lose it; with the bar hidden in the settings the Google app writes a session line and shows the start message at every box and records nothing; a letter typed onto a word that was taken up again and then deleted shows as a dot.
 
 ## Decided differently from the plan
 

@@ -60,7 +60,7 @@ class TypedTextTest {
 
     @Test fun `a backspace in the word being typed shows its letters`() {
         type("helo")
-        assertEquals("o", typed.shownDeleted("say helo", "o")); typed.deleted("o")
+        assertEquals("o", typed.shownDeleted("say helo", "o")); typed.deleted("o", left = "say hel")
         type("lo")
         assertEquals("o", typed.shownDeleted("say hello", "o"))
     }
@@ -94,10 +94,49 @@ class TypedTextTest {
 
     @Test fun `a deleted letter touches the word, a deleted space does not`() {
         val typed = TypedText()
-        typed.deleted(" ")
+        typed.deleted(" ", left = "uçtu")
         assertTrue(typed.hides("uçtu"))
-        typed.deleted("u")
+        typed.deleted("u", left = "uçt")
         assertFalse(typed.hides("uçt"))
+    }
+
+    @Test fun `a deletion that ends in front of a word, or behind one, does not touch it`() {
+        val typed = TypedText()
+        typed.deleted(" b", left = "alpha") // a held backspace takes two characters at a time
+        assertTrue(typed.hides("alpha"))
+        typed.deleted(" beta", left = "alpha") // a selection behind the word
+        assertTrue(typed.hides("alpha"))
+        typed.deleted("beta", left = "alpha ") // a whole word: nothing is left of it at the cursor
+        assertTrue(typed.hides("alpha"))
+        typed.deleted("ha", left = "alp")
+        assertFalse(typed.hides("alp"))
+        typed.deleted("", left = "alp") // nothing went
+        assertTrue(typed.hides("alp"))
+    }
+
+    @Test fun `the table's words are known without their capitals, by Turkish rules and by none`() {
+        val typed = TypedText()
+        typed.wrote("Bugün Işık It Ankara'ya ")
+        assertTrue(typed.knowsWithoutCapitals("bugün"))
+        assertTrue(typed.knowsWithoutCapitals("ışık")) // Turkish: I is ı
+        assertTrue(typed.knowsWithoutCapitals("it")) // no language's rules: I is i
+        assertTrue(typed.knowsWithoutCapitals("ankara'ya"))
+        assertFalse(typed.knowsWithoutCapitals("bugü")) // a whole word, not its beginning
+        assertFalse(typed.knowsWithoutCapitals("gizli"))
+        assertFalse(typed.knowsWithoutCapitals("bugün gizli"))
+        assertFalse(typed.knows("bugün")) // the lines about the box still compare as typed
+    }
+
+    @Test fun `questions may be asked about a typed word, its beginning, and the word being changed`() {
+        val typed = TypedText()
+        typed.wrote("Bugün ")
+        typed.moved()
+        assertTrue(typed.mayAskAbout("Bugün"))
+        assertTrue(typed.mayAskAbout("bugün")) // learned without the capital that began the sentence
+        assertTrue(typed.mayAskAbout("bug")) // a lookup that comes late
+        assertFalse(typed.mayAskAbout("gizli"))
+        typed.key('x'.code)
+        assertTrue(typed.mayAskAbout("gizlix")) // the owner is changing it
     }
 
     @Test fun `a word typed in this recording is never hidden, nor its beginning`() {
@@ -133,5 +172,16 @@ class TypedTextTest {
         assertFalse(typed.knows("geld"))
         assertFalse(typed.knows("uçtu"))
         assertFalse(typed.hides("")) // no word: nothing to hide
+    }
+
+    @Test fun `the letters beside a digit in a typed word are typed words too`() {
+        val typed = TypedText()
+        typed.wrote("toge4her ")
+        typed.moved()
+        assertFalse(typed.hides("her")) // the keyboard takes it up without the digit
+        assertFalse(typed.hides("toge"))
+        assertFalse(typed.hides("toge4her"))
+        assertTrue(typed.hides("ogeh"))
+        assertEquals("toge4her her •••", typed.shown("toge4her her him", false, false))
     }
 }

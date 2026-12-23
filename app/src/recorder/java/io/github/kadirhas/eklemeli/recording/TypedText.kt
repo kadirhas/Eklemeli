@@ -44,17 +44,24 @@ class TypedText {
         touched = false
         val string = text.toString()
         eachPiece(string) { start, end, run ->
-            if (run) words.add(string.substring(start, end))
+            if (run) addRun(string.substring(start, end))
             else string.codePointAt(start).let { if (!Character.isWhitespace(it)) signs.add(it) }
         }
     }
 
-    /** A backspace took [deleted] away from the end of the text before the cursor. */
+    /**
+     * A backspace took [deleted] away; [left] is the text that stands before the cursor now.
+     * The word left at the cursor counts as changed only if the deletion cut into it: what went
+     * began with a letter or digit, right behind one that stays. A held backspace that takes two
+     * characters at a time and ends in front of a word, or a selection deleted behind one, has
+     * taken nothing from that word.
+     */
     @Synchronized
-    fun deleted(deleted: String) {
+    fun deleted(deleted: String, left: String) {
         if (deleted.isNotEmpty() && open.endsWith(deleted)) open.setLength(open.length - deleted.length)
         else closeOpen()
-        touched = deleted.codePoints().anyMatch { Character.isLetterOrDigit(it) }
+        touched = deleted.isNotEmpty() && Character.isLetterOrDigit(deleted.codePointAt(0)) &&
+            left.isNotEmpty() && Character.isLetterOrDigit(left.codePointBefore(left.length))
     }
 
     /** The cursor was moved: the word being typed is no longer followed. */
@@ -77,6 +84,36 @@ class TypedText {
     /** Every piece of [text] was typed or written in this recording. */
     @Synchronized
     fun knows(text: String): Boolean = shown(text, openStart = false, openEnd = false) == text
+
+    /**
+     * As [knows], capitals aside: the table of the owner's words keeps a word without the
+     * capital that began its sentence, by the rules of one of the enabled languages.
+     */
+    @Synchronized
+    fun knowsWithoutCapitals(text: String): Boolean = knows(text) || fitsCapitalsAside(text, openEnd = false)
+
+    /**
+     * What the keyboard asks its dictionaries on behalf of [word] may be written: the word was
+     * typed here (capitals aside, or its beginning was), or it is the word being changed now.
+     * The questions about a word nobody typed would name it on a later line.
+     */
+    @Synchronized
+    fun mayAskAbout(word: String): Boolean =
+        touched || shown(word, openStart = false, openEnd = true) == word || fitsCapitalsAside(word, openEnd = true)
+
+    private fun fitsCapitalsAside(text: String, openEnd: Boolean): Boolean {
+        var fits = true
+        eachPiece(text) { start, end, run ->
+            if (fits) fits = if (run) {
+                val cut = openEnd && end == text.length
+                LOCALES.any { locale ->
+                    val piece = text.substring(start, end).lowercase(locale)
+                    anyWord { known -> known.toString().lowercase(locale).let { if (cut) it.startsWith(piece) else it == piece } }
+                }
+            } else text.codePointAt(start).let { Character.isWhitespace(it) || it in signs }
+        }
+        return fits
+    }
 
     /** A new recording knows nothing. */
     @Synchronized
@@ -114,8 +151,27 @@ class TypedText {
 
     private fun closeOpen() {
         if (open.isEmpty()) return
-        words.add(open.toString())
+        addRun(open.toString())
         open.setLength(0)
+    }
+
+    /**
+     * A run is known, and so are its stretches of letters where digits part it: the keyboard
+     * takes a word up without the digits beside it (`her` of a `toge4her` whose fix was taken
+     * back), and that word's line is the owner's own typing.
+     */
+    private fun addRun(run: String) {
+        words.add(run)
+        if (run.none { it.isDigit() }) return
+        var start = -1
+        for (i in 0..run.length) {
+            val letter = i < run.length && !run[i].isDigit()
+            if (letter && start < 0) start = i
+            if (!letter && start >= 0) {
+                words.add(run.substring(start, i))
+                start = -1
+            }
+        }
     }
 
     private inline fun anyWord(fits: (CharSequence) -> Boolean): Boolean = (open.isNotEmpty() && fits(open)) || words.any { fits(it) }
@@ -139,5 +195,7 @@ class TypedText {
 
     companion object {
         const val DOT = '•'
+        /** Small letters by no language's rules and by Turkish ones (`I` is `i` or `ı`). */
+        private val LOCALES = arrayOf(java.util.Locale.ROOT, java.util.Locale.forLanguageTag("tr"))
     }
 }

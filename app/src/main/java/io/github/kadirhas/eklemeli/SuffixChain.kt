@@ -314,9 +314,11 @@ object SuffixChain {
             if (points != null && DebugFlags.DEBUG_ENABLED) Log.d(TAG, "tap offsets: " + picture.offsets(points, typed))
             picture.reading(points, typed)
         }
+        // The recorder keeps what is asked here only for letters that were typed (design 7.23).
+        val recorded = Recording.asksAbout(typed)
         return current.personal.suggest(
-            typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence, inDictionary, otherSmallWords(current),
-            otherWordCounts(current),
+            typed, sentenceIsInPackLanguage(current), otherWords(current, recorded), meant, packSentence, inDictionary,
+            otherSmallWords(current, recorded), otherWordCounts(current, recorded),
         )
     }
 
@@ -490,7 +492,7 @@ object SuffixChain {
         val current = loaded ?: return false
         // Every keyboard asks with its reading: it says whether letters are restored and whether names are read.
         val meant = pinnedSwaps ?: (pinnedPicture ?: keyboardPicture)?.reading(points, typed)
-        return current.personal.keepsAsTyped(typed, sentenceIsInPackLanguage(current), otherWords(current), meant, packSentence)
+        return current.personal.keepsAsTyped(typed, sentenceIsInPackLanguage(current), otherWords(current, Recording.asksAbout(typed)), meant, packSentence)
     }
 
     /**
@@ -694,7 +696,7 @@ object SuffixChain {
         if (!learningAllowed()) return
         val written = if (mayHaveSentenceCapital) withoutSentenceCapital(word, current) else word
         val before = current.personal.changes
-        current.personal.learn(written, sentenceIsInPackLanguage(current), otherWords(current))
+        current.personal.learn(written, sentenceIsInPackLanguage(current), otherWords(current, Recording.asksAbout(written)))
         if (current.personal.changes != before) Recording.table("learn", written)
         saveSoon(current)
     }

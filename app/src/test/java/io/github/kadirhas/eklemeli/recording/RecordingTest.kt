@@ -85,7 +85,8 @@ class RecordingTest {
     private fun recorded(): List<JsonObject> = lines.toList().map { Json.parseToJsonElement(it).jsonObject }
     private fun JsonObject.text(name: String) = this[name]!!.jsonPrimitive.content
 
-    private fun attach() = Recording.attach(latinIME, { markOnScreen }, { marksRefreshed++ }, { messages.add(it) })
+    private var fieldLinesAsked = 0
+    private fun attach() = Recording.attach(latinIME, { markOnScreen }, { marksRefreshed++ }, { messages.add(it) }, { fieldLinesAsked++ })
 
     // since 0.17.0 (design 7.23): the recorder's memory, the size of the file and the day, as the test sets them
     private val stateFolder: File = Files.createTempDirectory("recording-state").toFile()
@@ -1831,5 +1832,94 @@ class RecordingTest {
         start()
         Recording.table("forget", "uçtuk")
         assertEquals("forget", last("table").text("what"))
+    }
+
+    // ---- found by the review of the branch ----
+
+    @Test fun `what the keyboard asks while it learns a word that was not typed is on no later line`() {
+        start()
+        withEnglish {
+            Recording.cursor(0, 6, 6, "secret", "") // a paste through the app's menu
+            Recording.key(' '.code, Event.NOT_A_KEY_CODE, 540, 700, false)
+            SuffixChain.keepsAsTyped("secret") // asked where the space decides what it writes
+            Recording.word("secret", "secret", false, " ")
+            SuffixChain.learn("secret", false)
+            Recording.key('b'.code, Event.NOT_A_KEY_CODE, 588, 70, false)
+            val asked = askedAt("branchte")
+            assertTrue("branch" to true in asked, "$asked")
+            assertFalse(lines.any { "secret" in it }, lines.filter { "secret" in it }.toString())
+        }
+    }
+
+    @Test fun `what the keyboard asks about a word that was not typed is on no later line`() {
+        start()
+        withEnglish {
+            Recording.cursor(0, 6, 6, "secret", "")
+            SuffixBar.answer("secret", CapsMode.OFF) // the lookup for the word the keyboard took up
+            engine("secret")
+            Recording.key('b'.code, Event.NOT_A_KEY_CODE, 588, 70, false)
+            askedAt("branchte")
+            assertFalse(lines.any { "secret" in it }, lines.filter { "secret" in it }.toString())
+        }
+    }
+
+    @Test fun `the questions of a typed word are still written after the cursor rests on a word that was not typed`() {
+        start()
+        withEnglish {
+            "branchte".forEach { Recording.key(it.code, Event.NOT_A_KEY_CODE, 588, 70, false) }
+            SuffixChain.keepsAsTyped("branchte") // asked on the main thread, written with the next engine line
+            Recording.word("branchte", "branchte", false, " ")
+            Recording.cursor(9, 6, 6, "secret", " branchte") // the cursor is put behind a pasted word
+            engine("secret")
+            Recording.key('b'.code, Event.NOT_A_KEY_CODE, 588, 70, false)
+            Recording.engine("b", null, false, false, false, false, false, false, null, false, false)
+            val asked = last("engine")["asked"]!!.jsonArray.map { it.jsonObject["w"]!!.jsonPrimitive.content }
+            assertTrue("branch" in asked, "$asked")
+        }
+    }
+
+    @Test fun `the table's line of a word typed with a capital is written`() {
+        start()
+        typeWord("Bugün")
+        Recording.table("learn", "bugün") // the table keeps it without the capital that began the sentence
+        assertEquals("bugün", last("table").text("w"))
+        typeWord("Işık")
+        Recording.table("learn", "ışık")
+        assertEquals("ışık", last("table").text("w"))
+        typeWord("It")
+        Recording.table("learn", "it") // by the rules of the other language
+        assertEquals("it", last("table").text("w"))
+        Recording.table("leaveAlone", "bugün")
+        assertEquals("leaveAlone", last("table").text("what"))
+    }
+
+    @Test fun `a deletion that ends in front of a word leaves that word untouched`() {
+        start()
+        Recording.cursor(0, 7, 7, "alpha b", "")
+        Recording.backspace("alpha b", "alpha", null, false, true) // a held backspace takes two characters at a time
+        engine("alpha")
+        Recording.bar(typedBar("alpha", "alphas"))
+        assertTrue(kinds().none { it == "engine" || it == "bar" }, lines.toString())
+    }
+
+    @Test fun `a selection deleted behind a word leaves that word untouched`() {
+        start()
+        Recording.cursor(5, 5, 10, "alpha", "")
+        Recording.backspace("alpha", "alpha", " beta", false, false) // the text before a selection is the text before its start
+        engine("alpha")
+        assertTrue(kinds().none { it == "engine" }, lines.toString())
+    }
+
+    @Test fun `a start on the ring has the line about its box written at once`() {
+        memory.startedByHand("a")
+        Recording.fieldOpened(info("a", text))
+        fieldLinesAsked = 0
+        Recording.markTapped() // the ring
+        assertTrue(Recording.isOn)
+        assertEquals(1, fieldLinesAsked) // before the first key: the reader drops the word that is open at a field line
+        Recording.markTapped() // the dot
+        assertEquals(1, fieldLinesAsked)
+        Recording.toggle(info("a", text)) // the Record key: the keyboard writes the line on that path itself
+        assertEquals(1, fieldLinesAsked)
     }
 }

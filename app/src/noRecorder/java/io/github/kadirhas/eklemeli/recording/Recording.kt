@@ -17,12 +17,13 @@ object Recording {
     /** The recorder is not part of this build. */
     const val AVAILABLE = false
 
-    fun attach(context: Context, markOnScreen: () -> Boolean, refreshMark: () -> Unit, show: (Int) -> Unit) = Unit
+    fun attach(context: Context, markOnScreen: () -> Boolean, refreshMark: () -> Unit, show: (Int) -> Unit, fieldLine: () -> Unit) = Unit
     @JvmStatic val isOn: Boolean get() = false
     @JvmStatic val wantsMark: Boolean get() = false
     @JvmStatic val wantsRing: Boolean get() = false
     @JvmStatic fun markTapped() = Unit
     @JvmStatic fun live(): Boolean = false
+    @JvmStatic fun asksAbout(word: String): Boolean = false
     fun toggle(editorInfo: EditorInfo?) = Unit
     @JvmStatic fun fieldOpened(editorInfo: EditorInfo?) = Unit
     @JvmStatic fun fieldReady() = Unit
