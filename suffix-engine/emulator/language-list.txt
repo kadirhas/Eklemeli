@@ -1,0 +1,30 @@
+# The sentence's language, on the emulator (package 16, design 7.22): the keys of a line, a tab,
+# and what the field holds in 0.16.0, in a message field that starts a sentence with a capital
+# and on a keyboard that has learned nothing yet (app data cleared, and the keyboard started
+# three times before the run: see `docs/wp14-notes.md`). `type_marks.py` types each line into an
+# empty field, on the Turkish layout with English and Swedish added and the number row shown.
+# The text is made up. \s is a space.
+# The order matters: the keyboard keeps its reading of the language from line to line, and
+# since 0.16.0 per app. What each word was read as is in the `-recording` build's file (`lang`
+# and `numbers` of a word line) and, in a debug build, on the space bar. `docs/wp16-notes.md`
+# has the readings of 0.15.0 and 0.16.0 side by side.
+# 0.15.0 writes the same text on every line but two: `maybe i should go` and `Maybe i should go`.
+#
+# Three Turkish words, then words of another language in the same sentence.
+merhaba_nasılsın_iyiyim_	Merhaba nasılsın iyiyim\s
+bugün_hava_güzel_jag_har_katt_i_kött_	Bugün hava güzel jag har katt i kött\s
+bugün_hava_güzel_jag_ar_trott_	Bugün hava güzel jag ar trott\s
+bugün_hava_güzel_maybe_i_should_go_	Bugün hava güzel maybe I should go\s
+bugün_hava_güzel_the_meeting_is_on_monday_	Bugün hava güzel the meeting is on Monday\s
+bugün_hava_güzel_bugün_meeting_var_mı_	Bugün hava güzel bugün meeting var mı\s
+bugün_hava_güzel_okay_ben_de_geliyorum_	Bugün hava güzel okay ben de geliyorum\s
+bugün_hava_güzel_ok_im_coming_	Bugün hava güzel ok im coming\s
+# The same behind a full stop: the other language starts a sentence.
+bugün_hava_güzel._jag_har_katt_i_kött_	Bugün hava güzel. Jag har katt i kött\s
+bugün_hava_güzel._jag_ar_trott_	Bugün hava güzel. Jag ar trott\s
+bugün_hava_güzel._maybe_i_should_go_	Bugün hava güzel. Maybe I should go\s
+bugün_hava_güzel._the_meeting_is_on_monday_	Bugün hava güzel. The meeting is on Monday\s
+bugün_hava_güzel._okay_ben_de_geliyorum_	Bugün hava güzel. Okay ben de geliyorum\s
+bugün_hava_güzel._ok_im_coming_	Bugün hava güzel. Ok im coming\s
+bugün_hava_güzel._bugün_meeting_var_mı_	Bugün hava güzel. Bugün meeting var mı\s
+bugün_hava_güzel._meeting_bugün_var_mı_	Bugün hava güzel. Meeting bugün var mı\s
