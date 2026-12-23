@@ -7,7 +7,8 @@ import kotlin.test.assertTrue
 class SentenceLanguageTest {
     private val keys = listOf("tr", "en", "sv")
     private fun fresh() = SentenceLanguage(keys)
-    private fun settled(key: String) = fresh().also { r -> repeat(4) { r.written(mapOf(key to 200), false) } }
+    private val top = SentenceLanguage.LIMIT
+    private fun settled(key: String) = fresh().also { r -> repeat(top) { r.written(mapOf(key to 200), false) } }
     private fun numbers(r: SentenceLanguage) = keys.map(r::number)
 
     @Test fun allStartAtOneAndTheFirstLanguageHasTheTie() { val r = fresh(); assertEquals("tr", r.language); assertEquals(listOf(1, 1, 1), numbers(r)) }
@@ -33,13 +34,16 @@ class SentenceLanguageTest {
         assertEquals(listOf(1, 2, 1), numbers(r))
     }
 
-    @Test fun aWordNoLanguageHasChangesNothing() { val r = settled("tr"); r.written(emptyMap(), false); r.written(mapOf("en" to -1), false); assertEquals(listOf(4, 0, 0), numbers(r)) }
+    @Test fun aWordNoLanguageHasChangesNothing() { val r = settled("tr"); r.written(emptyMap(), false); r.written(mapOf("en" to -1), false); assertEquals(listOf(top, 0, 0), numbers(r)) }
 
-    @Test fun aKeyTheKeyboardDoesNotHaveIsNotCounted() { val r = settled("tr"); r.written(mapOf("de" to 200), false); assertEquals(listOf(4, 0, 0), numbers(r)); assertEquals(0, r.number("de")) }
+    @Test fun aKeyTheKeyboardDoesNotHaveIsNotCounted() { val r = settled("tr"); r.written(mapOf("de" to 200), false); assertEquals(listOf(top, 0, 0), numbers(r)); assertEquals(0, r.number("de")) }
 
-    @Test fun theNumbersStopAtTheLimit() { val r = settled("tr"); r.written(mapOf("tr" to 200), false); assertEquals(4, r.number("tr")) }
+    @Test fun theNumbersStopAtTheLimit() {
+        val r = settled("tr"); r.written(mapOf("tr" to 200), false); assertEquals(6, r.number("tr"))
+        val four = SentenceLanguage(keys, limit = 4); repeat(9) { four.written(mapOf("tr" to 200), false) }; assertEquals(4, four.number("tr"))
+    }
 
-    @Test fun oneForeignWordInsideASentenceDoesNotTurnIt() { val r = settled("tr"); r.written(mapOf("en" to 150), false); assertEquals("tr", r.language); assertEquals(listOf(2, 1, 0), numbers(r)) }
+    @Test fun oneForeignWordInsideASentenceDoesNotTurnIt() { val r = settled("tr"); r.written(mapOf("en" to 150), false); assertEquals("tr", r.language); assertEquals(listOf(top - 2, 1, 0), numbers(r)) }
 
     @Test fun aSentenceInAnotherLanguageIsFollowedFromItsSecondWord() {
         val r = settled("tr"); r.written(mapOf("sv" to 146, "en" to 62), true)   // tr falls to 2, then loses 2
@@ -47,9 +51,9 @@ class SentenceLanguageTest {
     }
 
     @Test fun withoutTheFallItTakesTwoWords() {
-        val r = SentenceLanguage(keys, startFall = null); repeat(4) { r.written(mapOf("tr" to 200), false) }
+        val r = SentenceLanguage(keys, startFall = null); repeat(top) { r.written(mapOf("tr" to 200), false) }
         r.written(mapOf("sv" to 146, "en" to 62), true); assertEquals("tr", r.language)
-        r.written(mapOf("sv" to 194, "tr" to 62), false); assertEquals("sv", r.language)
+        r.written(mapOf("sv" to 194), false); assertEquals("sv", r.language)   // level at 2: the tie goes to the one that last gained alone
     }
 
     @Test fun theFallComesEvenWhenTheFirstWordIsOfNoList() { val r = settled("tr"); r.written(emptyMap(), true); assertEquals(2, r.number("tr")) }
@@ -67,7 +71,7 @@ class SentenceLanguageTest {
     }
 
     @Test fun eachAppKeepsItsNumbers() {
-        val r = fresh(); r.enter("one"); repeat(4) { r.written(mapOf("tr" to 200), false) }
+        val r = fresh(); r.enter("one"); repeat(3) { r.written(mapOf("tr" to 200), false) }
         r.enter("two"); assertEquals(listOf(1, 1, 1), numbers(r)); assertEquals("tr", r.language)
         repeat(2) { r.written(mapOf("en" to 200), false) }; assertEquals("en", r.language)
         r.enter("one"); assertEquals(4, r.number("tr")); assertEquals("tr", r.language)
@@ -136,8 +140,8 @@ class SentenceLanguageTest {
     private fun settledInOne() = fresh().also { r -> r.enter("one"); repeat(4) { r.written(mapOf("tr" to 200), false) } }
 
     @Test fun memoryMadeWithAnotherLimitIsDroppedWhenItsNumbersAreTooHigh() {
-        val six = SentenceLanguage(keys, limit = 6); six.enter("one"); repeat(6) { six.written(mapOf("tr" to 200), false) }
-        val four = SentenceLanguage(keys, stored = six.stored()); four.enter("one"); assertEquals(1, four.number("tr"))
+        val higher = SentenceLanguage(keys, limit = top + 2); higher.enter("one"); repeat(top + 2) { higher.written(mapOf("tr" to 200), false) }
+        val ours = SentenceLanguage(keys, stored = higher.stored()); ours.enter("one"); assertEquals(1, ours.number("tr"))
     }
 
     @Test fun onlyTheLastTwoHundredAppsAreRemembered() {

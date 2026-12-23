@@ -64,6 +64,10 @@ object NextPlaces {
     private val UNKNOWN = Any()
 
     private class Draft(val session: Int, val languages: List<String>, val word: String?, val before: String?) {
+        var typed = ""
+        var written = ""
+        var starts = false
+        var ownSentence: Boolean? = null
         var barBefore: BarSeen? = null
         var stock: List<String> = emptyList()
         var fill: List<String> = emptyList()
@@ -72,6 +76,25 @@ object NextPlaces {
         var packSentence: Boolean? = null
         var tapped = false
         var gone = false
+    }
+
+    /**
+     * A `word` line as the reading of the sentence's language needs it (design 7.22).
+     *
+     * @param typed the letters as they were typed, [written] what the keyboard wrote for them
+     * @param kept the word is letters and no backspace took it back
+     * @param startsSentence it is the first word of a text box, the first behind a moved cursor,
+     *     or stands behind a mark that ends a sentence
+     * @param barSentence what the first `engine` line of this typing of the word says of the
+     *     bar's language; for a word without one, what the typing it continues said; else null
+     */
+    class Written(val session: Int, val typed: String, val written: String, val kept: Boolean, val startsSentence: Boolean, val barSentence: Boolean?)
+
+    /** Every `word` line of [sessions] in its order, the ones taken back too. */
+    fun written(sessions: List<RecSession>, firstSession: Int = 0): List<Written> {
+        val drafts = ArrayList<Draft>()
+        sessions.forEachIndexed { index, session -> read(session, firstSession + index, drafts) }
+        return drafts.map { Written(it.session, it.typed, it.written, it.word != null && !it.gone, it.starts, it.ownSentence ?: it.packSentence) }
     }
 
     /** @param firstSession the number of the first of [sessions] */
@@ -114,6 +137,7 @@ object NextPlaces {
         var offer: String? = null
         var behindTap = false // the word before was tapped and got its space
         var tapWithSpace = false
+        var moved = false // the cursor was moved and no word was written since
 
         fun reset(token: Any) {
             context = arrayListOf(token)
@@ -123,8 +147,14 @@ object NextPlaces {
 
         for (line in session.lines) {
             when (line.kind) {
-                "field" -> reset(START)
-                "cursor" -> reset(UNKNOWN)
+                "field" -> {
+                    reset(START)
+                    moved = false
+                }
+                "cursor" -> {
+                    reset(UNKNOWN)
+                    moved = true
+                }
                 "bar" -> when {
                     opened == 0 -> lastBar = line
                     opened <= 2 && clean -> after[opened] = whileTyping(line, offer)
@@ -169,6 +199,11 @@ object NextPlaces {
                             else -> drafts[last as Int].word
                         },
                     )
+                    draft.typed = line.text("typed")
+                    draft.written = written
+                    draft.starts = context.last() === START || (moved && context.size == 1 && context.last() === UNKNOWN)
+                    draft.ownSentence = firstEngine
+                    moved = false
                     val first = inherit
                     if (first != null) {
                         draft.barBefore = first.barBefore; draft.stock = first.stock; draft.fill = first.fill

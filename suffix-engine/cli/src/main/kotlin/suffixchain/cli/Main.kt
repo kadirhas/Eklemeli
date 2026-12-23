@@ -201,6 +201,7 @@ private fun run(args: Array<String>) {
             }
         }
         args.isNotEmpty() && args[0] == "next" -> nextReport(args.drop(1))
+        args.isNotEmpty() && args[0] == "language" -> languageReport(args.drop(1))
         args.isNotEmpty() && args[0] == "held-back" -> heldBack(args.drop(1))
         args.size in 4..5 && args[0] == "taps" && args.last() == "--us" -> {
             val engine = SuffixEngine(Eval.openPack(File(args[1])), EngineOptions(slots = Replay.SLOTS))
@@ -368,4 +369,89 @@ private fun nextReport(args: List<String>) {
         dictionary?.let { lists[Locale.forLanguageTag(tag).language] = DictWords.readCounted(it.readBytes()) }
     }
     print(NextReport.of(places, tables, lists, engine::knows, packLanguage))
+}
+
+private const val LANGUAGE_USAGE = "language <pack> --dicts <folder> [--half 0|1] [--near N --limit N] <file> [<file> ...]"
+
+/**
+ * The report of design 7.22 on recordings: the reading of the sentence's language run over the
+ * written words, with the pack and the keyboard's dictionaries, against the reading that was
+ * recorded. `--half`: count only the even (0) or the odd (1) stays; the reading still runs over
+ * all of them, because its numbers carry from one stay to the next. `--near` and `--limit`: the
+ * rows for these two values only, in place of the table of values.
+ */
+private fun languageReport(args: List<String>) {
+    val plain = ArrayList<String>()
+    var dicts: File? = null
+    var half: Int? = null
+    var near: Int? = null
+    var limit: Int? = null
+    var at = 0
+    fun value(option: String): String = args.getOrNull(++at) ?: throw IllegalArgumentException("$option needs a value\nusage: $LANGUAGE_USAGE")
+    fun number(option: String): Int = value(option).toIntOrNull()?.takeIf { it >= 0 } ?: throw IllegalArgumentException("$option takes a whole number\nusage: $LANGUAGE_USAGE")
+    while (at < args.size) {
+        when (val arg = args[at]) {
+            "--dicts" -> dicts = File(value(arg))
+            "--half" -> half = value(arg).toIntOrNull()?.takeIf { it == 0 || it == 1 } ?: throw IllegalArgumentException("--half takes 0 or 1\nusage: $LANGUAGE_USAGE")
+            "--near" -> near = number(arg)
+            "--limit" -> limit = number(arg)
+            else -> if (arg.startsWith("--")) throw IllegalArgumentException("unknown option $arg\nusage: $LANGUAGE_USAGE") else plain.add(arg)
+        }
+        at++
+    }
+    if (plain.size < 2 || dicts == null || (near == null) != (limit == null)) throw IllegalArgumentException("usage: $LANGUAGE_USAGE")
+    val pack = Eval.openPack(File(plain[0]))
+    val engine = SuffixEngine(pack)
+    val personal = suffixchain.engine.PersonalEngine(engine)
+    val packLanguage = Locale.forLanguageTag(pack.language).language
+    val words = ArrayList<WrittenWord>()
+    val tags = LinkedHashSet<String>()
+    tags.add(pack.language)
+    var stays = 0
+    plain.drop(1).forEachIndexed { index, name ->
+        val sessions = try {
+            File(name).useLines(Charsets.UTF_8) { RecordingFile.read(it) }
+        } catch (e: RecordingFormatException) {
+            throw IllegalArgumentException("recording ${index + 1} is not a recording of the keyboard: ${e.message}")
+        }
+        tags.addAll(ReplayArgs.otherLanguages(sessions, pack.language))
+        words += LanguageWords.of(sessions, stays)
+        stays += sessions.size
+    }
+    val lists = LinkedHashMap<String, Map<String, Int>>()
+    for (tag in tags) {
+        val dictionary = ReplayArgs.dictionary(dicts, tag)
+        if (dictionary == null) println("no word list for the language $tag in the folder of dictionaries")
+        dictionary?.let { lists[Locale.forLanguageTag(tag).language] = DictWords.readCounted(it.readBytes()) }
+    }
+    val order = tags.map { Locale.forLanguageTag(it).language }.distinct()
+    val top = engine.commonWords(1).firstOrNull()?.let(engine::wordCount) ?: 0L
+    val ownList = lists[packLanguage] ?: emptyMap()
+    // as the keyboard: the pack's language knows a word the pack does not count if the engine reads it or its own dictionary has it
+    val packKnows = { word: String -> personal.knows(word) || LanguageReport.spellings(word, packLanguage).any { it in ownList } }
+    val asked = HashMap<String, Map<String, Int>>()
+    val counts = { word: String -> asked.getOrPut(word) { LanguageReport.counts(word, lists, packLanguage, engine::wordCount, top, packKnows) } }
+    val truth = LanguageReport.hindsight(words, counts, order)
+
+    val main = if (near != null && limit != null) LanguageSetting(near, limit) else LanguageSetting()
+    val settings = listOf(main, LanguageSetting(main.near, main.limit, startFall = null), LanguageSetting(main.near, main.limit, perApp = false)) +
+        if (near != null) emptyList() else listOf(20, 30, 40).flatMap { n -> listOf(3, 4, 6).map { l -> LanguageSetting(n, l) } }.filter { it.name != main.name }
+    val rows = LanguageReport.rows(words, truth, counts, order, packLanguage, settings, half)
+    val all = rows.first()
+    println("the sentence's language (design 7.22); counts only")
+    println(
+        "stays $stays | word lines ${words.size} | languages ${order.joinToString(" ")}" + (half?.let { " | counted: the ${if (it == 0) "even" else "odd"} stays" } ?: ""),
+    )
+    println(
+        "kept words ${all.kept} | with a recorded reading ${all.words} | read wrong today (the pack's language or not) ${all.wrongToday} (${LanguageReport.share(all.wrongToday, all.words)})",
+    )
+    println("hindsight: " + order.joinToString(" | ") { language -> "$language ${rows.first { it.group == language }.kept}" })
+    LanguageReport.print(rows, System.out)
+    println()
+    for ((form, small) in LanguageReport.small(words, truth, counts, order, main, half)) {
+        println(
+            "\"$form\" typed in an English sentence${if (form == "i") ", small" else ", with a capital too"}: ${small.typed} | while the rule stood on English ${small.onEnglishByRule} | " +
+                "with a recorded reading ${small.withReading}, of them read as not the pack's language ${small.notPackToday}",
+        )
+    }
 }

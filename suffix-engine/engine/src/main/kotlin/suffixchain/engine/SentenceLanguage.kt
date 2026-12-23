@@ -168,8 +168,8 @@ class SentenceLanguage(
     companion object {
         /** A language gains where the word is within this many points of its highest count. */
         const val NEAR = 30
-        /** The highest number a language reaches. */
-        const val LIMIT = 4
+        /** The highest number a language reaches. Set on the bench (design 7.22, "As built"). */
+        const val LIMIT = 6
         /** Before the first word of a sentence, numbers above this fall to it. */
         const val START_FALL = 2
         /** How many apps are remembered. */

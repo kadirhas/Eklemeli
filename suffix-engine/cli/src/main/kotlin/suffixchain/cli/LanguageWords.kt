@@ -1,0 +1,30 @@
+package suffixchain.cli
+
+/**
+ * One `word` line of a recording, as the reading of the sentence's language needs it (design 7.22).
+ *
+ * @param stay the number of its session, counted over all files: one stay in an app
+ * @param app the app the session was recorded in
+ * @param written the word as the keyboard wrote it
+ * @param startsSentence the first word of a text box, the first behind a moved cursor, or a word
+ *     behind a mark that ends a sentence
+ * @param kept letters, and not taken back by a backspace; a word typed again counts once
+ * @param readAsPack the recorded `barSentence` of the word's first `engine` line: the keyboard
+ *     took the sentence for one of the pack's language; null for a word without such a line
+ * @param typed the letters as they were typed
+ */
+class WrittenWord(
+    val stay: Int, val app: String, val written: String, val startsSentence: Boolean, val kept: Boolean, val readAsPack: Boolean?,
+    val typed: String = written,
+)
+
+/** Every written word of a recording, the ones taken back too: the reading counts each of them. */
+object LanguageWords {
+    /** @param firstStay the number of the first of [sessions] */
+    fun of(sessions: List<RecSession>, firstStay: Int = 0): List<WrittenWord> {
+        val apps = sessions.map { session -> session.lines.firstOrNull { it.kind == "session" }?.text("app") ?: "" }
+        return NextPlaces.written(sessions, firstStay).map { word ->
+            WrittenWord(word.session, apps[word.session - firstStay], word.written, word.startsSentence, word.kept, word.barSentence, word.typed)
+        }
+    }
+}
