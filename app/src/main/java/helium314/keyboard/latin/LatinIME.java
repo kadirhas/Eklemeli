@@ -815,6 +815,10 @@ public class LatinIME extends InputMethodService implements
             return;
         }
         Log.i(TAG, (restarting ? "Res" : "S") +"tarting input. Cursor position = " + editorInfo.initialSelStart + "," + editorInfo.initialSelEnd);
+        // Eklemeli: each app keeps the language last written in it (design 7.22); nothing of a box
+        // is kept while the keyboard learns nothing there, as with the typing history
+        mDictionaryFacilitator.enterApp(editorInfo.packageName,
+                currentSettingsValues.mIncognitoModeEnabled || !currentSettingsValues.mUsePersonalizedDicts);
         if (DebugFlags.DEBUG_ENABLED) {
             EditorInfoCompatUtils.INSTANCE.debugLog(editorInfo, TAG);
         }
@@ -971,6 +975,7 @@ public class LatinIME extends InputMethodService implements
 
     void onFinishInputViewInternal(final boolean finishingInput) {
         io.github.kadirhas.eklemeli.recording.Recording.flush(); // Eklemeli: the recording is brought up to date when a field closes
+        mDictionaryFacilitator.saveSentenceLanguage(); // Eklemeli: and so is the language of each app
         super.onFinishInputView(finishingInput);
         Log.i(TAG, "onFinishInputView");
         cleanupInternalStateForFinishInput();

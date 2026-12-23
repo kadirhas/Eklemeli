@@ -71,6 +71,10 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
     @Volatile
     private var reading: LanguageReading? = null
 
+    /** Eklemeli: the app of the open text box and whether the box may be remembered, for a reading that starts later. */
+    private var app: String? = null
+    private var incognito = false
+
     @Volatile
     private var mLatchForWaitingLoadingMainDictionaries = CountDownLatch(0)
 
@@ -158,7 +162,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         synchronized(this) {
             oldDictionaryGroups = dictionaryGroups
             dictionaryGroups = newDictionaryGroups
-            startReading(newDictionaryGroups)
+            startReading(newDictionaryGroups, context)
             if (hasAtLeastOneUninitializedMainDictionary()) {
                 asyncReloadUninitializedMainDictionaries(context, locales, listener)
             }
@@ -177,18 +181,37 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
     /**
      * Eklemeli: gives [groups] the reading of the sentence's language. The numbers are kept
-     * while the languages stay the same (a reset for another setting), and start over otherwise.
+     * while the languages stay the same (a reset for another setting). For other languages a
+     * new reading starts from what the phone has stored for each app, if that is of these languages.
      */
-    private fun startReading(groups: List<DictionaryGroup>) {
+    private fun startReading(groups: List<DictionaryGroup>, context: Context?) {
         val locales = groups.map { it.locale }
         val current = reading
         val next = when {
             groups.size < 2 -> null
             current != null && current.locales == locales -> current
-            else -> LanguageReading(locales, ::languageCount)
+            else -> {
+                val prefs = context?.prefs()
+                LanguageReading(locales, ::languageCount, prefs?.getString(Settings.PREF_LANGUAGE_PER_APP, null)) { text ->
+                    prefs?.edit()?.putString(Settings.PREF_LANGUAGE_PER_APP, text)?.apply()
+                }.also { it.enter(app, incognito) }
+            }
         }
         reading = next
         groups.forEach { it.reading = next }
+    }
+
+    // Eklemeli: each app keeps the language last written in it (design 7.22)
+    override fun enterApp(packageName: String?, incognito: Boolean) {
+        synchronized(this) {
+            app = packageName
+            this.incognito = incognito
+            reading?.enter(packageName, incognito)
+        }
+    }
+
+    override fun saveSentenceLanguage() {
+        reading?.store()
     }
 
     /**
@@ -221,10 +244,10 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         dictionaryGroups.first { it.locale == locale }.getWeightForLocale(dictionaryGroups, false)
 
     /** For tests: dictionary groups of the given dictionaries, in place of those opened from the phone. */
-    internal fun setDictionariesForTest(main: List<Pair<Locale, Dictionary?>>, others: Map<Locale, Map<String, ExpandableBinaryDictionary>> = emptyMap()) {
+    internal fun setDictionariesForTest(main: List<Pair<Locale, Dictionary?>>, others: Map<Locale, Map<String, ExpandableBinaryDictionary>> = emptyMap(), context: Context? = null) {
         synchronized(this) {
             dictionaryGroups = main.map { (locale, dictionary) -> DictionaryGroup(locale, dictionary, others[locale] ?: emptyMap()) }
-            startReading(dictionaryGroups)
+            startReading(dictionaryGroups, context)
         }
     }
 
@@ -684,6 +707,9 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
     override fun clearUserHistoryDictionary(context: Context) {
         SuffixChain.clearPersonal() // Eklemeli: what the suffix engine learned goes with the typing history
+        // Eklemeli: and so does the language of each app
+        reading?.forget()
+        context.prefs().let { if (it.contains(Settings.PREF_LANGUAGE_PER_APP)) it.edit().remove(Settings.PREF_LANGUAGE_PER_APP).apply() }
         for (dictionaryGroup in dictionaryGroups) {
             dictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY)?.clear()
         }

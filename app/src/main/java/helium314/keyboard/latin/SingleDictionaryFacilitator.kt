@@ -112,6 +112,10 @@ class SingleDictionaryFacilitator(private val dict: Dictionary) : DictionaryFaci
 
     override fun languagesWhereCommon(word: String): Set<Locale> = if (dict.isValidWord(word)) setOf(dict.mLocale) else emptySet()
 
+    override fun enterApp(packageName: String?, incognito: Boolean) {}
+
+    override fun saveSentenceLanguage() {}
+
     override fun unlearnFromUserHistory(word: String, ngramContext: NgramContext,
         timeStampInSeconds: Long, event: DictionaryFacilitator.UnlearnEvent) {}
 

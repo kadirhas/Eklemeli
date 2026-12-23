@@ -133,6 +133,40 @@ class InputLogicTest {
         assertEquals("", composingText)
     }
 
+    // Eklemeli: each app keeps its language (design 7.22)
+    @Test fun `a text box tells the dictionaries its app, and the hidden keyboard saves the languages`() {
+        reset()
+        // the service goes back to this one at the start of every text box
+        val field = LatinIME::class.java.getDeclaredField("mOriginalDictionaryFacilitator").apply { isAccessible = true }
+        val real = field.get(latinIME)
+        val facilitator = Mockito.mock(DictionaryFacilitator::class.java)
+        field.set(latinIME, facilitator)
+        fun open() {
+            val box = EditorInfo().apply { packageName = "com.example.chat"; inputType = currentInputType }
+            latinIME.mHandler.onStartInput(box, false)
+            latinIME.mHandler.onStartInputView(box, false)
+            handleMessages()
+        }
+        try {
+            open()
+            Mockito.verify(facilitator).enterApp("com.example.chat", false)
+            latinIME.mHandler.onFinishInputView(true)
+            Mockito.verify(facilitator).saveSentenceLanguage()
+
+            // nothing of a box is kept while the keyboard learns nothing
+            latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }
+            open()
+            Mockito.verify(facilitator).enterApp("com.example.chat", true)
+            Mockito.clearInvocations(facilitator)
+            latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, false); putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, false) }
+            open()
+            Mockito.verify(facilitator).enterApp("com.example.chat", true)
+        } finally {
+            field.set(latinIME, real)
+            latinIME.setGestureDataGatheringMode(EditorInfo(), false) // back to the real one
+        }
+    }
+
     @Test fun delete() {
         setText("hello there ")
         functionalKeyPress(KeyCode.DELETE)

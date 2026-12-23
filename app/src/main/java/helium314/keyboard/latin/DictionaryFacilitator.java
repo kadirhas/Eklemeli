@@ -129,6 +129,15 @@ public interface DictionaryFacilitator {
      */
     @NonNull java.util.Set<Locale> languagesWhereCommon(final String word);
 
+    /**
+     * Eklemeli: a text box of the app packageName opened (design 7.22: each app keeps the
+     * language last written in it). incognito: nothing typed in the box may be kept.
+     */
+    void enterApp(@Nullable final String packageName, final boolean incognito);
+
+    /** Eklemeli: the keyboard is hidden: the languages of the apps are written to the phone's memory. */
+    void saveSentenceLanguage();
+
     /** a string with all used locales and their current confidences, null if multilingual typing is not used */
     @Nullable String localesAndConfidences();
 

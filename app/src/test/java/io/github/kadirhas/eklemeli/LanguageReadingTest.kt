@@ -9,8 +9,10 @@ import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.common.ComposedData
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.dictionary.ExpandableBinaryDictionary
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
+import helium314.keyboard.latin.utils.prefs
 import org.junit.After
 import org.junit.Before
 import org.junit.runner.RunWith
@@ -23,6 +25,8 @@ import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlin.math.roundToInt
 
 /** A main dictionary for tests: words with the number that says how common each is. */
@@ -57,12 +61,15 @@ class LanguageReadingTest {
 
     // without a pack the lists above answer for Turkish too; the tests of the pack set one
     @Before fun noPack() = SuffixChain.setEngineForTest(null)
+    @Before fun nothingStored() { latinIME.prefs().edit().remove(Settings.PREF_LANGUAGE_PER_APP).commit() }
     @After fun tearDown() = SuffixChain.setEngineForTest(null)
 
     // ---- the wrapper alone
 
     private val asked = ArrayList<Pair<String, Locale>>()
-    private fun reading(vararg locales: Locale) = LanguageReading(locales.toList(), { word, locale -> asked.add(word to locale); lists.getValue(locale)[word] ?: -1 })
+    private val saved = ArrayList<String>()
+    private fun reading(vararg locales: Locale, stored: String? = null) =
+        LanguageReading(locales.toList(), { word, locale -> asked.add(word to locale); lists.getValue(locale)[word] ?: -1 }, stored, { saved.add(it) })
     private fun askedOf(locale: Locale) = asked.filter { it.second == locale }.map { it.first }.toSet()
 
     @Test fun `a word is asked of every locale and the sentence follows`() {
@@ -110,14 +117,55 @@ class LanguageReadingTest {
         assertEquals(emptySet(), reading.commonIn("zzxq"))
     }
 
+    // ---- each app keeps its language: the wrapper
+
+    @Test fun `the wrapper hands over the numbers when the app changes and when asked, and only when they changed`() {
+        val reading = reading(tr, en)
+        reading.enter("one", false)
+        val atStart = saved.size
+        reading.written("the", false); reading.written("meeting", false)
+        assertEquals(atStart, saved.size)             // a written word saves nothing by itself
+        reading.store()
+        assertEquals(atStart + 1, saved.size)
+        reading.store()
+        assertEquals(atStart + 1, saved.size)         // nothing new to save
+        reading.enter("two", false)
+        reading.written("geldim", false)
+        reading.enter("one", false)
+        assertEquals(en, reading.locale)
+        val again = reading(tr, en, stored = saved.last())
+        again.enter("two", false)
+        assertEquals(listOf(2, 0), listOf(tr, en).map(again::number))
+        again.enter("one", false)
+        assertEquals(listOf(0, 3), listOf(tr, en).map(again::number))
+    }
+
+    @Test fun `what is typed in a box that asks for no learning is not handed over`() {
+        val reading = reading(tr, en)
+        reading.enter("one", false)
+        reading.written("geldim", false)
+        reading.enter("one", true)                     // a private box of the same app
+        reading.written("the", false); reading.written("meeting", false); reading.written("the", false)
+        assertEquals(en, reading.locale)               // the sentence is still read
+        reading.store()
+        reading.enter("two", false)
+        val again = reading(tr, en, stored = saved.last())
+        again.enter("one", false)
+        assertEquals(listOf(2, 0), listOf(tr, en).map(again::number))
+        reading.enter("one", false)                    // and the app itself goes back to what it had
+        assertEquals(listOf(2, 0), listOf(tr, en).map(reading::number))
+    }
+
     // ---- HeliBoard's uses, on a real facilitator with the lists above for dictionaries
 
     private val latinIME = Robolectric.setupService(LatinIME::class.java)
 
     private fun facilitator(vararg locales: Locale, others: Map<Locale, Map<String, ExpandableBinaryDictionary>> = emptyMap(), without: Locale? = null) =
         DictionaryFacilitatorImpl().also { facilitator ->
-            facilitator.setDictionariesForTest(locales.map { it to if (it == without) null else CountedWords(it, lists.getValue(it)) }, others)
+            facilitator.setDictionariesForTest(locales.map { it to if (it == without) null else CountedWords(it, lists.getValue(it)) }, others, latinIME)
         }
+
+    private val storedText get() = latinIME.prefs().getString(Settings.PREF_LANGUAGE_PER_APP, null)
 
     private fun knowing(vararg words: String): ExpandableBinaryDictionary = Mockito.mock(ExpandableBinaryDictionary::class.java).also { dictionary ->
         Mockito.`when`(dictionary.isValidWord(Mockito.anyString())).thenAnswer { it.arguments[0] in words }
@@ -197,6 +245,9 @@ class LanguageReadingTest {
         assertEquals(setOf(tr), facilitator.languagesWhereCommon("geldim"))
         assertEquals(emptySet(), facilitator.languagesWhereCommon("the"))
         assertEquals(listOf(1000), facilitator.weights(tr))
+        facilitator.enterApp("one", false)
+        facilitator.saveSentenceLanguage()
+        assertNull(storedText)
     }
 
     @Test fun `without a pack the dictionaries alone decide`() {
@@ -238,5 +289,91 @@ class LanguageReadingTest {
         repeat(SentenceLanguage.LIMIT) { facilitator.write("geldim") }
         facilitator.addToUserHistory("the", false, NgramContext.BEGINNING_OF_SENTENCE, 0L, false)
         assertEquals(en, facilitator.currentLocale)
+    }
+
+    // ---- each app keeps its language: the facilitator and the phone's memory
+
+    @Test fun `an app opened again starts with its own language`() {
+        val facilitator = facilitator(tr, en)
+        facilitator.enterApp("one", false)
+        facilitator.write("the", "meeting")
+        facilitator.enterApp("two", false)
+        assertEquals("tr 1, en_US 1", facilitator.localesAndConfidences())
+        assertEquals(en, facilitator.currentLocale)      // an app not seen before: level, and as in the app just left
+        facilitator.write("geldim", "bugün")
+        assertEquals(tr, facilitator.currentLocale)
+        facilitator.enterApp("one", false)
+        assertEquals("tr 0, en_US 3", facilitator.localesAndConfidences())
+        facilitator.enterApp("two", false)
+        assertEquals("tr 3, en_US 0", facilitator.localesAndConfidences())
+    }
+
+    @Test fun `numbers survive a new facilitator`() {
+        val first = facilitator(tr, en)
+        first.enterApp("one", false)
+        first.write("the", "meeting")
+        first.saveSentenceLanguage()                     // the keyboard is hidden
+        val second = facilitator(tr, en)
+        second.enterApp("one", false)
+        assertEquals("tr 0, en_US 3", second.localesAndConfidences())
+        // the app is known before the dictionaries are: the numbers are there all the same
+        val third = DictionaryFacilitatorImpl()
+        third.enterApp("one", false)
+        third.setDictionariesForTest(listOf(tr, en).map { it to CountedWords(it, lists.getValue(it)) }, emptyMap(), latinIME)
+        assertEquals("tr 0, en_US 3", third.localesAndConfidences())
+    }
+
+    @Test fun `an incognito box stores nothing`() {
+        val first = facilitator(tr, en)
+        first.enterApp("one", false)
+        first.write("geldim", "bugün")
+        first.enterApp("one", true)
+        first.write("the", "meeting", "the")
+        assertEquals(en, first.currentLocale)
+        first.saveSentenceLanguage()
+        val second = facilitator(tr, en)
+        second.enterApp("one", false)
+        assertEquals("tr 3, en_US 0", second.localesAndConfidences())
+        first.enterApp("two", false)                     // leaving the private box stores nothing either
+        val third = facilitator(tr, en)
+        third.enterApp("one", false)
+        assertEquals("tr 3, en_US 0", third.localesAndConfidences())
+    }
+
+    @Test fun `stored numbers of other languages are dropped when the dictionaries are set`() {
+        val first = facilitator(tr, en)
+        first.enterApp("one", false)
+        first.write("the", "meeting")
+        first.saveSentenceLanguage()
+        val second = facilitator(tr, sv)
+        second.enterApp("one", false)
+        assertEquals("tr 1, sv 1", second.localesAndConfidences())
+        second.write("jag")
+        second.saveSentenceLanguage()
+        val third = facilitator(tr, sv)
+        third.enterApp("one", false)
+        assertEquals("tr 0, sv 2", third.localesAndConfidences())
+    }
+
+    @Test fun `clearing the typing history forgets every app`() {
+        val facilitator = facilitator(tr, en)
+        facilitator.enterApp("one", false)
+        facilitator.write("the", "meeting")
+        facilitator.enterApp("two", false)
+        facilitator.write("the")
+        assertTrue(storedText != null)
+        facilitator.clearUserHistoryDictionary(latinIME)
+        assertNull(storedText)
+        assertEquals("tr 1, en_US 1", facilitator.localesAndConfidences())
+        facilitator.enterApp("one", false)
+        assertEquals("tr 1, en_US 1", facilitator.localesAndConfidences())
+        assertEquals(tr, facilitator.currentLocale)
+    }
+
+    @Test fun `saving the languages does not load the keyboard's settings again`() {
+        val before = Settings.getValues()
+        latinIME.prefs().edit().putString(Settings.PREF_LANGUAGE_PER_APP, "x").commit()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertSame(before, Settings.getValues())
     }
 }
