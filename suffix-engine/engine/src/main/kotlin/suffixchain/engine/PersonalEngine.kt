@@ -1656,7 +1656,22 @@ class PersonalEngine(
         if (entry == null && delta > 0) entry = Own(0, word).also { ownForms[key] = it }
         if (entry == null) return
         entry.count += delta
-        if (entry.count <= 0) ownForms.remove(key) else if (table.count(word) >= table.count(entry.written)) entry.written = word
+        if (entry.count <= 0) ownForms.remove(key) else if (delta < 0) leadAfterTakingBack(entry, word, key) else if (table.count(word) >= table.count(entry.written)) entry.written = word
+    }
+
+    /**
+     * A use of [word] was taken back: if its spelling led the words under [key], the spelling
+     * written most often leads now, as it does when the table is read again. Called under [lock].
+     */
+    private fun leadAfterTakingBack(entry: Own, word: String, key: String) {
+        if (entry.written != word) return
+        var most = table.count(word)
+        for ((written, count) in table.words()) {
+            if (count > most && tableKey(written) == key) {
+                entry.written = written
+                most = count
+            }
+        }
     }
 
     private fun index(word: String, text: String, delta: Int) {
@@ -1670,7 +1685,7 @@ class PersonalEngine(
             entry.hasReading = forms.isNotEmpty()
             // Half the word; for a form of a learned stem, the stem is enough.
             entry.offeredFrom = minOf((text.length + 1) / 2, reading?.stem?.length ?: text.length)
-            if (entry.count <= 0) own.remove(text) else if (table.count(word) >= table.count(entry.written)) entry.written = word
+            if (entry.count <= 0) own.remove(text) else if (delta < 0) leadAfterTakingBack(entry, word, text) else if (table.count(word) >= table.count(entry.written)) entry.written = word
         }
         for (form in forms) {
             val count = (passes[form] ?: 0) + delta

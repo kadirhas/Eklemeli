@@ -1867,4 +1867,28 @@ class PersonalEngineTest {
         engine.type("Slack", "Slackte")
         assertEquals(listOf("Slackte", "slackten"), engine.texts("slackt"))
     }
+
+    // Found by reading the code: the spelling that leads is the one written most, also after a word is taken back.
+    @Test
+    fun takingAWordBackGivesTheLeadBackToTheSpellingWrittenMoreOften() {
+        val table = PersonalTable()
+        val engine = personal(table)
+        engine.type("Figma", "Figma", "figma", "figma")
+        assertEquals(listOf("figma"), engine.texts("fig")) // written as often, and last
+        engine.unlearn("figma")
+        assertEquals(2, table.count("Figma"))
+        assertEquals(1, table.count("figma"))
+        assertEquals(listOf("Figma"), engine.texts("fig"))
+        // the same as a keyboard that starts again with this table
+        assertEquals(listOf("Figma"), personal(table).texts("fig"))
+    }
+
+    @Test
+    fun takingAWordBackLeavesTheLeadWhereItIsStillWrittenMost() {
+        val table = PersonalTable()
+        val engine = personal(table)
+        engine.type("Figma", "figma", "figma", "figma")
+        engine.unlearn("figma")
+        assertEquals(listOf("figma"), engine.texts("fig"))
+    }
 }
