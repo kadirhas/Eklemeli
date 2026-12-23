@@ -446,6 +446,13 @@ private fun languageReport(args: List<String>) {
         "kept words ${all.kept} | with a recorded reading ${all.words} | read wrong today (the pack's language or not) ${all.wrongToday} (${LanguageReport.share(all.wrongToday, all.words)})",
     )
     println("hindsight: " + order.joinToString(" | ") { language -> "$language ${rows.first { it.group == language }.kept}" })
+    val recorded = LanguageReport.recorded(words, truth, half)
+    if (recorded.words > 0) {
+        println(
+            "kept words with the keyboard's own reading of all its languages (0.16.0 on) ${recorded.words} | " +
+                "it is the hindsight language for ${recorded.agree} (${LanguageReport.share(recorded.agree, recorded.words)})",
+        )
+    }
     LanguageReport.print(rows, System.out)
     println()
     for ((form, small) in LanguageReport.small(words, truth, counts, order, main, half)) {

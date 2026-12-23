@@ -503,7 +503,11 @@ object Recording {
         // a tapped clipboard suggestion closes the open word with its text as the separator: never written
         val sep = if (clipboardTextIsWritten) "" else separator
         clipboardTextIsWritten = false
-        write(RecordingLines.word(sinceStart(), typed, written, RecordingLines.decidedBy(typed, written, picked, engineFix, suggestionFix), sep))
+        val reading = SuffixChain.readingForRecording()
+        write(RecordingLines.word(
+            sinceStart(), typed, written, RecordingLines.decidedBy(typed, written, picked, engineFix, suggestionFix), sep,
+            reading?.first, reading?.second,
+        ))
         engineFix = null
         suggestionFix = null
         lastWritten = written

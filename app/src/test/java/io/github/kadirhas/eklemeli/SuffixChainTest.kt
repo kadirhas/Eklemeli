@@ -11,6 +11,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import suffixchain.engine.LetterSwaps
 import suffixchain.engine.PersonalEngine
+import suffixchain.engine.SentenceLanguage
 import suffixchain.engine.Sentences
 import java.io.File
 import java.nio.ByteBuffer
@@ -134,11 +135,23 @@ class SuffixChainTest {
 
     private fun texts(typed: String) = SuffixChain.suggest(typed).map { it.text }
 
-    /** Dictionaries that know [englishWords], on a layout of [main], in a sentence of [sentence]. */
-    private fun dictionaries(main: Locale, sentence: Locale, vararg englishWords: String): DictionaryFacilitator {
+    /**
+     * Dictionaries that know [englishWords], on a layout of [main], in a sentence of [sentence].
+     * Each of them is a common word of English, 150 of 255, unless [englishCounts] says otherwise;
+     * how common a word is in Turkish is the pack's to say.
+     */
+    private fun dictionaries(main: Locale, sentence: Locale, vararg englishWords: String, englishCounts: Map<String, Int> = emptyMap()): DictionaryFacilitator {
         val mock = Mockito.mock(DictionaryFacilitator::class.java)
         Mockito.`when`(mock.mainLocale).thenReturn(main)
         Mockito.`when`(mock.currentLocale).thenReturn(sentence)
+        Mockito.`when`(mock.languagesWhereCommon(Mockito.anyString())).thenAnswer {
+            val word = it.arguments[0] as String
+            val counts = mapOf(
+                "tr" to (SuffixChain.languageCount(word, turkish, false) ?: -1),
+                "en" to (englishCounts[word] ?: if (word in englishWords) 150 else -1),
+            )
+            SentenceLanguage.commonIn(counts).mapTo(HashSet()) { tag -> if (tag == "tr") turkish else Locale.ENGLISH }
+        }
         Mockito.`when`(mock.isValidWord(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
             it.arguments[0] in englishWords && (it.arguments[1] as Locale).language == "en"
         }
@@ -201,8 +214,14 @@ class SuffixChainTest {
         repeat(2) { SuffixChain.learn("kitap", false) }    // of both: stays
     }
 
-    /** An English layout with Turkish added: English is the other language. Its lists have "the", "to" and "kitap". */
-    private fun englishBesideTurkish(sentence: Locale) = dictionaries(main = Locale.ENGLISH, sentence = sentence, "the", "to", "kitap")
+    /**
+     * An English layout with Turkish added: English is the other language. Its lists have "the",
+     * "to" and "kitap", the last as common as it is in Turkish.
+     */
+    private fun englishBesideTurkish(sentence: Locale) = dictionaries(
+        main = Locale.ENGLISH, sentence = sentence, "the", "to", "kitap",
+        englishCounts = mapOf("kitap" to SuffixChain.languageCount("kitap", turkish, false)!!),
+    )
 
     @Test
     fun inASentenceOfThePackLanguageFillWordsOfAnotherLanguageAreLeftOut() {
@@ -221,6 +240,84 @@ class SuffixChainTest {
         assertEquals(listOf("the", "to", "zeynep"), SuffixChain.fillWords(3))
     }
 
+    // ---- fill words by where a word is common (design 7.22)
+
+    private val swedish = Locale.forLanguageTag("sv")
+
+    /** A keyboard of Turkish, English and Swedish in a sentence of [sentence]; [counts]: `"tr is" to 121`. */
+    private fun commonByCounts(sentence: Locale, vararg counts: Pair<String, Int>): DictionaryFacilitator {
+        val byWord = counts.toMap()
+        val locales = listOf(turkish, Locale.ENGLISH, swedish)
+        val mock = Mockito.mock(DictionaryFacilitator::class.java)
+        Mockito.`when`(mock.mainLocale).thenReturn(turkish)
+        Mockito.`when`(mock.currentLocale).thenReturn(sentence)
+        Mockito.`when`(mock.languagesWhereCommon(Mockito.anyString())).thenAnswer {
+            val word = it.arguments[0] as String
+            SentenceLanguage.commonIn(locales.associate { locale -> locale.language to (byWord["${locale.language} $word"] ?: -1) })
+                .mapTo(HashSet()) { tag -> locales.first { locale -> locale.language == tag } }
+        }
+        return mock
+    }
+
+    private val smallWords = arrayOf(
+        "tr is" to 121, "en is" to 200, "tr on" to 147, "en on" to 195, "tr ben" to 200, "sv ben" to 134, "tr de" to 201, "sv de" to 194,
+    )
+
+    /** The user's most used words, most used first: is, on, ben, de, zeynep. Learned before any dictionaries are set. */
+    private fun learnSmallWords() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        listOf("is", "on", "ben", "de", "zeynep").forEachIndexed { at, word -> repeat(9 - at) { SuffixChain.learn(word, false) } }
+        assertEquals(listOf("is", "on", "ben", "de", "zeynep"), SuffixChain.fillWords(5))
+    }
+
+    @Test
+    fun `a word far more common in English is no fill word of a Turkish sentence`() {
+        learnSmallWords()
+        SuffixChain.setDictionaries(commonByCounts(turkish, *smallWords))
+        assertEquals(listOf("ben", "de", "zeynep"), SuffixChain.fillWords(3))
+        SuffixChain.setDictionaries(commonByCounts(Locale.ENGLISH, *smallWords))
+        assertEquals(listOf("is", "on", "zeynep"), SuffixChain.fillWords(3))
+    }
+
+    @Test
+    fun `a word about as common in both shows in both`() {
+        learnSmallWords()
+        SuffixChain.setDictionaries(commonByCounts(turkish, *smallWords))
+        assertTrue("de" in SuffixChain.fillWords(3))
+        SuffixChain.setDictionaries(commonByCounts(swedish, *smallWords))
+        assertTrue("de" in SuffixChain.fillWords(3))
+    }
+
+    @Test
+    fun `a Turkish word that Swedish has as a rare one is no fill word of a Swedish sentence`() {
+        learnSmallWords()
+        SuffixChain.setDictionaries(commonByCounts(swedish, *smallWords))
+        assertEquals(listOf("de", "zeynep"), SuffixChain.fillWords(3))
+        SuffixChain.setDictionaries(commonByCounts(turkish, *smallWords))
+        assertTrue("ben" in SuffixChain.fillWords(3))
+    }
+
+    @Test
+    fun `a name no language has still shows in both`() {
+        learnSmallWords()
+        for (sentence in listOf(turkish, Locale.ENGLISH, swedish)) {
+            SuffixChain.setDictionaries(commonByCounts(sentence, *smallWords))
+            assertTrue("zeynep" in SuffixChain.fillWords(3), sentence.language)
+        }
+    }
+
+    @Test
+    fun `a keyboard in a region's spelling of the pack's language is the pack's sentence`() {
+        learnSmallWords()
+        val regional = Locale.forLanguageTag("tr-TR")
+        val mock = Mockito.mock(DictionaryFacilitator::class.java)
+        Mockito.`when`(mock.mainLocale).thenReturn(regional)
+        Mockito.`when`(mock.currentLocale).thenReturn(regional)
+        Mockito.`when`(mock.languagesWhereCommon(Mockito.anyString())).thenAnswer { if (it.arguments[0] == "is") setOf(Locale.ENGLISH) else setOf(regional) }
+        SuffixChain.setDictionaries(mock)
+        assertEquals(listOf("on", "ben", "de"), SuffixChain.fillWords(3))
+    }
+
     @Test
     fun theTypingHistoryDoesNotMakeAWordBelong() {
         SuffixChain.setEngineForTest(TestPack.engine())
@@ -231,6 +328,8 @@ class SuffixChainTest {
         Mockito.`when`(historyKnowsYapar.currentLocale).thenReturn(Locale.ENGLISH)
         Mockito.`when`(historyKnowsYapar.isValidWord("yapar", Locale.ENGLISH)).thenReturn(true)
         Mockito.`when`(historyKnowsYapar.isWordOfDictionaries("yapar", Locale.ENGLISH)).thenReturn(false)
+        // and so the word is common in Turkish alone: the counts are asked of the lists, not of the history
+        Mockito.`when`(historyKnowsYapar.languagesWhereCommon("yapar")).thenReturn(setOf(turkish))
         SuffixChain.setDictionaries(historyKnowsYapar)
         assertTrue("yapar" !in SuffixChain.fillWords(3))
     }

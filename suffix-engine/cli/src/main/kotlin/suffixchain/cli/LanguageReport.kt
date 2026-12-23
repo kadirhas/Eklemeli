@@ -112,6 +112,27 @@ object LanguageReport {
     /** The `i` or `im` of English sentences that needs the keyboard's correction: how many were typed, and how many of them while the reading stood on English. */
     class Small(val typed: Int, val onEnglishByRule: Int, val withReading: Int, val notPackToday: Int)
 
+    /** @param words kept words with a recorded language of all the keyboard's and a hindsight language, [agree] of them the same */
+    class Recorded(val words: Int, val agree: Int)
+
+    /**
+     * How often the language the keyboard itself recorded for a word (a file since 0.16.0) is the
+     * hindsight language: the same count as [Row.rightOfThree], from the phone and not from this
+     * bench's own run of the rule.
+     */
+    fun recorded(words: List<WrittenWord>, truth: List<String?>, half: Int?): Recorded {
+        var both = 0
+        var agree = 0
+        words.forEachIndexed { index, word ->
+            val language = truth[index]
+            val read = word.recordedLanguage
+            if (!word.kept || language == null || read == null || (half != null && word.stay % 2 != half)) return@forEachIndexed
+            both++
+            if (read == language) agree++
+        }
+        return Recorded(both, agree)
+    }
+
     private class Counter {
         var kept = 0; var words = 0; var wrongToday = 0; var wrongNew = 0; var rightOfThree = 0
     }

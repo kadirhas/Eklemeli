@@ -2,6 +2,7 @@
 package helium314.keyboard.latin
 
 import java.util.Locale
+import io.github.kadirhas.eklemeli.LanguageReading
 import io.github.kadirhas.eklemeli.LanguageOnly
 import io.github.kadirhas.eklemeli.SuffixBar
 import io.github.kadirhas.eklemeli.SuffixChain
@@ -14,6 +15,7 @@ import suffixchain.engine.EngineOptions
 import suffixchain.engine.LanguagePack
 import suffixchain.engine.LetterSwaps
 import suffixchain.engine.PackEntry
+import suffixchain.engine.SentenceLanguage
 import suffixchain.engine.SuffixEngine
 import io.github.kadirhas.eklemeli.TestPack
 import android.os.Handler
@@ -2912,7 +2914,10 @@ class InputLogicTest {
     private fun withTheShareBefore013(line: String) = line.replace(""""autoSpaceShare":0,""", """"autoSpaceShare":50,""")
 
     /** A line as a recorder before 0.15.0 wrote it: a `bar` line without the language the bar went by. */
-    private fun withoutFieldsOf015(line: String) = line.replace(Regex(""","lang":"[a-z]*"}$"""), "}")
+    private fun withoutFieldsOf015(line: String) = withoutFieldsOf016(line).replace(Regex(""","lang":"[a-z]*"}$"""), "}")
+
+    /** A line as a recorder before 0.16.0 wrote it: a `word` line without the language the sentence was read as and the languages' numbers. */
+    private fun withoutFieldsOf016(line: String) = line.replace(Regex(""","lang":"[A-Za-z-]*","numbers":"[^"]*"}$"""), "}")
 
     /** A line as a recorder before 0.14.0 wrote it: an `engine` line without the suggestion the rule looked at, which none of the older sessions has. */
     private fun withoutFieldsOf014(line: String) = line.replace(""","suggestion":null}""", "}")
@@ -3921,6 +3926,26 @@ class ShadowFacilitator2 {
             ClassParameter.from(String::class.java, word), ClassParameter.from(Locale::class.java, locale))
         frequenciesByLanguage?.get(locale.language)?.get(word)?.let { return it }
         return if (words[locale.language]?.contains(word) == true) 150 else Dictionary.NOT_A_PROBABILITY
+    }
+    // Eklemeli: where a word is common (design 7.22), by the same lists: each language is asked for the
+    // word's spellings as the facilitator asks, the count is mainDictionaryFrequency's above, and the pack
+    // answers for its own language
+    @Implementation
+    fun languagesWhereCommon(word: String): Set<Locale> {
+        if (wordsByLanguage == null) return Shadow.directlyOn<Set<Locale>, DictionaryFacilitatorImpl>(
+            real, DictionaryFacilitatorImpl::class.java, "languagesWhereCommon", ClassParameter.from(String::class.java, word))
+        val locales = (listOf(real.mainLocale) + Settings.getValues().mSecondaryLocales).distinctBy { it.toLanguageTag() }
+        val counts = locales.associate { locale ->
+            locale.toLanguageTag() to LanguageReading.spellings(word, locale).maxOf { spelling ->
+                val listed = mainDictionaryFrequency(spelling, locale)
+                SuffixChain.languageCount(spelling, locale, listed >= 0) ?: listed
+            }
+        }
+        // a test names the sentence's language with a tag of its own (en-US on a keyboard with en): the same language here
+        return SentenceLanguage.commonIn(counts).mapTo(HashSet()) { tag ->
+            val locale = locales.first { it.toLanguageTag() == tag }
+            sentenceLocale?.takeIf { it.language == locale.language } ?: locale
+        }
     }
     @Implementation
     fun isValidSpellingWord(word: String): Boolean = wordsByLanguage?.values?.any { word in it } ?: false

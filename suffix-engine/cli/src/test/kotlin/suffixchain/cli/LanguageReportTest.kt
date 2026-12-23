@@ -24,9 +24,11 @@ class LanguageReportTest {
                 """"barSentence":$pack,"mayWrite":false,"stockCorrection":false,"continued":false""",
         )
         /** A word typed and written; [pack]: what its engine line says of the bar's language, null for a word without one. */
-        fun word(written: String, sep: String = " ", pack: Boolean? = null, typed: String = written) {
+        fun word(written: String, sep: String = " ", pack: Boolean? = null, typed: String = written, lang: String? = null) {
             if (pack != null) engine(pack)
-            add("word", """"typed":"$typed","written":"$written","by":"typed","sep":"$sep"""")
+            // since 0.16.0 a keyboard with several languages writes what it read the sentence as, and its numbers
+            val reading = if (lang == null) "" else ""","lang":"$lang","numbers":"tr 1, en_US 1, sv 1""""
+            add("word", """"typed":"$typed","written":"$written","by":"typed","sep":"$sep"$reading""")
         }
         fun backspace(deleted: String) = add("backspace", """"deleted":"$deleted","what":"letter","repeat":false""")
         fun sessions() = RecordingFile.read(lines.asSequence())
@@ -84,6 +86,27 @@ class LanguageReportTest {
     private val pack = mapOf("geldim" to 9_000L, "ben" to 225_700L, "var" to 160_000L, "bir" to 1_000_000L)
     private fun counts(word: String, knows: (String) -> Boolean = { false }) =
         LanguageReport.counts(word, lists, "tr", { pack[it.lowercase(java.util.Locale.forLanguageTag("tr"))] ?: 0L }, 1_000_000L, knows)
+
+    @Test
+    fun aFileWithTheRecordedLanguageIsReadAndOneWithoutToo() {
+        val all = words({
+            session("one"); field()
+            word("geldim", lang = "tr"); word("the", lang = "en-US"); word("jag"); word("xx1", lang = "sv")
+            session("two"); field(); word("har", lang = "sv")
+        })
+        // the language of a tag, as the bench names the languages
+        assertEquals(listOf("tr", "en", null, "sv", "sv"), all.map { it.recordedLanguage })
+        val truth = listOf("tr", "tr", "sv", null, "sv")
+        // kept words that have both: three, and two of them agree
+        val both = LanguageReport.recorded(all, truth, half = null)
+        assertEquals(listOf(3, 2), listOf(both.words, both.agree))
+        assertEquals(listOf(2, 1), LanguageReport.recorded(all, truth, half = 0).let { listOf(it.words, it.agree) })
+        assertEquals(listOf(1, 1), LanguageReport.recorded(all, truth, half = 1).let { listOf(it.words, it.agree) })
+
+        val before = words({ session("one"); field(); word("geldim"); word("var") })
+        assertEquals(listOf(null, null), before.map { it.recordedLanguage })
+        assertEquals(0, LanguageReport.recorded(before, listOf("tr", "tr"), half = null).words)
+    }
 
     @Test
     fun theHighestOfThreeSpellingsCounts() {

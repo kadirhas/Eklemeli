@@ -223,12 +223,18 @@ object RecordingLines {
         put("autoSpace", autoSpace)
     }
 
-    /** [by]: see [decidedBy]. */
-    fun word(t: Long, typed: String, written: String, by: String, sep: String) = line("word", t) {
+    /**
+     * [by]: see [decidedBy]. Since 0.16.0, on a keyboard with several languages (design 7.22):
+     * [lang], the language the sentence was read as while the word was typed, before the word
+     * itself was counted, and [numbers], the number of every language at that moment.
+     */
+    fun word(t: Long, typed: String, written: String, by: String, sep: String, lang: String? = null, numbers: String? = null) = line("word", t) {
         put("typed", typed)
         put("written", written)
         put("by", by)
         put("sep", sep)
+        if (lang != null) put("lang", lang)
+        if (numbers != null) put("numbers", numbers)
     }
 
     /** [what]: fix or autospace. */

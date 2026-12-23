@@ -572,30 +572,22 @@ object SuffixChain {
     }
 
     /**
-     * True if [word], one of the user's own, is a word of the language the sentence is in.
-     * In a sentence of the pack's language: a word the pack knows, or one that no other enabled
-     * language has (a name, a word of the user's own). In a sentence of another language: a word
-     * of that language, or one that neither the pack nor any enabled language has. A word of two
-     * languages belongs to both.
+     * True if [word], one of the user's own, is a word of the language the sentence is in
+     * (design 7.22): the word is common in that language, which is to say within 30 points of
+     * its highest count among the keyboard's languages, or no language has it at all (a name, a
+     * word of the user's own). A word about as common in two languages belongs to both; `is`,
+     * far more common in English than the Turkish word is in Turkish, belongs to English alone.
      *
-     * "The pack knows" is asked of the pack and the taught stems, not of HeliBoard's dictionaries
-     * of the pack's language, which hold words such as "the". The other languages are asked
-     * without the typing history, which holds whatever was typed in a sentence taken as theirs.
+     * The counts are the facilitator's: the pack's for its own language, with a taught stem as a
+     * known word, and the lists' for the others, without the typing history, which holds
+     * whatever was typed in a sentence taken as theirs.
      */
     private fun belongsToSentence(word: String, current: Loaded): Boolean {
         val facilitator = dictionaries ?: return true
-        fun inListsOf(locale: Locale): Boolean {
-            val small = word.lowercase(locale)
-            return facilitator.isWordOfDictionaries(small, locale)
-                || facilitator.isWordOfDictionaries(StringUtils.capitalizeFirstCodePoint(small, locale), locale)
-        }
-        val known = current.personal.knows(word)
-        val others = otherLocales(current, facilitator)
-        return if (sentenceIsInPackLanguage(current)) {
-            known || others.none(::inListsOf)
-        } else {
-            inListsOf(facilitator.currentLocale) || (!known && others.none(::inListsOf))
-        }
+        val common = facilitator.languagesWhereCommon(word)
+        if (common.isEmpty()) return true
+        return if (sentenceIsInPackLanguage(current)) common.any { it.language == current.locale.language }
+            else facilitator.currentLocale in common
     }
 
     // ---- the next word from the word before (design 7.21) -------------------------------------
@@ -668,6 +660,18 @@ object SuffixChain {
         // digit in front of it nothing that touches its start is taken for a word, and a text
         // without a word is not taken for the start of a sentence.
         return Sentences.wordBefore(if (textBeforeCursor.length >= TEXT_BEFORE_CURSOR) "0$text" else text)
+    }
+
+    /**
+     * For the recording (design 7.22): the language the sentence is read as, as a language tag,
+     * and the number of every language as [DictionaryFacilitator.localesAndConfidences] writes
+     * them. Null on a keyboard with one language, which has no reading.
+     */
+    @JvmStatic
+    fun readingForRecording(): Pair<String, String>? {
+        val facilitator = dictionaries ?: return null
+        val numbers = facilitator.localesAndConfidences() ?: return null
+        return facilitator.currentLocale.toLanguageTag() to numbers
     }
 
     /** The language the bar goes by, for the recording: the pack's or HeliBoard's current one; empty without a pack. */

@@ -661,6 +661,29 @@ class RecordingTest {
         assertEquals("gelirken,", last("backspace").text("deleted"))
     }
 
+    // since 0.16.0: the reading of the sentence's language (design 7.22)
+    @Test fun `a word line carries the reading`() {
+        start()
+        val keyboard = Mockito.mock(DictionaryFacilitator::class.java)
+        Mockito.`when`(keyboard.currentLocale).thenReturn(Locale.forLanguageTag("en-US"))
+        Mockito.`when`(keyboard.localesAndConfidences()).thenReturn("tr 0, en_US 3, sv 0")
+        SuffixChain.setDictionaries(keyboard)
+        try {
+            Recording.word("teh", "the", false, " ")
+            assertEquals("en-US", last("word").text("lang"))
+            assertEquals("tr 0, en_US 3, sv 0", last("word").text("numbers"))
+            // a keyboard with one language has no reading: the line is as before
+            Mockito.`when`(keyboard.localesAndConfidences()).thenReturn(null)
+            Recording.word("teh", "the", false, " ")
+            assertEquals(setOf("e", "t", "typed", "written", "by", "sep"), last("word").keys)
+            SuffixChain.setDictionaries(null)
+            Recording.word("teh", "the", false, " ")
+            assertEquals(setOf("e", "t", "typed", "written", "by", "sep"), last("word").keys)
+        } finally {
+            SuffixChain.setDictionaries(null)
+        }
+    }
+
     @Test fun `a word the suggestion rule wrote is called the rule's`() {
         start()
         Recording.engine("wjst", null, false, false, false, false, false, false, null, false, false, "what", 0.25, 190, true)

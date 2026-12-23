@@ -1,5 +1,7 @@
 package suffixchain.cli
 
+import java.util.Locale
+
 /**
  * One `word` line of a recording, as the reading of the sentence's language needs it (design 7.22).
  *
@@ -12,10 +14,13 @@ package suffixchain.cli
  * @param readAsPack the recorded `barSentence` of the word's first `engine` line: the keyboard
  *     took the sentence for one of the pack's language; null for a word without such a line
  * @param typed the letters as they were typed
+ * @param recordedLanguage the language the keyboard read the sentence as while the word was
+ *     typed, of all its languages (the `lang` of the word's line, since 0.16.0), as a language
+ *     code; null for a file without the field and for a keyboard with one language
  */
 class WrittenWord(
     val stay: Int, val app: String, val written: String, val startsSentence: Boolean, val kept: Boolean, val readAsPack: Boolean?,
-    val typed: String = written,
+    val typed: String = written, val recordedLanguage: String? = null,
 )
 
 /** Every written word of a recording, the ones taken back too: the reading counts each of them. */
@@ -24,7 +29,10 @@ object LanguageWords {
     fun of(sessions: List<RecSession>, firstStay: Int = 0): List<WrittenWord> {
         val apps = sessions.map { session -> session.lines.firstOrNull { it.kind == "session" }?.text("app") ?: "" }
         return NextPlaces.written(sessions, firstStay).map { word ->
-            WrittenWord(word.session, apps[word.session - firstStay], word.written, word.startsSentence, word.kept, word.barSentence, word.typed)
+            WrittenWord(
+                word.session, apps[word.session - firstStay], word.written, word.startsSentence, word.kept, word.barSentence, word.typed,
+                word.language?.let { Locale.forLanguageTag(it).language }?.takeIf { it.isNotEmpty() },
+            )
         }
     }
 }

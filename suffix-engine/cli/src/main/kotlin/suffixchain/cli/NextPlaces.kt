@@ -68,6 +68,7 @@ object NextPlaces {
         var written = ""
         var starts = false
         var ownSentence: Boolean? = null
+        var language: String? = null
         var barBefore: BarSeen? = null
         var stock: List<String> = emptyList()
         var fill: List<String> = emptyList()
@@ -87,14 +88,19 @@ object NextPlaces {
      *     or stands behind a mark that ends a sentence
      * @param barSentence what the first `engine` line of this typing of the word says of the
      *     bar's language; for a word without one, what the typing it continues said; else null
+     * @param language the `lang` of the word's line (since 0.16.0, a keyboard with several
+     *     languages): the tag of the language the sentence was read as while the word was typed
      */
-    class Written(val session: Int, val typed: String, val written: String, val kept: Boolean, val startsSentence: Boolean, val barSentence: Boolean?)
+    class Written(
+        val session: Int, val typed: String, val written: String, val kept: Boolean, val startsSentence: Boolean, val barSentence: Boolean?,
+        val language: String? = null,
+    )
 
     /** Every `word` line of [sessions] in its order, the ones taken back too. */
     fun written(sessions: List<RecSession>, firstSession: Int = 0): List<Written> {
         val drafts = ArrayList<Draft>()
         sessions.forEachIndexed { index, session -> read(session, firstSession + index, drafts) }
-        return drafts.map { Written(it.session, it.typed, it.written, it.word != null && !it.gone, it.starts, it.ownSentence ?: it.packSentence) }
+        return drafts.map { Written(it.session, it.typed, it.written, it.word != null && !it.gone, it.starts, it.ownSentence ?: it.packSentence, it.language) }
     }
 
     /** @param firstSession the number of the first of [sessions] */
@@ -200,6 +206,7 @@ object NextPlaces {
                         },
                     )
                     draft.typed = line.text("typed")
+                    draft.language = if (line.has("lang")) line.text("lang").takeIf { it.isNotEmpty() } else null
                     draft.written = written
                     draft.starts = context.last() === START || (moved && context.size == 1 && context.last() === UNKNOWN)
                     draft.ownSentence = firstEngine
