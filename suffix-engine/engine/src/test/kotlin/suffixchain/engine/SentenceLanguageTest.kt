@@ -164,7 +164,41 @@ class SentenceLanguageTest {
         late.enter("app5"); assertEquals(2, late.number("en"))
     }
 
-    @Test fun forgetStartsOver() { val r = settled("en"); r.enter("one"); r.forget(); assertEquals("tr", r.language); r.enter("one"); assertEquals(1, r.number("en")) }
+    // A private tab's second box, or every box where nothing is ever kept: the reading still follows the typing (design 7.22).
+    @Test fun aBoxWithoutLearningAfterAnotherOfTheSameAppKeepsTheReading() {
+        val r = fresh(); r.enter("one"); repeat(3) { r.written(mapOf("tr" to 200), false) }   // tr 4
+        r.enter("one", keep = true, nextKeeps = false)                                        // a private box opens: the reading goes on
+        repeat(3) { r.written(mapOf("sv" to 200), false) }; assertEquals(listOf(0, 0, 3), numbers(r))
+        r.enter("one", keep = false, nextKeeps = false)                                       // its next box
+        assertEquals(listOf(0, 0, 3), numbers(r)); assertEquals("sv", r.language)
+        r.written(mapOf("sv" to 200), false)
+        r.enter("one", keep = false, nextKeeps = true)                                        // a box that is kept again: what the app had stored
+        assertEquals(listOf(4, 0, 0), numbers(r)); assertEquals("tr", r.language)
+    }
+
+    @Test fun anAppWithoutLearningEnteredFromAnotherStartsFromWhatItHadStored() {
+        val r = fresh(); r.enter("one"); repeat(3) { r.written(mapOf("tr" to 200), false) }; r.enter("two"); r.written(mapOf("en" to 200), false)
+        r.enter("one", keep = true, nextKeeps = false); assertEquals(listOf(4, 0, 0), numbers(r))
+    }
+
+    // What is in memory while the typing history is cleared was typed before: the reading keeps following, nothing of it is kept.
+    @Test fun forgetDropsWhatIsStoredAndLeavesTheOpenNumbers() {
+        val r = fresh(); r.enter("one"); repeat(top) { r.written(mapOf("en" to 200), false) }
+        r.forget(); assertEquals("en", r.language); assertEquals(listOf(0, top, 0), numbers(r))
+        r.enter("one"); assertEquals(listOf(1, 1, 1), numbers(r))   // a box that is kept: nothing is stored for the app
+    }
+
+    @Test fun whatWasTypedBeforeForgetIsNotKeptByTheNextBox() {
+        val r = fresh(); r.enter("one"); repeat(2) { r.written(mapOf("en" to 200), false) }; r.forget()
+        assertEquals(SentenceLanguage(keys).stored(), r.stored())            // the open app is not in the text
+        r.enter("two"); assertEquals(false, r.stored().contains("one"))      // nor is it remembered when it is left
+        r.enter("one"); assertEquals(listOf(1, 1, 1), numbers(r))
+    }
+
+    @Test fun aBoxWithoutLearningAfterForgetKeepsTheReading() {
+        val r = fresh(); r.enter("one"); repeat(2) { r.written(mapOf("en" to 200), false) }
+        r.forget(); r.enter("one", keep = false, nextKeeps = false); assertEquals("en", r.language); assertEquals(3, r.number("en"))
+    }
 
     @Test fun forgetLeavesNoAppInTheText() {
         val r = settledInOne(); r.enter("two"); r.forget()

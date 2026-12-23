@@ -47,6 +47,8 @@ class SentenceLanguage(
     /** The index of the language that last gained alone; -1 for none. It decides a tie. */
     private var last = -1
     private var app: String? = null
+    /** [forget] was called in the open box: what was typed in it up to now is not kept, whatever [enter] is told. */
+    private var forgotten = false
     /** What every app was left with, the app entered or left longest ago first. */
     private val memory = LinkedHashMap<String, Kept>()
 
@@ -93,16 +95,23 @@ class SentenceLanguage(
     }
 
     /**
-     * A text box of another app opened; null for an app without a name, which is not remembered.
+     * A text box opened, of [app]; null for an app without a name, which is not remembered.
      * [keep] false: what was typed since the last call may not be kept, so the app that is left
-     * keeps what it had stored, and the same app entered again goes back to that.
+     * keeps what it had stored. [nextKeeps] false: what is typed in the box that opens will not
+     * be kept either.
+     *
+     * In the same app the reading goes on, with one exception: a box that is kept after one that
+     * was not (a browser's normal tab after a private one) goes back to what the app had stored.
+     * From one box that is not kept to the next the reading still follows the typing.
      */
     @Synchronized
-    fun enter(app: String?, keep: Boolean = true) {
+    fun enter(app: String?, keep: Boolean = true, nextKeeps: Boolean = true) {
         val name = app?.takeIf(::usable)
         val left = this.app
-        if (keep && left != null) remember(left)
-        if (name == left && keep) return
+        val keeps = keep && !forgotten
+        forgotten = false
+        if (keeps && left != null) remember(left)
+        if (name == left && (keeps || !nextKeeps)) return
         this.app = name
         val kept = name?.let(memory::remove)
         if (kept != null) {
@@ -123,7 +132,7 @@ class SentenceLanguage(
     fun stored(current: Boolean = true): String {
         val all = LinkedHashMap(memory)
         val open = app
-        if (current && open != null) { all.remove(open); all[open] = Kept(numbers, last) }
+        if (current && !forgotten && open != null) { all.remove(open); all[open] = Kept(numbers, last) }
         val text = StringBuilder(languages.joinToString(FIELD)).append(LINE)
         for ((name, kept) in all.entries.drop((all.size - APPS).coerceAtLeast(0))) {
             text.append(name).append(FIELD).append(if (kept.last < 0) NONE else languages[kept.last])
@@ -132,12 +141,14 @@ class SentenceLanguage(
         return text.append(END).toString()
     }
 
-    /** All numbers 1, no app remembered. */
+    /**
+     * No app is remembered, and what was typed in the open box up to now will not be. The open
+     * numbers stay: the reading still follows the typing.
+     */
     @Synchronized
     fun forget() {
         memory.clear()
-        numbers = IntArray(languages.size) { 1 }
-        last = -1
+        forgotten = true
     }
 
     private fun remember(name: String) {

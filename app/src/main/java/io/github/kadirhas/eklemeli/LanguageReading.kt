@@ -44,11 +44,13 @@ class LanguageReading(
     /**
      * A text box of [app] opened; null for an app without a name. [incognito]: the box asks for
      * no learning, so nothing written in it is kept: its app keeps the numbers it had before.
+     * The reading still follows the typing there, from one such box to the next too; the first
+     * box of the app that is kept again starts from what the app had stored.
      * The numbers are handed to [save] here, and at [store]; a written word saves nothing by itself.
      */
     @Synchronized
     fun enter(app: String?, incognito: Boolean) {
-        language.enter(app, keep = !this.incognito)
+        language.enter(app, keep = !this.incognito, nextKeeps = !incognito)
         this.incognito = incognito
         store()
     }
@@ -62,11 +64,15 @@ class LanguageReading(
         save(text)
     }
 
-    /** All numbers 1 and no app remembered; the stored text is the caller's to remove. */
+    /**
+     * No app is remembered, and what was typed in the open box up to now will not be; the open
+     * numbers stay. The stored text is the caller's to remove: nothing is handed to [save] until
+     * there is something to keep again.
+     */
     @Synchronized
     fun forget() {
         language.forget()
-        saved = null
+        saved = language.stored(current = false)
     }
 
     /** The languages in which [word] is within 30 points of its highest count; none if no language has it. */

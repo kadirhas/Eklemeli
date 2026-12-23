@@ -364,10 +364,48 @@ class LanguageReadingTest {
         assertTrue(storedText != null)
         facilitator.clearUserHistoryDictionary(latinIME)
         assertNull(storedText)
-        assertEquals("tr 1, en_US 1", facilitator.localesAndConfidences())
+        assertEquals("tr 0, en_US 2", facilitator.localesAndConfidences())   // the open numbers stay: the reading follows the typing
+        facilitator.saveSentenceLanguage()                                   // the keyboard hides: what was typed before is not written
+        assertNull(storedText)
         facilitator.enterApp("one", false)
         assertEquals("tr 1, en_US 1", facilitator.localesAndConfidences())
-        assertEquals(tr, facilitator.currentLocale)
+        assertEquals(false, storedText.orEmpty().contains("two"))            // nor when its app is left
+    }
+
+    // A private tab's second box: 7.22 says the reading still follows the typing there.
+    @Test fun `a box without learning after another of the same app keeps the reading`() {
+        val facilitator = facilitator(tr, en)
+        facilitator.enterApp("one", false)
+        facilitator.write("geldim", "bugün")
+        facilitator.enterApp("one", true)
+        facilitator.write("the", "meeting", "the")
+        assertEquals(en, facilitator.currentLocale)
+        val numbers = facilitator.localesAndConfidences()
+        facilitator.enterApp("one", true)                // the next box of the private tab
+        assertEquals(numbers, facilitator.localesAndConfidences())
+        assertEquals(en, facilitator.currentLocale)
+        facilitator.enterApp("one", false)               // a normal tab: what the app had stored
+        assertEquals("tr 3, en_US 0", facilitator.localesAndConfidences())
+    }
+
+    // "Personalized suggestions" off: LatinIME clears the typing history whenever the settings load, before every box.
+    @Test fun `where nothing is ever kept the reading goes from box to box and nothing is written`() {
+        val facilitator = facilitator(tr, en)
+        facilitator.enterApp("one", false)
+        facilitator.write("the", "meeting")
+        facilitator.saveSentenceLanguage()
+        assertTrue(storedText != null)
+        facilitator.clearUserHistoryDictionary(latinIME)
+        facilitator.enterApp("one", true)
+        assertNull(storedText)
+        assertEquals("tr 0, en_US 3", facilitator.localesAndConfidences())
+        facilitator.write("the")
+        facilitator.clearUserHistoryDictionary(latinIME)
+        facilitator.enterApp("one", true)
+        assertEquals("tr 0, en_US 4", facilitator.localesAndConfidences())
+        assertEquals(en, facilitator.currentLocale)
+        facilitator.saveSentenceLanguage()
+        assertNull(storedText)
     }
 
     @Test fun `saving the languages does not load the keyboard's settings again`() {
