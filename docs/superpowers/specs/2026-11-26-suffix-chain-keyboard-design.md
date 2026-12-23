@@ -444,7 +444,7 @@ A typo that the owner leaves as it is cannot be seen from the events. Those are 
 - Delete ends a running recording, and removes the copy made for sharing as well as the file.
 - The file provider is the keyboard's own, named only in the manifest of the builds with the recorder, and can hand out the folder `cache/recording` only.
 - The release page says what the `-recording` file is from 0.7.0 on; older pages are not changed.
-- The lines that hold the text around the cursor show whatever is in the field, so text that was pasted, also through the app's own menu, can end up in the file although a paste itself leaves only its length. Owner's decision (2026-12-04): it stays as it is; nothing is pasted while recording.
+- The lines that hold the text around the cursor show whatever is in the field, so text that was pasted, also through the app's own menu, can end up in the file although a paste itself leaves only its length. Owner's decision (2026-12-04): it stays as it is; nothing is pasted while recording. Changed by 7.23 (2026-12-23): text that was not typed is written as dots in these lines.
 - Since 0.7.1 (owner's decision after the first real recording, 2026-12-04, which grew by about 9 KB per word): a bar line holds the first six words of the bar's list and the number of all of them; a keyboard is written with its keys once per session and named by its number when it comes back.
 - Since 0.8.0 (package 8, so that a replay on the PC has less to guess): an `engine` line also has `offer` (the word offered for typed letters that are a word), `changes` (the kinds of change of the engine's first candidate), `continuedPack` and `continuedOther` (a suggestion of the pack's language, of another language, continues the typed letters; `continued` stays), and `asked` (the strings the engine asked "is this a word of another enabled language" about, with the answers). A string is in `asked` once per session, and again only if its answer changes. Only questions about the letters being typed, a word being learned and a form of the bar are kept; the question about the words before the cursor is not, because those may have been pasted.
 
@@ -1616,6 +1616,142 @@ What was left to the builder: the pack's counts come onto the scale as `222 + ln
 
 On the emulator against 0.15.0 (Turkish with English and Swedish): behind a full stop `Jag har katt i kött` is Swedish from `har` (0.15.0: from `i`), `Maybe i should go` writes `I` (0.15.0: `i`), `The meeting is on Monday` is English from `meeting` (0.15.0: from `is`); the Turkish words after such a line are Turkish from the second (0.15.0: up to all three typed under the other language). `jag ar trott` writes `ar` in both versions, and `är` is not offered once the sentence is read as Swedish, because `ar` is a Swedish word. `ok im coming` stays as typed, as expected above. An app left in English and one left in Turkish each open as they were left, after a stop of the keyboard too, where 0.15.0 opens each in the language of the other; Swedish typed in a private tab leaves the stored numbers as they were, where in 0.15.0 it stood at 10 in the next app. `is` and `on`, taught as most used words, show before a word in an English sentence and no longer in a Turkish one. A keyboard with Turkish alone wrote the same text on every line as 0.15.0. Seen and left: a keyboard stopped while it shows loses the numbers of the words since it last hid; HeliBoard's settings backup carries the stored app names; the rest is in the notes.
 
+### 7.23 The recorder reminds, and starts by itself in Gemini (owner's decision, 2026-12-23)
+
+**Intent.** Every package since 8 is judged on the owner's recordings, and 0.14.0 to 0.16.0 have no recording yet. The owner on 2026-12-23: "the problem with recorder is that I sometimes forget to activate." Offered a recorder that starts by itself in chosen apps, a reminder, or one that stays on all day, they chose: "B is better, because I mostly write in Turkish on whatsapp and for some conversation I don't want it recorded. for gemini I mostly write in english, and you can actually record almost all of them". So the keyboard reminds where the owner decides per conversation, and starts by itself in the Google app, where Gemini lives. A second annoyance, in their words: "sometimes I remember to record, but i forget to close the settings, then I can't see the suggestions" (the toolbar stays open over the bar after the Record key was tapped).
+
+**What the recordings say.** Counts only, from the five files of 2026-12-04 to 2026-12-21, by a script outside the repository. Unit: a session (from a `session` line to its `end` line), 103 in all.
+
+- How they ended: 57 at another app, 29 at the 15 minutes, 9 by the Record key, 8 without an `end` line (the keyboard was restarted). Of the 29 that the 15 minutes ended, 2 had a key in the last two minutes before the stop and 4 in the last five. The limit rarely cut typing short; it ended recordings that had been left.
+- 35 sessions are in the Google app (`com.google.android.googlequicksearchbox`), with 103 `field` lines. All 103 have the same `inputType`, 2801665: text with the flag for several lines (`TYPE_TEXT_FLAG_MULTI_LINE`). The owner records there in Gemini. Whether the Google app's search box has another kind is not in the recordings, and the emulator's image has no Google app. Asked whether search should be kept out, the owner on 2026-12-23: "that's fine. I don't mind recording google search as well." So the automatic start goes by the app alone, and the kind of box is not asked.
+- Five apps are recorded in regularly, two more once each.
+- The last three files are 1.9, 5.3 and 4.9 MB; the last holds 1,129 whole words, so about 4.3 KB per word, and the 10 MB limit holds about 2,200 words. No file reached the limit.
+
+**Goals.**
+
+1. Where the owner has recorded before, the keyboard shows that it is not recording, for as long as it is not, without interrupting.
+2. Starting there is one tap, and the toolbar is never left open by it.
+3. In the Google app, where Gemini lives, recording starts without a tap.
+4. What the owner stops there stays unrecorded until they start again themselves.
+5. The owner hears about a full file before it loses them recordings.
+6. Text that the owner did not type in the recording, such as a pasted piece, is not readable in the file.
+
+**Non-goals.**
+
+- A page to choose which apps start by themselves. There is one, built in.
+- Filling the list of apps from recordings made before this version. The first start in each app is the old two taps.
+- A change to the 15 minutes or to leaving the app for a recording outside the Google app (the owner's decision of 2026-12-01 stands).
+- A larger file. The limit stays at 10 MB, which a mail attachment carries.
+- Knowing which conversation the owner is in, or telling Gemini from Google search. The keyboard still knows the app and the kind of box, not the chat.
+- Hiding a pasted word that the owner puts the cursor in and changes (see the prices).
+
+**Anti-goals.**
+
+- Recording starts by itself anywhere but in the Google app.
+- Recording comes back by itself in the Google app after the owner stopped it there, also after the keyboard or the phone was restarted.
+- A word that was pasted and never touched can be read in the file.
+- Anything is recorded while the red dot is not on screen (7.12, unchanged).
+- The toolbar can no longer be reached where the ring or the dot stands.
+- The normal APK behaves differently in any way, or carries any of this.
+- Typing gets slower.
+
+**This changes 7.12 on purpose.** 7.12 said "It never starts by itself": it now does, in the Google app only, at the owner's word. 7.12's goal 4 (recording ends by itself, so that a forgotten switch does not record a conversation that matters) does not hold in the Google app; the owner's stop there takes its place. A tap on the red dot stops the recording; in 7.12 it opened the toolbar. The lines with the text around the cursor no longer show whatever is in the box (7.12, "What the file does not protect"): what was not typed is dots.
+
+**Constraints, found in the code.**
+
+- Whether recording runs, in which app and since when is `RecordingState` (`app/src/recorder/.../recording/RecordingState.kt`), in memory only. `Recording.toggle` (the Record key, through `KeyCode.TOGGLE_RECORDING` in `KeyboardActionListenerImpl`) starts and stops; `Recording.fieldOpened`, called from `LatinIME.onStartInputViewInternal` and when incognito mode is switched, stops at another app and pauses by the kind of box (`fieldKindOf`). `Recording.live()` is the one check before anything is written: on, the box allows it, the dot is on screen, the time is not over.
+- The arrow at the left of the bar is `toolbarExpandKey` in `SuggestionStripView`; `updateKeys` draws the incognito icon, the red dot (`Recording.wantsMark`) or the arrow, and `onClick` opens and closes the toolbar. The key has no listener for a hold today. Its click listener is set only when the toolbar mode is expandable. `isRecordingMarkShown` tells the recorder that the dot is drawn and visible.
+- A toolbar key's tap goes through `onClickToolbarKey` to `onCodeInput`; nothing closes the toolbar afterwards unless HeliBoard's setting "Auto hide toolbar" is on (off by default), which closes it when the bar gets new words.
+- `RecordingFile` stops a recording when a line would take the file past its limit. A start with the file already at the limit turns the dot red for a moment and leaves a lone `end` line (a known defect, `docs/wpR-notes.md`).
+- The PC reader (`suffix-engine/cli/.../RecordingFile.kt`) checks that every line has the fields of its kind and accepts fields it does not know; it reads the `why` of an `end` line as a word without checking it.
+- Text from the box reaches the file in three places, all in `Recording`: `fieldShown` (100 characters before the cursor, 40 after, once per box), `cursor` (the same, at every move of the cursor that is not typing) and `backspace` (what was deleted, read off the 48 characters before the cursor, or the whole selection). The PC tools do not read `before` and `after`; of `deleted` they use the length, and the letters only for a letter deleted from the word being typed (`ReplayCases.kt`, `NextPlaces.kt`).
+- When the cursor lands in a word, HeliBoard takes that word up as the word being typed (`restartSuggestionsOnWordTouchedByCursor`); the bar's and the engine's lines then hold it like typed letters.
+- HeliBoard's settings backup copies the settings file. Files under `no_backup/` are in neither that backup nor Android's (7.12).
+- Every function that shared code calls on `Recording` must also exist, empty, in the stand-in under `app/src/noRecorder/`.
+
+**Approaches considered (2026-12-23).**
+
+| | A. The recorder decides, the bar draws (chosen) | B. HeliBoard's pinned keys | C. An Android notification |
+|---|---|---|---|
+| How | The recorder's own rules learn the list of apps, the automatic start and the owner's stop. The bar asks the recorder what stands in the arrow's place and what a tap does | The Record key is pinned beside the bar in listed apps | A reminder from outside the keyboard when a listed app is typed in |
+| Gain | The ring is where the eye is; everything stays in the code that only the recording APK carries | Less new code in the bar | Nothing changes on the keyboard |
+| Cost | Marked changes in `SuggestionStripView` | Takes width from the three words; pinning is one setting for all apps; not the ring the owner chose | A new permission; away from where the owner looks while typing |
+
+The owner left the how to the builder; A is the builder's choice.
+
+**The owner's decisions (2026-12-23).**
+
+- The reminder, not an automatic start, in every app but Gemini; in Gemini recording starts by itself.
+- The reminder is a red ring in the arrow's place that stays while nothing is recorded; one tap on it starts; holding it opens the toolbar. Chosen over a short message and over a question on the bar.
+- The ring shows only in apps the owner has recorded in before. Chosen over every text box of every app.
+- After the owner stops a recording in Gemini, it stays off there until they tap the ring. Chosen over coming back by itself after a while.
+- Google search may be recorded too ("I don't mind recording google search as well"), so the phone check of the search box is not needed.
+- Pasted pieces are written as dots in the lines with the text around the cursor, in every app ("okay do b"). Chosen over leaving it as in 7.12, because their condition of 2026-12-04, not to paste while recording, cannot hold where recording starts by itself.
+
+**What the owner sees.** All of this is the recording APK with the mode enabled.
+
+```
+an app on the list, not recording   [○]  yapacak | yapacaklar | yapacağım    tap: start   hold: toolbar
+recording                           [●]  yapacak | yapacaklar | yapacağım    tap: stop    hold: toolbar
+any other app                       [>]  yapacak | yapacaklar | yapacağım    as today
+```
+
+- **The arrow's place.** The first line that fits decides:
+
+  | Situation | Drawn | A tap | A hold |
+  |---|---|---|---|
+  | HeliBoard's incognito mode is on | the incognito icon | as today | as today |
+  | Recording is on and this box is recorded | red dot | stops the recording | opens the toolbar |
+  | Not recording, an ordinary text box, and the app is on the list | red ring | starts a recording | opens the toolbar |
+  | Everything else: an app not on the list, a box in which nothing is recorded, a recording that pauses | arrow | opens the toolbar, as today | nothing, as today |
+
+  While the toolbar is open, a tap on the arrow's place closes it, whatever is drawn there. With a toolbar mode that cannot be opened, the ring and the dot still show and take their tap; a hold does nothing.
+- **The list of apps.** An app is put on the list when the owner starts a recording in it by hand, with the Record key or the ring. After the update the list is empty, so the first start in each app is as in 7.12: the arrow, then the Record key. The app that starts by itself (the Google app) always counts as on the list, without being written on it: an automatic start adds nothing to the list. The debug page gets a line "Forget the apps" under Delete, which names the apps on the list and empties it after one question; it neither names nor removes the Google app. Deleting the recording leaves the list.
+- **The Record key closes the toolbar.** After a tap on the Record key in the toolbar, to start or to stop, the toolbar closes and the bar shows its words again.
+- **The Google app.** When the keyboard opens in an ordinary text box of the Google app and nothing is being recorded, recording starts: the dot is red and a short message says that recording started. That is Gemini's box and also the search box, and any other text box of that app (builder's call after the owner's answer: the app alone decides, so the automatic start cannot stop working when an update changes the kind of Gemini's box). A password box and a box that asks for no learning pause there as everywhere.
+- **Stopping in the Google app.** A tap on the dot (or the Record key) stops, and the message says that it stays off here until the ring is tapped. From then on the ring stands in the Google app's text boxes and nothing starts there by itself, also after the keyboard or the phone was restarted. A tap on the ring (or the Record key) starts a recording and switches the automatic start back on. A stop in the search box so also holds for Gemini, and the other way round.
+- **When a recording in the Google app ends by itself.** At another app, as everywhere, and 15 minutes after the last thing was written to the file. So it does not stop while the owner types, and it starts again the next time the keyboard opens in the Google app. This holds for every recording begun there, also one begun with a tap.
+- **Everywhere else** a recording started by hand runs and ends as in 7.12: 15 minutes from the start, another app, the key.
+- **A stop by a tap on the dot** shows a short message, because one tap can happen by accident. The Record key in the toolbar stops without a message, as before, except in the Google app: there the dot and the Record key both show the message that it stays off, because that stop lasts.
+- **The file.** At 8 MB a message at the start of a recording says that the file is almost full and asks to share and delete it; it shows at most once a day. With the file at its limit nothing starts: a tap on the ring or the Record key shows the message that the file is full, and in the Google app the ring stands and that message shows at most once a day.
+- **Text that was not typed.** In every app, the file's lines with the text around the cursor and with what a backspace deleted show only what the owner typed through the keyboard in this recording. Everything else in the box (a piece pasted through the app's menu, text an app wrote, a draft from before the recording) stands there as dots, one `•` per character, with its spaces and line breaks.
+- **The normal APK** shows the arrow everywhere, as before.
+
+**Prices, said to the owner.** In a listed app the toolbar needs a hold instead of a tap. A stray tap on the ring starts a recording, and one on the dot stops it; a message shows each. Everything typed in the Google app, searches included, is in the file unless the owner stops it; the bench's counts for that app will hold search words beside Gemini's sentences. A draft typed before a recording began shows as dots, and so can a word of which letters were deleted in the middle. Not covered by the dots: a pasted word that the owner puts the cursor in. The keyboard takes it up as the word being typed, and the bar's and the engine's lines hold it like a typed word, one word at a time and only where the owner edits.
+
+**How it works (builder's calls).**
+
+- **The recorder decides.** `Recording` gets one question for the bar: what stands in the arrow's place for the box on screen (nothing of its own, the ring, the dot), and one call for a tap there (start, or stop). `SuggestionStripView` draws the answer, sends the tap, and opens the toolbar on a hold when the ring or the dot is drawn. `Recording.wantsMark` and the check "the dot is on screen" stay what `live()` goes by. The stand-in answers "nothing of its own", so the shared code's path in the normal APK is the one of today. The ring is a drawable beside `ic_record_dot`, in the same red, an unused resource in the normal APK like the dot.
+- **Two kinds of recording.** A recording begun in an automatic app (by itself or by a tap) counts its 15 minutes from the last line written. A recording begun anywhere else follows 7.12 unchanged. Both end at another app. The kind is fixed at the start.
+- **The automatic start** is decided where a box opens (`Recording.fieldOpened`), after the stop at another app has been handled: the mode is enabled, nothing is being recorded, the app is an automatic app, the box is an ordinary text box (`FieldKind.TEXT`, so not with incognito on), the owner has not stopped it there, and the file is below its limit.
+- **An automatic app** is a package name. Built in is one, the Google app (`com.google.android.googlequicksearchbox`). The recorder's state file may hold another list in its place; no setting shows it. It exists so that the emulator, which has no Google app, can check the automatic start on the signed build.
+- **What is kept on the phone** besides the recording: one small file beside it under `no_backup/recording/`, so in no backup. It holds the list of apps (package names), the apps in which the owner stopped the automatic start, the day the "almost full" and "full" messages were last shown, and the list of automatic apps if one was written. It is read once when the keyboard starts and written when it changes, not on the typing path. "Recording mode" switched off and on leaves it. Going back to the normal APK leaves it on the phone, like the recording.
+- **The owner's stop** is set when a recording is stopped by the dot or the Record key while the app on screen is an automatic app, and cleared when a recording is started by hand in an automatic app. A stop by the time, the size, another app or the mode switch does not set it. Neither does Delete on the debug page, which today ends a running recording with the same reason as the key (`deleteRecording` in `RecordingShare.kt`): the owner's stop must come from the two taps themselves, not from the reason.
+- **The session line of an automatic start** must hold the settings of the box it starts in. `Recording.fieldOpened` is called in `LatinIME.onStartInputViewInternal` before the settings are loaded again for the new box, and the session line reads them (auto-correction depends on the box, and the bench replays a session by it). So either the automatic start is decided after that reload, or its session line is written after it.
+- **One message at a time.** The keyboard shows one message and drops a second one that comes while the first is still up (`KeyboardSwitcher.showToast`). Where two fall together (a stop at another app followed by an automatic start; a start with the file almost full; a start right after a stop), one text says both or the later one wins, and the "almost full" message counts as shown for the day only when it was really shown.
+- **The `field` line gets the box's `imeOptions`** (a number, as `inputType`). With the two numbers the PC can tell the search box from Gemini's box, if they differ on the owner's phone, and count them apart.
+- **Dots for what was not typed.** The recorder keeps, for the running recording only, what the owner wrote through the keyboard: the letters typed for a word and the word written for them, the word being typed, a tapped suggestion, a slid word, the text of a key that writes several characters, the letters that a fix taken back brings back, and every sign that a key wrote. Before `before`, `after` and `deleted` are written, each run of letters and digits in them stays if it is one of these words (a word with an apostrophe or a hyphen counts by its runs), or a part of one where the cursor or the edge of the text read cuts through it; a sign that is no letter, digit or blank stays if a key wrote that sign in this recording; blanks and line breaks stay; every other character becomes `•`, one per character as Kotlin counts them, so no length changes. For a backspace, what was deleted is worked out on the real text first and then judged with the text before the cursor it was the end of; a deleted selection is judged as a text of its own. A new recording starts with nothing known. All of it is in `Recording`, in the recorder's source set; the shared code hands over the same text as today. What a paste with the keyboard's key or a clipboard suggestion held is still never handed over (7.12).
+- **The file's size** is asked before a start, so that a start at the limit is refused instead of leaving a lone `end` line. How the size is known without the typing thread waiting for the disk is the builder's call.
+- **The file's lines.** The `session` line gets `start`: `key` (the Record key), `ring` or `auto`. An `end` line can say `idle` (15 minutes after the last line, in a recording begun in an automatic app). The PC reader needs no change to read them, nor for the dots; its made-up recording for the tests gets a session with the new field, the new word and dots in a `cursor` and a `backspace` line, and `recording.sh` prints the new `why` word like the others.
+- **Version** 0.17.0, version code 28. Both APKs get the number; the changelog says that the normal APK does not change. Notes go to `docs/wp23-notes.md`, and "How to use it" in `docs/wpR-notes.md` is brought up to date. The README is not changed.
+
+**Tests and the emulator check.**
+
+- Unit tests with a clock that the test moves, beside the existing `RecordingStateTest` and `RecordingTest`: what stands in the arrow's place in each situation of the table; an app joins the list at a start by hand and not at an automatic start; the automatic start begins only when all its conditions hold; a stop by the dot or the Record key in an automatic app holds through a new recorder that reads the state file again, a start by hand clears it, and Delete on the debug page does not set it; the session line of an automatic start holds the settings of its own box, after a box with auto-correction off; a recording begun in an automatic app ends 15 minutes after its last line and not before while lines are written, and ends at another app; a recording begun elsewhere still ends 15 minutes after its start; no start at the limit and no lone `end` line; the "almost full" message once a day; "Forget the apps" empties the list and leaves the owner's stop.
+- Unit tests for the dots: a `field` and a `cursor` line over text that was not typed hold dots of the same length, with the blanks in place; words typed in the recording stay, also the word being typed, a word the keyboard changed (both the typed letters and the written word) and a word that the cursor or the edge cuts; a sign that was typed stays and one that was not is a dot; a backspace through text that was not typed writes dots in `deleted`, letter by letter and as a selection, and through a typed word its letters; a new recording no longer knows the words of the one before.
+- The reader's tests: a session with `start`, the new `why` word and lines with dots reads, and the bench follows a word with a deleted letter as before; a file without `start` reads as before.
+- On the emulator (Turkish with English and Swedish), with the debug build and the signed recording APK:
+  - With an empty list the arrow shows in the message app; the old two taps start, the toolbar closes by itself, the dot is red. A tap on the dot stops with its message and the ring stands. After the app is closed and opened again the ring stands; a tap starts; a hold on the ring and on the dot opens the toolbar, and a tap there closes it. The browser, not on the list, shows the arrow. A password box in a listed app shows the arrow.
+  - The automatic start, with the state file naming the browser as the automatic app: on the page `suffix-engine/emulator/fields.html` the text box and the box of several lines start by themselves, and the address bar too if the keyboard sees it as an ordinary text box; the password box shows the arrow and nothing of it is in the file; going to the message app ends the recording there, and coming back starts a new one. A tap on the dot stops, and after the keyboard is stopped and started again the ring still stands in the browser and the file has no new session; a tap on the ring starts, and the next visit starts by itself again. A recording left alone ends with `idle` (with the limit shortened for the check, or the clock moved).
+  - The dots: while recording, a made-up text is pasted through the app's own menu, the cursor is moved to its end, three of its letters are deleted with backspace and a word is typed behind it. None of the pasted words is in the file, the typed word is, and the lines have the lengths of the real text. A tap into a pasted word is tried once, and what the file then holds is written into the notes.
+  - The file padded to 8 MB gives the "almost full" message once; padded to the limit, nothing starts, a tap on the ring says why, and the file gets no line.
+  - The recording made in these runs passes `recording.sh`.
+  - The signed recording APK installs over the 0.16.0 one and keeps the settings; the normal APK shows the arrow everywhere, and `check-apks.sh` passes.
+  - The time per key with recording on, against 0.16.0 in the same emulator session.
+- On the owner's phone, which the emulator cannot stand in for: Gemini starts by itself, and so does the Google app's search box; the stop there holds over a day; the `field` lines of the first recording show whether the two boxes can be told apart.
+
+**Left to the builder.** The wording of the messages. How the words of a recording are kept and matched, and which character stands for a dot if `•` turns out to be in the way. The look of the ring. The format of the state file. How the 15 minutes after the last line are timed. Whether the message at an automatic start is shown at every start or less often, if it turns out to be in the way on the emulator. How the app names are shown on "Forget the apps". Test strategy beyond the list above.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -1706,6 +1842,9 @@ Each is a stopping point. The detailed plan is written separately.
 | 19 | A space after every tap, and fill words of the sentence's language (7.19; owner's decision, 2026-12-17). Built in one piece | `yap` tapped from the bar is followed by a space, and the next word typed at once stands apart; `yapacak` can still be reached by a second tap; before a word in a Turkish sentence the bar no longer shows `the` and `to` |
 | 21 | Letters that are no word, and the keyboard's own first suggestion (7.20; owner's decision, 2026-12-21). Built in one piece: bench and engine first, then the keyboard | In an English sentence `wjst` and a space give `what` when the touches speak for it, and a random string stays; a table that says how many of the recorded typos are now fixed and how many kept strings are changed |
 | 14 | The next word from the word before (7.21; owner's decision, 2026-12-22). Built in one piece: builder tool, table and bench first, then the keyboard | Before a word and after its first letters the bar shows a word that often follows the word before (`teşekkür` → `ederim`); a table that says how often the new bar would have been right in the recordings |
+| 23 | The recorder reminds, and starts by itself in Gemini (7.23; owner's decision, 2026-12-23). Built in one piece; only the recording APK changes | In an app recorded in before, a red ring stands in the arrow's place and one tap starts the recording; in the Google app (Gemini, and its search) the dot is red without a tap; the Record key closes the toolbar; text that was not typed is dots in the file |
+
+**State on 2026-12-23 (night):** package 23 (7.23), the recorder that reminds and starts by itself in Gemini, was designed, with the owner's two answers of the same night (the whole Google app records by itself; pasted text is written as dots); nothing of it is built.
 
 **State on 2026-12-23 (evening):** package 16 (7.22) is built as version 0.16.0 on the bench and in the keyboard, and typed on the emulator against 0.15.0 (`docs/wp16-notes.md`). The bench's proof was reached on the four recordings. It is not merged and not released: each waits for the owner's word. Open for the owner: the two values that differ from 7.22 (the highest number 6, the fall at the start of a sentence to 3) and the builder's calls of the section.
 
