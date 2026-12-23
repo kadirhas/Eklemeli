@@ -2,6 +2,17 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.17.1
+
+Small fixes. They were found by reading the keyboard's own code line by line, not by a report from a phone, and each has a test that failed before the fix.
+
+- **An emoji or an opening quote after a tapped word keeps its space.** A word tapped on the bar gets its space at once, and a mark typed next takes the space away so that it stands at the word: `geliyor.` That also happened for an emoji and for a quote that opens: `geliyor🍭`, `geliyor"merhaba`. Both now keep the space: `geliyor 🍭`, `geliyor "merhaba`. A dot, a comma, a question mark and a quote that closes still attach.
+- **A word you go back into keeps its first letter.** When a sentence starts with the `i` key, the keyboard decides at the end of the word whether the capital is `I` or `İ`. It remembered that key for too long: if you then moved the cursor into an older word such as `Irmak`, or deleted back into it, and pressed space, the word could become `İrmak`. A word taken up again from the text is now left as it stands.
+- **Nothing is remembered from a private tab.** In incognito mode (a private browser tab, a box that asks for no learning, or the setting) the keyboard learns nothing. One thing slipped through: a space after a tapped word that you deleted was still counted for that word, and enough of those switch its automatic space off. It is no longer counted there.
+- **`ı` and `i` are two letters on the bar.** Where the bar compares words without looking at capitals, it took the two for one letter. So a guess that starts with the other letter could show while you typed (`ı` typed, `iyi` offered), and a word that differs only in that letter (`sınır`, `sinir`) counted as already on the bar and was left out. A keyboard without Turkish letters, where an `i` is typed for both, compares as before.
+- **A form is not offered twice.** A form of a word the keyboard learned from you, written with a capital, stood on the bar with and without it: `Slackte | slackte | slackten`. Now once, the way you write it. A word of the Turkish list still stands beside your capital spelling of it (`Deniz` the name, `deniz` the sea).
+- **After a word is taken back, the spelling you use most leads again.** A backspace over a word you just wrote takes it out of what the keyboard learned. If that left another spelling of the word ahead (`Figma` twice, `figma` once), the bar went on with the old one until the keyboard was started again.
+
 ## 0.17.0
 
 Only the `-recording` file changes. The normal APK behaves exactly as 0.16.0: it gets the new number and nothing else.
