@@ -809,11 +809,15 @@ object SuffixChain {
         if (current.personal.changes != before) saveSoon(current)
     }
 
-    /** As HeliBoard's own history: only with personalised suggestions on, and only while the engine is in use. */
+    /**
+     * As HeliBoard's own history: only with personalised suggestions on, never in incognito mode
+     * (a private tab, a box that asks for no learning, the forced setting), and only while the
+     * engine is in use.
+     */
     private fun learningAllowed(): Boolean {
         val facilitator = dictionaries ?: return true // tests without a keyboard around
         val settings = Settings.getValues() ?: return false
-        return settings.mUsePersonalizedDicts
+        return settings.mUsePersonalizedDicts && !settings.mIncognitoModeEnabled
             && isActiveFor(settings.mSecondaryLocales + facilitator.mainLocale, settings.mSuffixSuggestionsEnabled)
     }
 

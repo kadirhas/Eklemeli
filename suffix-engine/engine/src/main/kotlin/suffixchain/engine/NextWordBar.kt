@@ -39,7 +39,7 @@ object NextWordBar {
      * [table], whose words were asked for with those letters.
      */
     fun <T> guess(typed: String, learned: List<T>, table: List<T>, word: (T) -> String): T? =
-        learned.firstOrNull { word(it).length > typed.length && word(it).startsWith(typed, ignoreCase = true) } ?: table.firstOrNull()
+        learned.firstOrNull { word(it).length > typed.length && Capitals.begins(word(it), typed) } ?: table.firstOrNull()
 
     /**
      * The bar while a word is typed, with [guess] in it if a place is left.
@@ -63,7 +63,8 @@ object NextWordBar {
         return rest.subList(0, at) + guess + rest.subList(at, rest.size)
     }
 
-    private fun same(a: String, b: String) = a.equals(b, ignoreCase = true)
+    /** The same word but for capitals; `ı` and `i` are two letters ([Capitals]). */
+    private fun same(a: String, b: String) = Capitals.same(a, b)
 
     private fun <T> distinct(entries: List<T>, word: (T) -> String): List<T> {
         val kept = ArrayList<T>(entries.size)

@@ -562,4 +562,13 @@ class SuffixBarTest {
         val off = SuffixBar.barAfterAutomaticSpace("yapacak", SuggestedWords.emptyInstance, usuallyEnds = true, nextWordGuesses = false)
         assertEquals(listOf("yapacağım", "yapacaklar"), off.suggestedWordInfoList.map { it.word })
     }
+
+    @Test fun `a word with the other i does not continue the typed letters`() {
+        assertTrue(SuffixBar.continuesTyped("Kısaca", "kısa")) // capitals do not matter
+        assertTrue(SuffixBar.continuesTyped("Istanbul", "is")) // a capital I is the capital of both
+        assertTrue(SuffixBar.continuesTyped("İstanbul", "is"))
+        assertFalse(SuffixBar.continuesTyped("kısaca", "kisa"), "ı and i are two letters")
+        assertFalse(SuffixBar.continuesTyped("isim", "ıs"), "ı and i are two letters")
+        assertFalse(SuffixBar.continuesTyped("kısa", "kısa")) // longer than the typed letters
+    }
 }

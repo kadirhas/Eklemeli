@@ -6,6 +6,7 @@ import helium314.keyboard.latin.InputStyle
 import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import helium314.keyboard.latin.suggestions.SuggestedWords
+import suffixchain.engine.Capitals
 import suffixchain.engine.NextWordBar
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.Suggestion
@@ -118,9 +119,12 @@ object SuffixBar {
      */
     fun shownWhileTyping(size: Int, stripSize: Int = SLOTS): List<Int> = (1..minOf(size - 1, stripSize)).toList()
 
-    /** True if [word] is the typed letters with more letters after them, in any capitalisation. */
+    /**
+     * True if [word] is the typed letters with more letters after them, in any capitalisation.
+     * `ı` and `i` are two letters: `kısaca` does not continue a typed `kisa` ([Capitals]).
+     */
     fun continuesTyped(word: String, typed: String): Boolean =
-        word.length > typed.length && word.startsWith(typed, ignoreCase = true)
+        word.length > typed.length && Capitals.begins(word, typed)
 
     /**
      * The bar right after an automatic space: the word just tapped may still go on, or the

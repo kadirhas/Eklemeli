@@ -1108,6 +1108,75 @@ class InputLogicTest {
         assert(SuffixChain.fillWords(3).none { it == "it" })
     }
 
+    // ---- found by reading the code in the night of 2026-12-23: each failed before its fix ----
+
+    // The space behind a tapped form goes away for a mark that attaches to the word. An emoji is no
+    // mark, and a quote that opens does not belong to the word before it: HeliBoard's own rule and
+    // the rule for the space behind a mark both keep the space there.
+    @Test fun `an opening quote or an emoji after a tapped form keeps the tap's space`() {
+        chainInput("gel")
+        pickContinuation("geliyor")
+        assertEquals("geliyor ", text)
+        press('"')
+        assertEquals("geliyor \"", text, "an opening quote was glued to the tapped word")
+
+        reset()
+        chainInput("gel")
+        pickContinuation("geliyor")
+        // one code point, sent as a key: what the emoji page does for most emoji
+        latinIME.onEvent(Event.createEventForCodePointFromUnknownSource(0x1F36D))
+        handleMessages()
+        assertEquals("geliyor ${StringUtils.newSingleCodePointString(0x1F36D)}", text, "an emoji was glued to the tapped word")
+    }
+
+    @Test fun `a quote that closes after a tapped form still attaches to it`() {
+        chainInput("\"gel")
+        pickContinuation("geliyor")
+        assertEquals("\"geliyor ", text)
+        press('"')
+        assertEquals("\"geliyor\"", text.trimEnd())
+    }
+
+    // The keyboard remembers that the last capital it made came from the i key, to decide between
+    // I and İ when the word ends. A word that is only taken up again was not capitalised in this go.
+    @Test fun `a word the cursor went back into keeps its first letter`() {
+        typeTwoLanguages("tr", "en-US")
+        sentenceLocale = Locale.forLanguageTag("tr")
+        setText("Irmak geldi. ") // stood there before, with the capital of the ı key; no list has the word
+        typeShifted("İyi") // the i key at the start of a sentence: the keyboard remembers that key's capital
+        assertEquals("Irmak geldi. İyi", text)
+        setCursorPosition(5) // behind "Irmak": the keyboard takes that word up again
+        assertEquals("Irmak", composingText)
+        press(' ')
+        assertEquals("Irmak", text.substringBefore(' '), "the first letter of a word that was only gone back into was rewritten")
+    }
+
+    @Test fun `a word taken up again by backspace keeps its first letter`() {
+        typeTwoLanguages("tr", "en-US")
+        sentenceLocale = Locale.forLanguageTag("tr")
+        setText("Ispanak\n") // a list, one word a line; written with the ı key
+        typeShifted("İ") // the next line begins with the i key by mistake
+        functionalKeyPress(KeyCode.DELETE) // the letter
+        functionalKeyPress(KeyCode.DELETE) // the line break: the keyboard takes "Ispanak" up again
+        assertEquals("Ispanak", composingText)
+        press(' ')
+        assertEquals("Ispanak ", text, "the first letter of a word taken up again by backspace was rewritten")
+    }
+
+    @Test fun `in incognito mode a deleted automatic space is not remembered for the form`() {
+        typeTurkish()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }
+        assert(SuffixChain.usuallyEndsAfter("yaptı")) // the pack's 0.53
+        chainInput("yap")
+        tapContinuation("yaptı")
+        assertEquals("yaptı ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        chainInput("m ")
+        assertEquals("yaptım ", text)
+        // nothing else is learned in incognito mode, so one counted space alone gives 3.2 of 7
+        assert(SuffixChain.usuallyEndsAfter("yaptı")) { "a space deleted in incognito mode was written into the table of learned words" }
+    }
+
     @Test fun `a deleted automatic space is remembered for the form`() {
         typeTurkish()
         assert(SuffixChain.usuallyEndsAfter("yapacak"))

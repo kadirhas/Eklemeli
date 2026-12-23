@@ -1348,7 +1348,11 @@ public final class InputLogic {
                 inputTransaction.setRequiresUpdateSuggestions();
                 return;
             }
-            if (Constants.CODE_ENTER == codePoint || !settingsValues.isUsuallyPrecededBySpace(codePoint)) {
+            // Eklemeli: an emoji is no mark, and a quote that opens does not belong to the word before it:
+            // both keep the space, as HeliBoard's own rule for a space it owes does further down.
+            final boolean keepsChainSpace = settingsValues.isUsuallyPrecededBySpace(codePoint) || StringUtilsKt.isEmoji(codePoint)
+                    || (Constants.CODE_DOUBLE_QUOTE == codePoint && !mConnection.isInsideDoubleQuoteOrAfterDigit());
+            if (Constants.CODE_ENTER == codePoint || !keepsChainSpace) {
                 mConnection.removeTrailingSpace();
                 tookChainSpace = true;
             }
@@ -2250,6 +2254,9 @@ public final class InputLogic {
         int numberOfCharsInWordBeforeCursor = word.getNumberOfCharsBeforeCursor();
         int expectedCursorPosition = mConnection.getExpectedSelectionStart();
         if (numberOfCharsInWordBeforeCursor > expectedCursorPosition) return;
+        // Eklemeli: a word taken up from the text was not capitalised by the keyboard in this go; the key
+        // remembered for the last typed word must not re-decide this word's first letter (Irmak, not İrmak)
+        mKeyedAutomaticCapital = Constants.NOT_A_CODE;
         ArrayList<SuggestedWordInfo> suggestions = new ArrayList<>();
         String typedWordString = word.getWord().toString();
         SuggestedWordInfo typedWordInfo = new SuggestedWordInfo(typedWordString,

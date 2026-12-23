@@ -1859,4 +1859,12 @@ class PersonalEngineTest {
         val withoutNames = personal(PersonalTable.read(file.toByteArray().inputStream()))
         assertEquals(emptyList(), withoutNames.topWords(5))
     }
+
+    // Found by reading the code: the user's spelling and the learned stem's form are the same word.
+    @Test
+    fun aFormOfALearnedStemWrittenWithACapitalIsOfferedOnce() {
+        val engine = personal()
+        engine.type("Slack", "Slackte")
+        assertEquals(listOf("Slackte", "slackten"), engine.texts("slackt"))
+    }
 }

@@ -78,4 +78,25 @@ class NextWordBarTest {
         assertFalse(NextWordBar.guessFirst(NextWordBar.GUESS_FIRST_FROM - 1))
         assertTrue(NextWordBar.guessFirst(NextWordBar.GUESS_FIRST_FROM))
     }
+
+    // "ı" and "i" are two letters of Turkish: a word that starts with one does not start with the other.
+    @Test
+    fun aLearnedWordThatStartsWithTheOtherIIsNoGuess() {
+        assertEquals("ısındı", NextWordBar.guess("ı", listOf("iyi"), listOf("ısındı"), word))
+        assertEquals("iyi", NextWordBar.guess("i", listOf("ısındı"), listOf("iyi"), word))
+        // capitals still do not count: each small letter is found under its own capital
+        assertEquals("Işık", NextWordBar.guess("ı", listOf("Işık"), emptyList(), word))
+        assertEquals("İyi", NextWordBar.guess("i", listOf("İyi"), emptyList(), word))
+        assertEquals("Gelir", NextWordBar.guess("g", listOf("Gelir"), emptyList(), word))
+    }
+
+    // "sınır" and "sinir", "kır" and "kir" are different words: one on the bar does not stand for the other.
+    @Test
+    fun aWordThatDiffersOnlyInItsIIsAnotherWord() {
+        assertEquals(
+            listOf("sınır", "sinir", "b"),
+            NextWordBar.whileTyping(listOf("sinir", "b"), "sınır", word, places = 2, kept = 0, guessFirst = true),
+        )
+        assertEquals(listOf("kır", "b", "kir", "c"), NextWordBar.beforeWord(listOf("kır", "b"), listOf("kir", "c"), word))
+    }
 }
