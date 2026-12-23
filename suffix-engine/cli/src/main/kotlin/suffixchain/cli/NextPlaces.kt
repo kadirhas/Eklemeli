@@ -51,6 +51,15 @@ class Place(
  * of the measurement this package was designed on: a place is a `word` line; it is kept if its
  * word is letters and no backspace took it back; a word typed again after a backspace into it
  * counts once, with the bar of its first letter.
+ *
+ * Three things the keyboard writes without a `word` line are read as they stand in the box
+ * (the measurement missed them, and their letters ran into the next word):
+ * - a word tapped from the bar that gets its space (`pick` with `open` and `autoSpace`) is
+ *   finished there, and is a place like any other; if its space is deleted the keyboard takes
+ *   the word up again and its `word` line follows, so it still counts once;
+ * - a number typed on its own: no word, and the word behind it has no word before it;
+ * - the typed letters that come back when a fix is taken back: no place, but the word before
+ *   the next one.
  */
 object NextPlaces {
     class Places(val kept: List<Place>, val wordLines: Int, val takenBack: Int, val notLetters: Int, val sessions: Int) {
@@ -62,6 +71,7 @@ object NextPlaces {
     private const val SENTENCE_ENDS = ".?!\n"
     private val START = Any()
     private val UNKNOWN = Any()
+    private val NUMBER = Any() // a number stands before the cursor: no word before, as UNKNOWN
 
     private class Draft(val session: Int, val languages: List<String>, val word: String?, val before: String?) {
         var typed = ""
@@ -77,6 +87,7 @@ object NextPlaces {
         var packSentence: Boolean? = null
         var tapped = false
         var gone = false
+        var tap = false // finished by a tap with its space: no `word` line
     }
 
     /**
@@ -100,7 +111,7 @@ object NextPlaces {
     fun written(sessions: List<RecSession>, firstSession: Int = 0): List<Written> {
         val drafts = ArrayList<Draft>()
         sessions.forEachIndexed { index, session -> read(session, firstSession + index, drafts) }
-        return drafts.map { Written(it.session, it.typed, it.written, it.word != null && !it.gone, it.starts, it.ownSentence ?: it.packSentence, it.language) }
+        return drafts.filterNot { it.tap }.map { Written(it.session, it.typed, it.written, it.word != null && !it.gone, it.starts, it.ownSentence ?: it.packSentence, it.language) }
     }
 
     /** @param firstSession the number of the first of [sessions] */
@@ -151,6 +162,54 @@ object NextPlaces {
             clean = false; after = HashMap(); firstEngine = null; offer = null; behindTap = false; tapWithSpace = false
         }
 
+        /** A word is finished: by its `word` line, or by a tap that gave it its space. */
+        fun close(text: String, typed: String, separator: String, language: String?, byTap: Boolean) {
+            val written = text.replace('’', '\'')
+            val isWord = WORD.matches(written)
+            val draft = Draft(
+                number, languages, written.takeIf { isWord },
+                when (val last = context.last()) {
+                    START -> Sentences.START
+                    UNKNOWN, NUMBER -> null
+                    is String -> last.takeIf { WORD.matches(it) }
+                    else -> drafts[last as Int].word
+                },
+            )
+            draft.typed = typed
+            draft.language = language
+            draft.written = written
+            draft.tap = byTap
+            draft.starts = context.last() === START || (moved && context.size == 1 && context.last() === UNKNOWN)
+            draft.ownSentence = firstEngine
+            moved = false
+            val first = inherit
+            if (first != null) {
+                draft.barBefore = first.barBefore; draft.stock = first.stock; draft.fill = first.fill
+                draft.behindTap = first.behindTap; draft.tapped = first.tapped; draft.packSentence = first.packSentence ?: firstEngine
+            } else {
+                val bar = before
+                if (bar != null) {
+                    val entries = bar.list("words")
+                    draft.barBefore = beforeWord(bar, entries)
+                    draft.stock = entries.filter { kind(it) == "heliboard" }.map(::text)
+                    draft.fill = entries.take(NextWordBar.SLOTS).filter { kind(it) == "fill" || kind(it) == "continuation" }.map(::text)
+                }
+                draft.behindTap = behindTap
+                draft.tapped = tapped
+                draft.packSentence = firstEngine
+                if (clean) draft.barAfter = after
+            }
+            drafts.add(draft)
+            context.add(if (isWord) drafts.size - 1 else UNKNOWN)
+            opened = 0
+            tail = separator
+            lastBar = null; before = null; tapped = false; inherit = null
+            clean = false; after = HashMap(); firstEngine = null; offer = null
+            behindTap = byTap || tapWithSpace
+            tapWithSpace = false
+            if (tail.any { it in SENTENCE_ENDS }) context.add(START)
+        }
+
         for (line in session.lines) {
             when (line.kind) {
                 "field" -> {
@@ -171,7 +230,11 @@ object NextPlaces {
                 }
                 "key" -> {
                     val out = line.text("out")
-                    if (out.length == 1 && (out[0].isLetterOrDigit() || (out == "'" && opened > 0))) {
+                    if (out.length == 1 && out[0].isDigit() && opened == 0) {
+                        // a number is written straight into the box: no word, and none before the next one
+                        tail += out
+                        if (context.last() !== NUMBER) context.add(NUMBER)
+                    } else if (out.length == 1 && (out[0].isLetterOrDigit() || (out == "'" && opened > 0))) {
                         if (opened == 0) {
                             before = lastBar
                             clean = true
@@ -186,57 +249,32 @@ object NextPlaces {
                 }
                 "space" -> if (opened == 0) tail += " "
                 "pick" -> {
+                    val form = line.text("w")
+                    val last = (context.last() as? Int)?.let { drafts[it] }
+                    if (opened == 0 && last != null && last.tap && tail == " " && form.length > last.written.length && form.startsWith(last.written)) {
+                        // a longer form tapped right behind a tapped form replaces it
+                        context.removeLast()
+                        last.gone = true
+                        inherit = last
+                    }
                     if (opened == 0) {
                         before = lastBar
                         tapped = true
                     }
                     clean = false
-                    opened = maxOf(1, line.text("w").length)
+                    opened = maxOf(1, form.length)
                     tapWithSpace = line.flag("autoSpace")
+                    // with its space the tapped word is finished, and the keyboard writes no `word` line for it
+                    if (tapWithSpace && line.flag("open")) close(form, "", " ", null, byTap = true)
                 }
-                "word" -> {
-                    val written = line.text("written").replace('’', '\'')
-                    val isWord = WORD.matches(written)
-                    val draft = Draft(
-                        number, languages, written.takeIf { isWord },
-                        when (val last = context.last()) {
-                            START -> Sentences.START
-                            UNKNOWN -> null
-                            else -> drafts[last as Int].word
-                        },
-                    )
-                    draft.typed = line.text("typed")
-                    draft.language = if (line.has("lang")) line.text("lang").takeIf { it.isNotEmpty() } else null
-                    draft.written = written
-                    draft.starts = context.last() === START || (moved && context.size == 1 && context.last() === UNKNOWN)
-                    draft.ownSentence = firstEngine
-                    moved = false
-                    val first = inherit
-                    if (first != null) {
-                        draft.barBefore = first.barBefore; draft.stock = first.stock; draft.fill = first.fill
-                        draft.behindTap = first.behindTap; draft.tapped = first.tapped; draft.packSentence = first.packSentence ?: firstEngine
-                    } else {
-                        val bar = before
-                        if (bar != null) {
-                            val entries = bar.list("words")
-                            draft.barBefore = beforeWord(bar, entries)
-                            draft.stock = entries.filter { kind(it) == "heliboard" }.map(::text)
-                            draft.fill = entries.take(NextWordBar.SLOTS).filter { kind(it) == "fill" || kind(it) == "continuation" }.map(::text)
-                        }
-                        draft.behindTap = behindTap
-                        draft.tapped = tapped
-                        draft.packSentence = firstEngine
-                        if (clean) draft.barAfter = after
-                    }
-                    drafts.add(draft)
-                    context.add(if (isWord) drafts.size - 1 else UNKNOWN)
-                    opened = 0
-                    tail = line.text("sep")
-                    lastBar = null; before = null; tapped = false; inherit = null
-                    clean = false; after = HashMap(); firstEngine = null; offer = null
-                    behindTap = tapWithSpace
-                    tapWithSpace = false
-                    if (tail.any { it in SENTENCE_ENDS }) context.add(START)
+                "word" -> close(
+                    line.text("written"), line.text("typed"), line.text("sep"),
+                    if (line.has("lang")) line.text("lang").takeIf { it.isNotEmpty() } else null, byTap = false,
+                )
+                "undo" -> if (line.text("what") == "fix" && opened == 0) {
+                    // the typed letters stand in the box again: no place, but the word before the next one
+                    context.add(line.text("back"))
+                    tail = " "
                 }
                 "backspace" -> {
                     clean = false
@@ -250,6 +288,16 @@ object NextPlaces {
                         tail = tail.dropLast(ofTail)
                         left -= ofTail
                         if (ofTail > 0 && context.last() === START && context.size > 1 && tail.none { it in SENTENCE_ENDS }) context.removeLast()
+                        if (ofTail > 0 && context.last() === NUMBER && tail.none(Char::isDigit)) context.removeLast()
+                        val tap = (context.last() as? Int)?.let { drafts[it] }?.takeIf { it.tap }
+                        if (ofTail > 0 && left == 0 && tail.isEmpty() && tap != null) {
+                            // the automatic space is gone: the keyboard takes the tapped word up again
+                            context.removeLast()
+                            tap.gone = true
+                            opened = maxOf(1, tap.written.length)
+                            inherit = tap
+                            before = null; lastBar = null; behindTap = false
+                        }
                         if (left > 0 && tail.isEmpty() && context.size > 1) {
                             val last = context.removeLast()
                             if (last is Int) {

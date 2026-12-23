@@ -144,7 +144,10 @@ object NextReport {
                 "kept ${kept.size} | kept without a bar line before the first letter ${kept.count { it.barBefore == null }} | typed straight through with a bar " +
                 "after one letter ${kept.count { it.barAfter[1] != null && it.word.length > 1 }} | after two ${kept.count { it.barAfter[2] != null && it.word.length > 2 }}",
         )
-        out.appendLine("  (the measurement, on the four recordings together: kept 3,164 | without a bar line 336 | after one letter 1,615 | after two 1,431)")
+        out.appendLine(
+            "  (the measurement, on the four recordings together: kept 3,164 | without a bar line 336 | after one letter 1,615 | after two 1,431; " +
+                "it left out the words tapped with their space, which this reader counts: 3,332 kept on the same files)",
+        )
         val read = languagesOf(kept, tables.first().second, packLanguage)
         out.appendLine(
             "sentence's language: cannot be told between the other languages ${read.count { it.tie }} | from the bar line ${read.count { it.source == "bar" }} | " +

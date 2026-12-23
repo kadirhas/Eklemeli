@@ -32,7 +32,6 @@
 {"e":"key","t":1280,"c":32,"out":" ","x":100,"y":100,"repeat":false,"popup":false}
 {"e":"bar","t":1320,"words":[{"w":"iyi","kind":"heliboard","own":false},{"w":"da","kind":"heliboard","own":false},{"w":"güzel","kind":"next","own":false}],"of":3,"willWrite":-1,"stock":false,"ms":30,"shown":[0,1,2],"lang":"tr"}
 {"e":"pick","t":1360,"slot":2,"w":"güzel","kind":"next","open":true,"autoSpace":true}
-{"e":"word","t":1400,"typed":"","written":"güzel","by":"pick","sep":" "}
 {"e":"bar","t":1440,"words":[{"w":"oldu","kind":"continuation","own":false},{"w":"olur","kind":"continuation","own":false},{"w":"ama","kind":"heliboard","own":false}],"of":3,"willWrite":-1,"stock":false,"ms":30,"shown":[0,1,2],"lang":"tr"}
 {"e":"key","t":1480,"c":103,"out":"g","x":100,"y":100,"repeat":false,"popup":false}
 {"e":"engine","t":1520,"typed":"g","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}
