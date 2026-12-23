@@ -3,6 +3,8 @@ package io.github.kadirhas.eklemeli.recording
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** What the recorder may show of the text in a box: what was typed in the recording, dots for the rest (design 7.23). */
 class TypedTextTest {
@@ -76,5 +78,60 @@ class TypedTextTest {
     @Test fun `a new recording knows nothing`() {
         typed.wrote("masa"); type(","); typed.clear()
         assertEquals("•••••", typed.shown("masa,", false, false))
+    }
+
+    // ---- the word the keyboard holds (seen on the emulator: after a paste the keyboard takes up the
+    // word the cursor rests behind, and its engine and bar lines held a word nobody typed) ----
+
+    private fun TypedText.keys(text: String) = text.forEach { key(it.code) }
+
+    @Test fun `a word that was not typed is hidden while no letter of it was typed or deleted`() {
+        val typed = TypedText()
+        assertTrue(typed.hides("uçtu"))
+        typed.key('m'.code)
+        assertFalse(typed.hides("uçtum")) // the owner changed it (design 7.23, prices)
+    }
+
+    @Test fun `a deleted letter touches the word, a deleted space does not`() {
+        val typed = TypedText()
+        typed.deleted(" ")
+        assertTrue(typed.hides("uçtu"))
+        typed.deleted("u")
+        assertFalse(typed.hides("uçt"))
+    }
+
+    @Test fun `a word typed in this recording is never hidden, nor its beginning`() {
+        val typed = TypedText()
+        typed.keys("geldim")
+        assertFalse(typed.hides("geldim"))
+        typed.wrote("geldim")
+        typed.wrote(" ")
+        typed.moved()
+        assertFalse(typed.hides("geldim")) // taken up again at the cursor
+        assertFalse(typed.hides("geld")) // a line of the lookup thread that comes late
+        assertTrue(typed.hides("eldim"))
+        assertTrue(typed.hides("Geldim")) // compared as typed
+    }
+
+    @Test fun `the touch lasts until the word is written, and a cursor move ends it`() {
+        val typed = TypedText()
+        typed.key('m'.code)
+        typed.key(' '.code)
+        assertFalse(typed.hides("uçtum")) // the word line follows the separator's key
+        typed.wrote(" ")
+        assertTrue(typed.hides("uçtum"))
+        typed.key('m'.code)
+        typed.moved()
+        assertTrue(typed.hides("uçtum"))
+    }
+
+    @Test fun `knows says whether every piece was typed`() {
+        val typed = TypedText()
+        typed.keys("geldim")
+        typed.key(' '.code)
+        assertTrue(typed.knows("geldim"))
+        assertFalse(typed.knows("geld"))
+        assertFalse(typed.knows("uçtu"))
+        assertFalse(typed.hides("")) // no word: nothing to hide
     }
 }

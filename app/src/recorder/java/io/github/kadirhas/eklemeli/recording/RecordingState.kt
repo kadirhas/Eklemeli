@@ -41,7 +41,7 @@ class RecordingState(private val now: () -> Long) {
 
     private var app: String? = null
     private var kind = FieldKind.NOT_TEXT
-    private var idle = false
+    @Volatile private var idle = false
     @Volatile private var lastLineAt = 0L
 
     /** false, and stays off, unless [field] is TEXT. [idle]: the 15 minutes count from the last line, not from here. */
@@ -56,9 +56,9 @@ class RecordingState(private val now: () -> Long) {
         return true
     }
 
-    /** A line was written. */
+    /** A line was written. Only an idle recording goes by it, so only that one asks the clock. */
     fun wrote() {
-        lastLineAt = now()
+        if (idle) lastLineAt = now()
     }
 
     fun stop() {

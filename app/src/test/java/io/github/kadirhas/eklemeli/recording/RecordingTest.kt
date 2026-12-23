@@ -392,6 +392,7 @@ class RecordingTest {
 
     @Test fun `the bar line names kinds and the word the space will write`() {
         start()
+        touch()
         val heliboard = Dictionary.PhonyDictionary("main")
         Recording.bar(suggestions(
             info("yaoacak", SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED),
@@ -433,6 +434,7 @@ class RecordingTest {
 
     @Test fun `without a pack the bar line's language is empty`() {
         start()
+        touch()
         Recording.bar(suggestions(info("ya", SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED)))
         assertEquals("", last("bar").text("lang"))
     }
@@ -441,6 +443,7 @@ class RecordingTest {
 
     @Test fun `the bar line says which entries the strip shows`() {
         start()
+        touch()
         val heliboard = Dictionary.PhonyDictionary("main")
         fun words(count: Int) = Array(count) { index ->
             info("kalım$index", if (index == 0) SuggestedWordInfo.KIND_TYPED else SuggestedWordInfo.KIND_COMPLETION, if (index == 0) Dictionary.DICTIONARY_USER_TYPED else heliboard)
@@ -471,6 +474,7 @@ class RecordingTest {
 
     @Test fun `the engine line carries how common a word was said to be`() {
         start()
+        touch()
         val english = Mockito.mock(DictionaryFacilitator::class.java)
         Mockito.`when`(english.mainLocale).thenReturn(Locale.ENGLISH)
         Mockito.`when`(english.currentLocale).thenReturn(Locale.forLanguageTag("tr"))
@@ -505,6 +509,7 @@ class RecordingTest {
 
     @Test fun `the bar line says when the space will write HeliBoard's own correction`() {
         start()
+        touch()
         val heliboard = Dictionary.PhonyDictionary("main")
         Recording.bar(suggestions(
             info("teh", SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED),
@@ -607,6 +612,7 @@ class RecordingTest {
 
     @Test fun `the bar line keeps the first six words and says how many there were`() {
         start()
+        touch()
         val heliboard = Dictionary.PhonyDictionary("main")
         val words = listOf("ya", "yap", "yapı", "yaz", "yar", "yan", "yat", "yay", "yak")
         Recording.bar(suggestions(*words.mapIndexed { index, word ->
@@ -647,8 +653,9 @@ class RecordingTest {
 
     @Test fun `what a backspace deleted`() {
         start()
+        touch()
         // since 0.17.0 only what was typed in the recording is shown in letters (design 7.23)
-        listOf("ben", "yap", "yapacak", "aaa", "gel", "abcdef").forEach { Recording.word(it, it, false, " ") }
+        listOf("ben", "yap", "yapacak", "aaa", "gel", "abcdef").forEach { typeWord(it) }
         Recording.other("text", 2, "😀")
         fun deleted(before: String, after: String, selection: String? = null, word: Boolean = false): Pair<String, String> {
             Recording.backspace(before, after, selection, word, false)
@@ -667,6 +674,7 @@ class RecordingTest {
 
     @Test fun `a fix taken back behind a mark with its space deletes all of it`() {
         start()
+        touch()
         Recording.word("gelirkem", "gelirken", false, ",")
         Recording.space("written", true) // the keyboard wrote a space behind the comma that ended the word (design 7.15)
         assertEquals("written", last("space").text("what"))
@@ -679,6 +687,7 @@ class RecordingTest {
 
     @Test fun `the space behind the mark that ended the word, taken again, is no part of the separator any more`() {
         start()
+        touch()
         Recording.word("gelirkem", "gelirken", false, ",")
         Recording.space("written", true)
         Recording.space("taken", true) // shift took it, where shift removes an automatic space
@@ -690,6 +699,7 @@ class RecordingTest {
 
     @Test fun `a space that was moved or taken is no part of the word's separator`() {
         start()
+        touch()
         Recording.word("gelirkem", "gelirken", false, ",")
         Recording.space("moved", false)
         Recording.undo("fix", "gelirkem")
@@ -700,6 +710,7 @@ class RecordingTest {
     // since 0.16.0: the reading of the sentence's language (design 7.22)
     @Test fun `a word line carries the reading`() {
         start()
+        touch()
         val keyboard = Mockito.mock(DictionaryFacilitator::class.java)
         Mockito.`when`(keyboard.currentLocale).thenReturn(Locale.forLanguageTag("en-US"))
         Mockito.`when`(keyboard.localesAndConfidences()).thenReturn("tr 0, en_US 3, sv 0")
@@ -722,6 +733,7 @@ class RecordingTest {
 
     @Test fun `a word the suggestion rule wrote is called the rule's`() {
         start()
+        touch()
         Recording.engine("wjst", null, false, false, false, false, false, false, null, false, false, "what", 0.25, 190, true)
         val looked = last("engine")["suggestion"]!!.jsonObject
         assertEquals(listOf("what", "0.25", "190", "true"), listOf("w", "support", "count", "writes").map { looked.text(it) })
@@ -737,12 +749,14 @@ class RecordingTest {
         Recording.word("wjst", "wjst", false, " ")
         assertEquals("typed", last("word").text("by"))
         // not asked
+        touch()
         Recording.engine("geldi", null, false, true, false, false, false, false, null, false, false)
         assertEquals("null", last("engine")["suggestion"].toString())
     }
 
     @Test fun `a fix taken back follows its backspace line`() {
         start()
+        touch()
         Recording.engine("yaoacak", "yapacak", false, true, true, false, false, false, null, false, false)
         Recording.word("yaoacak", "yapacak", false, " ")
         assertEquals("engine", last("word").text("by"))
@@ -759,6 +773,7 @@ class RecordingTest {
 
     @Test fun `who decided a word`() {
         start()
+        touch()
         Recording.engine("yaoacak", "yapacak", false, true, false, false, false, false, null, false, false) // named, but the space may not write it
         Recording.word("yaoacak", "yapacak", false, " ")
         assertEquals("heliboard", last("word").text("by"))
@@ -779,6 +794,7 @@ class RecordingTest {
 
     @Test fun `the engine line holds what the keyboard told the engine`() {
         start()
+        touch()
         SuffixChain.setDictionaries(null)
         SuffixChain.setEngineForTest(TestPack.engine())
         try {
@@ -805,6 +821,7 @@ class RecordingTest {
 
     @Test fun `the engine line carries the kinds of the fix and the offer`() {
         start()
+        touch()
         SuffixChain.setDictionaries(null)
         SuffixChain.setEngineForTest(TestPack.engine())
         try {
@@ -826,6 +843,7 @@ class RecordingTest {
 
     @Test fun `the engine line says a name, and what the engine was told about a small word`() {
         start()
+        touch()
         val english = Mockito.mock(DictionaryFacilitator::class.java)
         Mockito.`when`(english.mainLocale).thenReturn(Locale.ENGLISH)
         Mockito.`when`(english.currentLocale).thenReturn(Locale.forLanguageTag("tr"))
@@ -889,6 +907,7 @@ class RecordingTest {
 
     @Test fun `the engine line carries the questions asked, each once in a session`() {
         start()
+        touch()
         withEnglish {
             val first = askedAt("branchte")
             assertTrue("branch" to true in first, "$first")
@@ -901,6 +920,7 @@ class RecordingTest {
 
     @Test fun `a question asked outside an answer is on the next engine line`() {
         start()
+        touch()
         withEnglish {
             // whether the space keeps a word is asked apart from the answer for the bar
             SuffixChain.keepsAsTyped("teamde")
@@ -913,12 +933,14 @@ class RecordingTest {
         withEnglish {
             SuffixChain.keepsAsTyped("teamde")
             start()
+        touch()
             assertFalse("teamde" in askedAt("branchte").map { it.first })
         }
     }
 
     @Test fun `a word before the cursor is not among the questions`() {
         start()
+        touch()
         withEnglish {
             // "yapacak" stands before the cursor, pasted perhaps: it was not typed in this recording
             val before = NgramContext(NgramContext.WordInfo("yapacak"))
@@ -929,6 +951,7 @@ class RecordingTest {
 
     @Test fun `the facts of an engine line are not questions of the engine`() {
         start()
+        touch()
         withEnglish {
             // the line says by itself whether its word is one of another language
             SuffixChain.factsForRecording("teamde")
@@ -952,7 +975,9 @@ class RecordingTest {
     @Test fun `the field line is written once the dot is on screen`() {
         Recording.toggle(info("a", text))
         // since 0.17.0 the line shows only what was typed in the recording (design 7.23)
+        touch()
         Recording.word("before", "before", false, " ")
+        touch()
         Recording.word("after", "after", false, " ")
         markOnScreen = false
         lines.clear()
@@ -1020,6 +1045,7 @@ class RecordingTest {
 
     @Test fun `a clipboard suggestion that closes an open word does not become its separator`() {
         start()
+        touch()
         Recording.other("clipboard", 9, null)
         Recording.other("text", 9, "gizli şey")
         Recording.word("yap", "yap", false, "gizli şey") // the open word is closed with the text as its separator
@@ -1049,6 +1075,9 @@ class RecordingTest {
 
     @Test fun `a cursor move and a change of the table`() {
         start()
+        val form = info("yapıyorum", SuggestedWordInfo.KIND_COMPLETION, SuffixChain.SOURCE)
+        Recording.pick(suggestions(form), form, true, true) // the form whose automatic space was wrong: tapped, so known
+        touch()
         Recording.word("yapıyorumd", "yapıyorumd", false, " ") // since 0.17.0 only what was typed is shown in letters (design 7.23)
         clock = 6000
         Recording.cursor(18, 3, 3, "yap", "ıyorumd")
@@ -1091,12 +1120,25 @@ class RecordingTest {
 
     @Test fun `a fix taken back just before the end is still written`() {
         start()
+        touch()
+        Recording.word("yaoacak", "yapacak", false, " ") // the fix that is taken back: an undo of a word without a line is left out
         Recording.undo("fix", "yaoacak")
         Recording.toggle(info("a", text))
-        assertEquals(listOf("undo", "end"), kinds())
+        assertEquals(listOf("word", "undo", "end"), kinds())
     }
 
     // ------- since 0.17.0: text that was not typed in the recording is dots (design 7.23) -------
+
+    /**
+     * The owner typed a letter here, so the lines about the word the keyboard holds are written
+     * (since 0.17.0 they are left out for a word nobody typed, design 7.23). The key's own lines
+     * are taken away again: these tests are about the lines that follow.
+     */
+    private fun touch() {
+        val before = lines.size
+        Recording.key('x'.code, Event.NOT_A_KEY_CODE, 588, 70, false)
+        while (lines.size > before) lines.removeAt(lines.size - 1)
+    }
 
     /** Types [word] key by key and ends it with a space, as the keyboard reports it. */
     private fun typeWord(word: String) {
@@ -1166,9 +1208,12 @@ class RecordingTest {
 
     @Test fun `a tapped word, a slid word and the letters a fix taken back brings back are known`() {
         start()
+        touch()
         val form = info("yapıyorum", SuggestedWordInfo.KIND_COMPLETION, SuffixChain.SOURCE)
         Recording.pick(suggestions(form), form, true, true)
         Recording.other("slide", 5, "geldi")
+        touch()
+        Recording.word("gelirkem", "gelirken", false, " ")
         Recording.undo("fix", "gelirkem")
         Recording.cursor(0, 30, 30, "gizli yapıyorum geldi gelirkem", "")
         assertEquals("••••• yapıyorum geldi gelirkem", last("cursor").text("before"))
@@ -1176,6 +1221,7 @@ class RecordingTest {
 
     @Test fun `what the clipboard held is not known, also when the keyboard writes it`() {
         start()
+        touch()
         Recording.other("clipboard", 9, null)
         Recording.other("text", 9, "gizli şey")
         Recording.word("yap", "yap", false, "gizli şey")
@@ -1678,10 +1724,112 @@ class RecordingTest {
         assertEquals("auto", sessions().single().text("start"))
     }
 
+    // Seen on the emulator: after a password box the address bar kept the password box's icon while a
+    // recording ran, and the first key there was not recorded. The bar draws by the box's settings,
+    // which are loaded only after fieldOpened.
+    @Test fun `a box whose settings are loaded redraws the arrow's place while a recording runs too`() {
+        Recording.toggle(info("a", text))
+        Recording.fieldOpened(info("a", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI))
+        marksRefreshed = 0
+        Recording.fieldReady()
+        assertEquals(1, marksRefreshed)
+        assertTrue(Recording.isOn)
+    }
+
     @Test fun `a box whose settings are loaded redraws the arrow's place`() {
         Recording.fieldOpened(info("a", text))
         marksRefreshed = 0
         Recording.fieldReady()
         assertEquals(1, marksRefreshed)
+    }
+
+    // ---- a word the keyboard takes up at the cursor (seen on the emulator: right after a paste the
+    // word the cursor rests behind was in the engine and bar lines, though nobody touched it) ----
+
+    private fun typedBar(word: String, vararg more: String) = suggestions(
+        info(word, SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED),
+        *more.map { info(it, SuggestedWordInfo.KIND_COMPLETION, SuffixChain.SOURCE) }.toTypedArray(),
+    )
+    private fun engine(typed: String) = Recording.engine(typed, null, false, true, false, false, false, false, null, false, false)
+
+    @Test fun `the lines about a word that was not typed are left out`() {
+        start()
+        Recording.cursor(0, 18, 18, "kırmızı balon uçtu", "") // a paste through the app's menu
+        engine("uçtu")
+        Recording.bar(typedBar("uçtu", "uçtuk", "uçtum"))
+        Recording.key(' '.code, Event.NOT_A_KEY_CODE, 540, 700, false)
+        Recording.word("uçtu", "uçtu", false, " ")
+        Recording.table("learn", "uçtu")
+        assertEquals(listOf("cursor", "key"), kinds().filter { it != "keyboard" })
+        assertFalse(lines.any { "uçt" in it }, lines.toString())
+    }
+
+    @Test fun `a fix of a word that was not typed, and its undo, are left out`() {
+        start()
+        Recording.cursor(0, 3, 3, "teh", "")
+        Recording.key(' '.code, Event.NOT_A_KEY_CODE, 540, 700, false)
+        Recording.word("teh", "the", false, " ")
+        Recording.undo("fix", "teh")
+        Recording.backspace("the ", "teh", null, false, false)
+        assertFalse(lines.any { "teh" in it || "the" in it }, lines.toString())
+    }
+
+    @Test fun `a draft from before the recording is not in the lines either`() {
+        start() // the cursor rests behind the draft's last word
+        engine("taslak")
+        Recording.bar(typedBar("taslak", "taslaklar"))
+        assertTrue(kinds().none { it == "engine" || it == "bar" }, kinds().toString())
+    }
+
+    @Test fun `once a letter is typed into such a word its lines are written`() {
+        start()
+        Recording.cursor(0, 4, 4, "uçtu", "")
+        Recording.key('m'.code, Event.NOT_A_KEY_CODE, 588, 70, false)
+        engine("uçtum")
+        Recording.bar(typedBar("uçtum"))
+        Recording.key(' '.code, Event.NOT_A_KEY_CODE, 540, 700, false)
+        Recording.word("uçtum", "uçtum", false, " ")
+        assertEquals(listOf("cursor", "key", "engine", "bar", "key", "word"), kinds().filter { it != "keyboard" })
+    }
+
+    @Test fun `once a letter of such a word is deleted its lines are written`() {
+        start()
+        Recording.cursor(0, 4, 4, "uçtu", "")
+        Recording.backspace("uçtu", "uçt", null, false, false)
+        engine("uçt")
+        assertEquals("uçt", last("engine").text("typed"))
+        assertEquals("•", last("backspace").text("deleted")) // what was there is still not shown
+    }
+
+    @Test fun `a word of this recording that the keyboard takes up again keeps its lines`() {
+        start()
+        typeWord("geldim")
+        lines.clear()
+        Recording.backspace("geldim ", "geldim", null, false, false) // only the space
+        engine("geldim")
+        Recording.bar(typedBar("geldim", "geldimi"))
+        Recording.table("unlearn", "geldim")
+        assertEquals(listOf("backspace", "engine", "bar", "table"), kinds())
+    }
+
+    @Test fun `another box of the app does not inherit the touch of the word before`() {
+        start()
+        Recording.key('m'.code, Event.NOT_A_KEY_CODE, 588, 70, false) // a letter, and no word line after it
+        Recording.fieldOpened(info("a", text)) // a second box, with a draft
+        engine("taslak")
+        assertTrue(kinds().none { it == "engine" }, kinds().toString())
+    }
+
+    @Test fun `a bar that holds no typed word is written beside text that was not typed`() {
+        start()
+        Recording.cursor(0, 5, 5, "uçtu ", "")
+        Recording.bar(suggestions(info("ve", SuggestedWordInfo.KIND_PREDICTION, SuffixChain.FILL_SOURCE)))
+        assertEquals("bar", kinds().last())
+    }
+
+    @Test fun `a word dropped on the bin is written though it was not typed`() {
+        start()
+        Recording.table("forget", "uçtuk")
+        assertEquals("forget", last("table").text("what"))
     }
 }

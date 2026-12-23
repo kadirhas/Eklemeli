@@ -243,6 +243,7 @@ object Recording {
             return
         }
         fieldLineOwed = true
+        typedText.moved() // the word the keyboard holds in this box is not the one that was being typed
         refreshMark()
     }
 
@@ -254,7 +255,10 @@ object Recording {
     @JvmStatic
     fun fieldReady() {
         val context = context ?: return
-        if (state.isOn) return
+        if (state.isOn) {
+            refreshMark() // the dot or the incognito icon: the bar draws by the box's settings, loaded only now
+            return
+        }
         val app = boxApp
         if (app == null || boxKind != FieldKind.TEXT || !modeEnabled(context) || !memory(context).startsItself(app)) {
             refreshMark() // the settings the bar draws by are the new box's only now
@@ -601,6 +605,10 @@ object Recording {
         if (!live()) return
         engineFix = fix.takeIf { mayWrite }
         suggestionFix = suggestion.takeIf { suggestionWrites }
+        if (typedText.hides(typed)) { // a word nobody typed here, taken up at the cursor: nothing about it is written
+            SuffixChain.takeAsked(); SuffixChain.takeAskedSmall(); SuffixChain.takeAskedCounts() // nor with a later line
+            return
+        }
         val answer = SuffixBar.lastEngineAnswer
         val (inPackDicts, inOtherLanguage, barSentence) = SuffixChain.factsForRecording(typed)
         write(RecordingLines.engine(
@@ -630,6 +638,8 @@ object Recording {
         if (!live()) return
         clipboardTextIsWritten = false // the bar is updated after the text was written, never while it is
         val list = words.suggestedWordInfoList
+        // the bar of a word nobody typed here (the keyboard took it up at the cursor) would name it and its forms
+        if (list.any { it.isKindOf(SuggestedWordInfo.KIND_TYPED) && typedText.hides(it.word) }) return
         val willWrite = if (words.willAutoCorrect && list.size > SuggestedWords.INDEX_OF_AUTO_CORRECTION) SuggestedWords.INDEX_OF_AUTO_CORRECTION else -1
         val ms = if (lastKeyAt < 0) -1 else now() - lastKeyAt
         lastKeyAt = -1
@@ -677,17 +687,23 @@ object Recording {
         // a tapped clipboard suggestion closes the open word with its text as the separator: never written
         val sep = if (clipboardTextIsWritten) "" else separator
         clipboardTextIsWritten = false
-        val reading = SuffixChain.readingForRecording()
-        write(RecordingLines.word(
-            sinceStart(), typed, written, RecordingLines.decidedBy(typed, written, picked, engineFix, suggestionFix), sep,
-            reading?.first, reading?.second,
-        ))
+        // a word nobody typed here, ended by a separator (a paste, then a space): no line, and it stays unknown
+        val hidden = !picked && typedText.hides(typed)
+        if (!hidden) {
+            val reading = SuffixChain.readingForRecording()
+            write(RecordingLines.word(
+                sinceStart(), typed, written, RecordingLines.decidedBy(typed, written, picked, engineFix, suggestionFix), sep,
+                reading?.first, reading?.second,
+            ))
+        }
         engineFix = null
         suggestionFix = null
         lastWritten = written
         lastSeparator = sep
-        typedText.wrote(typed)
-        typedText.wrote(written)
+        if (!hidden) {
+            typedText.wrote(typed)
+            typedText.wrote(written)
+        }
         typedText.wrote(sep)
         flush()
     }
@@ -700,6 +716,7 @@ object Recording {
     @JvmStatic
     fun undo(what: String, back: CharSequence) {
         if (!live()) return
+        if (!typedText.knows(back.toString())) return // of a word whose line was left out
         val line = RecordingLines.undo(sinceStart(), what, back.toString())
         typedText.wrote(back)
         if (what == "fix") {
@@ -773,6 +790,8 @@ object Recording {
     @JvmStatic
     fun table(what: String, word: String) {
         if (!live()) return
+        // of a word whose line was left out; a word dropped on the bin is the owner's own act on the bar
+        if (what != "forget" && !typedText.knows(word)) return
         write(RecordingLines.table(sinceStart(), what, word))
     }
 

@@ -2917,7 +2917,14 @@ class InputLogicTest {
     private fun withoutFieldsOf015(line: String) = withoutFieldsOf016(line).replace(Regex(""","lang":"[a-z]*"}$"""), "}")
 
     /** A line as a recorder before 0.16.0 wrote it: a `word` line without the language the sentence was read as and the languages' numbers. */
-    private fun withoutFieldsOf016(line: String) = line.replace(Regex(""","lang":"[A-Za-z-]*","numbers":"[^"]*"}$"""), "}")
+    private fun withoutFieldsOf016(line: String) = withoutFieldsOf017(line).replace(Regex(""","lang":"[A-Za-z-]*","numbers":"[^"]*"}$"""), "}")
+
+    /** A line as a recorder before 0.17.0 wrote it: a `session` line without how it was started, a `field` line without the box's `imeOptions` (design 7.23). */
+    private fun withoutFieldsOf017(line: String) = when {
+        line.startsWith("""{"e":"session"""") -> line.replace(Regex(""","start":"[a-z]*""""), "")
+        line.startsWith("""{"e":"field"""") -> line.replace(Regex(""","imeOptions":-?\d+"""), "")
+        else -> line
+    }
 
     /** A line as a recorder before 0.14.0 wrote it: an `engine` line without the suggestion the rule looked at, which none of the older sessions has. */
     private fun withoutFieldsOf014(line: String) = line.replace(""","suggestion":null}""", "}")
@@ -3085,8 +3092,9 @@ class InputLogicTest {
     }
 
     @Test fun `a held backspace is recorded as repeats`() {
-        setText("yapacak")
         startRecording()
+        chainInput("yapacak") // since 0.17.0 only what was typed in the recording is shown in letters (design 7.23)
+        recordedLines.clear()
         functionalKeyPress(KeyCode.DELETE)
         heldDelete()
         heldDelete()
@@ -3099,11 +3107,45 @@ class InputLogicTest {
     }
 
     @Test fun `a cursor move is recorded with the text around it`() {
-        setText("yap gel")
         startRecording()
+        chainInput("yap gel") // since 0.17.0 only what was typed in the recording is shown in letters (design 7.23)
         setCursorPosition(3)
         val cursor = recorded("cursor").single()
         assertEquals(listOf("7", "3", "3", "yap", " gel"), listOf("from", "to", "selEnd", "before", "after").map { cursor.string(it) })
+    }
+
+    // since 0.17.0 (design 7.23): what stood in the box before the recording is not readable in the file
+    @Test fun `text that was not typed in the recording is dots around the cursor and in what a backspace deletes`() {
+        setText("gizli yazı")
+        startRecording()
+        setCursorPosition(5)
+        val cursor = recorded("cursor").single()
+        assertEquals(listOf("10", "5", "•••••", " ••••"), listOf("from", "to", "before", "after").map { cursor.string(it) })
+        functionalKeyPress(KeyCode.DELETE)
+        heldDelete()
+        assertEquals("giz yazı", text)
+        assertEquals(listOf("•", "•"), recorded("backspace").map { it.string("deleted") })
+        chainInput("li")
+        setCursorPosition(text.length)
+        assertFalse(recordedLines.any { "gizli" in it || "yazı" in it || "giz" in it })
+        assertEquals("••••• ••••", recorded("cursor").last().string("before"))
+    }
+
+    // Seen on the emulator: the keyboard takes up the word the cursor rests on, also one that was
+    // pasted or stood there before the recording, and its engine, bar and word lines named it.
+    @Test fun `a word from before the recording that the keyboard takes up is in no line`() {
+        setText("gizli yazı")
+        startRecording()
+        barIsRecorded = true
+        setCursorPosition(5) // behind the first word
+        setCursorPosition(10) // behind the last
+        handleMessages()
+        chainInput(" ") // a space behind it, as after a paste
+        chainInput("geldim ")
+        assertEquals("gizli yazı geldim ", text)
+        assertFalse(recordedLines.any { "gizli" in it || "yazı" in it }, recordedLines.filter { "gizli" in it || "yazı" in it }.toString())
+        assertEquals(listOf("geldim"), recorded("word").map { it.string("typed") })
+        assertEquals(8, recorded("key").size) // the keys themselves are all there: a space, six letters, a space
     }
 
     @Test fun `typing does not count as a cursor move`() {
