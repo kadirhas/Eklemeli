@@ -4,6 +4,7 @@ package io.github.kadirhas.eklemeli.recording
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -91,6 +92,26 @@ fun deleteRecording(context: Context) {
     shareFolder(context).listFiles()?.forEach { it.delete() }
 }
 
+/**
+ * The names of the apps on the list (design 7.23) as the phone shows them, the package name
+ * where the phone knows none; sorted. The app in which recording starts by itself is not on
+ * the list and is not named. On a newer Android the keyboard is not told the names of other
+ * apps, so the package names are what usually shows.
+ */
+fun listedApps(context: Context): List<String> {
+    val packages = context.packageManager
+    return Recording.memory(context).apps.map { app ->
+        try {
+            packages.getApplicationLabel(packages.getApplicationInfo(app, 0)).toString()
+        } catch (_: PackageManager.NameNotFoundException) {
+            app
+        }
+    }.sortedWith(String.CASE_INSENSITIVE_ORDER)
+}
+
+/** Empties the list of apps and redraws the arrow's place. The owner's stop where recording starts by itself, and the recording, stay. */
+fun forgetApps(context: Context) = Recording.forgetApps(context)
+
 /** The size as shown on the debug page: whole KB, rounded up, below 1 MB. */
 fun sizeText(bytes: Long): String =
     if (bytes < 1024 * 1024) "${(bytes + 1023) / 1024} KB"
@@ -98,7 +119,7 @@ fun sizeText(bytes: Long): String =
 
 /**
  * The lines of the recording mode on the debug page: the switch, and while the mode is
- * enabled the size of the recording, Share and Delete.
+ * enabled the size of the recording, Share, Delete and "Forget the apps".
  */
 @Composable
 fun RecordingRows() {
@@ -107,6 +128,7 @@ fun RecordingRows() {
     var enabled by remember { mutableStateOf(prefs.getBoolean(Recording.PREF_MODE, Defaults.PREF_RECORDING_MODE)) }
     var changes by remember { mutableIntStateOf(0) } // counts deletes, so the size is read again
     var askDelete by remember { mutableStateOf(false) }
+    var askForget by remember { mutableStateOf(false) }
     // coming back to this page (from the share sheet, or after recording some more): read the size again
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -157,6 +179,24 @@ fun RecordingRows() {
                 },
                 content = { Text(stringResource(R.string.recording_delete_confirm)) },
                 confirmButtonText = stringResource(R.string.recording_delete),
+            )
+        }
+        // the apps in which the ring reminds (design 7.23)
+        val apps = remember(changes) { listedApps(context) }
+        Preference(
+            name = stringResource(R.string.recording_forget),
+            onClick = { if (listedApps(context).isNotEmpty()) askForget = true else changes++ },
+            description = if (apps.isEmpty()) stringResource(R.string.recording_forget_none) else apps.joinToString(", "),
+        )
+        if (askForget) {
+            ConfirmationDialog(
+                onDismissRequest = { askForget = false },
+                onConfirmed = {
+                    forgetApps(context)
+                    changes++
+                },
+                content = { Text(stringResource(R.string.recording_forget_confirm)) },
+                confirmButtonText = stringResource(R.string.recording_forget),
             )
         }
     }

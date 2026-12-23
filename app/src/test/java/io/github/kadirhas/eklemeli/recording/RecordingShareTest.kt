@@ -19,6 +19,11 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.time.LocalDate
 import kotlin.test.AfterTest
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import org.robolectric.Shadows
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,11 +42,13 @@ class RecordingShareTest {
         Recording.resetForTest()
         prefs.edit { clear() }
         RecordingFile.of(latinIME).delete()
+        RecordingMemory.of(latinIME).delete()
     }
 
     @AfterTest fun tearDown() {
         Recording.resetForTest()
         RecordingFile.of(latinIME).delete()
+        RecordingMemory.of(latinIME).delete()
     }
 
     private fun write(vararg lines: String) {
@@ -165,5 +172,75 @@ class RecordingShareTest {
         assertEquals("1023 KB", sizeText(1024 * 1023))
         assertEquals("1.0 MB", sizeText(1024 * 1024))
         assertEquals("9.5 MB", sizeText(10 * 1024 * 1024 - 512 * 1024))
+    }
+
+    // ------- since 0.17.0: "Forget the apps" (design 7.23) -------
+
+    private val google = RecordingMemory.BUILT_IN.first()
+    private fun memory() = Recording.memory(latinIME)
+
+    @Test fun `forgetting empties the list, leaves the owner's stop and the recording`() {
+        write("{\"e\":\"session\",\"t\":0}", "{\"e\":\"end\",\"t\":5,\"why\":\"key\"}")
+        val size = Recording.file(latinIME).size
+        memory().startedByHand("a")
+        memory().stoppedByHand(google)
+
+        forgetApps(latinIME)
+        assertTrue(memory().apps.isEmpty())
+        assertFalse(memory().startsItself(google))
+        assertEquals(size, Recording.file(latinIME).size)
+        // also for a keyboard that is started again
+        val again = RecordingMemory(RecordingMemory.of(latinIME))
+        assertTrue(again.apps.isEmpty())
+        assertFalse(again.startsItself(google))
+    }
+
+    @Test fun `forgetting takes the ring away where it stood`() {
+        var redrawn = 0
+        Recording.attach(latinIME, { true }, { redrawn++ }, {})
+        prefs.edit { putBoolean(Recording.PREF_MODE, true) }
+        memory().startedByHand("a")
+        Recording.fieldOpened(EditorInfo().apply { packageName = "a"; inputType = InputType.TYPE_CLASS_TEXT })
+        assertTrue(Recording.wantsRing)
+        redrawn = 0
+        forgetApps(latinIME)
+        assertFalse(Recording.wantsRing)
+        assertEquals(1, redrawn)
+    }
+
+    @Test fun `an app the phone does not know is named by its package`() {
+        memory().startedByHand("org.example.gone")
+        assertEquals(listOf("org.example.gone"), listedApps(latinIME))
+    }
+
+    @Test fun `an app the phone knows is named as the phone shows it, and the names are sorted`() {
+        val chat = PackageInfo().apply {
+            packageName = "org.example.zzz"
+            applicationInfo = ApplicationInfo().apply { packageName = "org.example.zzz"; nonLocalizedLabel = "Chat" }
+        }
+        Shadows.shadowOf(latinIME.packageManager).installPackage(chat)
+        memory().startedByHand("org.example.zzz")
+        memory().startedByHand("org.example.gone")
+        memory().startedByHand("b.example")
+        assertEquals(listOf("b.example", "Chat", "org.example.gone"), listedApps(latinIME))
+    }
+
+    @Test fun `the automatic app is not named`() {
+        memory().startedByHand(google)
+        memory().stoppedByHand(google)
+        assertTrue(listedApps(latinIME).isEmpty())
+        memory().startedByHand("a")
+        assertEquals(listOf("a"), listedApps(latinIME))
+    }
+
+    @Test fun `deleting the recording leaves the list`() {
+        write("{\"e\":\"session\",\"t\":0}")
+        memory().startedByHand("a")
+        memory().stoppedByHand(google)
+        deleteRecording(latinIME)
+        assertEquals(0, Recording.file(latinIME).size)
+        assertEquals(setOf("a"), memory().apps)
+        assertFalse(memory().startsItself(google))
+        assertEquals(setOf("a"), RecordingMemory(RecordingMemory.of(latinIME)).apps)
     }
 }

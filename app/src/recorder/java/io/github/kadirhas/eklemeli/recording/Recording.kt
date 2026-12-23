@@ -355,6 +355,12 @@ object Recording {
         KeyboardSwitcher.getInstance().setThemeNeedsReload()
     }
 
+    /** The debug page's "Forget the apps": the list is emptied, and the ring goes where it stood. */
+    fun forgetApps(context: Context) {
+        memory(context).forgetApps()
+        onMainThread { refreshMark() }
+    }
+
     /** What the recorder remembers besides the recording (design 7.23). Read from its file once per process. */
     fun memory(context: Context): RecordingMemory =
         memoryForTest ?: recordingMemory ?: RecordingMemory(RecordingMemory.of(context)).also { recordingMemory = it }

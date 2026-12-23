@@ -28,4 +28,7 @@
     <string name="recording_share_failed">The recording could not be copied for sharing. Is there room left on the phone?</string>
     <string name="recording_delete">Delete recording</string>
     <string name="recording_delete_confirm">Delete the recording? It cannot be brought back.</string>
+    <string name="recording_forget">Forget the apps</string>
+    <string name="recording_forget_none">No app yet. The red ring reminds in every app you have started a recording in.</string>
+    <string name="recording_forget_confirm">Forget these apps? The ring shows again after the next recording you start in each.</string>
 </resources>
