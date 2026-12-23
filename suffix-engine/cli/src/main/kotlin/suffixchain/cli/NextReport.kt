@@ -114,7 +114,7 @@ object NextReport {
                     val bar = place.barAfter[letters] ?: continue
                     if (place.word.length <= letters) continue
                     val typed = bar.typed ?: place.word.take(letters)
-                    val guess = NextWordBar.guess(typed, place.stockBefore, table(typed, 1)) { it }
+                    val guess = NextWordBar.guess(typed, place.stockBefore, table(typed, 1), { it })
                     val offer = bar.offer?.takeIf { offered -> bar.words.any { it.equals(offered, ignoreCase = true) } }
                     val entries = if (offer == null) bar.words else bar.words.filterNot { it.equals(offer, ignoreCase = true) }
                     val room = bar.places - (if (offer == null) 0 else 1)

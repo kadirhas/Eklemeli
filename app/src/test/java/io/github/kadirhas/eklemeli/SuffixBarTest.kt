@@ -571,4 +571,12 @@ class SuffixBarTest {
         assertFalse(SuffixBar.continuesTyped("isim", "ıs"), "ı and i are two letters")
         assertFalse(SuffixBar.continuesTyped("kısa", "kısa")) // longer than the typed letters
     }
+
+    // On a keyboard without the Turkish letters an i is typed for ı too: there a word with ı goes on from it, as before.
+    @Test fun `on a keyboard without Turkish letters a typed i may stand for the other one`() {
+        assertTrue(SuffixBar.continuesTyped("kısaca", "kisa", plainKeyboard = true))
+        assertFalse(SuffixBar.continuesTyped("kısaca", "kisa", plainKeyboard = false))
+        assertTrue(SuffixBar.continuesTyped("Kısaca", "kısa", plainKeyboard = false))
+        assertFalse(SuffixBar.continuesTyped("kısa", "kisa", plainKeyboard = true)) // longer than the typed letters
+    }
 }

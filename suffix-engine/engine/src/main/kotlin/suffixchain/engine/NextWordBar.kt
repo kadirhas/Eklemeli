@@ -37,9 +37,14 @@ object NextWordBar {
      * The one guess while [typed] is being typed: a word of [learned], the keyboard's own guesses
      * for the word before, that starts with the typed letters and is longer, else the first of
      * [table], whose words were asked for with those letters.
+     *
+     * @param begins whether a word begins with the typed letters: capitals aside, with `ı` and
+     *     `i` as two letters, unless the keyboard says otherwise (one without the Turkish letters
+     *     types `i` for both)
      */
-    fun <T> guess(typed: String, learned: List<T>, table: List<T>, word: (T) -> String): T? =
-        learned.firstOrNull { word(it).length > typed.length && Capitals.begins(word(it), typed) } ?: table.firstOrNull()
+    fun <T> guess(
+        typed: String, learned: List<T>, table: List<T>, word: (T) -> String, begins: (String, String) -> Boolean = Capitals::begins,
+    ): T? = learned.firstOrNull { word(it).length > typed.length && begins(word(it), typed) } ?: table.firstOrNull()
 
     /**
      * The bar while a word is typed, with [guess] in it if a place is left.

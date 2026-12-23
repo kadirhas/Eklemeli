@@ -99,4 +99,12 @@ class NextWordBarTest {
         )
         assertEquals(listOf("kır", "b", "kir", "c"), NextWordBar.beforeWord(listOf("kır", "b"), listOf("kir", "c"), word))
     }
+
+    // The keyboard says how typed letters are compared: one without the Turkish letters lets an i stand for ı.
+    @Test
+    fun theGuessFollowsTheKeyboardsWayOfComparingTypedLetters() {
+        val loose = { word: String, typed: String -> word.startsWith(typed, ignoreCase = true) }
+        assertEquals("ısındı", NextWordBar.guess("i", listOf("ısındı"), listOf("iyi"), word, loose))
+        assertEquals("iyi", NextWordBar.guess("i", listOf("ısındı"), listOf("iyi"), word))
+    }
 }

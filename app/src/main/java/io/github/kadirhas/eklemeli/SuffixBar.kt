@@ -122,9 +122,15 @@ object SuffixBar {
     /**
      * True if [word] is the typed letters with more letters after them, in any capitalisation.
      * `ı` and `i` are two letters: `kısaca` does not continue a typed `kisa` ([Capitals]).
+     *
+     * @param plainKeyboard the keyboard has no keys for the Turkish letters, so an `i` is typed
+     *     for `ı` too: there the two count as one, as they did before 0.17.1
      */
-    fun continuesTyped(word: String, typed: String): Boolean =
-        word.length > typed.length && Capitals.begins(word, typed)
+    fun continuesTyped(word: String, typed: String, plainKeyboard: Boolean = SuffixChain.keyboardLacksLetters()): Boolean =
+        word.length > typed.length && beginsWith(word, typed, plainKeyboard)
+
+    private fun beginsWith(word: String, typed: String, plainKeyboard: Boolean): Boolean =
+        if (plainKeyboard) word.startsWith(typed, ignoreCase = true) else Capitals.begins(word, typed)
 
     /**
      * The bar right after an automatic space: the word just tapped may still go on, or the
@@ -343,7 +349,8 @@ object SuffixBar {
      * else the table's best such word. Null where neither has one.
      */
     fun guessWhileTyping(typed: String, capsMode: CapsMode, before: String?, learned: List<SuggestedWordInfo>): SuggestedWordInfo? =
-        NextWordBar.guess(typed, learned, emptyList()) { it.word } ?: nextWords(before, capsMode, typed, 1).firstOrNull()
+        NextWordBar.guess(typed, learned, emptyList(), { it.word }) { word, start -> beginsWith(word, start, SuffixChain.keyboardLacksLetters()) }
+            ?: nextWords(before, capsMode, typed, 1).firstOrNull()
 
     /** The caps mode that reproduces how [word] is written: all capitals, first capital, or plain. */
     fun capsModeOf(word: String): CapsMode = when {
