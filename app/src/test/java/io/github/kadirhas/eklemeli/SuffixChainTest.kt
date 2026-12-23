@@ -103,6 +103,33 @@ class SuffixChainTest {
         assertFalse(handles(info("yapacak", fromTurkish, SuggestedWordInfo.KIND_APP_DEFINED)))
     }
 
+    // ---- how common a word is in the pack's language (design 7.22) ---------------------------
+
+    @Test
+    fun `the pack counts its words on the dictionaries' scale`() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        val tr = Locale.forLanguageTag("tr")
+        val top = TestPack.engine().commonWords(1).first()
+        assertEquals(222, SuffixChain.languageCount(top, tr, false))
+        assertEquals(222, SuffixChain.languageCount(top.replaceFirstChar { it.titlecase(tr) }, Locale.forLanguageTag("tr-TR"), true))
+        assertTrue(SuffixChain.languageCount("yapacaklar", tr, false)!! in 1..221)
+        assertEquals(-1, SuffixChain.languageCount("the", tr, false))
+        assertEquals(suffixchain.engine.PackScale.KNOWN, SuffixChain.languageCount("the", tr, true))   // the Turkish dictionary has it
+        assertNull(SuffixChain.languageCount(top, Locale.ENGLISH, false))
+        SuffixChain.setEngineForTest(null)
+        assertNull(SuffixChain.languageCount(top, tr, false))
+    }
+
+    @Test
+    fun `a taught word counts as known to the pack's language`() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        val tr = Locale.forLanguageTag("tr")
+        assertEquals(-1, SuffixChain.languageCount("slackten", tr, false))
+        SuffixChain.learn("slack", false)
+        SuffixChain.learn("slackte", false)   // a word written before, now with a suffix: a stem
+        assertEquals(suffixchain.engine.PackScale.KNOWN, SuffixChain.languageCount("slackten", tr, false))
+    }
+
     // ---- the personal table ------------------------------------------------------------------
 
     private fun texts(typed: String) = SuffixChain.suggest(typed).map { it.text }

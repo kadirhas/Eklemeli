@@ -22,6 +22,7 @@ import suffixchain.engine.LetterSwaps
 import suffixchain.engine.Names
 import suffixchain.engine.NextWordGuesses
 import suffixchain.engine.NextWords
+import suffixchain.engine.PackScale
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.PersonalTable
 import suffixchain.engine.PlainLetters
@@ -84,7 +85,10 @@ object SuffixChain {
     /** More than the bar shows, so that duplicates of HeliBoard's own suggestions can be dropped. */
     private const val CANDIDATES = 6
 
-    private class Loaded(val engine: SuffixEngine, val personal: PersonalEngine, val locale: Locale, val personalFile: File?)
+    private class Loaded(val engine: SuffixEngine, val personal: PersonalEngine, val locale: Locale, val personalFile: File?) {
+        /** How often the pack counts its most common word: the top of the scale for [languageCount]. */
+        val topCount: Long by lazy { engine.commonWords(1).firstOrNull()?.let(engine::wordCount) ?: 0L }
+    }
 
     @Volatile
     private var loaded: Loaded? = null
@@ -381,6 +385,21 @@ object SuffixChain {
     /** True if [word] is a complete word of the pack's language, in any capitalisation. */
     @JvmStatic
     fun knows(word: String): Boolean = loaded?.personal?.knows(word) ?: false
+
+    /**
+     * How common [word] is in the pack's language, on the dictionaries' scale of 0 to 255 (design
+     * 7.22): the pack's own count through [PackScale]; [PackScale.KNOWN] for a word the pack does
+     * not count but the engine reads (a taught stem with its suffixes) or, with [inDictionaries],
+     * the language's main dictionary has; -1 for a word the language lacks. Null without a pack
+     * and for a language that is not the pack's: there the dictionary's own count holds.
+     */
+    @JvmStatic
+    fun languageCount(word: String, locale: Locale, inDictionaries: Boolean): Int? {
+        val current = loaded ?: return null
+        if (current.locale.language != locale.language) return null
+        val count = current.engine.wordCount(word)
+        return PackScale.of(count, current.topCount, count == 0L && (inDictionaries || current.personal.knows(word)))
+    }
 
     /**
      * True if [word] is in the pack itself. A stem from another language stays a word of that

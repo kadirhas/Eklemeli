@@ -108,7 +108,9 @@ class SingleDictionaryFacilitator(private val dict: Dictionary) : DictionaryFaci
         timeStampInSeconds: Long, blockPotentiallyOffensive: Boolean
     ) {}
 
-    override fun adjustConfidences(word: String, wasAutoCapitalized: Boolean) {}
+    override fun adjustConfidences(word: String, wasAutoCapitalized: Boolean, startsSentence: Boolean) {}
+
+    override fun languagesWhereCommon(word: String): Set<Locale> = if (dict.isValidWord(word)) setOf(dict.mLocale) else emptySet()
 
     override fun unlearnFromUserHistory(word: String, ngramContext: NgramContext,
         timeStampInSeconds: Long, event: DictionaryFacilitator.UnlearnEvent) {}

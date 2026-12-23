@@ -117,8 +117,17 @@ public interface DictionaryFacilitator {
             @NonNull final NgramContext ngramContext, final long timeStampInSeconds,
             final boolean blockPotentiallyOffensive);
 
-    /** adjust confidences for multilingual typing */
-    void adjustConfidences(final String word, final boolean wasAutoCapitalized);
+    /**
+     * adjust confidences for multilingual typing
+     * Eklemeli: startsSentence says that the word is the first of a sentence (design 7.22)
+     */
+    void adjustConfidences(final String word, final boolean wasAutoCapitalized, final boolean startsSentence);
+
+    /**
+     * Eklemeli: the enabled languages in which the word is common (design 7.22): within 30 points
+     * of its highest count among them. With one language, that one if it has the word.
+     */
+    @NonNull java.util.Set<Locale> languagesWhereCommon(final String word);
 
     /** a string with all used locales and their current confidences, null if multilingual typing is not used */
     @Nullable String localesAndConfidences();

@@ -33,6 +33,7 @@ import helium314.keyboard.latin.suggestions.SuggestedWords
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import helium314.keyboard.latin.suggestions.SuggestionResults
 import helium314.keyboard.latin.utils.Log
+import io.github.kadirhas.eklemeli.LanguageReading
 import io.github.kadirhas.eklemeli.SuffixChain
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.getSecondaryLocales
@@ -62,6 +63,13 @@ import kotlin.time.Duration.Companion.seconds
  */
 class DictionaryFacilitatorImpl : DictionaryFacilitator {
     private var dictionaryGroups = listOf(DictionaryGroup())
+
+    /**
+     * Eklemeli: the sentence's language on a keyboard with several languages (design 7.22). It
+     * holds the number per language that HeliBoard kept in each dictionary group; null with one language.
+     */
+    @Volatile
+    private var reading: LanguageReading? = null
 
     @Volatile
     private var mLatchForWaitingLoadingMainDictionaries = CountDownLatch(0)
@@ -150,6 +158,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         synchronized(this) {
             oldDictionaryGroups = dictionaryGroups
             dictionaryGroups = newDictionaryGroups
+            startReading(newDictionaryGroups)
             if (hasAtLeastOneUninitializedMainDictionary()) {
                 asyncReloadUninitializedMainDictionaries(context, locales, listener)
             }
@@ -163,6 +172,59 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             for (dictType in dictTypes) {
                 dictGroupToCleanup.closeDict(dictType)
             }
+        }
+    }
+
+    /**
+     * Eklemeli: gives [groups] the reading of the sentence's language. The numbers are kept
+     * while the languages stay the same (a reset for another setting), and start over otherwise.
+     */
+    private fun startReading(groups: List<DictionaryGroup>) {
+        val locales = groups.map { it.locale }
+        val current = reading
+        val next = when {
+            groups.size < 2 -> null
+            current != null && current.locales == locales -> current
+            else -> LanguageReading(locales, ::languageCount)
+        }
+        reading = next
+        groups.forEach { it.reading = next }
+    }
+
+    /**
+     * Eklemeli: how common [word], spelled exactly so, is in the language of [locale], on the
+     * dictionaries' scale of 0 to 255; -1 where the language lacks it (design 7.22). The main
+     * dictionary's count; for the pack's language the pack's, because HeliBoard's Turkish
+     * dictionary counts everyday words too low to be compared with the other lists. A language
+     * without a main dictionary counts a word that its other dictionaries have, the typing
+     * history aside, as [KNOWN_WITHOUT_MAIN_DICTIONARY].
+     */
+    private fun languageCount(word: String, locale: Locale): Int {
+        val group = dictionaryGroups.firstOrNull { it.locale == locale } ?: return Dictionary.NOT_A_PROBABILITY
+        if (word.isEmpty() || group.isBlacklisted(word)) return Dictionary.NOT_A_PROBABILITY
+        val main = group.getDict(Dictionary.TYPE_MAIN)?.takeIf { it.isInitialized }
+        val inMain = main?.getFrequency(word) ?: Dictionary.NOT_A_PROBABILITY
+        SuffixChain.languageCount(word, locale, inMain >= 0)?.let { return it }
+        if (main != null) return inMain
+        return if (isValidWord(word, DICTIONARY_TYPES_WITHOUT_HISTORY, group)) KNOWN_WITHOUT_MAIN_DICTIONARY else Dictionary.NOT_A_PROBABILITY
+    }
+
+    // Eklemeli: the enabled languages in which a word is common (design 7.22)
+    override fun languagesWhereCommon(word: String): Set<Locale> {
+        reading?.let { return it.commonIn(word) }
+        val only = dictionaryGroups[0].locale
+        return if (LanguageReading.spellings(word, only).any { languageCount(it, only) >= 0 }) setOf(only) else emptySet()
+    }
+
+    /** For tests: the weight this facilitator gives the suggestions of [locale]'s dictionaries while typing. */
+    internal fun weightForTest(locale: Locale): Float =
+        dictionaryGroups.first { it.locale == locale }.getWeightForLocale(dictionaryGroups, false)
+
+    /** For tests: dictionary groups of the given dictionaries, in place of those opened from the phone. */
+    internal fun setDictionariesForTest(main: List<Pair<Locale, Dictionary?>>, others: Map<Locale, Map<String, ExpandableBinaryDictionary>> = emptyMap()) {
+        synchronized(this) {
+            dictionaryGroups = main.map { (locale, dictionary) -> DictionaryGroup(locale, dictionary, others[locale] ?: emptyMap()) }
+            startReading(dictionaryGroups)
         }
     }
 
@@ -317,7 +379,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
         // increase / decrease confidence (at the end, because we use confidence to determine where to add words)
         if (words.size == 1) // ignore if more than a single word, which only happens with (badly working) spaceAwareGesture
-            adjustConfidences(suggestion, wasAutoCapitalized)
+            adjustConfidences(suggestion, wasAutoCapitalized, ngramContext.isBeginningOfSentenceContext)
     }
 
     private fun findDictGroupForAddingWord(word: String, wasAutoCapitalized: Boolean, isBeginningOfSentence: Boolean): DictionaryGroup? {
@@ -450,37 +512,31 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         }
     }
 
-    override fun adjustConfidences(word: String, wasAutoCapitalized: Boolean) {
+    // Eklemeli: HeliBoard counted a word for every language whose dictionaries have it. The
+    // reading of design 7.22 counts it where it is common, and holds the numbers.
+    override fun adjustConfidences(word: String, wasAutoCapitalized: Boolean, startsSentence: Boolean) {
+        val reading = reading ?: return
         if (dictionaryGroups.size == 1 || word.contains(Constants.WORD_SEPARATOR))
             return
 
-        // if the exact word is in contacts or apps, do nothing because it's in all dict groups
-        // increasing all confidences may result in more prominent suggestions for currently unwanted locales
+        // if the exact word is in contacts or apps, it says nothing of the language because it's in all dict groups
         // (ideally: same if the word is in the no-language personal dict, but we don't have that information ready)
-        if (isValidWord(word, arrayOf(Dictionary.TYPE_APPS, Dictionary.TYPE_CONTACTS), dictionaryGroups[0]))
+        if (isValidWord(word, arrayOf(Dictionary.TYPE_APPS, Dictionary.TYPE_CONTACTS), dictionaryGroups[0])) {
+            reading.writtenWithoutLanguage(startsSentence)
             return
-
-        // if suggestion was auto-capitalized, check against both the suggestion and the de-capitalized suggestion
-        val validWord = dictionaryGroups.map { isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, it) }
-        dictionaryGroups.forEach {
-            if (isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, it)) {
-                it.increaseConfidence()
-                return@forEach
-            }
-            // also increase confidence if suggestion was auto-capitalized and the lowercase variant it valid
-            // Eklemeli: the capital is undone by each language's own rules ("Is" is "is" in English, "ıs" in Turkish)
-            if (wasAutoCapitalized && isValidWord(word.decapitalize(it.locale), DictionaryFacilitator.ALL_DICTIONARY_TYPES, it)) {
-                it.increaseConfidence()
-            } else {
-                it.decreaseConfidence()
-                if (validWord.any { it })
-                    it.decreaseConfidence() // if the word is valid in another language decrease confidence even more
-            }
         }
+
+        // each language is asked for the word as written, in small letters by its own rules and
+        // with a first capital, so wasAutoCapitalized needs no case of its own
+        reading.written(word, startsSentence)
     }
 
-    /** the dictionaryGroup with most confidence, first group when tied  */
-    private val currentlyPreferredDictionaryGroup: DictionaryGroup get() = dictionaryGroups.maxBy { it.confidence }
+    /** the dictionaryGroup of the sentence's language: most confidence, and on a tie as the reading says */
+    private val currentlyPreferredDictionaryGroup: DictionaryGroup get() {
+        val groups = dictionaryGroups
+        val locale = reading?.locale ?: return groups[0]
+        return groups.firstOrNull { it.locale == locale } ?: groups[0]
+    }
 
     /** the only dictionary group, or the dictionaryGroup confidence >= DictionaryGroup.MAX_CONFIDENCE if all others have 0 */
     private val clearlyPreferredDictionaryGroup: DictionaryGroup? get() {
@@ -650,6 +706,9 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         private const val CAPITALIZED_FORM_MAX_PROBABILITY_FOR_INSERT = 140
 
         // Eklemeli: every dictionary but the typing history
+        /** Eklemeli: what a word counts in a language that has no main dictionary but knows the word (design 7.22). */
+        private const val KNOWN_WITHOUT_MAIN_DICTIONARY = 100
+
         private val DICTIONARY_TYPES_WITHOUT_HISTORY =
             DictionaryFacilitator.ALL_DICTIONARY_TYPES.filter { it != Dictionary.TYPE_USER_HISTORY }.toTypedArray()
 
@@ -780,26 +839,12 @@ private class DictionaryGroup(
     // --------------- Confidence for multilingual typing -------------------
 
     // Confidence that the most probable language is actually the language the user is
-    // typing in. For now, this is simply the number of times a word from this language
-    // has been committed in a row, with an exception when typing a single word not contained
-    // in this language.
-    var confidence = 1
-
-    // allow to go above max confidence, for better determination of currently preferred language
-    // when decreasing confidence or getting weight factor, limit to maximum
-    fun increaseConfidence() {
-        confidence += 1
-    }
-
-    // If confidence is above max, drop to max confidence. This does not change weights and
-    // allows conveniently typing single words not in the dictionary without affecting suggestions
-    // however, when the word is valid in a different active language, this is called twice to allow for better switching
-    fun decreaseConfidence() {
-        if (confidence > MAX_CONFIDENCE) confidence = MAX_CONFIDENCE
-        else if (confidence > 0) {
-            confidence -= 1
-        }
-    }
+    // typing in.
+    // Eklemeli: the number of this group's language in the facilitator's reading of the
+    // sentence's language (design 7.22), which holds the rule; 1 on a keyboard with one language.
+    @Volatile
+    var reading: LanguageReading? = null
+    val confidence: Int get() = reading?.number(locale) ?: 1
 
     fun getWeightForLocale(groups: List<DictionaryGroup>, isGesturing: Boolean) =
         getWeightForLocale(groups, if (isGesturing) 0.05f else 0.15f)

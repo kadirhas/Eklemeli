@@ -2049,7 +2049,7 @@ public final class InputLogic {
         if (settingsValues.mIncognitoModeEnabled) {
             // don't add to history, but still adjust confidences
             // otherwise incognito input fields can be very annoying when the wrong language is active
-            mDictionaryFacilitator.adjustConfidences(word, wasAutoCapitalized);
+            mDictionaryFacilitator.adjustConfidences(word, wasAutoCapitalized, ngramContext.isBeginningOfSentenceContext());
             return;
         }
         if (mConnection.hasSlowInputConnection()) {
@@ -2057,7 +2057,7 @@ public final class InputLogic {
             // turn off learning to guard against adding typos that the user later deletes.
             Log.w(TAG, "Skipping learning due to slow InputConnection.");
             // but we still want to adjust confidences for multilingual typing
-            mDictionaryFacilitator.adjustConfidences(word, wasAutoCapitalized);
+            mDictionaryFacilitator.adjustConfidences(word, wasAutoCapitalized, ngramContext.isBeginningOfSentenceContext());
             return;
         }
         final int timeStampInSeconds = (int)TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis());
