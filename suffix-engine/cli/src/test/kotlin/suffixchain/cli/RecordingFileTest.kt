@@ -172,4 +172,24 @@ class RecordingFileTest {
         val broken = MadeUpReplay.lines09.map { it.replace(""""lacks":"c:ç g:ğ i:ı o:ö s:ş u:ü"""", """"lacks":"c"""") }
         assertEquals(2, assertFailsWith<RecordingFormatException> { read(broken) }.lineNumber)
     }
+
+    @Test
+    fun aRecordingOf017IsRead() { // since 0.17.0 (design 7.23): how the session started, the box's imeOptions, dots, and the end by idling
+        val session = read(MadeUpReplay.lines17).single()
+        assertEquals("0.17.0-recording", session.version)
+        assertEquals("auto", session.lines.first { it.kind == "session" }.text("start"))
+        assertTrue(session.lines.first { it.kind == "field" }.has("imeOptions"))
+        assertEquals("end", session.lines.last().kind)
+        assertEquals("idle", session.lines.last().text("why"))
+        // text that was not typed is dots, and such lines are read like any other
+        assertTrue(session.lines.first { it.kind == "cursor" }.text("before").all { it == '•' })
+        assertEquals("•", session.lines.first { it.kind == "backspace" }.text("deleted"))
+    }
+
+    @Test
+    fun aRecordingWithoutStartIsStillRead() { // every recording before 0.17.0
+        val older = read(MadeUpReplay.lines08).single()
+        assertFalse(older.lines.first { it.kind == "session" }.has("start"))
+        assertFalse(older.lines.first { it.kind == "field" }.has("imeOptions"))
+    }
 }

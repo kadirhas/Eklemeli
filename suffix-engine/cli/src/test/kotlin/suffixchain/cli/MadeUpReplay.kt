@@ -250,6 +250,58 @@ object MadeUpReplay {
         DictWords.asker(listOf(list.keys)), null, DictWords.counter(listOf(list)),
     )
 
+    // ---- a recording of 0.17.0 (design 7.23), every word invented as well -------------------------
+
+    /**
+     * One session as 0.17.0 writes it, on the made-up keyboard of 0.8.0: it started by itself
+     * (`start` is `auto`) in a box that held a draft, which the field line shows as dots, with
+     * the box's `imeOptions`; the cursor is put into the draft (a `cursor` line with dots) and
+     * one character of it is deleted (a `backspace` line whose `deleted` is one dot); back at the
+     * end a word is typed with one wrong letter, which is deleted and typed again; left alone,
+     * the recording ends with `idle`. With [dotted] false it is the same session in a box that
+     * held nothing: the three lines about the draft are not there.
+     */
+    fun lines17(dotted: Boolean = true): List<String> {
+        val head = lines08.take(3)
+        val session = head[0].replace("\"version\":\"0.8.0-recording\",\"versionCode\":13", "\"version\":\"0.17.0-recording\",\"versionCode\":28")
+            .replace("\"app\":\"com.example.chat\"", "\"app\":\"com.example.chat\",\"start\":\"auto\"")
+        check("0.17.0-recording" in session && "\"start\":\"auto\"" in session) { session }
+        val keys = kotlinx.serialization.json.Json.parseToJsonElement(head[1]).let { it as kotlinx.serialization.json.JsonObject }
+            .getValue("keys").let { it as kotlinx.serialization.json.JsonArray }.map { it as kotlinx.serialization.json.JsonObject }
+        fun number(key: kotlinx.serialization.json.JsonObject, name: String) = (key.getValue(name) as kotlinx.serialization.json.JsonPrimitive).content.toInt()
+        fun key(letter: Char) = keys.first { (it.getValue("l") as kotlinx.serialization.json.JsonPrimitive).content == letter.toString() }
+        val lines = arrayListOf(session, head[1])
+        lines.add("""{"e":"field","t":80,"kind":"text","inputType":147457,"imeOptions":1073741828,"before":"${if (dotted) "•••• ••••• " else ""}","after":""}""")
+        if (dotted) {
+            lines.add("""{"e":"cursor","t":2000,"from":11,"to":4,"selEnd":4,"before":"••••","after":" ••••• "}""")
+            lines.add("""{"e":"backspace","t":2400,"deleted":"•","what":"letter","repeat":false}""")
+            lines.add("""{"e":"cursor","t":3000,"from":3,"to":10,"selEnd":10,"before":"••• ••••• ","after":""}""")
+        }
+        var t = 100
+        fun add(line: String) {
+            lines.add(line.replace("TIME", (t++ * 40).toString()))
+        }
+        fun type(letters: String) = letters.forEach { letter ->
+            val at = key(letter)
+            add("""{"e":"key","t":TIME,"c":${letter.code},"out":"$letter","x":${number(at, "x") + number(at, "w") / 2},"y":${number(at, "y") + number(at, "h") / 2},"repeat":false,"popup":false}""")
+        }
+        type("gelf")
+        add("""{"e":"backspace","t":TIME,"deleted":"f","what":"letter","repeat":false}""")
+        type("di")
+        add(
+            """{"e":"engine","t":TIME,"typed":"geldi","fix":null,"forStart":false,"fixes":[],"source":"PACK","inPackDicts":true,"inOtherLanguage":false,""" +
+                """"packSentence":false,"barSentence":true,"mayWrite":false,"stockCorrection":false,"continued":false,"offer":null,"changes":[],""" +
+                """"continuedPack":false,"continuedOther":false,"asked":[],"restore":false,"name":false,"suggestion":null}""",
+        )
+        add("""{"e":"bar","t":TIME,"words":[{"w":"geldi","kind":"typed","own":false}],"of":1,"willWrite":-1,"stock":false,"ms":30,"shown":[],"lang":"tr"}""")
+        add("""{"e":"key","t":TIME,"c":32,"out":" ","x":495,"y":742,"repeat":false,"popup":false}""")
+        add("""{"e":"word","t":TIME,"typed":"geldi","written":"geldi","by":"typed","sep":" "}""")
+        lines.add("""{"e":"end","t":${(t - 1) * 40 + 15 * 60 * 1000},"why":"idle"}""") // 15 minutes after the last line
+        return lines
+    }
+
+    val lines17: List<String> = lines17()
+
     /** [lines11] as if an older keyboard had written them: its version, and no line says a name or asks about a small word. */
     fun lines11As(version: String): List<String> = lines11.map { line ->
         line.replace("0.11.0-recording", version).replace(Regex(""","name":(true|false)"""), "").replace(Regex(""",?\{"w":"[^"]*","small":(true|false)\}"""), "")

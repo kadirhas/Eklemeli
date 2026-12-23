@@ -171,4 +171,14 @@ class RecordingReaderTest {
         assertEquals(2, session.fixesWritten)
         assertEquals("time", session.ended)
     }
+
+    @Test
+    fun `a session ended by idle says so`() { // since 0.17.0 (design 7.23)
+        val session = read(MadeUpReplay.lines17).single()
+        assertEquals("idle", session.ended)
+        assertEquals(1, session.words)
+        val out = StringBuilder()
+        RecordingReader.print(read(MadeUpReplay.lines17), out)
+        assertTrue("ended: idle" in out.toString(), out.toString())
+    }
 }

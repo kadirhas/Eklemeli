@@ -342,4 +342,20 @@ class ReplayCasesTest {
         val none = barOf(MadeUpReplay.linesTyped(listOf(MadeUpReplay.TypedWord("wjst", bar = listOf("wjstle" to "continuation")))))
         assertNull(none.firstOfTheKeyboard("wjst"))
     }
+
+    // ---- since 0.17.0: text that was not typed is dots in the file (design 7.23) ----
+
+    @Test
+    fun aDeletedLetterOfTheOpenWordIsFollowedBesideDots() {
+        fun read(lines: List<String>) = ReplayCases.of(RecordingFile.read(lines.asSequence()), partners, tr).cases
+        fun told(cases: List<Case>) = cases.map { c -> listOf(c.sort, c.typed, c.meant, c.kind, c.letters.map { it.x to it.y }) }
+        val beside = read(MadeUpReplay.lines17)
+        // the word typed with a wrong letter, which was deleted and typed again, is read as what stood there in the end
+        assertEquals("geldi", beside.last { it.sort == Sort.WHOLE }.typed)
+        assertEquals("geldi", beside.last { it.sort == Sort.WHOLE }.meant)
+        // and exactly as in a session whose box held nothing, so without the lines of dots
+        val alone = MadeUpReplay.lines17(dotted = false)
+        assertTrue(alone.none { '•' in it })
+        assertEquals(told(read(alone)), told(beside))
+    }
 }
