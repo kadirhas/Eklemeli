@@ -84,8 +84,6 @@ Android 15 emulator, Turkish keys with English and Swedish, number row shown, re
 
 **The debug page** (debug build): "Forget the apps" showed the message app's name as the phone gives it, asked "Forget these apps? The ring shows again after the next recording you start in each.", and after the yes showed "No app yet. …"; the message app showed the arrow again; the automatic app stayed.
 
-**After the review's fixes** (signed recording build): see the end of this section.
-
 **The PC reader:** `suffix-engine/recording.sh` read the recordings of both runs (19 and 12 sessions; ended by `key`, `app` and `idle`, one without an `end` line where the keyboard was reinstalled).
 
 **The APKs:** `.github/check-apks.sh` passes (the normal APK has no recorder, the recording APK has it; same certificate, version code 28). The signed recording APK installed over `0.16.0-recording` and kept the languages, the number row, the recording mode and the old recording; with no state file yet the message app showed the arrow. The signed normal APK, installed over it, shows the arrow in the message app and in the browser although the state file of the recording APK is still there and names both; a password box shows the incognito icon as before.
@@ -100,6 +98,8 @@ Android 15 emulator, Turkish keys with English and Swedish, number row shown, re
 | 0.17.0-recording, run 2 | 129 ms | 147 ms | 582 ms |
 
 No slowdown; the two runs of a build differ as much as the builds do. The emulator is several times slower than a phone, and `docs/wp8-notes.md` measured another number (the debug log's time for one bar), so these are not to be compared with it. The phone is not measured.
+
+**After the review's fixes,** with the rebuilt signed recording APK on a clean package: a recording started on the ring begins `session`, `field`, `key`; `Evet` typed with the automatic capital has its `table` line (`learn`, `evet`); `Final report`, put on the clipboard while nothing was recorded and pasted through the app's menu while recording, then a space and `branch` typed behind it: no line of the session holds a piece of either pasted word, the `field` line reads `Evet ••••• ••••••`, and the questions on the `engine` lines are about `branch` and its beginnings only. The rebuilt normal APK, installed over it, types and shows its forms as before. `.github/check-apks.sh` passes for the rebuilt pair. The longer list above was run with the build before these fixes.
 
 **Seen and not understood.** Twice, with the debug build and nothing being recorded, the browser's text box entered right after its password box kept the password box's bar: the incognito icon and no suggestions, also after three letters were typed. 21 further tries of the same steps did not show it, and no log of a failing try exists. In that state nothing is recorded and no ring shows. It looks like the box the browser reports to the keyboard, not like the recorder (the recorder does not decide whether the bar has suggestions), but that is a guess. Whether 0.16.0 does it is not known.
 
