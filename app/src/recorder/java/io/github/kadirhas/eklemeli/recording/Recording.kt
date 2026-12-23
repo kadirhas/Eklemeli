@@ -272,6 +272,8 @@ object Recording {
     private var clipboardTextIsWritten = false
     /** The line of a fix that is being taken back, held until its backspace line is written. */
     private var heldUndo: String? = null
+    /** What was typed in the running recording: the lines with the text of the box show that, and dots for the rest (design 7.23). */
+    private val typedText = TypedText()
 
     @Synchronized private fun takeHeldUndo(): String? = heldUndo.also { heldUndo = null }
     @Synchronized private fun holdUndo(line: String) { heldUndo = line }
@@ -297,6 +299,7 @@ object Recording {
         clipboardTextFollows = false
         clipboardTextIsWritten = false
         takeHeldUndo()
+        typedText.clear()
     }
 
     /**
@@ -317,7 +320,7 @@ object Recording {
     fun fieldShown(inputType: Int, before: CharSequence?, after: CharSequence?) {
         if (!fieldLineOwed || !live()) return
         fieldLineOwed = false
-        write(RecordingLines.field(sinceStart(), FieldKind.TEXT.word, inputType, before.text(), after.text()))
+        write(RecordingLines.field(sinceStart(), FieldKind.TEXT.word, inputType, shownAround(before), shownAround(after)))
     }
 
     /**
@@ -333,7 +336,10 @@ object Recording {
         clipboardTextIsWritten = false
         writeKeyboardIfChanged()
         val writes = codePoint > 0
-        if (writes) lastKeyAt = now()
+        if (writes) {
+            lastKeyAt = now()
+            typedText.key(codePoint)
+        }
         val touched = x >= 0 && y >= 0
         write(RecordingLines.key(
             sinceStart(), if (writes) codePoint else keyCode, if (writes) String(Character.toChars(codePoint)) else "",
@@ -389,7 +395,10 @@ object Recording {
             deleted = gone(was, after.text())
             what = if (word || deleted.codePointCount(0, deleted.length) > 1) "word" else "letter"
         }
-        write(RecordingLines.backspace(t, deleted, what, repeat))
+        // judged before the letters are taken from what was typed: a letter of the word being typed is still known here
+        val shown = if (what == "selection") typedText.shown(deleted, openStart = false, openEnd = false) else typedText.shownDeleted(was, deleted)
+        typedText.deleted(deleted)
+        write(RecordingLines.backspace(t, shown, what, repeat))
         if (fixTakenBack != null) write(fixTakenBack)
     }
 
@@ -492,6 +501,7 @@ object Recording {
         lastKeyAt = -1
         val list = words.suggestedWordInfoList
         val slot = list.indexOfFirst { it === picked }.takeIf { it >= 0 } ?: list.indexOfFirst { it.word == picked.word }
+        typedText.wrote(picked.word)
         write(RecordingLines.pick(sinceStart(), slot, picked.word, kindOf(picked), open, autoSpace))
     }
 
@@ -512,6 +522,9 @@ object Recording {
         suggestionFix = null
         lastWritten = written
         lastSeparator = sep
+        typedText.wrote(typed)
+        typedText.wrote(written)
+        typedText.wrote(sep)
         flush()
     }
 
@@ -524,6 +537,7 @@ object Recording {
     fun undo(what: String, back: CharSequence) {
         if (!live()) return
         val line = RecordingLines.undo(sinceStart(), what, back.toString())
+        typedText.wrote(back)
         if (what == "fix") {
             writeHeldUndo()
             holdUndo(line)
@@ -551,7 +565,8 @@ object Recording {
         if (!live()) return
         writeHeldUndo()
         lastKeyAt = -1
-        write(RecordingLines.cursor(sinceStart(), from, to, selEnd, before.text(), after.text()))
+        typedText.moved()
+        write(RecordingLines.cursor(sinceStart(), from, to, selEnd, shownAround(before), shownAround(after)))
     }
 
     /**
@@ -571,6 +586,7 @@ object Recording {
         clipboardTextIsWritten = false
         writeHeldUndo()
         lastKeyAt = -1
+        if (word != null) typedText.wrote(word) // a slid word, the text of a key; never what a paste or the clipboard held
         write(RecordingLines.other(sinceStart(), kind, length.takeIf { it >= 0 }, word))
     }
 
@@ -603,6 +619,9 @@ object Recording {
     }
 
     private fun CharSequence?.text(): String = this?.toString() ?: ""
+
+    /** Text read around the cursor, as the file may hold it: the cursor and the edge of what was read can cut a word. */
+    private fun shownAround(text: CharSequence?): String = typedText.shown(text.text(), openStart = true, openEnd = true)
 
     /** How many of the engine's candidates for a fix are kept, best first. */
     private const val FIXES_KEPT = 3

@@ -614,6 +614,9 @@ class RecordingTest {
 
     @Test fun `what a backspace deleted`() {
         start()
+        // since 0.17.0 only what was typed in the recording is shown in letters (design 7.23)
+        listOf("ben", "yap", "yapacak", "aaa", "gel", "abcdef").forEach { Recording.word(it, it, false, " ") }
+        Recording.other("text", 2, "😀")
         fun deleted(before: String, after: String, selection: String? = null, word: Boolean = false): Pair<String, String> {
             Recording.backspace(before, after, selection, word, false)
             return last("backspace").text("deleted") to last("backspace").text("what")
@@ -914,8 +917,11 @@ class RecordingTest {
     }
 
     @Test fun `the field line is written once the dot is on screen`() {
-        markOnScreen = false
         Recording.toggle(info("a", text))
+        // since 0.17.0 the line shows only what was typed in the recording (design 7.23)
+        Recording.word("before", "before", false, " ")
+        Recording.word("after", "after", false, " ")
+        markOnScreen = false
         lines.clear()
         assertFalse(Recording.owesFieldLine())
         Recording.fieldShown(text, "before", "after") // too early: the dot is not on screen
@@ -1010,6 +1016,7 @@ class RecordingTest {
 
     @Test fun `a cursor move and a change of the table`() {
         start()
+        Recording.word("yapıyorumd", "yapıyorumd", false, " ") // since 0.17.0 only what was typed is shown in letters (design 7.23)
         clock = 6000
         Recording.cursor(18, 3, 3, "yap", "ıyorumd")
         Recording.table("spaceWrong", "yapıyorum")
@@ -1054,5 +1061,93 @@ class RecordingTest {
         Recording.undo("fix", "yaoacak")
         Recording.toggle(info("a", text))
         assertEquals(listOf("undo", "end"), kinds())
+    }
+
+    // ------- since 0.17.0: text that was not typed in the recording is dots (design 7.23) -------
+
+    /** Types [word] key by key and ends it with a space, as the keyboard reports it. */
+    private fun typeWord(word: String) {
+        word.forEach { Recording.key(it.code, Event.NOT_A_KEY_CODE, 588, 70, false) }
+        Recording.word(word, word, false, " ")
+    }
+
+    @Test fun `a field line over text that was not typed holds dots`() {
+        start()
+        Recording.fieldShown(text, "eski yazı ", " sonra")
+        assertEquals("•••• •••• ", last("field").text("before"))
+        assertEquals(" •••••", last("field").text("after"))
+    }
+
+    @Test fun `a cursor line shows typed words and dots for the rest`() {
+        start()
+        typeWord("masa")
+        Recording.cursor(0, 9, 9, "eski masa", " var")
+        assertEquals("•••• masa", last("cursor").text("before"))
+        assertEquals(" •••", last("cursor").text("after"))
+    }
+
+    @Test fun `a backspace through a typed word shows its letters`() {
+        start()
+        typeWord("masa")
+        Recording.backspace("masa", "mas", null, false, false)
+        assertEquals("a", last("backspace").text("deleted"))
+    }
+
+    @Test fun `a backspace run from typed into pasted text`() {
+        start()
+        typeWord("masa")
+        lines.clear()
+        var box = "gizli masa"
+        repeat(7) {
+            Recording.backspace(box, box.dropLast(1), null, false, true)
+            box = box.dropLast(1)
+        }
+        assertEquals(listOf("a", "s", "a", "m", " ", "•", "•"), recorded().map { it.text("deleted") })
+        assertTrue(recorded().all { it.text("what") == "letter" })
+        assertFalse(lines.any { "gizli" in it || "li" in it })
+    }
+
+    @Test fun `a selection over typed and pasted text`() {
+        start()
+        typeWord("masa")
+        Recording.backspace("", "", "gizli masa", false, false)
+        assertEquals("••••• masa", last("backspace").text("deleted"))
+        assertEquals("selection", last("backspace").text("what"))
+    }
+
+    @Test fun `several pasted words deleted at once are dots of their length`() {
+        start()
+        Recording.backspace("gizli şey", "gizli ", null, true, false)
+        assertEquals("•••", last("backspace").text("deleted"))
+        assertEquals("word", last("backspace").text("what"))
+    }
+
+    @Test fun `a new recording does not know the words of the one before`() {
+        start()
+        typeWord("masa")
+        Recording.toggle(info("a", text)) // the key stops
+        start()
+        Recording.cursor(0, 4, 4, "masa", "")
+        assertEquals("••••", last("cursor").text("before"))
+    }
+
+    @Test fun `a tapped word, a slid word and the letters a fix taken back brings back are known`() {
+        start()
+        val form = info("yapıyorum", SuggestedWordInfo.KIND_COMPLETION, SuffixChain.SOURCE)
+        Recording.pick(suggestions(form), form, true, true)
+        Recording.other("slide", 5, "geldi")
+        Recording.undo("fix", "gelirkem")
+        Recording.cursor(0, 30, 30, "gizli yapıyorum geldi gelirkem", "")
+        assertEquals("••••• yapıyorum geldi gelirkem", last("cursor").text("before"))
+    }
+
+    @Test fun `what the clipboard held is not known, also when the keyboard writes it`() {
+        start()
+        Recording.other("clipboard", 9, null)
+        Recording.other("text", 9, "gizli şey")
+        Recording.word("yap", "yap", false, "gizli şey")
+        Recording.other("paste", 5, null)
+        Recording.cursor(0, 13, 13, "yap gizli şey", "")
+        assertEquals("yap ••••• •••", last("cursor").text("before"))
     }
 }
