@@ -6,4 +6,14 @@
     <string name="suffix_suggestions_summary">For Turkish: after a tapped suggestion the next suffixes are offered</string>
     <!-- Name of the toolbar key that switches the recording mode on and off (the key exists only in the -recording APK) -->
     <string name="record" tools:keep="@string/record">Record typing</string>
+    <!-- The two pages shown once after the keyboard was switched on (draft of design 7.24; texts not approved) -->
+    <string name="first_languages_title">Which languages do you type in?</string>
+    <string name="first_languages_hint">All of them in one keyboard: you type without switching.</string>
+    <string name="first_continue">Continue</string>
+    <string name="first_how_title">How it works</string>
+    <string name="first_how_1">1. As you type Turkish, the rest of the word shows above the keys. Type gel and tap one of the words.</string>
+    <string name="first_how_2">2. A wrong key is fixed when you press space: yaoacak becomes yapacak.</string>
+    <string name="first_how_3">3. If you did not want a fix, press backspace once.</string>
+    <string name="first_try_here">Try it here</string>
+    <string name="first_done">Done</string>
 </resources>

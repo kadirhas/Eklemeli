@@ -3,4 +3,13 @@
 <resources>
     <string name="suffix_suggestions">Ek önerileri</string>
     <string name="suffix_suggestions_summary">Türkçe için: dokunulan önerinin ardından sonraki ekler önerilir</string>
+    <string name="first_languages_title">Hangi dillerde yazıyorsunuz?</string>
+    <string name="first_languages_hint">Hepsi tek klavyede: dil değiştirmeden yazarsınız.</string>
+    <string name="first_continue">Devam</string>
+    <string name="first_how_title">Nasıl çalışır?</string>
+    <string name="first_how_1">1. Türkçe yazarken kelimenin devamı tuşların üstünde çıkar. gel yazın ve çıkan kelimelerden birine dokunun.</string>
+    <string name="first_how_2">2. Yanlış tuşa basarsanız boşluk tuşu düzeltir: yaoacak, yapacak olur.</string>
+    <string name="first_how_3">3. Düzeltmeyi istemediyseniz silme tuşuna bir kez basın.</string>
+    <string name="first_try_here">Burada deneyin</string>
+    <string name="first_done">Bitti</string>
 </resources>

@@ -32,6 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -50,7 +51,10 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.latin.utils.UncachedInputMethodManagerUtils
+import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.previewDark
+import io.github.kadirhas.eklemeli.FirstLanguages
+import io.github.kadirhas.eklemeli.FirstStartPages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -68,6 +72,9 @@ fun WelcomeWizard(
         else -> 3
     }
     var step by rememberSaveable { mutableIntStateOf(determineStep()) }
+    // Eklemeli: a keyboard that is set up just now, and whose languages nobody chose, asks for them and shows the bar
+    // before "all set" (draft of design 7.24). An installed keyboard that opens this wizard again is not asked.
+    var firstStart by rememberSaveable { mutableStateOf(step != 3 && FirstLanguages.isOwed(ctx.prefs())) }
     val scope = rememberCoroutineScope { Dispatchers.IO }
     LaunchedEffect(step) {
         if (step == 2)
@@ -199,6 +206,10 @@ fun WelcomeWizard(
                     }
                 }
             }
+    }
+    if (step == 3 && firstStart) { // Eklemeli
+        FirstStartPages { firstStart = false }
+        return
     }
     Surface {
         CompositionLocalProvider(
