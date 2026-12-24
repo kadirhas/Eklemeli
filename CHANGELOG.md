@@ -2,6 +2,16 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.19.0
+
+For someone who installs Eklemeli for the first time. A keyboard that is already installed changes in one place: a new line in the settings.
+
+- **The first start asks which languages you type in.** Right after the keyboard is switched on and chosen, a page lists the languages the app has a word list for, each in its own words. Turkish and the phone's languages are ticked. Your answer becomes one keyboard: the Turkish letters with the other languages added, so you write Turkish, English or Swedish without switching. Before, a phone in English got an English keyboard on which the suffix bar never showed, and a phone in Turkish a keyboard that knew no English word; putting two languages into one keyboard was three screens deep in the settings.
+- **A second page shows what the bar does,** in three lines, with a box to try it in: type `gel` and tap one of the words; `yaoacak` and a space give `yapacak`; one backspace takes a fix back.
+- **"How it works" in the settings** opens that second page again, on any install.
+- **An update asks nothing.** Only a fresh install sees the two pages. A keyboard that is installed keeps its languages exactly as they are.
+- **In Turkish, English and Swedish.** HeliBoard's Turkish closing line of the welcome screens (`Tebrikler, artık hazırsın!`) now speaks as the lines around it do: `Tebrikler, klavyeniz hazır!`
+
 ## 0.18.0
 
 Three small things. None of them came from a count on the recordings: two were found by reading the engine's code, and the third is a place where nothing can be recorded.

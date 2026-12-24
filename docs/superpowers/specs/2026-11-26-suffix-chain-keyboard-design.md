@@ -1788,6 +1788,47 @@ any other app                       [>]  yapacak | yapacaklar | yapacağım    a
 - **Tests.** `NoTypeBoxTest` (a box with capitals or lines and no kind gets words and corrections, and so does one for a person's name; a box that says nothing stays, also in the contact app; number, phone and date boxes stay; the three text password marks; the two shared marks and a wish for no suggestions are left alone; no learning where the box asks for none; the same box handed over again is the same box), two typing tests in `InputLogicTest` (a word stays open while it is typed; letters written one by one where the box says nothing), and the recorder's kinds and messages in `RecordingTest`. Each new behaviour was seen failing first.
 - **Only the owner's phone can show** that the contact app's name and notes boxes now have a bar and are corrected. The emulator's contact app is the older open one, whose boxes always said "text".
 
+### 7.25 The first start: which languages, and what the bar does (owner's decision, 2026-12-24)
+
+**For whom.** A person who installs Eklemeli and changes no setting. Package 17 (7.18) gave them the switches; this package gives them the right languages and one look at what the bar does. Nothing here is for the owner's own typing. It was drafted with options in the night of 2026-12-23/24; on 2026-12-24 the owner chose the page for the languages ("your draft looks good, let's go with that"), no tick for English on a phone in Turkish only ("some people don't write in two languages"), and the second page with its box to try.
+
+**What a fresh install did before.**
+
+- The first start showed HeliBoard's three screens: switch the keyboard on in Android's settings, choose it, "all set". Nothing said what Eklemeli does.
+- The keyboard took the phone's languages, one keyboard for each, and added no language to another.
+  - A phone in Turkish got a Turkish keyboard and no English: an English word is unknown there, is not suggested, and can be "fixed" into a Turkish one.
+  - A phone in English got an English keyboard and no Turkish: the suffix bar, the reason for this keyboard, never showed, because it works only where Turkish is one of the keyboard's languages.
+- Putting two languages into one keyboard was possible (Settings, Languages & Layouts, a language, "Multilingual typing"), but a new user does not find it.
+
+**Page 1: "Which languages do you type in?"** It shows in the welcome sequence right after the keyboard was chosen and before "all set".
+
+- The list holds the languages whose word list is in the app (18 today), each in its own words (`Türkçe`, `Svenska`): Turkish first, then the phone's languages, then the rest in the order of their codes. Other languages are added in the settings as before.
+- Ticked when it opens: Turkish and the phone's own languages. Nothing else: on a phone in Turkish only, English is not ticked (the owner's decision).
+- A phone in a language of a country without its own word list gets the nearest list, the same on every phone: English of Sweden or Australia the British one, Portuguese of Angola the Brazilian one.
+- The answer becomes ONE keyboard: the Turkish letters, with the other ticked languages added to it. A ticked language with other letters (Russian, Greek, Bulgarian) becomes a keyboard of its own, as HeliBoard does it. Without Turkish ticked the keyboard is the first ticked language's, and Eklemeli's bar stays off, as before.
+- "Continue" needs at least one tick. The way out without an answer is the back key.
+- It is saved the way HeliBoard's own language screens save (`additional_subtypes`, `enabled_subtypes`, `selected_subtype`), so the settings show and change the result like any other keyboard.
+
+**Who is asked.** Only a fresh install on which nobody has chosen languages. An update of an installed keyboard marks the question as answered (`AppUpgrade`), so a keyboard that runs on the phone's languages without a choice keeps them. An installed keyboard that is switched off and set up again is not asked either.
+
+**Page 2: "How it works".** Three lines and a box to type in:
+
+1. As you type Turkish, the rest of the word shows above the keys: type `gel` and tap one of the words.
+2. A wrong key is fixed when you press space: `yaoacak` becomes `yapacak`.
+3. If you did not want a fix, press backspace once.
+
+- The box is an ordinary text box of several lines that starts no sentence with a capital, so `gel` stays `gel`. What is typed there is learned like anywhere else; `geliyor` and `yapacak` are common words. Builder's call: a box that asks for no learning would show the incognito icon in the bar, on the one page that explains the bar.
+- The same page opens again from the settings' first page ("How it works", above "About"). The language page does not open again: its answer would replace keyboards someone has since arranged in Languages & Layouts, which is where languages are changed.
+- The two pages use the app's ordinary look, HeliBoard's welcome screens their own colours (builder's call, no number says either way).
+
+**Texts.** English, Turkish and Swedish (`eklemeli_strings.xml`). The Turkish is in the voice of the owner's public texts: "siz" without stiffness, written as Turkish. HeliBoard's own Turkish closing line of the welcome screens said `Tebrikler, artık hazırsın!` ("sen") between lines that say "siz"; the owner found it inconsistent and `hazırsınız` unnatural, and asked for a line about the keyboard instead of one to the reader.
+
+**Where.** `FirstLanguages` (what is offered, what is ticked, the keyboards the ticks become, the saving) and `FirstStart` (the two pages), both Eklemeli's own; three marked lines in `WelcomeWizard`, one in `AppUpgrade`, and the settings line in `MainSettingsScreen` and `SettingsNavHost`.
+
+**Tests.** `FirstLanguagesTest` (what is offered and in which order, the ticks for a phone in Turkish, in English, in Swedish with English, the nearest list, one keyboard with the others added, a language with other letters, no Turkish, what is saved, who is asked) and two in `UpdateKeepsSettingsTest` (an update is not asked, also where no language was chosen; a fresh install is). The pages themselves are checked by eye on the emulator, with pictures.
+
+**Not in this package.** The strength of the correction. A page for the recording APK. Any permission. A look or theme. The order of the list after the phone's languages (English second on a phone in Turkish would read better than Bulgarian).
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -1880,6 +1921,9 @@ Each is a stopping point. The detailed plan is written separately.
 | 14 | The next word from the word before (7.21; owner's decision, 2026-12-22). Built in one piece: builder tool, table and bench first, then the keyboard | Before a word and after its first letters the bar shows a word that often follows the word before (`teşekkür` → `ederim`); a table that says how often the new bar would have been right in the recordings |
 | 23 | The recorder reminds, and starts by itself in Gemini (7.23; owner's decision, 2026-12-23). Built in one piece; only the recording APK changes | In an app recorded in before, a red ring stands in the arrow's place and one tap starts the recording; in the Google app (Gemini, and its search) the dot is red without a tap; the Record key closes the toolbar; text that was not typed is dots in the file |
 | 24 | Small fixes: softened forms, one capital, and boxes that do not say they are text boxes (7.24; owner's decision, 2026-12-24). Built in one piece | With `kitabım` written often, `kitap` offers it first; `YAPACAK` typed once with caps lock is not offered in capitals from then on; a new contact's name box in Google's contact app has a bar and is corrected (the owner's phone shows that) |
+| 18 | The first start: which languages, and what the bar does (7.25; owner's decision, 2026-12-24). Built in one piece | A fresh install asks "Which languages do you type in?" with Turkish and the phone's languages ticked and makes one keyboard of the answer; a second page shows the bar in three lines with a box to try it in; an update asks nothing |
+
+**State on 2026-12-24 (noon):** package 18 (7.25), the first start, is built as version 0.19.0 from the night's draft and the owner's three answers of the morning (the page, no tick for English on a phone in Turkish only, the box to try), with the settings line that opens the second page again and a Swedish wording (`docs/wp18-notes.md`). It is not merged and not released: each waits for the owner's word, and the Turkish texts for their reading.
 
 **State on 2026-12-24 (morning):** package 24 (7.24) is built as version 0.18.0: the two engine changes of the night with the owner's answers of the morning (keep both; no `I'll` rule until more recordings), and boxes that do not say they are text boxes (`docs/wp24-notes.md`). It is not merged and not released: each waits for the owner's word. Only the owner's phone can show the contact app. The same morning the owner shelved package 15 (the count showed too few cases) and approved the draft of package 18.
 
@@ -1920,9 +1964,9 @@ Each is a stopping point. The detailed plan is written separately.
 - Being found by search engines and chatbots: package 20, with its own design (`docs/superpowers/specs/2026-12-18-being-found-design.md`). Posts about Eklemeli on other sites were left out by the owner on 2026-12-18.
 - Designed as package 12 (7.16): proper nouns with an apostrophe before the suffix (`Ankara'ya`), from a built-in list. Left for later there: names the list lacks, abbreviations and numbers before a suffix (`TBMM'de`, `5'te`).
 - Built as package 14 (7.21, version 0.15.0): the next word from the word before, from a table of word pairs. Left for later there: a neural model on the phone (measured on the PC as a ceiling), more than one word before, a Turkish stem guessed without its suffixes, tables for other languages.
-- Proposed as package 15 (owner's wish, 2026-12-15; not designed): suffix suggestions that fit the sentence. Today a word's continuations are ranked by the word alone (7.3), so after `ben bunu yap` the bar may show `yaparsın` beside `yaparım`. It starts with a count on the recordings of how often the words before say which person is meant.
+- Proposed as package 15 (owner's wish, 2026-12-15; not designed): suffix suggestions that fit the sentence. Today a word's continuations are ranked by the word alone (7.3), so after `ben bunu yap` the bar may show `yaparsın` beside `yaparım`. It starts with a count on the recordings of how often the words before say which person is meant. Counted on 2026-12-24 on the four recordings: 105 verbs in the first or second person in 2,531 Turkish words, 81 of them with no pronoun before; behind a pronoun the wanted form was already on the bar for 22 of 24, and a rule would show it earlier for 2 words and later for 3. Shelved by the owner the same day, to be looked at again if many suggestions in the wrong person are seen.
 - Designed as package 16 (7.22, 2026-12-23): the sentence's language. Left for later there: a rule that writes `I'll` for `ill` by the word before, and Swedish letters from plain typing. As it was proposed on 2026-12-15: The owner sees a Swedish sentence treated as Turkish after its first word (`jag`), `ar` left as it is with no `är` on the bar, and in English `i` and `ill` sometimes left where they should become `I` and `I'll`. Read from the code: the language comes from HeliBoard's counter per language (`DictionaryFacilitatorImpl.adjustConfidences`), which after Turkish text needs two words of another language to leave Turkish, gives a tie to the keyboard's first language, and counts a Swedish word typed with `a` for `ä` or `å` as the Turkish word it also is; and no letter of Swedish is restored from plain typing as Turkish letters are (7.14). In the three recordings: 30 times `i` alone, 4 left small, each without `I` on the bar; 12 of `ill`, `im`, `ive`, `id`, 7 corrected, 3 tapped, 2 left; about 40 words in a Swedish sentence, too few to judge. It starts with a replay of that counter over the recordings with the app's word lists.
 - Learning the user's own tapping habits for fixing wrong letters, possibly with a heat map of where keys are really hit (7.10). It was planned as package 8, on the numbers per key of 7.11, until the first recording showed it would break about twice as many words as it fixes; package 8 was re-aimed at the corrections the keyboard missed (7.13).
 - Missing, extra or swapped letters, and a missed space bar (left out of 7.11).
 - No capital after a number and a dot (`3. kat`), left out of 7.19: no case in three recordings. HeliBoard has the rule for German only.
-- Proposed as package 18 (owner's wish, 2026-12-15; not designed): the first start. A short page that says what the keyboard does and lets the user pick languages, and Turkish with the phone's languages added to it as the first keyboard where nobody chose languages (left out of 7.18).
+- Built as package 18 (7.25, version 0.19.0): the first start. Left for later there: the order of the list, a page for the recording APK.
