@@ -141,7 +141,9 @@ object RecordingLines {
      * typed letters as it ([suggestionSupport], 0 if they cannot be read so), how common the lists
      * of the other languages count it ([suggestionCount], 0 to 255) and whether the space will
      * write it ([suggestionWrites]); null where the rule was not asked. [fix] and [mayWrite] stay
-     * the engine's own.
+     * the engine's own. Since 0.20.0 also, only where it is so: [respelled], the keyboard's own
+     * correction ([stockCorrection]) changes no letter, only capitals or a mark, and so does not hold
+     * the engine's fix or the next suggestion back (design 7.26); [suggestion] is then the one behind it.
      */
     fun engine(
         t: Long, typed: String, fix: String?, forStart: Boolean, fixes: List<FixScore>, source: String,
@@ -150,6 +152,7 @@ object RecordingLines {
         offer: String?, changes: List<String>, continuedPack: Boolean, continuedOther: Boolean, asked: List<Asked>,
         restore: Boolean, name: Boolean,
         suggestion: String? = null, suggestionSupport: Double = 0.0, suggestionCount: Int = 0, suggestionWrites: Boolean = false,
+        respelled: Boolean = false,
     ) = line("engine", t) {
         put("typed", typed)
         put("fix", fix?.let { JsonPrimitive(it) } ?: JsonNull)
@@ -185,6 +188,7 @@ object RecordingLines {
         }
         put("restore", restore)
         put("name", name)
+        if (respelled) put("respelled", true)
         put("suggestion", if (suggestion == null) JsonNull else buildJsonObject {
             put("w", suggestion)
             put("support", suggestionSupport)

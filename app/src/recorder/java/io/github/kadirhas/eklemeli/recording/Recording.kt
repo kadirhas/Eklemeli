@@ -617,6 +617,7 @@ object Recording {
      * its capital and its mark. [suggestion]: the first suggestion of the dictionaries that the rule
      * for letters that are no word looked at, with the support of the touches for it, its count
      * and whether the space will write it; null where the rule was not asked (design 7.20).
+     * [respelled]: the keyboard's own correction only respells the typed letters (design 7.26).
      * Comes from the thread that looks up suggestions.
      */
     @JvmStatic
@@ -624,6 +625,7 @@ object Recording {
         typed: String, fix: String?, forStart: Boolean, packSentence: Boolean, mayWrite: Boolean,
         stockCorrection: Boolean, continuedPack: Boolean, continuedOther: Boolean, offer: String?, restore: Boolean,
         name: Boolean, suggestion: String? = null, suggestionSupport: Double = 0.0, suggestionCount: Int = 0, suggestionWrites: Boolean = false,
+        respelled: Boolean = false,
     ) {
         if (!live()) return
         engineFix = fix.takeIf { mayWrite }
@@ -640,7 +642,7 @@ object Recording {
             offer, answer?.fixes?.firstOrNull()?.changes.orEmpty().map { it.name }.sorted(), continuedPack, continuedOther,
             newlyAsked(SuffixChain.takeAsked(), askedWritten, small = false) + newlyAsked(SuffixChain.takeAskedSmall(), askedSmallWritten, small = true) +
                 newlyCounted(SuffixChain.takeAskedCounts()),
-            restore, name, suggestion, suggestionSupport, suggestionCount, suggestionWrites,
+            restore, name, suggestion, suggestionSupport, suggestionCount, suggestionWrites, respelled,
         ))
     }
 

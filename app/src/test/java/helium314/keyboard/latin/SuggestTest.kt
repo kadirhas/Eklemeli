@@ -1111,6 +1111,67 @@ class SuggestTest {
         assertEquals(listOf("wjst", "what", "wash"), words(results))
     }
 
+    // ------- Eklemeli: a correction of the keyboard's own that only respells the typed letters (7.26) ---------
+
+    /** What the space will write, and whether it is the engine's entry. */
+    private fun written(results: SuggestedWords) = results.suggestedWordInfoList[SuggestedWords.INDEX_OF_AUTO_CORRECTION]
+
+    @Test fun `a correction that only writes capitals yields to the next suggestion`() {
+        typeEnglishBesideTurkish()
+        // some list has the same letters as an abbreviation: HeliBoard's corrector takes it for the typed word
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("WJST", Int.MAX_VALUE, Locale.ENGLISH),
+            suggestion("what", 1000, Locale.ENGLISH), suggestion("wash", 900, Locale.ENGLISH)))
+        val results = typed("wjst", 1 to 'h', 2 to 'a')
+        assert(results.willAutoCorrect)
+        assertEquals("what", written(results).word)
+        assert(written(results).sourceDict === SuffixChain.SOURCE)
+        assertEquals("wjst", results.suggestedWordInfoList[2].word) // the typed word, to keep it
+        assert("WJST" in words(results)) // the capitals stay within reach
+    }
+
+    @Test fun `a correction that only puts a mark on a letter yields to the next suggestion`() {
+        typeEnglishBesideTurkish()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("wjşt", 650000, Locale.forLanguageTag("sv")),
+            suggestion("what", 1000, Locale.ENGLISH), suggestion("wash", 900, Locale.ENGLISH)))
+        val results = typed("wjst", 1 to 'h', 2 to 'a')
+        assert(results.willAutoCorrect)
+        assertEquals("what", written(results).word)
+        assert(written(results).sourceDict === SuffixChain.SOURCE)
+    }
+
+    @Test fun `a respelling is written as before where the touches speak for no other word`() {
+        typeEnglishBesideTurkish()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("WJST", Int.MAX_VALUE, Locale.ENGLISH),
+            suggestion("what", 1000, Locale.ENGLISH), suggestion("wash", 900, Locale.ENGLISH)))
+        val results = typed("wjst") // every key touched in its middle
+        assert(results.willAutoCorrect)
+        assertEquals("WJST", written(results).word)
+        assert(written(results).sourceDict !== SuffixChain.SOURCE)
+    }
+
+    @Test fun `a respelling yields to the engine's fix`() {
+        typeWithTouchPoints()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("YAOACSK", Int.MAX_VALUE, turkish)))
+        val results = typed("yaoacsk", 2 to 'p', 5 to 'a')
+        assert(results.willAutoCorrect)
+        assertEquals("yapacak", written(results).word)
+        assert(written(results).sourceDict === SuffixChain.SOURCE)
+        // a wrong letter touched in the middle of its key: the engine writes nothing, the capitals are written as before
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("YAOACAK", Int.MAX_VALUE, turkish)))
+        val middle = typed("yaoacak")
+        assert(middle.willAutoCorrect)
+        assertEquals("YAOACAK", written(middle).word)
+    }
+
+    @Test fun `a correction to another word does not yield`() {
+        typeEnglishBesideTurkish()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("wast", 650000, Locale.ENGLISH),
+            suggestion("what", 1000, Locale.ENGLISH), suggestion("wash", 900, Locale.ENGLISH)))
+        val results = typed("wjst", 1 to 'h', 2 to 'a')
+        assert(results.willAutoCorrect)
+        assertEquals("wast", written(results).word)
+    }
+
     // ------- Eklemeli: the offer stands where the strip shows it (7.17) ---------
 
     /** While a word is typed: the entries a strip of three shows hold the offer `kalın` for `kalım`. */

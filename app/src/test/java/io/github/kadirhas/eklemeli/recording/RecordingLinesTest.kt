@@ -294,6 +294,23 @@ class RecordingLinesTest {
         assertEquals("suggestion", line(null, false).keys.last())
     }
 
+    // ---- since 0.20.0 (design 7.26) ----
+
+    @Test fun `an engine line says where the keyboard's own correction only respells the typed letters`() {
+        fun line(respelled: Boolean) = parse(RecordingLines.engine(
+            5, "wjst", null, forStart = false, fixes = emptyList(), source = "NONE",
+            inPackDicts = false, inOtherLanguage = false, packSentence = false, barSentence = false,
+            mayWrite = false, stockCorrection = true, continued = false,
+            offer = null, changes = emptyList(), continuedPack = false, continuedOther = false, asked = emptyList(),
+            restore = false, name = false, suggestion = "what", suggestionSupport = 0.25, suggestionCount = 190, suggestionWrites = true,
+            respelled = respelled,
+        ))
+        assertTrue(line(true)["respelled"]!!.jsonPrimitive.boolean)
+        assertEquals("suggestion", line(true).keys.last())
+        // every other line is as it was before 0.20.0
+        assertFalse("respelled" in line(false))
+    }
+
     // ---- since 0.17.0 (design 7.23) ----
 
     @Test fun `the session line says how the recording was started`() {

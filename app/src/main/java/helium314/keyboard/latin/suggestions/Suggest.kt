@@ -39,6 +39,7 @@ import suffixchain.engine.FixFor
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.SpaceFacts
 import suffixchain.engine.SpaceRule
+import suffixchain.engine.StockRule
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -212,22 +213,29 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             // when it leaves no digit in the word. HeliBoard's own correction never changes such a word.
             val fixFor = if (fixIsName) FixFor.NAME else if (fixIsRestore) FixFor.RESTORED // Eklemeli
                 else if (fixIsForStart) FixFor.START_OF_A_WORD else FixFor.UNKNOWN_LETTERS
+            // Eklemeli: HeliBoard's correction that changes no letter, only capitals or a mark ("tc" as "TC", "dor" as "dör"),
+            // yields to the engine's fix and to the next suggestion, where their own rules let them be written (design 7.26).
+            val respelled = hasAutoCorrection &&
+                StockRule.respelling(typedWordString, suggestionsContainer.firstOrNull()?.word ?: "") != null
             val engineFix = fix?.takeIf {
-                SpaceRule.mayWrite(spaceFacts, fixFor, packSentence, fixReplacesEveryDigit = it.word.none(Char::isDigit))
+                SpaceRule.mayWrite(spaceFacts, fixFor, packSentence, fixReplacesEveryDigit = it.word.none(Char::isDigit),
+                    stockYields = respelled) // Eklemeli
             }
             // Eklemeli: letters that are no word, for which neither HeliBoard nor the engine has a correction: the first
             // suggestion of the dictionaries is written if the touches and its count speak for it, under the space's
             // conditions for unknown letters. A word with a digit is read only as a word without one (design 7.20).
-            val suggestionFix = if (fix == null && !hasAutoCorrection && // Eklemeli
-                SpaceRule.mayWrite(spaceFacts, FixFor.UNKNOWN_LETTERS, packSentence = false, fixReplacesEveryDigit = true)) {
-                SuffixBar.suggestionFix(typedWordString, capsMode, suggestionsContainer.firstOrNull(), suggestionsContainer.getOrNull(1),
+            // Eklemeli: behind a respelling the rule looks at the suggestions that follow it (design 7.26).
+            val behind = if (respelled) 1 else 0
+            val suggestionFix = if (fix == null && (!hasAutoCorrection || respelled) && // Eklemeli
+                SpaceRule.mayWrite(spaceFacts, FixFor.UNKNOWN_LETTERS, packSentence = false, fixReplacesEveryDigit = true, stockYields = respelled)) {
+                SuffixBar.suggestionFix(typedWordString, capsMode, suggestionsContainer.getOrNull(behind), suggestionsContainer.getOrNull(behind + 1),
                     touchPointsOnce.value, packSentence)
             } else null
             val looked = SuffixBar.lastSuggestion // Eklemeli: what the rule looked at, written or not
             if (Recording.live()) Recording.engine( // Eklemeli: the recording mode
                 typedWordString, fix?.word, fixIsForStart, packSentence, engineFix != null, stockHasAutoCorrection,
                 continuedInPackLanguage, continuedInOtherLanguage, offer?.word, fixIsRestore, fixIsName,
-                looked?.word, looked?.support ?: 0.0, looked?.count ?: 0, suggestionFix != null,
+                looked?.word, looked?.support ?: 0.0, looked?.count ?: 0, suggestionFix != null, respelled,
             )
             val spaceFix = engineFix ?: suggestionFix // Eklemeli
             if (spaceFix != null) hasAutoCorrection = true
