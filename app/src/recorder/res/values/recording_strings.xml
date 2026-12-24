@@ -9,6 +9,7 @@
     <string name="recording_on_almost_full">Recording is on. The recording file is almost full: share it, then delete it.</string>
     <string name="recording_full">Nothing is recorded: the recording file is full. Share it, then delete it.</string>
     <string name="recording_not_here">Nothing is recorded in this kind of field.</string>
+    <string name="recording_not_here_no_type">Nothing is recorded here: the box does not say that it is a text box.</string>
     <string name="recording_stopped_dot">Recording stopped.</string>
     <string name="recording_stopped_stays_off">Recording stopped. It stays off in this app until you tap the red ring.</string>
     <string name="recording_stopped_app">Recording stopped: another app.</string>

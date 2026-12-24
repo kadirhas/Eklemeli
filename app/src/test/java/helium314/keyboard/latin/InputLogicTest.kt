@@ -3752,6 +3752,24 @@ class InputLogicTest {
         }
     }
 
+    // ------- Eklemeli: a box that declares flags but no type (design 7.24) ---------
+
+    @Test fun `in a box that asks for several lines without saying it is a text box a word stays open while it is typed`() {
+        reset()
+        setInputType(InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+        chainInput("hello")
+        assertEquals("hello", composingText)
+        assertEquals("hello", text)
+    }
+
+    @Test fun `in a box that says nothing at all every letter is written at once`() {
+        reset()
+        setInputType(InputType.TYPE_NULL)
+        chainInput("hello")
+        assertEquals("", composingText)
+        assertEquals("hello", text)
+    }
+
     @BeforeTest
     fun reset() {
         // reset input connection & facilitator

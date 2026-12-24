@@ -6,7 +6,8 @@ import android.view.inputmethod.EditorInfo
 import helium314.keyboard.latin.utils.InputTypeUtils
 
 object AppWorkarounds {
-    fun adjustInputType(inputType: Int, packageName: String?): Int {
+    fun adjustInputType(declaredInputType: Int, packageName: String?): Int {
+        val inputType = textWhereNoTypeIsDeclared(declaredInputType, packageName) // Eklemeli
         return if (isFirefoxOrFork(packageName)) {
             // Firefox and forks (assuming all of them) don't set these flags, so we want to force them for most text fields on websites
             // missing TYPE_TEXT_VARIATION_WEB_EDIT_TEXT is strange, considering all text fields on web pages should set it
@@ -22,6 +23,17 @@ object AppWorkarounds {
         }
         else inputType
     }
+
+    // Eklemeli (design 7.24): a box that says how to write in it (capitals, several lines) but not that
+    // it is a text box is a text box. A box that says nothing at all (TYPE_NULL) wants the keys
+    // themselves and is left alone, except in Google's contact app, whose boxes are ordinary text boxes.
+    private fun textWhereNoTypeIsDeclared(inputType: Int, packageName: String?): Int {
+        if (inputType and InputType.TYPE_MASK_CLASS != 0) return inputType
+        if (inputType == InputType.TYPE_NULL && packageName != GOOGLE_CONTACTS) return inputType
+        return inputType or InputType.TYPE_CLASS_TEXT
+    }
+
+    private const val GOOGLE_CONTACTS = "com.google.android.contacts" // Eklemeli
 
     fun adjustImeOptions(imeOptions: Int, packageName: String?): Int {
         return when (packageName) {

@@ -84,6 +84,8 @@ object Recording {
     /** The box on screen: its app and its kind, remembered also while nothing is recorded. */
     private var boxApp: String? = null
     private var boxKind = FieldKind.NOT_TEXT
+    /** The box on screen says nothing at all about itself: the refusal names that, so a report needs no guessing. */
+    private var boxSaysNothing = false
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
@@ -183,7 +185,7 @@ object Recording {
         if (!modeEnabled(context)) return
         val app = boxApp
         if (app == null || boxKind != FieldKind.TEXT) {
-            show(R.string.recording_not_here)
+            show(if (boxSaysNothing) R.string.recording_not_here_no_type else R.string.recording_not_here)
             return
         }
         val size = fileSize(context)
@@ -300,6 +302,7 @@ object Recording {
     private fun rememberBox(editorInfo: EditorInfo?, context: Context) {
         boxApp = editorInfo?.packageName
         boxKind = fieldKindOf(editorInfo, incognito(context))
+        boxSaysNothing = editorInfo != null && InputAttributes(editorInfo, false, "").isTypeNull
     }
 
     private fun modeEnabled(context: Context) = context.prefs().getBoolean(PREF_MODE, Defaults.PREF_RECORDING_MODE)

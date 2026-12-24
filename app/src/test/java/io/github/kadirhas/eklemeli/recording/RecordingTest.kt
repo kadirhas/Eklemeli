@@ -169,6 +169,18 @@ class RecordingTest {
         assertEquals(listOf(R.string.recording_not_here), messages)
     }
 
+    @Test fun `the key in a box that declares nothing at all says exactly that`() {
+        Recording.toggle(info("a", InputType.TYPE_NULL))
+        assertFalse(Recording.isOn)
+        assertTrue(lines.isEmpty())
+        assertEquals(listOf(R.string.recording_not_here_no_type), messages)
+    }
+
+    @Test fun `the key in a number box keeps the plain message`() {
+        Recording.toggle(info("a", InputType.TYPE_CLASS_NUMBER))
+        assertEquals(listOf(R.string.recording_not_here), messages)
+    }
+
     @Test fun `the key again stops with the reason key and without a message`() {
         Recording.toggle(info("a", text))
         clock = 5000
@@ -360,6 +372,10 @@ class RecordingTest {
         assertEquals(FieldKind.NOT_TEXT, kind(InputType.TYPE_CLASS_NUMBER))
         assertEquals(FieldKind.NOT_TEXT, kind(InputType.TYPE_CLASS_PHONE))
         assertEquals(FieldKind.NOT_TEXT, kind(InputType.TYPE_NULL))
+        // design 7.24: flags without a type are a text box; in Google's contact app also a box that says nothing
+        assertEquals(FieldKind.TEXT, kind(InputType.TYPE_TEXT_FLAG_CAP_WORDS))
+        assertEquals(FieldKind.PASSWORD, kind(InputType.TYPE_TEXT_VARIATION_PASSWORD))
+        assertEquals(FieldKind.TEXT, Recording.fieldKindOf(info("com.google.android.contacts", InputType.TYPE_NULL), false))
         assertEquals(FieldKind.NOT_TEXT, Recording.fieldKindOf(null, false))
     }
 
