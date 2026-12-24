@@ -37,8 +37,7 @@ import helium314.keyboard.latin.utils.SubtypeSettings
 import java.util.Locale
 
 /**
- * The two pages a keyboard shows once, right after it was switched on and chosen (draft of design
- * 7.24): which languages, and what the bar does, with a box to try it in. [done] is called when
+ * The two pages a keyboard shows once, right after it was switched on and chosen (design 7.25): which languages, and what the bar does, with a box to try it in. [done] is called when
  * the second page is left.
  */
 @Composable
@@ -55,6 +54,12 @@ fun FirstStartPages(done: () -> Unit) {
             HowItWorksPage(done)
         }
     }
+}
+
+/** The second page alone, opened from the settings ("How it works"). [onClickBack]: its button and the way back. */
+@Composable
+fun HowItWorksScreen(onClickBack: () -> Unit) {
+    Surface { HowItWorksPage(onClickBack) }
 }
 
 @Composable

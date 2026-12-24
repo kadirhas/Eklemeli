@@ -18,7 +18,7 @@ import helium314.keyboard.latin.utils.prefs
 import java.util.Locale
 
 /**
- * The languages asked for at first start (draft of design 7.24). A fresh install takes the
+ * The languages asked for at first start (design 7.25). A fresh install takes the
  * phone's languages, one keyboard each, and adds no language to another: a phone in English
  * starts without Turkish, a phone in Turkish without English. Here the ticks of one page become
  * one keyboard with the Turkish letters and the other languages added to it, which is what

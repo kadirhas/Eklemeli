@@ -74,7 +74,7 @@
     <string name="setup_step2_title">%s uygulamasına geçin</string>
     <string name="setup_step2_instruction">Sonra, \"%s\" uygulamasını etkin metin giriş yönteminiz olarak seçin.</string>
     <string name="setup_step2_action">"Giriş yöntemini değiştir"</string>
-    <string name="setup_step3_title">Tebrikler, artık hazırsın!</string>
+    <string name="setup_step3_title">Tebrikler, klavyeniz hazır!</string> <!-- Eklemeli: "siz", as the lines around it -->
     <string name="setup_step3_instruction">Artık %s ile tüm favori uygulamalarınızda yazabilirsiniz.</string>
     <string name="setup_finish_action">"Tamamlandı"</string>
     <string name="show_setup_wizard_icon">"Uygulama simgesini göster"</string>

@@ -101,7 +101,7 @@ private object AppUpgrade {
             return
         }
         // Eklemeli: an installed keyboard keeps its languages, also one that runs on the phone's languages without a
-        // choice; only a fresh install is asked for them at first start (draft of design 7.24)
+        // choice; only a fresh install is asked for them at first start (design 7.25)
         if (!prefs.contains(FirstLanguages.PREF_ASKED)) prefs.edit { putBoolean(FirstLanguages.PREF_ASKED, true) }
         // clear extracted dictionaries, in case updated version contains newer ones
         DictionaryInfoUtils.getCacheDirectories(context).forEach {

@@ -78,8 +78,12 @@ fun SettingsNavHost(
                 onClickLanguage = { navController.navigate(SettingsDestination.Languages) },
                 onClickLayouts = { navController.navigate(SettingsDestination.Layouts) },
                 onClickDictionaries = { navController.navigate(SettingsDestination.Dictionaries) },
+                onClickHowItWorks = { navController.navigate(SettingsDestination.HowItWorks) }, // Eklemeli
                 onClickBack = ::goBack,
             )
+        }
+        composable(SettingsDestination.HowItWorks) { // Eklemeli (design 7.25)
+            io.github.kadirhas.eklemeli.HowItWorksScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.About) {
             AboutScreen(onClickBack = ::goBack)
@@ -164,6 +168,7 @@ object SettingsDestination {
     const val Subtype = "subtype/"
     const val Layouts = "layouts"
     const val Dictionaries = "dictionaries"
+    const val HowItWorks = "how_it_works" // Eklemeli
     val navTarget = MutableStateFlow(Settings)
 
     private val navScope = CoroutineScope(Dispatchers.Default)

@@ -23,7 +23,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The languages asked for at first start (draft of design 7.24): what the page offers and ticks,
+ * The languages asked for at first start (design 7.25): what the page offers and ticks,
  * and the keyboards the ticks become. One keyboard with the Turkish letters and the other
  * languages added to it, so that nobody has to find "multilingual typing" in the settings.
  */

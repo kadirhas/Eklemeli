@@ -43,6 +43,7 @@ fun MainSettingsScreen(
     onClickLanguage: () -> Unit,
     onClickLayouts: () -> Unit,
     onClickDictionaries: () -> Unit,
+    onClickHowItWorks: () -> Unit, // Eklemeli
     onClickBack: () -> Unit,
 ) {
     SearchSettingsScreen(
@@ -109,6 +110,11 @@ fun MainSettingsScreen(
                     onClick = onClickAdvanced,
                     icon = R.drawable.ic_settings_advanced
                 ) { NextScreenIcon() }
+                Preference( // Eklemeli (design 7.25): the first start's second page, to read and try again
+                    name = stringResource(R.string.first_how_title),
+                    onClick = onClickHowItWorks,
+                    icon = R.drawable.ic_settings_about_wiki
+                ) { NextScreenIcon() }
                 Preference(
                     name = stringResource(R.string.settings_screen_about),
                     onClick = onClickAbout,
@@ -125,7 +131,7 @@ private fun PreviewScreen() {
     initPreview(LocalContext.current)
     Theme(previewDark) {
         Surface {
-            MainSettingsScreen({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+            MainSettingsScreen({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
         }
     }
 }

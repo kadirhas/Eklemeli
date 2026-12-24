@@ -73,7 +73,7 @@ fun WelcomeWizard(
     }
     var step by rememberSaveable { mutableIntStateOf(determineStep()) }
     // Eklemeli: a fresh install whose languages nobody chose asks for them and shows the bar before "all set"
-    // (draft of design 7.24). An installed keyboard is not asked: its update marked the question as answered.
+    // (design 7.25). An installed keyboard is not asked: its update marked the question as answered.
     var firstStart by rememberSaveable { mutableStateOf(FirstLanguages.isOwed(ctx.prefs())) }
     val scope = rememberCoroutineScope { Dispatchers.IO }
     LaunchedEffect(step) {

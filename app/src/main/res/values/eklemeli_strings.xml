@@ -6,7 +6,7 @@
     <string name="suffix_suggestions_summary">For Turkish: after a tapped suggestion the next suffixes are offered</string>
     <!-- Name of the toolbar key that switches the recording mode on and off (the key exists only in the -recording APK) -->
     <string name="record" tools:keep="@string/record">Record typing</string>
-    <!-- The two pages shown once after the keyboard was switched on (draft of design 7.24; texts not approved) -->
+    <!-- The two pages shown once after the keyboard was switched on (design 7.25); the second also opens from the settings -->
     <string name="first_languages_title">Which languages do you type in?</string>
     <string name="first_languages_hint">All of them in one keyboard: you type without switching.</string>
     <string name="first_continue">Continue</string>
