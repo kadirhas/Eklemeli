@@ -187,11 +187,13 @@ object MadeUpReplay {
      * @param listed the file says the typed letters are a word of another language
      * @param thenTapped the owner took the separator back and tapped this word on the bar
      * @param notAsked the line says, as a keyboard of 0.14.0 does, that the rule of the first suggestion was not asked
+     * @param respelled the line says, as a keyboard of 0.20.0 does, that the keyboard's own correction only respells the
+     *     typed letters; with [fix] it yielded: the first of [bar] is that correction, and the engine's fix was written
      */
     class TypedWord(
         val text: String, val towards: Map<Int, Char> = emptyMap(), val bar: List<Pair<String, String>> = emptyList(),
         val stock: Boolean = false, val fix: String? = null, val packSentence: Boolean = false, val barSentence: Boolean = false,
-        val listed: Boolean = false, val thenTapped: String? = null, val notAsked: Boolean = false,
+        val listed: Boolean = false, val thenTapped: String? = null, val notAsked: Boolean = false, val respelled: Boolean = false,
     )
 
     /** A session as a keyboard of [version] writes it, in which [words] are typed, each ended by a space. */
@@ -227,14 +229,17 @@ object MadeUpReplay {
                 """{"e":"engine","t":TIME,"typed":"${word.text}","fix":${word.fix?.let { "\"$it\"" }},"forStart":false,"fixes":[$fixes],""" +
                     """"source":"${if (word.fix != null) "CORRECTED" else "NONE"}","inPackDicts":false,"inOtherLanguage":${word.listed},""" +
                     """"packSentence":${word.packSentence},"barSentence":${word.barSentence},"mayWrite":${word.fix != null},"stockCorrection":${word.stock},""" +
-                    """"continued":$continued,"offer":null,"changes":[],"continuedPack":false,"continuedOther":$continued,"asked":[],"restore":false,"name":false${if (word.notAsked) ",\"suggestion\":null" else ""}}""",
+                    """"continued":$continued,"offer":null,"changes":[],"continuedPack":false,"continuedOther":$continued,"asked":[],"restore":false,"name":false""" +
+                    (if (word.respelled) ",\"respelled\":true" else "") + (if (word.notAsked) ",\"suggestion\":null" else "") + "}",
             )
             val entries = (listOf(word.text to "typed") + word.bar).joinToString(",") { """{"w":"${it.first}","kind":"${it.second}","own":false}""" }
             val willWrite = if ((word.stock || word.fix != null) && word.bar.isNotEmpty()) 1 else -1
-            add("""{"e":"bar","t":TIME,"words":[$entries],"of":${word.bar.size + 1},"willWrite":$willWrite,"stock":${word.stock},"ms":30,"shown":[1,2]}""")
+            // a respelling that yielded: the space writes the engine's fix, not the keyboard's own correction
+            val stockWrites = word.stock && !(word.respelled && word.fix != null)
+            add("""{"e":"bar","t":TIME,"words":[$entries],"of":${word.bar.size + 1},"willWrite":$willWrite,"stock":$stockWrites,"ms":30,"shown":[1,2]}""")
             add("""{"e":"key","t":TIME,"c":32,"out":" ","x":495,"y":742,"repeat":false,"popup":false}""")
-            val written = if (word.stock) word.bar.first().first else word.fix ?: word.text
-            val by = if (word.stock) "heliboard" else if (word.fix != null) "engine" else "typed"
+            val written = if (stockWrites) word.bar.first().first else word.fix ?: word.text
+            val by = if (stockWrites) "heliboard" else if (word.fix != null) "engine" else "typed"
             add("""{"e":"word","t":TIME,"typed":"${word.text}","written":"$written","by":"$by","sep":" "}""")
             word.thenTapped?.let { tapped ->
                 add("""{"e":"backspace","t":TIME,"deleted":" ","what":"letter","repeat":false}""")
@@ -245,9 +250,11 @@ object MadeUpReplay {
     }
 
     /** The replay of [linesTyped] with the words of [list], each with how common it is, as the only word list. */
-    fun replayTyped(words: List<TypedWord>, list: Map<String, Int>, version: String = "0.13.1-recording"): Replay = Replay(
+    fun replayTyped(
+        words: List<TypedWord>, list: Map<String, Int>, version: String = "0.13.1-recording", sentenceHas: ((Case, String) -> Boolean?)? = null,
+    ): Replay = Replay(
         engine08(), RecordingFile.read(linesTyped(words, version).asSequence()), tr, TurkishQ.partners,
-        DictWords.asker(listOf(list.keys)), null, DictWords.counter(listOf(list)),
+        DictWords.asker(listOf(list.keys)), null, DictWords.counter(listOf(list)), sentenceHas,
     )
 
     // ---- a recording of 0.17.0 (design 7.23), every word invented as well -------------------------

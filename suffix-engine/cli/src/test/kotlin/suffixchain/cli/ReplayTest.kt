@@ -710,9 +710,10 @@ class ReplayTest {
         assertEquals(newest, Replay.ruleOf("0.12.0"))
         assertEquals(newest, Replay.ruleOf("0.12.0-recording"))
         assertEquals(newest, Replay.ruleOf("0.13.1"))
-        // a later version, and one that cannot be read, is the newest rule: since 0.14.0 with the first suggestion
-        assertEquals(newest.withFirstSuggestion(), Replay.ruleOf("1.0.0"))
-        assertEquals(newest.withFirstSuggestion(), Replay.ruleOf("a version that cannot be read"))
+        // a later version, and one that cannot be read, is the newest rule: since 0.14.0 with the first suggestion,
+        // since 0.20.0 with the rule for the keyboard's own correction
+        assertEquals(newest.withFirstSuggestion().withStockRule(), Replay.ruleOf("1.0.0"))
+        assertEquals(newest.withFirstSuggestion().withStockRule(), Replay.ruleOf("a version that cannot be read"))
         assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("0.11.1"))
         assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("0.11.2-recording"))
     }
@@ -919,5 +920,137 @@ class ReplayTest {
         assertFalse(Replay.ruleOf("0.13.1").firstSuggestion)
         assertFalse(Replay.ruleOf("0.13.1-recording").firstSuggestion)
         assertEquals(Replay.ruleOf("0.13.1").withFirstSuggestion(), Replay.ruleOf("0.14.0"))
+    }
+
+    // ---- the keyboard's own correction (design 7.26) ---------------------------------------------
+
+    private val rule020 = rule014.withStockRule()
+
+    private fun respelled(typed: String, written: String, has: Boolean?, vararg behind: String): Replay = MadeUpReplay.replayTyped(
+        listOf(MadeUpReplay.TypedWord(typed, borders.filterKeys { it < typed.length }, (listOf(written) + behind).map { it to "heliboard" }, stock = true)),
+        listCounts, sentenceHas = { _, _ -> has },
+    )
+
+    @Test
+    fun behindACorrectionThatOnlyRespellsTheLettersTheRuleOfTheFirstSuggestionLooksAtTheNextWord() {
+        val replay = respelled("wjst", "WJST", has = null, "what", "wash")
+        val case = replay.only()
+        assertEquals("WJST", replay.outcome(case, rule014).writes)
+        val now = replay.outcome(case, rule020)
+        assertEquals("what", now.writes)
+        assertTrue(now.bySuggestion)
+        assertNull(now.gap)
+    }
+
+    @Test
+    fun aMarkOnALetterIsARespellingToo() {
+        val replay = respelled("wjst", "wjşt", has = null, "what", "wash")
+        assertEquals("wjşt", replay.outcome(replay.only(), rule014).writes)
+        assertEquals("what", replay.outcome(replay.only(), rule020).writes)
+    }
+
+    @Test
+    fun aRespellingStaysWhereNothingElseIsWritten() {
+        // two letters: the rule of the first suggestion is not asked, and the engine has no fix
+        val short = respelled("wj", "WJ", has = false)
+        assertEquals("WJ", short.outcome(short.only(), rule020).writes)
+        // touched in the middle of the keys: the next suggestion is not written
+        val middle = MadeUpReplay.replayTyped(
+            listOf(MadeUpReplay.TypedWord("wjst", bar = listOf("WJST" to "heliboard", "what" to "heliboard"), stock = true)), listCounts,
+        )
+        val now = middle.outcome(middle.only(), rule020)
+        assertEquals("WJST", now.writes)
+        assertFalse(now.bySuggestion)
+        assertNull(now.gap)
+    }
+
+    @Test
+    fun aCorrectionThatChangesALetterDoesNotYieldToTheNextSuggestion() {
+        val replay = respelled("wjst", "wash", has = false, "what")
+        assertEquals("wash", replay.outcome(replay.only(), rule020).writes)
+    }
+
+    @Test
+    fun aRespellingYieldsToTheEnginesFix() {
+        // the engine reads "geldi" for these letters; the keyboard's own correction only wrote capitals
+        val word = MadeUpReplay.TypedWord(
+            "gwldi", mapOf(1 to 'e'), listOf("GWLDI" to "heliboard"), stock = true, fix = "geldi", packSentence = true, barSentence = true,
+        )
+        val replay = MadeUpReplay.replayTyped(listOf(word), listCounts)
+        val case = replay.only()
+        assertEquals("geldi", assertNotNull(replay.outcome(case, rule014).engineFix))
+        assertEquals("GWLDI", replay.outcome(case, rule014).writes)
+        assertEquals("geldi", replay.outcome(case, rule020).writes)
+    }
+
+    @Test
+    fun aRowOfTheBenchLeavesTheTypedLettersWhereNothingElseIsWritten() {
+        val replay = respelled("wj", "WJ", has = null)
+        assertEquals("wj", replay.outcome(replay.only(), rule020.copy(respellingDropped = true)).writes)
+    }
+
+    @Test
+    fun aRowOfTheBenchKeepsARespellingTheSentencesLanguageHas() {
+        val row = rule020.copy(respellingBySentence = true)
+        val has = respelled("wjst", "WJST", has = true, "what", "wash")
+        assertEquals("WJST", has.outcome(has.only(), row).writes)
+        assertNull(has.outcome(has.only(), row).gap)
+        val lacks = respelled("wjst", "WJST", has = false, "what", "wash")
+        assertEquals("what", lacks.outcome(lacks.only(), row).writes)
+        // where nobody knows the sentence's language the respelling stays, and the case is a gap
+        val unknown = respelled("wjst", "WJST", has = null, "what", "wash")
+        assertEquals("WJST", unknown.outcome(unknown.only(), row).writes)
+        assertEquals(Gap.SENTENCE_LANGUAGE, unknown.outcome(unknown.only(), row).gap)
+    }
+
+    @Test
+    fun aRowOfTheBenchLetsEveryCorrectionOfTheKeyboardsOwnYieldToTheEnginesFix() {
+        // the made-up recording: the engine reads "yaptı", the keyboard's own correction wrote another word
+        val loose = FixRule(margin = 1.0)
+        assertEquals(stockCase.phoneWrote, replay.outcome(stockCase, loose).writes)
+        assertEquals(stockCase.phoneWrote, replay.outcome(stockCase, loose.copy(respellingYields = true)).writes)
+        assertEquals("yaptı", replay.outcome(stockCase, loose.copy(overStock = true)).writes)
+        // where the engine has no fix the correction stays
+        assertEquals("yaptın", replay.outcome(stockCase, FixRule.TAPS.copy(overStock = true)).writes)
+    }
+
+    @Test
+    fun aLineOf020WhoseRespellingYieldedToTheEnginesFixIsReproduced() {
+        // the line says that the keyboard had a correction of its own and that the engine's fix was written all the same
+        val word = MadeUpReplay.TypedWord(
+            "gwldi", mapOf(1 to 'e'), listOf("geldi" to "engine", "GWLDI" to "heliboard"), stock = true, fix = "geldi",
+            packSentence = true, barSentence = true, respelled = true,
+        )
+        val replay = MadeUpReplay.replayTyped(listOf(word), listCounts, "0.20.0-recording")
+        val case = replay.only()
+        assertEquals("geldi", case.phoneWrote)
+        val outcome = replay.outcome(case, replay.recordedRule(case.session))
+        assertEquals("geldi", outcome.writes)
+        assertNull(outcome.gap)
+    }
+
+    @Test
+    fun whereAKeyboardOf020DidNotAskBehindARespellingTheBenchDoesNotAskEither() {
+        // nothing in the line says why the phone did not ask (the next suggestion may be a word of the pack's language)
+        val word = MadeUpReplay.TypedWord(
+            "wjst", borders, listOf("WJST" to "heliboard", "what" to "heliboard"), stock = true, respelled = true, notAsked = true,
+        )
+        val replay = MadeUpReplay.replayTyped(listOf(word), listCounts, "0.20.0-recording")
+        val case = replay.only()
+        val outcome = replay.outcome(case, replay.recordedRule(case.session))
+        assertEquals("WJST", outcome.writes)
+        assertNull(outcome.gap)
+        // a row of the bench that is not the phone's own rule asks the bar
+        assertEquals("what", replay.outcome(case, rule020.copy(suggestionFloor = -1.0)).writes)
+    }
+
+    @Test
+    fun aKeyboardFrom020AsksUnderTheRuleForItsOwnCorrection() {
+        assertFalse(Replay.ruleOf("0.19.0").respellingYields)
+        assertTrue(Replay.ruleOf("0.20.0").respellingYields)
+        assertEquals(Replay.ruleOf("0.19.0").withStockRule(), Replay.ruleOf("0.20.0"))
+        assertEquals(Replay.ruleOf("0.20.0"), Replay.ruleOf("0.20.0-recording"))
+        val rule = Replay.ruleOf("0.20.0")
+        assertFalse(rule.overStock || rule.respellingDropped || rule.respellingBySentence)
     }
 }

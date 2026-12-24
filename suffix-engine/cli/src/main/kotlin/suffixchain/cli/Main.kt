@@ -89,6 +89,7 @@ internal val replaySettings: List<Setting> = run {
         Setting("digits, other languages, on the key too", { it.withOtherLanguageDigits().copy(otherLanguageDepth = Double.NEGATIVE_INFINITY) }),
     ) +
         firstSuggestionRows() +
+        ownCorrectionRows() +
         // a typo that is a word itself: the support its tap needs, and how many times more often the other word is written;
         // with a letter's partner, which is offered and never written
         listOf(0.3, 0.5, 0.8).flatMap { support ->
@@ -127,6 +128,33 @@ private fun firstSuggestionRows(): List<Setting> {
             // no rule of the keyboard: counted for the sentence's language (package 16)
             row("also over words of another list") { it.copy(suggestionOverWords = true) },
         )
+}
+
+/** The name of the row every row of the keyboard's own correction is counted against. */
+private const val AS_0_19_0 = "as 0.19.0"
+
+/**
+ * A correction of the keyboard's own that only respells the typed letters (design 7.26). Each row
+ * is a whole rule, the rule of 0.19.0 with the new one, whatever the session's keyboard was, and
+ * is counted against the row of 0.19.0 itself. The first row is the rule a keyboard asks under
+ * since 0.20.0; the others were measured against it and no keyboard asks under them.
+ */
+private fun ownCorrectionRows(): List<Setting> {
+    val base = Replay.ruleOf("0.19.0")
+    val rule = base.withStockRule()
+    fun row(name: String, change: (FixRule) -> FixRule = { it }) =
+        Setting("respelling yields$name", { change(rule) }, against = AS_0_19_0, block = Setting.OWN_CORRECTION)
+    return listOf(
+        Setting(AS_0_19_0, { base }),
+        row(""),
+        // where neither the engine's fix nor the next suggestion is written, the typed letters stay
+        row(", else typed") { it.copy(respellingDropped = true) },
+        // only where the sentence's language does not spell the word so
+        row(", by sentence") { it.copy(respellingBySentence = true) },
+        row(", by sentence, else typed") { it.copy(respellingBySentence = true, respellingDropped = true) },
+        // every correction of the keyboard's own yields to the engine's fix, not only a respelling
+        Setting("every own correction yields", { base.copy(overStock = true) }, against = AS_0_19_0, block = Setting.OWN_CORRECTION),
+    )
 }
 
 /** The language added beside the pack's for the measurement of plain typing. */
@@ -196,7 +224,14 @@ private fun run(args: Array<String>) {
                 val otherSmallWords = lists?.takeIf { it.isNotEmpty() && replayArgs.names }?.let { DictWords.smallAsker(it) }
                 // How common a word is there, for two readings of letters with a digit.
                 val otherWordCounts = lists?.takeIf { it.isNotEmpty() }?.let { DictWords.counter(it) }
-                val replay = Replay(engine, sessions, Locale.forLanguageTag(pack.language), TurkishQ.partners, otherWords, otherSmallWords, otherWordCounts)
+                // The language each word's sentence was read as, and that language's word list (design 7.26).
+                val sentenceLists = replayArgs.dicts?.let { SentenceLists.of(sessions, engine, pack.language, it) }
+                lateinit var replay: Replay
+                val sentenceHas = sentenceLists?.let { lists -> { case: Case, word: String -> lists.has(replay.cases.cases, case, word) } }
+                replay = Replay(engine, sessions, Locale.forLanguageTag(pack.language), TurkishQ.partners, otherWords, otherSmallWords, otherWordCounts, sentenceHas)
+                sentenceLists?.tiedOf(replay.cases.cases)?.let { (lines, languages) ->
+                    println("the sentence's language (design 7.26): ${replay.cases.cases.count { it.sort == Sort.WHOLE }} whole words, $lines tied to a word line, $languages of them with a language")
+                }
                 print(ReplayReport.of(replay, replaySettings, replayArgs.half, replayArgs.sheet, replayArgs.names))
             }
         }

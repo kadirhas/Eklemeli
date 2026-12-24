@@ -22,11 +22,20 @@ import java.util.Locale
  *     today's, and stands in a block of its own (design 7.20: a digit slip that 0.12.0 fixes
  *     already is no gain of a rule that comes after it)
  * @param continuedToo the rule of the first suggestion is asked also where a suggestion continues the typed letters
+ * @param block what the block of a row with [against] is about: its heading
  */
 class Setting(
     val name: String, val change: (FixRule) -> FixRule, val spread: Double = TapModel.SPREAD, val shiftAcross: Double = 0.0, val shiftUp: Double = 0.0,
-    val ofTheSession: Boolean = false, val against: String? = null, val continuedToo: Boolean = false,
-)
+    val ofTheSession: Boolean = false, val against: String? = null, val continuedToo: Boolean = false, val block: String = FIRST_SUGGESTION,
+) {
+    companion object {
+        /** Letters that are no word, written as the keyboard's own first suggestion (design 7.20). */
+        const val FIRST_SUGGESTION = "The first suggestion"
+
+        /** A correction of the keyboard's own that only respells the typed letters (design 7.26). */
+        const val OWN_CORRECTION = "The keyboard's own correction"
+    }
+}
 
 /**
  * The report of the replay bench (design 7.13). It holds counts, categories and single
@@ -383,13 +392,24 @@ object ReplayReport {
             require(baseAt >= 0) { "no row \"$baseName\" to count against" }
             val base = perSetting[baseAt]
             val rows = settings.indices.filter { settings[it].against == baseName }
-            append("The first suggestion, against \"$baseName\", of $sessions sessions\n")
-            append("  every row is the rule of \"$baseName\" with the rule of the first suggestion, and is counted against that row on every\n")
-            append("  session, not against the rule of the session's keyboard; a rebuilt word has no bar, the rule is not asked for it\n")
+            val block = settings[rows.first()].block
+            val ofFirstSuggestion = block == Setting.FIRST_SUGGESTION
+            val short = block.removePrefix("The ").replaceFirstChar { it.uppercase() }
+            append("$block, against \"$baseName\", of $sessions sessions\n")
             val first = perSetting[rows.first()]
-            val could = cases.filter { first.getValue(it).couldSuggest }
-            append("  undecidable for want of a candidate: ${could.count { first.getValue(it).gap == Gap.NO_CANDIDATE }} of the ${could.size} words the rule could act on")
-            append(" (under \"${settings[rows.first()].name}\": the bar line of the word holds no word of the keyboard's own list)\n")
+            if (ofFirstSuggestion) {
+                append("  every row is the rule of \"$baseName\" with the rule of the first suggestion, and is counted against that row on every\n")
+                append("  session, not against the rule of the session's keyboard; a rebuilt word has no bar, the rule is not asked for it\n")
+                val could = cases.filter { first.getValue(it).couldSuggest }
+                append("  undecidable for want of a candidate: ${could.count { first.getValue(it).gap == Gap.NO_CANDIDATE }} of the ${could.size} words the rule could act on")
+                append(" (under \"${settings[rows.first()].name}\": the bar line of the word holds no word of the keyboard's own list)\n")
+            } else {
+                append("  every row is a whole rule and is counted against the row \"$baseName\" on every session, not against the rule of the\n")
+                append("  session's keyboard. What was meant is read from the first thing the owner did after the word, and capitals count as\n")
+                append("  the same word. Where the owner typed the word again and the keyboard made the same correction again, that correction\n")
+                append("  counts as meant here, and a row that changes it as broken: these rows are judged by following each word to what\n")
+                append("  stood at its place in the end, outside this report (docs/wp27-notes.md)\n")
+            }
             val withDigit = cases.filter { case -> case.typed.any(Char::isDigit) }
             val lettersOnly = cases.filter { case -> case.typed.none(Char::isDigit) }
             for ((title, among) in listOf("in all" to cases, "letters only" to lettersOnly, "with a digit" to withDigit)) {
@@ -397,8 +417,9 @@ object ReplayReport {
                 lines.add(listOf("rule", "right", "wrong", "left", "newly right", "newly broken", "bars disturbed", "undecidable", "verdict"))
                 lines.add(againstLine(baseName, rowsOf(base, base, among).all, isBase = true))
                 for (at in rows) lines.add(againstLine(settings[at].name, rowsOf(perSetting[at], base, among).all, isBase = false))
-                append("  First suggestion, $title\n" + table("    ", lines))
+                append("  $short, $title\n" + table("    ", lines))
             }
+            if (!ofFirstSuggestion) return@buildString
             // The cost side: a string the owner kept may have been meant, and may be a slip left standing.
             val kept = typedRight.filter { case -> first.getValue(case).noWord && case.phoneWrote?.let { replay.sameWord(it, case.typed) } == true }
             fun split(of: List<Case>) = "${of.size} (letters only ${of.count { it.typed.none(Char::isDigit) }}, with a digit ${of.count { it.typed.any(Char::isDigit) }})"

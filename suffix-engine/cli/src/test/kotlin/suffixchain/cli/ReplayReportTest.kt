@@ -446,6 +446,29 @@ class ReplayReportTest {
     }
 
     @Test
+    fun theKeyboardsOwnCorrectionHasABlockOfItsOwn() {
+        // the keyboard's own correction only wrote capitals; the owner took the space back and tapped the word that was meant
+        val word = MadeUpReplay.TypedWord(
+            "wjst", mapOf(1 to 'h', 2 to 'a'), listOf("WJST" to "heliboard", "what" to "heliboard", "wash" to "heliboard"), stock = true, thenTapped = "what",
+        )
+        val replay = MadeUpReplay.replayTyped(listOf(word), suggestionCounts)
+        val before = Replay.ruleOf("0.19.0")
+        val text = ReplayReport.of(
+            replay,
+            listOf(
+                Setting("today", { it }, ofTheSession = true),
+                Setting("as 0.19.0", { before }),
+                Setting("respelling yields", { before.withStockRule() }, against = "as 0.19.0", block = Setting.OWN_CORRECTION),
+            ),
+        )
+        assertHas(text, "The keyboard's own correction, against \"as 0.19.0\", of 1 sessions")
+        assertEquals("1+0", cell(text, "Keyboard's own correction, in all", "respelling yields", "newly right"))
+        assertEquals("0", cell(text, "Keyboard's own correction, in all", "as 0.19.0", "right"))
+        assertTrue("The first suggestion, against" !in text, text)
+        assertTrue("WJST" !in text && "wjst" !in text, "the report holds a word")
+    }
+
+    @Test
     fun theReportSaysFirstHowManyWordsAreUndecidableForTheRule() {
         val replay = MadeUpReplay.replayTyped(
             listOf(
@@ -517,10 +540,29 @@ class ReplayReportTest {
     fun withoutSuchARowTheReportHasNoSuchBlock() = assertTrue("The first suggestion" !in report, report)
 
     @Test
+    fun theRowsOfTheKeyboardsOwnCorrectionAreWholeRulesOn0190() {
+        val before = Replay.ruleOf("0.19.0")
+        val rows = replaySettings.filter { it.against == "as 0.19.0" }
+        assertEquals(5, rows.size)
+        assertTrue(rows.all { it.block == Setting.OWN_CORRECTION })
+        for (ofTheSession in listOf(FixRule.TAPS, FixRule.KEYBOARD, Replay.ruleOf("0.14.0"))) {
+            assertEquals(before, replaySettings.single { it.name == "as 0.19.0" }.change(ofTheSession))
+            // the first row is the rule the keyboard gets
+            assertEquals(Replay.ruleOf("0.20.0"), replaySettings.single { it.name == "respelling yields" }.change(ofTheSession))
+        }
+        assertTrue(replaySettings.single { it.name == "respelling yields, else typed" }.change(before).respellingDropped)
+        assertTrue(replaySettings.single { it.name == "respelling yields, by sentence" }.change(before).respellingBySentence)
+        val everyOne = replaySettings.single { it.name == "every own correction yields" }.change(before)
+        assertTrue(everyOne.overStock && !everyOne.respellingYields)
+        // every row keeps what it is counted against apart
+        assertEquals(replaySettings.filter { it.against != null }.size, 16 + rows.size)
+    }
+
+    @Test
     fun theRowsOfTheFirstSuggestionAreWholeRulesOn0131() {
-        val rows = replaySettings.filter { it.against != null }
+        val rows = replaySettings.filter { it.against == "as 0.13.1" }
         assertEquals(16, rows.size)
-        assertTrue(rows.all { it.against == "as 0.13.1" })
+        assertTrue(rows.all { it.block == Setting.FIRST_SUGGESTION })
         val asBefore = replaySettings.single { it.name == "as 0.13.1" }
         for (ofTheSession in listOf(FixRule.TAPS, FixRule.KEYBOARD, Replay.ruleOf("0.14.0"))) {
             assertEquals(base, asBefore.change(ofTheSession))

@@ -39,6 +39,9 @@ class TypedLetter(val char: Char, val x: Int, val y: Int)
  *     than 0.14.0
  * @param suggestionWrites the space was allowed to write [suggestion]; null for a recording older
  *     than 0.14.0
+ * @param respelled the keyboard's own correction only respelled the typed letters and so held
+ *     neither the engine's fix nor the next suggestion back (design 7.26, since 0.20.0);
+ *     [suggestion] is then the one behind that correction
  */
 class RecordedFacts(
     val typed: String, val fix: String?, val forStart: Boolean, val source: String, val inPackDicts: Boolean,
@@ -46,7 +49,7 @@ class RecordedFacts(
     val stockCorrection: Boolean = false, val fixes: List<String> = emptyList(), val offer: String? = null,
     val continuedPack: Boolean? = null, val continuedOther: Boolean? = null, val asked: Map<String, Boolean> = emptyMap(),
     val restore: Boolean? = null, val name: Boolean? = null, val askedSmall: Map<String, Boolean> = emptyMap(),
-    val suggestion: String? = null, val suggestionWrites: Boolean? = null,
+    val suggestion: String? = null, val suggestionWrites: Boolean? = null, val respelled: Boolean = false,
 )
 
 /**
@@ -58,19 +61,22 @@ class RecordedBar(val words: List<String>, val willWrite: Int, val stock: Boolea
     /** The word the space would write instead of the typed letters, or null. */
     val writes: String? get() = words.getOrNull(willWrite)
 
-    /** The words of the keyboard's own list that are not [typed], capitals aside, in the bar's order. */
-    private fun ofTheKeyboard(typed: String): List<String> =
-        words.filterIndexed { index, word -> kinds.getOrNull(index) == "heliboard" && !word.equals(typed, ignoreCase = true) }
+    /**
+     * The words of the keyboard's own list that are not [typed], capitals aside, in the bar's order;
+     * without [dropped], a correction of the keyboard's own that only respells the typed letters (design 7.26).
+     */
+    private fun ofTheKeyboard(typed: String, dropped: String?): List<String> =
+        words.filterIndexed { index, word -> kinds.getOrNull(index) == "heliboard" && !word.equals(typed, ignoreCase = true) && word != dropped }
 
     /**
      * The first word of the keyboard's own list that is not [typed], capitals aside: the word its
      * own decision about a correction looked at (design 7.20). Null if the line holds none: a bar
      * line keeps the first six entries, and the engine's own may have filled them.
      */
-    fun firstOfTheKeyboard(typed: String): String? = ofTheKeyboard(typed).firstOrNull()
+    fun firstOfTheKeyboard(typed: String, dropped: String? = null): String? = ofTheKeyboard(typed, dropped).firstOrNull()
 
     /** The word behind [firstOfTheKeyboard] in the keyboard's own list, as far as the line holds it. */
-    fun secondOfTheKeyboard(typed: String): String? = ofTheKeyboard(typed).getOrNull(1)
+    fun secondOfTheKeyboard(typed: String, dropped: String? = null): String? = ofTheKeyboard(typed, dropped).getOrNull(1)
 }
 
 enum class Sort {
@@ -538,6 +544,8 @@ object ReplayCases {
             // since 0.14.0
             (line.json["suggestion"] as? JsonObject)?.field("w"),
             if (line.has("suggestion")) (line.json["suggestion"] as? JsonObject)?.field("writes") == "true" else null,
+            // since 0.20.0, only where it is so
+            line.has("respelled") && line.flag("respelled"),
         )
 
         private fun case(

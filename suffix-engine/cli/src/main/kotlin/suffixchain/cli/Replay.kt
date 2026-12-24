@@ -12,6 +12,7 @@ import suffixchain.engine.PersonalEngine
 import suffixchain.engine.PersonalTable
 import suffixchain.engine.SpaceFacts
 import suffixchain.engine.SpaceRule
+import suffixchain.engine.StockRule
 import suffixchain.engine.SuffixEngine
 import suffixchain.engine.TapModel
 import suffixchain.cli.ReplayCases.field
@@ -34,6 +35,12 @@ enum class Gap {
      * line holds no word of the keyboard's own list: nobody says which word it would have tested.
      */
     NO_CANDIDATE,
+
+    /**
+     * The keyboard's own correction only respells the typed letters (design 7.26), and nobody
+     * says whether the sentence's language has the word so: it is taken as written.
+     */
+    SENTENCE_LANGUAGE,
 }
 
 /** What held the meant word back, for a case in which the space would not write it. */
@@ -149,6 +156,9 @@ class Proof(
  *     lists' scale of 0 to 255, which the rule that reads digits towards another language asks
  *     about two readings the tap does not decide between ([DictWords.counter]); without it such
  *     a question makes the case a gap
+ * @param sentenceHas answers "do the word lists of the language this word's sentence was read
+ *     as have the word, spelled exactly so" (design 7.26); null where it cannot be said (no word
+ *     lists, or a word the reading could not be tied to): the keyboard's own correction then stays
  */
 class Replay(
     private val engine: SuffixEngine,
@@ -158,6 +168,7 @@ class Replay(
     private val otherWords: ((String) -> Boolean)? = null,
     private val otherSmallWords: ((String) -> Boolean)? = null,
     private val otherWordCounts: ((String) -> Int)? = null,
+    private val sentenceHas: ((Case, String) -> Boolean?)? = null,
 ) {
     val cases: CaseList = ReplayCases.of(sessions, partners, locale, engine.names)
 
@@ -467,7 +478,9 @@ class Replay(
         }
         if (!same(said.fix, facts.fix)) return false
         if (said.fix == null) return !facts.mayWrite
-        val (inPack, inOther) = mayWrite(typed, said, correctionOn, facts.stockCorrection && !said.keepsAsTyped, reopened, facts, facts.packSentence)
+        // Since 0.20.0 a correction of the keyboard's own that only respells the typed letters holds no fix back (design 7.26).
+        val stock = facts.stockCorrection && !said.keepsAsTyped && !facts.respelled
+        val (inPack, inOther) = mayWrite(typed, said, correctionOn, stock, reopened, facts, facts.packSentence)
         return facts.mayWrite == inPack || facts.mayWrite == inOther
     }
 
@@ -481,8 +494,10 @@ class Replay(
      * recorded bar, and that word's count in the lists.
      *
      * @param continuedToo true to ask also where a suggestion continues the typed letters (a row of the bench)
+     * @param dropped the keyboard's own correction that only respells the typed letters (design
+     *     7.26): the rule then looks at the next word of the keyboard's own
      */
-    private fun suggested(case: Case, said: Said, asked: FixRule, picture: Picture, continuedToo: Boolean): Suggested {
+    private fun suggested(case: Case, said: Said, asked: FixRule, picture: Picture, continuedToo: Boolean, dropped: String? = null): Suggested {
         val typed = case.typed
         val facts = case.facts
         val grid = grid(case.keys, picture, case.lacks)
@@ -500,7 +515,9 @@ class Replay(
         // A line of 0.14.0 or later that names no suggestion: the phone did not ask the rule, and no line says
         // why (the keyboard's own correction wrote the word, or the first suggestion was a word of the pack's
         // language). Under the rule of its own keyboard the bench does not ask either; another row asks the bar.
-        if (facts != null && facts.suggestion == null && facts.suggestionWrites == false && asked == recordedRule(case.session)) return nothing()
+        // Behind a respelling a keyboard since 0.20.0 asked the rule itself, and its line names the word it looked at.
+        val recordedBehind = dropped == null || facts?.respelled == true
+        if (facts != null && facts.suggestion == null && facts.suggestionWrites == false && asked == recordedRule(case.session) && recordedBehind) return nothing()
         val ruleFacts = FirstSuggestion.Facts(
             typedIsWordOfAList = listed, engineKnowsTyped = knows, leftAlone = personalAt(case.tableAt).isLeftAlone(typed),
             packSentence = case.packSentence, barInPackLanguage = case.barSentence,
@@ -518,8 +535,8 @@ class Replay(
         )
         if (!SpaceRule.mayWrite(spaceFacts, FixFor.UNKNOWN_LETTERS, packSentence = false, fixReplacesEveryDigit = true)) return nothing()
         // Since 0.14.0 the engine's line names the word the phone's rule looked at; an older line leaves the bar's.
-        val candidate = facts?.suggestion ?: bar?.firstOfTheKeyboard(typed) ?: return nothing(could = true, noCandidate = true)
-        val second = if (rule.suggestionAhead > 0.0) bar?.secondOfTheKeyboard(typed)?.let { it to counting(asking)(small(it)) } else null
+        val candidate = facts?.suggestion?.takeIf { recordedBehind } ?: bar?.firstOfTheKeyboard(typed, dropped) ?: return nothing(could = true, noCandidate = true)
+        val second = if (rule.suggestionAhead > 0.0) bar?.secondOfTheKeyboard(typed, dropped)?.let { it to counting(asking)(small(it)) } else null
         val meant = reading(grid, typed, case.letters, case.keptLetters, rule)
         val writes = FirstSuggestion.writes(typed, candidate, counting(asking)(small(candidate)), meant, ruleFacts, second)
         return Suggested(candidate.takeIf { writes != null }, true, false, asking.unknown > 0, noWord, asking.fromList > 0)
@@ -544,12 +561,20 @@ class Replay(
         var gap = if (said.unknown) Gap.OTHER_LANGUAGE else null
         // Where the keyboard's own correction would be written, it is: nothing in the engine changes that.
         val bar = case.bar
-        val stockWord = when {
+        val recordedStock = when {
             // The keyboard's own correction does not hold a name back (design 7.16).
             said.isName -> null
             bar != null -> bar.writes.takeIf { bar.stock }
             facts != null && facts.stockCorrection && !said.keepsAsTyped -> case.phoneWrote
             else -> null
+        }
+        var stockWord = recordedStock
+        // A correction that changes no letter yields to the engine's fix and to the next suggestion (design 7.26).
+        var respelled = recordedStock?.takeIf { rule.respellingYields && StockRule.respelling(case.typed, it) != null }
+        if (respelled != null && rule.respellingBySentence) {
+            val has = sentenceHas?.invoke(case, respelled)
+            if (has == null && gap == null) gap = Gap.SENTENCE_LANGUAGE
+            if (has != false) respelled = null
         }
         var continuedHeld = false
         var writes = case.typed
@@ -559,6 +584,7 @@ class Replay(
                 recorded = facts, packSentence = case.packSentence,
             )
             continuedHeld = !inOther
+            if ((rule.overStock || respelled != null) && stockWord != null && inPack && inOther && !same(said.fix, stockWord)) stockWord = null
             if (stockWord == null) {
                 if (inPack != inOther && gap == null) gap = Gap.CONTINUATION_LANGUAGE
                 if (inPack && inOther) writes = said.fix
@@ -567,7 +593,14 @@ class Replay(
         if (stockWord != null) writes = stockWord
         // Letters that are no word, where nothing above writes: the keyboard's own first suggestion (design 7.20).
         // A rebuilt word has no bar of its own: the rule is not asked for it.
-        val suggested = if (case.sort != Sort.REBUILT && stockWord == null) suggested(case, said, rule, Picture(spread, shiftAcross, shiftUp), continuedToo) else null
+        // Behind a respelling that still stands the rule looks at the keyboard's next word.
+        val behind = respelled?.takeIf { stockWord != null }
+        val suggested = if (case.sort != Sort.REBUILT && (stockWord == null || behind != null)) {
+            suggested(case, said, rule, Picture(spread, shiftAcross, shiftUp), continuedToo, behind)
+        } else {
+            null
+        }
+        if (behind != null && suggested?.writes == null && rule.respellingDropped) writes = case.typed
         if (suggested != null) {
             if (suggested.writes != null) writes = suggested.writes
             if (gap == null && suggested.unknown) gap = Gap.OTHER_LANGUAGE
@@ -727,7 +760,9 @@ class Replay(
         private const val SESSION_GAP = 100_000_000L
 
         /**
-         * The rule of the keyboard that says it is [version] ("0.8.0-recording"): since 0.14.0
+         * The rule of the keyboard that says it is [version] ("0.8.0-recording"): since 0.20.0 its
+         * own correction yields to the engine's fix and is dropped where it only respells the typed
+         * letters (design 7.26), since 0.14.0
          * letters that are no word may be written as the keyboard's own first suggestion, since 0.12.0
          * a digit is read as a letter of a word of another language, since 0.11.0 the names of
          * the pack are read, from 0.8.0 on it is [FixRule.KEYBOARD], before that [FixRule.TAPS].
@@ -736,12 +771,14 @@ class Replay(
         fun ruleOf(version: String): FixRule {
             val named = FixRule.KEYBOARD.withNames()
             val digits = named.withOtherLanguageDigits()
-            val newest = digits.withFirstSuggestion()
+            val first = digits.withFirstSuggestion()
+            val newest = first.withStockRule()
             val numbers = version.takeWhile { it.isDigit() || it == '.' }.split('.').map { it.toIntOrNull() }
             val major = numbers.getOrNull(0) ?: return newest
             val minor = numbers.getOrNull(1) ?: return newest
             return when {
-                major > 0 || minor >= 14 -> newest
+                major > 0 || minor >= 20 -> newest
+                minor >= 14 -> first
                 minor >= 12 -> digits
                 minor >= 11 -> named
                 minor >= 8 -> FixRule.KEYBOARD

@@ -128,6 +128,15 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  * @param suggestionOverWords 7.20, a row of the bench that no keyboard asks under: typed letters
  *     that are a word of a list yield to a first suggestion counted at least [otherLanguageAhead]
  *     points higher
+ * @param respellingYields design 7.26: a correction of the keyboard's own that changes no letter
+ *     ([StockRule.respelling]) yields to the engine's fix and to the keyboard's next suggestion,
+ *     where their own rules let them be written; where neither is, it is written as before
+ * @param respellingDropped 7.26, a row of the bench that no keyboard asks under: where neither
+ *     is written, the typed letters stay
+ * @param respellingBySentence 7.26, a row of the bench that no keyboard asks under: such a
+ *     correction yields only where the sentence's language does not spell the word so
+ * @param overStock 7.26, a row of the bench that no keyboard asks under: every correction of the
+ *     keyboard's own yields to the engine's fix
  */
 data class FixRule(
     val margin: Double = 3.0,
@@ -171,6 +180,10 @@ data class FixRule(
     val suggestionAnySentence: Boolean = false,
     val suggestionBarSentence: Boolean = false,
     val suggestionOverWords: Boolean = false,
+    val respellingYields: Boolean = false,
+    val respellingDropped: Boolean = false,
+    val respellingBySentence: Boolean = false,
+    val overStock: Boolean = false,
 ) {
     /** True if plain letters are read as the letters the keyboard lacks ([Meant.restoresOf]). */
     val restores: Boolean get() = restoreMargin != Double.POSITIVE_INFINITY
@@ -193,6 +206,12 @@ data class FixRule(
      * as the keyboard's own first suggestion (design 7.20).
      */
     fun withFirstSuggestion(): FixRule = copy(firstSuggestion = true)
+
+    /**
+     * This rule as a keyboard asks under it since 0.20.0: a correction of the keyboard's own that
+     * only respells the typed letters yields to the engine's fix and to the next suggestion (design 7.26).
+     */
+    fun withStockRule(): FixRule = copy(respellingYields = true)
 
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1

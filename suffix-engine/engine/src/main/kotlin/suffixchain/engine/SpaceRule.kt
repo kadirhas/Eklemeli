@@ -63,14 +63,22 @@ object SpaceRule {
      * from the letters as they were typed is written under the same conditions (design 7.16).
      *
      * @param packSentence the words before show a sentence of the pack's language
+     *
+     * The keyboard's own correction holds every fix back. Since 0.20.0 one that only respells
+     * the typed letters ([StockRule.respelling]) yields (design 7.26): the engine read where the
+     * keys were touched, the keyboard's corrector only found the same letters in a word list.
+     *
      * @param fixReplacesEveryDigit the fix has no digit left; without it a word with a digit is never changed
+     * @param stockYields the keyboard's own correction does not hold the fix back: it only respells the typed letters
      */
-    fun mayWrite(facts: SpaceFacts, fixFor: FixFor, packSentence: Boolean, fixReplacesEveryDigit: Boolean = false): Boolean {
+    fun mayWrite(
+        facts: SpaceFacts, fixFor: FixFor, packSentence: Boolean, fixReplacesEveryDigit: Boolean = false, stockYields: Boolean = false,
+    ): Boolean {
         if (!facts.correctionOn || !facts.composing || facts.reopened) return false
         if (facts.mostlyCapitals || facts.endsWithQuote) return false
         if (facts.hasDigits && !fixReplacesEveryDigit) return false
         if (fixFor == FixFor.RESTORED || fixFor == FixFor.NAME) return true
-        if (facts.stockCorrection) return false
+        if (facts.stockCorrection && !stockYields) return false
         return when (fixFor) {
             FixFor.UNKNOWN_LETTERS -> !facts.continuedInPackLanguage && !facts.continuedInOtherLanguage
             FixFor.START_OF_A_WORD -> packSentence || !facts.continuedInOtherLanguage

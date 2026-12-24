@@ -125,4 +125,19 @@ class SpaceRuleTest {
         )
         for ((why, facts) in held) assertFalse(SpaceRule.mayWrite(facts, FixFor.NAME, true), why)
     }
+
+    // design 7.26: the keyboard's own correction to another word does not hold the engine's fix back
+    @Test
+    fun theKeyboardsOwnCorrectionYieldsToAFixForLettersThatAreNoWord() {
+        val stock = facts(stockCorrection = true)
+        for (fixFor in listOf(FixFor.UNKNOWN_LETTERS, FixFor.START_OF_A_WORD)) {
+            assertFalse(SpaceRule.mayWrite(stock, fixFor, packSentence = true), "$fixFor")
+            assertTrue(SpaceRule.mayWrite(stock, fixFor, packSentence = true, stockYields = true), "$fixFor")
+        }
+        // a fix for letters that are a word is never written, and the other conditions hold as before
+        assertFalse(SpaceRule.mayWrite(stock, FixFor.A_WORD, packSentence = true, stockYields = true))
+        assertFalse(SpaceRule.mayWrite(stock.with(pack = true), FixFor.UNKNOWN_LETTERS, packSentence = true, stockYields = true))
+        assertFalse(SpaceRule.mayWrite(facts(stockCorrection = true, reopened = true), FixFor.UNKNOWN_LETTERS, packSentence = true, stockYields = true))
+        assertFalse(SpaceRule.mayWrite(facts(stockCorrection = true, correctionOn = false), FixFor.UNKNOWN_LETTERS, packSentence = true, stockYields = true))
+    }
 }
