@@ -2,6 +2,15 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.20.0
+
+One rule at the space, for a correction that corrected nothing.
+
+- **`TC` for `tc`, `dör` for `dor`.** HeliBoard's own corrector looks the letters you typed up in the word lists of all your languages, without looking at capitals or at the marks on letters. So a short word with one wrong key sometimes came back in capitals, because some list has those letters as an abbreviation, or with a mark, because another language has such a word. The wrong key was still there. Such a correction now steps aside when Eklemeli has something better: its own fix, or the next word of the list when your touches speak for it. Where nothing better is found, it is written as before, so `pc` still becomes `PC`.
+- **On the four recordings** this happened 57 times in about 3,400 words. Followed to the word that stood there in the end, 9 now come out as that word and 2 that were kept would be changed. Most of the rest are two-letter words that no rule reaches yet.
+- **An abbreviation you typed precisely stays.** Behind such a correction the next word needs more from your touches than elsewhere: `trt` with every key hit in its middle stays `TRT`, and is not read as `try`.
+- **In the `-recording` file:** the keyboard's line for a word names its own correction in `respelled` where it was of this kind.
+
 ## 0.19.0
 
 For someone who installs Eklemeli for the first time. A keyboard that is already installed changes in one place: a new line in the settings.
