@@ -229,13 +229,14 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             val suggestionFix = if (fix == null && (!hasAutoCorrection || respelled) && // Eklemeli
                 SpaceRule.mayWrite(spaceFacts, FixFor.UNKNOWN_LETTERS, packSentence = false, fixReplacesEveryDigit = true, stockYields = respelled)) {
                 SuffixBar.suggestionFix(typedWordString, capsMode, suggestionsContainer.getOrNull(behind), suggestionsContainer.getOrNull(behind + 1),
-                    touchPointsOnce.value, packSentence)
+                    touchPointsOnce.value, packSentence, behindRespelling = respelled)
             } else null
             val looked = SuffixBar.lastSuggestion // Eklemeli: what the rule looked at, written or not
             if (Recording.live()) Recording.engine( // Eklemeli: the recording mode
                 typedWordString, fix?.word, fixIsForStart, packSentence, engineFix != null, stockHasAutoCorrection,
                 continuedInPackLanguage, continuedInOtherLanguage, offer?.word, fixIsRestore, fixIsName,
-                looked?.word, looked?.support ?: 0.0, looked?.count ?: 0, suggestionFix != null, respelled,
+                looked?.word, looked?.support ?: 0.0, looked?.count ?: 0, suggestionFix != null,
+                if (respelled) suggestionsContainer.firstOrNull()?.word else null,
             )
             val spaceFix = engineFix ?: suggestionFix // Eklemeli
             if (spaceFix != null) hasAutoCorrection = true

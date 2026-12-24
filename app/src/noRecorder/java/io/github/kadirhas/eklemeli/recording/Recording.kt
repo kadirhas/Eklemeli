@@ -38,7 +38,7 @@ object Recording {
         typed: String, fix: String?, forStart: Boolean, packSentence: Boolean, mayWrite: Boolean,
         stockCorrection: Boolean, continuedPack: Boolean, continuedOther: Boolean, offer: String?, restore: Boolean,
         name: Boolean, suggestion: String? = null, suggestionSupport: Double = 0.0, suggestionCount: Int = 0, suggestionWrites: Boolean = false,
-        respelled: Boolean = false,
+        respelled: String? = null,
     ) = Unit
     @JvmStatic fun bar(words: SuggestedWords) = Unit
     @JvmStatic fun pick(words: SuggestedWords, picked: SuggestedWordInfo, open: Boolean, autoSpace: Boolean) = Unit

@@ -1059,11 +1059,11 @@ class SuggestTest {
 
     // ------- Eklemeli: letters that are no word, and the keyboard's own first suggestion (7.20) ---------
 
-    /** English beside Turkish in a sentence the bar takes for English: the lists count "what" 190 of 255 and "wash" 120. */
+    /** English beside Turkish in a sentence the bar takes for English: the lists count "what" 190 of 255, "when" 150 and "wash" 120. */
     private fun typeEnglishBesideTurkish() {
         typeWithTouchPoints()
         SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
-        val counts = mapOf("what" to 190, "wash" to 120)
+        val counts = mapOf("what" to 190, "when" to 150, "wash" to 120)
         val english = Mockito.mock(DictionaryFacilitator::class.java)
         Mockito.`when`(english.mainLocale).thenReturn(Locale.ENGLISH)
         Mockito.`when`(english.currentLocale).thenReturn(Locale.ENGLISH)
@@ -1147,6 +1147,23 @@ class SuggestTest {
         assert(results.willAutoCorrect)
         assertEquals("WJST", written(results).word)
         assert(written(results).sourceDict !== SuffixChain.SOURCE)
+    }
+
+    @Test fun `an abbreviation typed on the middles of its keys keeps its capitals beside a common word`() {
+        typeEnglishBesideTurkish()
+        // `when` is one key away and common (150): for letters that are no entry of any list the rule of 7.20 reads a key
+        // hit in its middle for it
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("when", 1000, Locale.ENGLISH)))
+        assertEquals("when", written(typed("wjen")).word)
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("WJEN", Int.MAX_VALUE, Locale.ENGLISH),
+            suggestion("when", 1000, Locale.ENGLISH)))
+        val middle = typed("wjen")
+        assert(middle.willAutoCorrect)
+        assertEquals("WJEN", written(middle).word)
+        // the touch leans towards `h`: the next suggestion is written
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("WJEN", Int.MAX_VALUE, Locale.ENGLISH),
+            suggestion("when", 1000, Locale.ENGLISH)))
+        assertEquals("when", written(typed("wjen", 1 to 'h')).word)
     }
 
     @Test fun `a respelling yields to the engine's fix`() {

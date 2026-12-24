@@ -259,22 +259,25 @@ object SuffixBar {
      * Letters that are no word (design 7.20): the entry the space writes for [typed] if [first],
      * the first suggestion of the dictionaries themselves, may be written for them; else null.
      * Asked right after [answer] for the same letters, where neither HeliBoard nor the engine has
-     * a correction. Only a suggestion from a dictionary of another language than the pack's is
+     * a correction; and where HeliBoard's correction only respells the typed letters, with the
+     * suggestion behind it as [first] (design 7.26). Only a suggestion from a dictionary of another language than the pack's is
      * looked at: the pack's language has the engine. The entry is a fix as the engine's own are,
      * with the capital of no language in particular ("Into", as in [answer]).
      *
      * @param second the suggestion behind [first], if any
      * @param points where the letters of [typed] were touched; null if that is not known
      * @param packSentence true if the words before show that the sentence is in the pack's language
+     * @param behindRespelling true if [first] stands behind a correction of HeliBoard's that only respells [typed]
      */
     fun suggestionFix(
         typed: String, capsMode: CapsMode, first: SuggestedWordInfo?, second: SuggestedWordInfo?, points: TouchPoints?, packSentence: Boolean,
+        behindRespelling: Boolean = false,
     ): SuggestedWordInfo? {
         val packLanguage = SuffixChain.locale?.language ?: return null
         val answer = lastEngineAnswer ?: return null
         val language = first?.sourceDict?.mLocale?.language ?: return null
         if (language == packLanguage) return null
-        val fix = SuffixChain.suggestionFix(typed, first.word, second?.word, points, packSentence, answer)
+        val fix = SuffixChain.suggestionFix(typed, first.word, second?.word, points, packSentence, answer, behindRespelling)
         lastSuggestion = fix
         if (fix == null || !fix.writes) return null
         return entry(fix.word, capsMode, Locale.ROOT, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION)

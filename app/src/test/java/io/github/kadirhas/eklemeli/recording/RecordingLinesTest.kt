@@ -296,8 +296,8 @@ class RecordingLinesTest {
 
     // ---- since 0.20.0 (design 7.26) ----
 
-    @Test fun `an engine line says where the keyboard's own correction only respells the typed letters`() {
-        fun line(respelled: Boolean) = parse(RecordingLines.engine(
+    @Test fun `an engine line names the keyboard's own correction where it only respells the typed letters`() {
+        fun line(respelled: String?) = parse(RecordingLines.engine(
             5, "wjst", null, forStart = false, fixes = emptyList(), source = "NONE",
             inPackDicts = false, inOtherLanguage = false, packSentence = false, barSentence = false,
             mayWrite = false, stockCorrection = true, continued = false,
@@ -305,10 +305,11 @@ class RecordingLinesTest {
             restore = false, name = false, suggestion = "what", suggestionSupport = 0.25, suggestionCount = 190, suggestionWrites = true,
             respelled = respelled,
         ))
-        assertTrue(line(true)["respelled"]!!.jsonPrimitive.boolean)
-        assertEquals("suggestion", line(true).keys.last())
+        // the word itself: once it has yielded, no other line says what the keyboard would have written
+        assertEquals("WJST", line("WJST")["respelled"]!!.jsonPrimitive.content)
+        assertEquals("suggestion", line("WJST").keys.last())
         // every other line is as it was before 0.20.0
-        assertFalse("respelled" in line(false))
+        assertFalse("respelled" in line(null))
     }
 
     // ---- since 0.17.0 (design 7.23) ----

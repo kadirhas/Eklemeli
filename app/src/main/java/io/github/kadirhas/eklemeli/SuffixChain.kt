@@ -522,9 +522,11 @@ object SuffixChain {
      * @param points where the letters of [typed] were touched; null if that is not known
      * @param packSentence true if the words before show that the sentence is in the pack's language
      * @param answer the engine's answer for the same letters: it is not asked a second time
+     * @param behindRespelling HeliBoard's own correction respells [typed] and [candidate] is the suggestion behind it (design 7.26)
      */
     fun suggestionFix(
         typed: String, candidate: String, second: String?, points: TouchPoints?, packSentence: Boolean, answer: PersonalEngine.Answer,
+        behindRespelling: Boolean = false,
     ): SuggestionFix? {
         val current = loaded ?: return null
         val meant = pinnedSwaps ?: (pinnedPicture ?: keyboardPicture)?.reading(points, typed) ?: return null
@@ -545,6 +547,7 @@ object SuffixChain {
             packSentence = packSentence,
             barInPackLanguage = sentenceIsInPackLanguage(current),
             typedCount = if (listed && rule.suggestionOverWords) counts(small(typed)) else 0,
+            behindRespelling = behindRespelling,
         )
         if (!FirstSuggestion.asks(typed, rule, facts)) return null
         val count = counts(small(candidate))
