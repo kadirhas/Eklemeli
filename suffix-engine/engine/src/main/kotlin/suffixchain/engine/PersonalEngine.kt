@@ -250,6 +250,13 @@ class PersonalEngine(
 
     /** For every form: how often the user's words were this form or were built on it. */
     private val passes = HashMap<String, Int>()
+
+    /**
+     * For a form of the pack: the user's words that are built on it and do not begin with its
+     * letters, because the form's last letter changes before the suffix ("kitabım" under "kitap",
+     * "yapacağım" under "yapacak"). The words that begin with a form are found in [own] itself.
+     */
+    private val builtOn = HashMap<String, TreeSet<String>>()
     private val recent = ArrayDeque<Recent>()
     private var topWords: List<String>? = null
 
@@ -1318,7 +1325,7 @@ class PersonalEngine(
     }
 
     /** [text], already normalised, as the user writes it: with the user's capital ("Figma"), else as it is. */
-    private fun spelled(text: String): String = own[text]?.written?.takeIf { it.any(Char::isUpperCase) } ?: text
+    private fun spelled(text: String): String = own[text]?.let { capitalOf(text, it) } ?: text
 
     /**
      * How often [text] is written as a whole word: its count in the pack, else the user's count
@@ -1623,6 +1630,7 @@ class PersonalEngine(
         own.clear()
         ownForms.clear()
         passes.clear()
+        builtOn.clear()
         topWords = null
         for ((word, count) in table.words()) indexUnder(word, tableKey(word) ?: continue, count)
     }
@@ -1693,9 +1701,19 @@ class PersonalEngine(
             entry.offeredFrom = minOf((text.length + 1) / 2, reading?.stem?.length ?: text.length)
             if (entry.count <= 0) own.remove(text) else if (delta < 0) leadAfterTakingBack(entry, word, text) else if (table.count(word) >= table.count(entry.written)) entry.written = word
         }
+        val kept = own.containsKey(text)
         for (form in forms) {
             val count = (passes[form] ?: 0) + delta
             if (count > 0) passes[form] = count else passes.remove(form)
+            if (form == text || text.startsWith(form)) continue
+            if (kept) {
+                builtOn.getOrPut(form) { TreeSet() }.add(text)
+            } else {
+                builtOn[form]?.let { words ->
+                    words.remove(text)
+                    if (words.isEmpty()) builtOn.remove(form)
+                }
+            }
         }
     }
 
@@ -1780,26 +1798,38 @@ class PersonalEngine(
     }
 
     /**
-     * Up to [OWN_SLOTS] words the user wrote before that begin with [text], most used first.
+     * Up to [OWN_SLOTS] words the user wrote before that begin with [text] or are built on it
+     * as a form of the pack ("kitabım" for "kitap": [builtOn]), most used first.
      * A word used only once waits until half of it is typed, or all of its learned stem: one
      * use is enough to offer "göndereyim" after "gönder" and "pushladım" after "push", but not
      * to push the common words aside after "g".
      */
     private fun ownCandidates(text: String): List<Suggestion> {
         val best = ArrayList<Suggestion>(OWN_SLOTS + 1)
-        for ((normal, entry) in own.subMap(text, false, text + Char.MAX_VALUE, true)) {
-            if (!entry.hasReading && entry.count < USES_TO_TRUST) continue
+        fun consider(normal: String, entry: Own) {
+            if (!entry.hasReading && entry.count < USES_TO_TRUST) return
             val score = maxOf(passes[normal] ?: 0, entry.count).toLong()
-            if (score < USES_TO_TRUST && text.length < entry.offeredFrom) continue
+            if (score < USES_TO_TRUST && text.length < entry.offeredFrom) return
             var at = best.size
             while (at > 0 && best[at - 1].score < score) at--
-            if (at == OWN_SLOTS) continue
+            if (at == OWN_SLOTS) return
             // A word the user writes with a capital keeps it ("Ankara").
-            best.add(at, Suggestion(if (entry.written.any(Char::isUpperCase)) entry.written else normal, score, 1))
+            best.add(at, Suggestion(capitalOf(normal, entry) ?: normal, score, 1))
             if (best.size > OWN_SLOTS) best.removeAt(OWN_SLOTS)
         }
+        for ((normal, entry) in own.subMap(text, false, text + Char.MAX_VALUE, true)) consider(normal, entry)
+        builtOn[text]?.forEach { normal -> own[normal]?.let { consider(normal, it) } }
         return best
     }
+
+    /**
+     * The user's spelling of [text] with a capital, where it is theirs: a word of the pack has to
+     * be written that way [USES_TO_TRUST] times first, as everything else about the user's words
+     * (one "YAPACAK" with caps lock, or one word capitalised in a heading, is no spelling). A word
+     * the pack does not have keeps the capital it was written with ("Figma", "Slackte").
+     */
+    private fun capitalOf(text: String, entry: Own): String? =
+        entry.written.takeIf { written -> written.any(Char::isUpperCase) && (table.count(written) >= USES_TO_TRUST || !engine.knows(text)) }
 
     private fun learnedSteps(text: String): List<Suggestion> {
         for (cut in text.length downTo SHORTEST_STEM) {

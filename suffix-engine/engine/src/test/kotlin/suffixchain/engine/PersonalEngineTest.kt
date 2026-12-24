@@ -1897,9 +1897,64 @@ class PersonalEngineTest {
     @Test
     fun aPackWordWrittenWithACapitalDoesNotHideTheSmallOne() {
         val engine = personal()
-        engine.type("Yapacak")
+        engine.type("Yapacak", "Yapacak")
         val bar = engine.texts("yapa")
         assertTrue("Yapacak" in bar, "$bar")
         assertTrue("yapacak" in bar, "$bar")
+    }
+
+    // ---- package 24: found by reading the code ----
+
+    // A form that changes the stem's last letter (kitap, kitabım) is built on the typed word as much as
+    // one that keeps it: it is one of the user's forms too, also when the pack ranks it far down.
+    @Test
+    fun aFormThatChangesTheStemsLastLetterIsOneOfTheUsersFormsToo() {
+        val pack = LanguagePack.of("tr", listOf(
+            PackEntry("kitap", emptyList(), "kitap", 500),
+            PackEntry("kitap", listOf("A3pl"), "kitaplar", 300),
+            PackEntry("kitap", listOf("Loc"), "kitapta", 250),
+            PackEntry("kitap", listOf("Abl"), "kitaptan", 220),
+            PackEntry("kitap", listOf("Acc"), "kitabı", 200),
+            PackEntry("kitap", listOf("Dat"), "kitaba", 100),
+            PackEntry("kitap", listOf("Gen"), "kitabın", 80),
+            PackEntry("kitap", listOf("P1sg"), "kitabım", 50),
+        ))
+        val engine = PersonalEngine(SuffixEngine(pack, EngineOptions(slots = 6)), slots = 6, clock = { now })
+        engine.type("kitabım", "kitabım", "kitabım", "kitapta")
+        // both are the user's forms of "kitap"; the one written more often leads
+        assertEquals(listOf("kitabım", "kitapta"), engine.texts("kitap").take(2))
+        // one letter earlier nothing changes
+        assertEquals(listOf("kitabım", "kitapta"), engine.texts("kita").take(2))
+    }
+
+    @Test
+    fun theUsersFormsOfAStemAreOrderedByUseWhateverTheirLetters() {
+        val engine = personal()
+        engine.type("yapacaklar", "yapacaklar", "yapacağım", "yapacağım", "yapacağım")
+        assertEquals(listOf("yapacağım", "yapacaklar"), engine.texts("yapacak"))
+    }
+
+    @Test
+    fun aFormTakenBackIsNoLongerOneOfTheUsersForms() {
+        val table = PersonalTable()
+        val engine = personal(table)
+        val before = engine.texts("yapacak")
+        engine.type("yapacağım")
+        engine.unlearn("yapacağım")
+        assertEquals(before, engine.texts("yapacak"))
+        // and a keyboard that starts again with the table finds the form as the running one does
+        engine.type("yapacağım", "yapacağım")
+        assertEquals(engine.texts("yapacak"), personal(table).texts("yapacak"))
+    }
+
+    // One writing with a capital is no spelling for a word of the pack: two are, as for everything else the user writes.
+    @Test
+    fun aPackWordWrittenOnceInCapitalsIsNotWrittenInCapitalsFromThenOn() {
+        val engine = personal()
+        engine.type("YAPACAK") // once, with caps lock
+        assertEquals("yapacak", engine.fix("yaoacak", oToP).clearFix()?.text)
+        assertEquals("yapacak", engine.texts("yapa")[0])
+        engine.type("YAPACAK") // twice: the user's spelling
+        assertEquals("YAPACAK", engine.texts("yapa")[0])
     }
 }
