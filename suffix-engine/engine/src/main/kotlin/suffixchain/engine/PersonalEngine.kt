@@ -252,9 +252,10 @@ class PersonalEngine(
     private val passes = HashMap<String, Int>()
 
     /**
-     * For a form of the pack: the user's words that are built on it and do not begin with its
-     * letters, because the form's last letter changes before the suffix ("kitabım" under "kitap",
-     * "yapacağım" under "yapacak"). The words that begin with a form are found in [own] itself.
+     * For a form (of the pack, or of a stem learned from the user): the user's words that are
+     * built on it and do not begin with its letters, because the form's last letter changes
+     * before the suffix ("kitabım" under "kitap", "yapacağım" under "yapacak"). The words that
+     * begin with a form are found in [own] itself.
      */
     private val builtOn = HashMap<String, TreeSet<String>>()
     private val recent = ArrayDeque<Recent>()
@@ -1419,7 +1420,7 @@ class PersonalEngine(
             val written = own[text]
             if (written != null && written.count >= USES_TO_TRUST) {
                 // "ankara" may still be corrected to the "Ankara" the user writes.
-                return word.any(Char::isUpperCase) || written.written.none(Char::isUpperCase)
+                return word.any(Char::isUpperCase) || capitalOf(text, written) == null
             }
             if (stemReading(text) != null) return true
             return guessStems && engine.formsThrough(text).isEmpty() && guessedReading(text, isOtherWord) != null

@@ -1909,17 +1909,7 @@ class PersonalEngineTest {
     // one that keeps it: it is one of the user's forms too, also when the pack ranks it far down.
     @Test
     fun aFormThatChangesTheStemsLastLetterIsOneOfTheUsersFormsToo() {
-        val pack = LanguagePack.of("tr", listOf(
-            PackEntry("kitap", emptyList(), "kitap", 500),
-            PackEntry("kitap", listOf("A3pl"), "kitaplar", 300),
-            PackEntry("kitap", listOf("Loc"), "kitapta", 250),
-            PackEntry("kitap", listOf("Abl"), "kitaptan", 220),
-            PackEntry("kitap", listOf("Acc"), "kitabı", 200),
-            PackEntry("kitap", listOf("Dat"), "kitaba", 100),
-            PackEntry("kitap", listOf("Gen"), "kitabın", 80),
-            PackEntry("kitap", listOf("P1sg"), "kitabım", 50),
-        ))
-        val engine = PersonalEngine(SuffixEngine(pack, EngineOptions(slots = 6)), slots = 6, clock = { now })
+        val engine = PersonalEngine(SuffixEngine(kitapPack(), EngineOptions(slots = 6)), slots = 6, clock = { now })
         engine.type("kitabım", "kitabım", "kitabım", "kitapta")
         // both are the user's forms of "kitap"; the one written more often leads
         assertEquals(listOf("kitabım", "kitapta"), engine.texts("kitap").take(2))
@@ -1934,17 +1924,45 @@ class PersonalEngineTest {
         assertEquals(listOf("yapacağım", "yapacaklar"), engine.texts("yapacak"))
     }
 
+    private fun kitapPack() = LanguagePack.of("tr", listOf(
+        PackEntry("kitap", emptyList(), "kitap", 500),
+        PackEntry("kitap", listOf("A3pl"), "kitaplar", 300),
+        PackEntry("kitap", listOf("Loc"), "kitapta", 250),
+        PackEntry("kitap", listOf("Abl"), "kitaptan", 220),
+        PackEntry("kitap", listOf("Acc"), "kitabı", 200),
+        PackEntry("kitap", listOf("Dat"), "kitaba", 100),
+        PackEntry("kitap", listOf("Gen"), "kitabın", 80),
+        PackEntry("kitap", listOf("P1sg"), "kitabım", 50),
+    ))
+
+    // The pack ranks "kitabım" last, so it leads only as the user's form: while one writing is left it leads,
+    // with none left the bar is the pack's again, and a keyboard that starts again with the table finds it too.
     @Test
-    fun aFormTakenBackIsNoLongerOneOfTheUsersForms() {
+    fun aSoftenedFormIsTheUsersFormWhileAWritingOfItIsLeft() {
+        val suffixes = SuffixEngine(kitapPack(), EngineOptions(slots = 6))
         val table = PersonalTable()
-        val engine = personal(table)
-        val before = engine.texts("yapacak")
-        engine.type("yapacağım")
-        engine.unlearn("yapacağım")
-        assertEquals(before, engine.texts("yapacak"))
-        // and a keyboard that starts again with the table finds the form as the running one does
-        engine.type("yapacağım", "yapacağım")
-        assertEquals(engine.texts("yapacak"), personal(table).texts("yapacak"))
+        val engine = PersonalEngine(suffixes, table, slots = 6, clock = { now })
+        val packs = engine.texts("kitap")
+        engine.type("kitabım", "kitabım")
+        engine.unlearn("kitabım")
+        assertEquals("kitabım", engine.texts("kitap")[0])
+        engine.unlearn("kitabım")
+        assertEquals(packs, engine.texts("kitap"))
+        engine.type("kitabım", "kitabım")
+        assertEquals("kitabım", engine.texts("kitap")[0])
+        assertEquals(engine.texts("kitap"), PersonalEngine(suffixes, table, slots = 6, clock = { now }).texts("kitap"))
+    }
+
+    // The small spelling is the user's while the capital was written once: the typed small word is kept as typed,
+    // not left open for a correction to a capital that is no longer offered.
+    @Test
+    fun aPackWordWrittenOnceWithACapitalIsStillKeptAsTypedSmall() {
+        val engine = personal()
+        engine.type("yapacak", "Yapacak")
+        assertEquals("yapacak", engine.texts("yapa")[0])
+        assertTrue(engine.keepsAsTyped("yapacak", true, { false }))
+        engine.type("Yapacak") // twice with the capital: now the typed small word may be corrected to it
+        assertFalse(engine.keepsAsTyped("yapacak", true, { false }))
     }
 
     // One writing with a capital is no spelling for a word of the pack: two are, as for everything else the user writes.
