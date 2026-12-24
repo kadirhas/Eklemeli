@@ -19,3 +19,4 @@ tools/*.txt
 eklemeli-recording-*
 keystore.properties
 *.jks
+__pycache__/

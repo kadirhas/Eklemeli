@@ -23,8 +23,8 @@ android {
         minSdk = 21
         targetSdk = 37
         // Eklemeli has its own version line. Based on HeliBoard 4.3-beta2.
-        versionCode = 29
-        versionName = "0.17.1"
+        versionCode = 30
+        versionName = "0.18.0"
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))

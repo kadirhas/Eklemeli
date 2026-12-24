@@ -2,6 +2,15 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.18.0
+
+Three small things. None of them came from a count on the recordings: two were found by reading the engine's code, and the third is a place where nothing can be recorded.
+
+- **Boxes that showed an empty bar.** Some apps describe a text box to the keyboard without saying that it is one: they ask for a capital at each word, say, and leave out the word "text". There the bar stayed empty, nothing was corrected and nothing was learned, whatever the settings said. The report is Google's contact app: the name boxes of a new contact, and its notes box. Such a box is now treated as the text box it is. A box that says nothing at all about itself stays as it was, because that is what an app declares when it wants the keys themselves (a terminal); only in Google's contact app is that kind taken for a text box too. This could not be tried on the emulator, which has no Google apps: your phone shows it.
+- **Your forms that soften the last letter.** The bar puts the forms you wrote before ahead of the list's. A form that changes the last letter of the shorter word was not counted as yours: with `kitabım` written often, `kitap` still showed the list's forms first. Now `kitabım` leads there.
+- **One capital is no spelling.** A word of the Turkish list typed once with caps lock (`YAPACAK`) was offered in capitals from then on, and a typo of it was corrected to capitals. Now a capital on a word of the list is taken up from the second writing, as everything else the keyboard learns from you. A word the list does not have (`Figma`) keeps the capital of its first writing. The price: a name that is also a word (`Deniz`) gets its capital from the second writing, not the first.
+- **In the `-recording` file:** such a box can be recorded like any text box. Where a box says nothing at all, the Record key now answers "the box does not say that it is a text box" instead of "this kind of field".
+
 ## 0.17.1
 
 Small fixes. They were found by reading the keyboard's own code line by line, not by a report from a phone, and each has a test that failed before the fix.
