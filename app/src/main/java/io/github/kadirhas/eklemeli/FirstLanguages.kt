@@ -77,10 +77,18 @@ object FirstLanguages {
         SubtypeSettings.reloadEnabledSubtypes(context)
     }
 
-    /** True where the page was never answered and nobody chose languages in the settings either. */
+    /**
+     * True where the page was never answered and nobody chose languages in the settings either.
+     * An update of an installed keyboard marks the page as answered ([helium314.keyboard.latin.checkVersionUpgrade]):
+     * a keyboard that runs on the phone's languages keeps them.
+     */
     fun isOwed(prefs: SharedPreferences): Boolean =
         !prefs.getBoolean(PREF_ASKED, false) && prefs.getString(Settings.PREF_ENABLED_SUBTYPES, Defaults.PREF_ENABLED_SUBTYPES).isNullOrEmpty()
 
+    /**
+     * The language of [among] for a language of the phone. Of two that match equally (the two
+     * English lists for a phone in en-SE) the first by its tag, so that every phone gets the same.
+     */
     private fun match(locale: Locale, among: Collection<Locale>): Locale? =
-        if (locale in among) locale else LocaleUtils.getBestMatch(locale, among) { it }
+        if (locale in among) locale else LocaleUtils.getBestMatch(locale, among.sortedBy { it.toLanguageTag() }) { it }
 }

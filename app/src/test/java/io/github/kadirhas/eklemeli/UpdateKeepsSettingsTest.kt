@@ -73,4 +73,20 @@ class UpdateKeepsSettingsTest {
         val after = settingsAfterUpdateFrom(versionCode = 18)
         switches.forEach { assertEquals(false, after.containsKey(it), it) }
     }
+
+    // draft of design 7.24: the page that asks for the languages is for a fresh install only
+    @Test fun `an update does not ask an installed keyboard for its languages, also where none were chosen`() {
+        latinIME.prefs().edit {
+            clear()
+            putInt(Settings.PREF_VERSION_CODE, 18)
+        }
+        checkVersionUpgrade(latinIME)
+        assertEquals(false, FirstLanguages.isOwed(latinIME.prefs()))
+    }
+
+    @Test fun `a fresh install is asked for its languages`() {
+        latinIME.prefs().edit { clear() }
+        checkVersionUpgrade(latinIME)
+        assertEquals(true, FirstLanguages.isOwed(latinIME.prefs()))
+    }
 }

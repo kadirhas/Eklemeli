@@ -5,7 +5,7 @@ Prepared in the night of 2026-12-23/24 on a local branch, for the owner to decid
 ## What the branch builds
 
 - `FirstLanguages` (Eklemeli's own code): what the page offers (the languages with a word list in the app, Turkish first, then the phone's, then the rest), what is ticked when it opens (Turkish and the phone's languages), and the keyboards the ticks become (one keyboard with the Turkish letters and the other Latin languages added; a language with other letters gets its own). `FirstLanguagesTest`, 11 tests, each failed before the code was written.
-- `FirstStartPages`: the two screens. They show in HeliBoard's welcome sequence right after the keyboard was chosen and before "all set", once, and only where the sequence began with the keyboard not yet set up and nobody had chosen languages.
+- `FirstStartPages`: the two screens. They show in HeliBoard's welcome sequence right after the keyboard was chosen and before "all set", once, and only on a fresh install where nobody has chosen languages. An update of an installed keyboard marks the question as answered, so a keyboard that runs on the phone's languages keeps them (`UpdateKeepsSettingsTest`, two tests).
 - The texts in English and Turkish (`eklemeli_strings.xml`). Swedish falls back to English.
 
 Not built: the line in the settings that opens the language page again; a Swedish wording.
@@ -15,7 +15,7 @@ Not built: the line in the settings that opens the language page again; a Swedis
 Android 15, the draft's debug build installed fresh.
 
 - Phone in Turkish: the page lists 18 languages with only `Türkçe` ticked. With `English (United States)` ticked too, the keyboard saved is the Turkish one with English added. The second page's box: `gel` shows `geliyor | geldi | geldik`, a tap writes `geliyor `; `yaoacak` and a space write `yapacak `; one backspace gives `yaoacak` back. `Bitti` leads to HeliBoard's "all set".
-- Phone in English: `Türkçe` and `English (United States)` are ticked and stand first; the pages are in English; the keyboard saved is the same.
+- Phone in English: `Türkçe` and `English (United States)` are ticked and stand first; the pages are in English; the keyboard saved is the same, and the box on the second page already shows the Turkish letters with English added (`gel` shows `geliyor | geldi | geldik`).
 - Opened again, the app asks nothing.
 
 Seen on the way: HeliBoard's own Turkish "all set" line says `Tebrikler, artık hazırsın!` (the informal form), next to lines in the formal one.
@@ -24,9 +24,14 @@ Seen on the way: HeliBoard's own Turkish "all set" line says `Tebrikler, artık 
 
 1. On a phone in Turkish only, English is not ticked (the open question below).
 2. The languages after the phone's stand in the order of their codes, so Bulgarian is second on a Turkish phone. English first after Turkish may read better.
-3. A keyboard that was switched off and is set up again through the welcome sequence is asked too, if its languages were never chosen.
+3. Only a fresh install is asked. An installed keyboard is never asked, also one that was switched off and is set up again; it reaches the page only through the settings line, which is not built yet.
 4. Each language is named in its own words (`Deutsch`, `Svenska`).
 5. The box on the second page starts no sentence with a capital, so `gel` stays `gel`.
+6. A phone in English of a country without its own word list (`en-SE`, `en-AU`) gets British English; Portuguese of another country gets the Brazilian list.
+7. The box on the second page is an ordinary text box: what is typed there is learned like anywhere else (`geliyor`, `yapacak`).
+8. The two pages use the app's ordinary look, HeliBoard's welcome screens their own colours; and the way out of the language page without an answer is the back key, which closes the app.
+
+An independent review read the branch: the saving uses the same mechanism as HeliBoard's own language screens, and nothing changes for an installed keyboard. Its findings (the guard that did not do what its comment said, the English that depended on chance) are fixed with tests; its remarks are calls 7 and 8.
 
 ---
 

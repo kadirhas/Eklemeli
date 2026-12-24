@@ -54,9 +54,10 @@ class FirstLanguagesTest {
         assertEquals(listOf("tr", "sv", "en-US"), ticked("sv-SE", "en-US"))
         // a phone language without a word list ticks nothing of its own
         assertEquals(listOf("tr"), ticked("fi-FI"))
-        // English of a country without its own list is still English
-        assertEquals(2, ticked("en-SE").size)
-        assertTrue(ticked("en-SE")[1].startsWith("en"))
+        // English of a country without its own list is the same English on every phone
+        assertEquals(listOf("tr", "en-GB"), ticked("en-SE"))
+        assertEquals(listOf("tr", "en-GB"), ticked("en-AU"))
+        assertEquals(listOf("tr", "pt-BR"), ticked("pt-AO"))
     }
 
     @Test fun `the ticked languages become one Turkish keyboard with the others added`() {

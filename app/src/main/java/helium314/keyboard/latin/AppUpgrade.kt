@@ -4,6 +4,7 @@ package helium314.keyboard.latin
 import android.annotation.SuppressLint
 import android.content.Context
 import androidx.core.content.edit
+import io.github.kadirhas.eklemeli.FirstLanguages
 import helium314.keyboard.compat.isDeviceLocked
 import helium314.keyboard.compat.isUserLocked
 import helium314.keyboard.keyboard.ColorSetting
@@ -99,6 +100,9 @@ private object AppUpgrade {
             prefs.edit { putInt(Settings.PREF_VERSION_CODE, BuildConfig.VERSION_CODE) }
             return
         }
+        // Eklemeli: an installed keyboard keeps its languages, also one that runs on the phone's languages without a
+        // choice; only a fresh install is asked for them at first start (draft of design 7.24)
+        if (!prefs.contains(FirstLanguages.PREF_ASKED)) prefs.edit { putBoolean(FirstLanguages.PREF_ASKED, true) }
         // clear extracted dictionaries, in case updated version contains newer ones
         DictionaryInfoUtils.getCacheDirectories(context).forEach {
             for (file in it.listFiles()!!) {
