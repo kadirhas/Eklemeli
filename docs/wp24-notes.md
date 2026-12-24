@@ -27,7 +27,7 @@ The bar puts the forms you wrote before ahead of the list's (`yapacak` typed, yo
 
 ### One capital is no spelling
 
-A word of the list written once with a capital, or once in capitals with caps lock, was offered that way from then on, and a typo was corrected to it (`YAPACAK` once, then `yaoacak` gave `YAPACAK`). Everything else the keyboard learns from you takes two uses. Now a capital on a word of the list takes two writings too. A word the list does not have keeps the capital of its first writing (`Figma`, `Slackte`).
+A word of the list written once with a capital, or once in capitals with caps lock, was offered that way from then on, and the engine's fix for a typo of it was the capital form (`YAPACAK` once, then `yaoacak` gave `YAPACAK` in the engine's test). On the emulator the keyboard of 0.17.1 still wrote `yapacak` at the space and showed `YAPACAK` beside it; see "On the emulator". Everything else the keyboard learns from you takes two uses. Now a capital on a word of the list takes two writings too. A word the list does not have keeps the capital of its first writing (`Figma`, `Slackte`).
 
 - Tests: `aPackWordWrittenOnceInCapitalsIsNotWrittenInCapitalsFromThenOn` (was `YAPACAK`, wanted `yapacak`; after the second writing `YAPACAK`); `aPackWordWrittenOnceWithACapitalIsStillKeptAsTypedSmall` (the question "is this word kept as typed" still went by the one capital; found by the review of the branch). `aPackWordWrittenWithACapitalDoesNotHideTheSmallOne` now writes the word twice.
 - The price: a name that is also a word of the list (`Deniz`) is offered with its capital from the second writing, not the first.
@@ -48,6 +48,22 @@ An app describes a box to the keyboard with a number. HeliBoard gives a bar, cor
 On the final code of 0.18.0: the engine's tests (537) and the bench's (304); in the app every test class of Eklemeli's own (`NoTypeBoxTest` 7, `CapitalLetterTest` 13, `FriendlyDefaultsTest` 9, `KeyboardLettersTest` 15, `KeyboardPagesTest` 4, `LanguageReadingTest` 26, `MainLanguageTest` 3, `MarkSpaceTest` 8, `StudyIsOffTest` 3, `SuffixBarTest` 47, `SuffixChainTest` 77, `UpdateKeepsSettingsTest` 4, `VibrationAfterDoNotDisturbTest` 4, and the recorder's eight classes, 224 tests) and `InputLogicTest` (300, with HeliBoard's own `insertLetterIntoWordHangulFails` as the one failure it has always had).
 
 An independent review of the two engine changes (in the night, before the owner's answers) found no defect in the index (every path that removes a word was read) and two test points, both taken up. Its remarks that stand: a softened form also competes while typing through a complete shorter form (`git` on the way to `gitti`), and one caps-lock writing of a word the list does not have (`SLACKTE`) still sticks, which is the exception as built.
+
+## On the emulator
+
+Android 15, the signed normal APKs of 0.17.1 and of 0.18.0, each on a cleared package with Turkish, English and Swedish, the same lines typed key by key.
+
+| Typed | 0.17.1 | 0.18.0 |
+|---|---|---|
+| `kitabım` three times, `kitapta` once, then `kitap` | bar: `Kitabı`, `Kitapta` (middle), `Kitaplar` | bar: `Kitapta`, `Kitabım` (middle), `Kitabı` |
+| `YAPACAK` once with shift, then `yaoacak` | bar: `yaoacak`, `yapacak` (middle, written at the space), `YAPACAK` | bar: `yaoacak`, `yapacak` (middle, written at the space), `yapacağım` |
+| the same line a second time | | bar: `yaoacak`, `yapacak` (middle, written), `YAPACAK` |
+
+- The middle place is the bar's first. So `kitabım` leads behind `kitap`, and one writing in capitals no longer puts `YAPACAK` on the bar; the second does.
+- A single capital by shift (`ben Yapacak`, then `yaoacak`) wrote `yapacak` on 0.17.1 already.
+- The three short lists of the night of 0.17.1, typed on both: the 12 lines with marks and the 16 lines of the language list come out the same letter for letter; of the 8 lines of taps, 2 differ only in which form stood at the tapped place (`Geldi` in one run, `Geliyor` in the other), as the bar learns from the taps before; the spaces are the same. No crash in the log.
+- No box without a kind exists on the emulator, so that change was not typed there.
+- `.github/check-apks.sh` passes for the signed pair: no recorder in the normal APK, the same certificate, version code 30.
 
 ## The owner's answers (2026-12-24)
 
