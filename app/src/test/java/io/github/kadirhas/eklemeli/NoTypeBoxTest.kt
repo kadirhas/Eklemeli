@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 /**
  * A box whose app says how to write in it (capitals, several lines) but not that it is a text box
  * (design 7.24): it is a text box. A box that says nothing at all wants the keys themselves and
- * stays as it was, except in Google's contact app.
+ * stays as it was, and so does one whose marks may mean something else or that asks for no suggestions.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [ShadowLocaleManagerCompat::class, ShadowInputMethodManager2::class])
@@ -69,17 +69,14 @@ class NoTypeBoxTest {
     }
 
     @Test fun `a box that says nothing at all wants the keys themselves and stays as it was`() {
-        val values = valuesFor(InputType.TYPE_NULL)
-        assertLeftAlone(values, "nothing declared")
-        assertTrue(values.mInputAttributes.isTypeNull)
+        for (app in listOf("com.example.app", contacts)) {
+            val values = valuesFor(InputType.TYPE_NULL, app)
+            assertLeftAlone(values, app)
+            assertTrue(values.mInputAttributes.isTypeNull, app)
+        }
     }
 
-    @Test fun `in Google's contact app a box that says nothing at all is a text box too`() {
-        assertWrittenAsText(valuesFor(InputType.TYPE_NULL, contacts), "nothing declared")
-        assertWrittenAsText(valuesFor(InputType.TYPE_TEXT_FLAG_CAP_WORDS, contacts), "capitals only")
-    }
-
-    @Test fun `a number box and a phone box stay what they are, in the contact app too`() {
+    @Test fun `a number box and a phone box stay what they are`() {
         for (app in listOf("com.example.app", contacts)) {
             for (type in listOf(InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME,
                     InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)) {
@@ -91,11 +88,52 @@ class NoTypeBoxTest {
     }
 
     @Test fun `a box without a type that marks itself as a password is a password box`() {
-        val values = valuesFor(InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        assertTrue(values.mInputAttributes.mIsPasswordField)
-        assertFalse(values.mSuggestionsEnabled)
-        assertFalse(values.needsToLookupSuggestions())
-        assertTrue(values.mIncognitoModeEnabled)
+        for (mark in listOf(InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) {
+            val values = valuesFor(mark)
+            assertTrue(values.mInputAttributes.mIsPasswordField, "$mark")
+            assertFalse(values.mSuggestionsEnabled, "$mark")
+            assertFalse(values.needsToLookupSuggestions(), "$mark")
+            assertTrue(values.mIncognitoModeEnabled, "$mark")
+        }
+    }
+
+    // the same number marks a web address in a text box, a password in a number box and a date in a date box
+    @Test fun `a mark that means a password or a time in another kind of box is left alone`() {
+        for (type in listOf(InputType.TYPE_NUMBER_VARIATION_PASSWORD, InputType.TYPE_DATETIME_VARIATION_TIME,
+                InputType.TYPE_NUMBER_VARIATION_PASSWORD or InputType.TYPE_TEXT_FLAG_CAP_WORDS)) {
+            val values = valuesFor(type)
+            assertLeftAlone(values, "$type")
+            assertEquals(type, values.mInputAttributes.mInputType)
+        }
+    }
+
+    @Test fun `a box that asks for no suggestions and names no kind is left alone`() {
+        for (type in listOf(InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)) {
+            val values = valuesFor(type)
+            assertLeftAlone(values, "$type")
+            assertEquals(type, values.mInputAttributes.mInputType)
+        }
+    }
+
+    @Test fun `a box for a person's name that leaves the kind out gets words and corrections`() {
+        val type = InputType.TYPE_TEXT_VARIATION_PERSON_NAME or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        val values = valuesFor(type)
+        assertWrittenAsText(values, "a name")
+        assertEquals(type or InputType.TYPE_CLASS_TEXT, values.mInputAttributes.mInputType)
+    }
+
+    // the app hands the same box over again when it restarts its input: that is no new box
+    @Test fun `the same box handed over again is the same box`() {
+        fun box(type: Int) = EditorInfo().apply { inputType = type; packageName = "com.example.app" }
+        val capitals = InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        assertTrue(attributesFor(capitals).isSameInputType(box(capitals)))
+        assertFalse(attributesFor(capitals).isSameInputType(box(InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)))
+        assertFalse(attributesFor(capitals).isSameInputType(box(InputType.TYPE_CLASS_NUMBER)))
+        val text = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        assertTrue(attributesFor(text).isSameInputType(box(text)))
+        assertTrue(attributesFor(InputType.TYPE_NULL).isSameInputType(box(InputType.TYPE_NULL)))
     }
 
     @Test fun `a box without a type that asks for no learning is not learned from`() {

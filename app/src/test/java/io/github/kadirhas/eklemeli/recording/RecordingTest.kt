@@ -69,6 +69,7 @@ class RecordingTest {
 
     private val lines: MutableList<String> = Collections.synchronizedList(mutableListOf())
     private val messages = mutableListOf<Int>()
+    private val details = mutableListOf<String?>()
     private var clock = 0L
     private var markOnScreen = true
     private var marksRefreshed = 0
@@ -86,7 +87,7 @@ class RecordingTest {
     private fun JsonObject.text(name: String) = this[name]!!.jsonPrimitive.content
 
     private var fieldLinesAsked = 0
-    private fun attach() = Recording.attach(latinIME, { markOnScreen }, { marksRefreshed++ }, { messages.add(it) }, { fieldLinesAsked++ })
+    private fun attach() = Recording.attach(latinIME, { markOnScreen }, { marksRefreshed++ }, { id, detail -> messages.add(id); details.add(detail) }, { fieldLinesAsked++ })
 
     // since 0.17.0 (design 7.23): the recorder's memory, the size of the file and the day, as the test sets them
     private val stateFolder: File = Files.createTempDirectory("recording-state").toFile()
@@ -169,16 +170,22 @@ class RecordingTest {
         assertEquals(listOf(R.string.recording_not_here), messages)
     }
 
-    @Test fun `the key in a box that declares nothing at all says exactly that`() {
-        Recording.toggle(info("a", InputType.TYPE_NULL))
-        assertFalse(Recording.isOn)
-        assertTrue(lines.isEmpty())
-        assertEquals(listOf(R.string.recording_not_here_no_type), messages)
+    @Test fun `the key in a box that is no text box says so with the number the app declared`() {
+        for ((type, number) in listOf(InputType.TYPE_NULL to "0x0", InputType.TYPE_CLASS_NUMBER to "0x2",
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS to "0x80000")) {
+            messages.clear(); details.clear()
+            Recording.toggle(info("a", type))
+            assertFalse(Recording.isOn)
+            assertTrue(lines.isEmpty())
+            assertEquals(listOf(R.string.recording_not_here_kind), messages, number)
+            assertEquals(listOf<String?>(number), details)
+        }
     }
 
-    @Test fun `the key in a number box keeps the plain message`() {
-        Recording.toggle(info("a", InputType.TYPE_CLASS_NUMBER))
+    @Test fun `the key in a password box names no number`() {
+        Recording.toggle(info("a", password))
         assertEquals(listOf(R.string.recording_not_here), messages)
+        assertEquals(listOf<String?>(null), details)
     }
 
     @Test fun `the key again stops with the reason key and without a message`() {
@@ -372,10 +379,12 @@ class RecordingTest {
         assertEquals(FieldKind.NOT_TEXT, kind(InputType.TYPE_CLASS_NUMBER))
         assertEquals(FieldKind.NOT_TEXT, kind(InputType.TYPE_CLASS_PHONE))
         assertEquals(FieldKind.NOT_TEXT, kind(InputType.TYPE_NULL))
-        // design 7.24: flags without a type are a text box; in Google's contact app also a box that says nothing
+        // design 7.24: a box that says how to write in it and leaves the kind out is a text box
         assertEquals(FieldKind.TEXT, kind(InputType.TYPE_TEXT_FLAG_CAP_WORDS))
         assertEquals(FieldKind.PASSWORD, kind(InputType.TYPE_TEXT_VARIATION_PASSWORD))
-        assertEquals(FieldKind.TEXT, Recording.fieldKindOf(info("com.google.android.contacts", InputType.TYPE_NULL), false))
+        // the mark of a number password, a wish for no suggestions: left alone
+        assertEquals(FieldKind.NOT_TEXT, kind(InputType.TYPE_NUMBER_VARIATION_PASSWORD))
+        assertEquals(FieldKind.NOT_TEXT, kind(InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
         assertEquals(FieldKind.NOT_TEXT, Recording.fieldKindOf(null, false))
     }
 

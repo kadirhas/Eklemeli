@@ -7,7 +7,7 @@ import helium314.keyboard.latin.utils.InputTypeUtils
 
 object AppWorkarounds {
     fun adjustInputType(declaredInputType: Int, packageName: String?): Int {
-        val inputType = textWhereNoTypeIsDeclared(declaredInputType, packageName) // Eklemeli
+        val inputType = textWhereNoKindIsDeclared(declaredInputType) // Eklemeli
         return if (isFirefoxOrFork(packageName)) {
             // Firefox and forks (assuming all of them) don't set these flags, so we want to force them for most text fields on websites
             // missing TYPE_TEXT_VARIATION_WEB_EDIT_TEXT is strange, considering all text fields on web pages should set it
@@ -24,16 +24,18 @@ object AppWorkarounds {
         else inputType
     }
 
-    // Eklemeli (design 7.24): a box that says how to write in it (capitals, several lines) but not that
-    // it is a text box is a text box. A box that says nothing at all (TYPE_NULL) wants the keys
-    // themselves and is left alone, except in Google's contact app, whose boxes are ordinary text boxes.
-    private fun textWhereNoTypeIsDeclared(inputType: Int, packageName: String?): Int {
-        if (inputType and InputType.TYPE_MASK_CLASS != 0) return inputType
-        if (inputType == InputType.TYPE_NULL && packageName != GOOGLE_CONTACTS) return inputType
+    // Eklemeli (design 7.24): a box that says how to write in it (capitals, several lines, a person's name)
+    // but not that it is a text box is a text box. Left as they are: a box that says nothing at all
+    // (TYPE_NULL: the app wants the keys themselves), a mark that means a password in a number box or
+    // a time in a date box (the same numbers mark a web or an e-mail address in a text box), and a box
+    // that asks for no suggestions without naming its kind (likely one that cannot hold an open word).
+    fun textWhereNoKindIsDeclared(inputType: Int): Int {
+        if (inputType and InputType.TYPE_MASK_CLASS != 0 || inputType == InputType.TYPE_NULL) return inputType
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        if (variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD || variation == InputType.TYPE_DATETIME_VARIATION_TIME) return inputType
+        if (inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0) return inputType
         return inputType or InputType.TYPE_CLASS_TEXT
     }
-
-    private const val GOOGLE_CONTACTS = "com.google.android.contacts" // Eklemeli
 
     fun adjustImeOptions(imeOptions: Int, packageName: String?): Int {
         return when (packageName) {

@@ -64,7 +64,9 @@ object Recording {
     private var context: Context? = null
     private var markOnScreen: () -> Boolean = { false }
     private var refreshMark: () -> Unit = {}
-    private var show: (Int) -> Unit = {}
+    private var showMessage: (Int, String?) -> Unit = { _, _ -> }
+    /** A short message on the keyboard; [detail] fills the text's one gap, where it has one. */
+    private fun show(message: Int, detail: String? = null) = showMessage(message, detail)
     /** Has the keyboard write the line about the box now, if one is owed ([owesFieldLine]). */
     private var fieldLine: () -> Unit = {}
 
@@ -84,8 +86,8 @@ object Recording {
     /** The box on screen: its app and its kind, remembered also while nothing is recorded. */
     private var boxApp: String? = null
     private var boxKind = FieldKind.NOT_TEXT
-    /** The box on screen says nothing at all about itself: the refusal names that, so a report needs no guessing. */
-    private var boxSaysNothing = false
+    /** The number the app declared for the box on screen: a refusal names it, so that a report needs no guessing. */
+    private var boxType = 0
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
@@ -105,19 +107,20 @@ object Recording {
 
     /**
      * From LatinIME.onCreate. [markOnScreen]: the dot is drawn and visible now. [refreshMark]:
-     * redraw the bar's arrow. [show]: show a short message (a string resource) on the keyboard.
+     * redraw the bar's arrow. [show]: show a short message (a string resource, and what fills its gap) on the keyboard.
      */
-    fun attach(context: Context, markOnScreen: () -> Boolean, refreshMark: () -> Unit, show: (Int) -> Unit, fieldLine: () -> Unit) {
+    fun attach(context: Context, markOnScreen: () -> Boolean, refreshMark: () -> Unit, show: (Int, String?) -> Unit, fieldLine: () -> Unit) {
         this.context = context.applicationContext ?: context
         this.markOnScreen = markOnScreen
         this.refreshMark = refreshMark
-        this.show = show
+        this.showMessage = show
         this.fieldLine = fieldLine
         // a keyboard that was started again is off, and writes no end line
         state.stop()
         mainHandler.removeCallbacks(timeUp)
         boxApp = null
         boxKind = FieldKind.NOT_TEXT
+        boxType = 0
     }
 
     @JvmStatic val isOn: Boolean get() = state.isOn
@@ -185,7 +188,8 @@ object Recording {
         if (!modeEnabled(context)) return
         val app = boxApp
         if (app == null || boxKind != FieldKind.TEXT) {
-            show(if (boxSaysNothing) R.string.recording_not_here_no_type else R.string.recording_not_here)
+            if (app != null && boxKind == FieldKind.NOT_TEXT) show(R.string.recording_not_here_kind, "0x%x".format(boxType))
+            else show(R.string.recording_not_here)
             return
         }
         val size = fileSize(context)
@@ -302,7 +306,7 @@ object Recording {
     private fun rememberBox(editorInfo: EditorInfo?, context: Context) {
         boxApp = editorInfo?.packageName
         boxKind = fieldKindOf(editorInfo, incognito(context))
-        boxSaysNothing = editorInfo != null && InputAttributes(editorInfo, false, "").isTypeNull
+        boxType = editorInfo?.inputType ?: 0
     }
 
     private fun modeEnabled(context: Context) = context.prefs().getBoolean(PREF_MODE, Defaults.PREF_RECORDING_MODE)
@@ -415,7 +419,7 @@ object Recording {
         context = null
         markOnScreen = { false }
         refreshMark = {}
-        show = {}
+        showMessage = { _, _ -> }
         fieldLine = {}
         now = { SystemClock.elapsedRealtime() }
         linesForTest = null
@@ -428,6 +432,7 @@ object Recording {
         today = { LocalDate.now() }
         boxApp = null
         boxKind = FieldKind.NOT_TEXT
+        boxType = 0
     }
 
     // ------- what is recorded while typing -------

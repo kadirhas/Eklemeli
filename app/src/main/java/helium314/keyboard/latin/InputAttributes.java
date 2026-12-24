@@ -142,7 +142,8 @@ public final class InputAttributes {
     }
 
     public boolean isSameInputType(final EditorInfo editorInfo) {
-        return editorInfo.inputType == mInputType && mEditorInfo != null
+        // Eklemeli: a box whose kind was filled in (design 7.24) is the same box when the app hands it over again
+        return AppWorkarounds.INSTANCE.textWhereNoKindIsDeclared(editorInfo.inputType) == mInputType && mEditorInfo != null
                 && (mEditorInfo.imeOptions & EditorInfo.IME_FLAG_FORCE_ASCII) == (editorInfo.imeOptions & EditorInfo.IME_FLAG_FORCE_ASCII);
     }
 

@@ -17,7 +17,7 @@ object Recording {
     /** The recorder is not part of this build. */
     const val AVAILABLE = false
 
-    fun attach(context: Context, markOnScreen: () -> Boolean, refreshMark: () -> Unit, show: (Int) -> Unit, fieldLine: () -> Unit) = Unit
+    fun attach(context: Context, markOnScreen: () -> Boolean, refreshMark: () -> Unit, show: (Int, String?) -> Unit, fieldLine: () -> Unit) = Unit
     @JvmStatic val isOn: Boolean get() = false
     @JvmStatic val wantsMark: Boolean get() = false
     @JvmStatic val wantsRing: Boolean get() = false

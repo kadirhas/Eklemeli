@@ -504,7 +504,7 @@ public class LatinIME extends InputMethodService implements
                 () -> hasSuggestionStripView() && mSuggestionStripView.isRecordingMarkShown(),
                 () -> { if (hasSuggestionStripView()) mSuggestionStripView.refreshRecordingMark(); return kotlin.Unit.INSTANCE; },
                 // Eklemeli: the recorder's later message takes the place of its earlier one (design 7.23)
-                message -> { KeyboardSwitcher.getInstance().showToast(getString(message), false, true); return kotlin.Unit.INSTANCE; },
+                (message, detail) -> { KeyboardSwitcher.getInstance().showToast(detail == null ? getString(message) : getString(message, detail), false, true); return kotlin.Unit.INSTANCE; },
                 // Eklemeli: a recording started on the bar writes the line about its box at once (design 7.23)
                 () -> { recordFieldIfOwed(); return kotlin.Unit.INSTANCE; });
         mClipboardHistoryManager.onCreate();
