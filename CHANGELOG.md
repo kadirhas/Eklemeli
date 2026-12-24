@@ -8,7 +8,8 @@ One more rule at the space, for the shortest words.
 
 - **`ib` for `in`.** A word of two or three letters with one wrong key was left as you typed it: too short for Eklemeli's own search, and often a word in another of your languages, so HeliBoard left it alone too. Now, when the letters are no word in the language of the sentence, Eklemeli looks whether one letter replaced by a neighbouring key gives a common word of that language, and whether your touch leaned towards that key (a quarter of the way or more). If so, the space writes that word. Backspace takes it back, and the same letters are then left alone.
 - **Only common words, only a leaning touch.** A word typed on the middles of its keys is never changed by this rule, and it writes everyday words only.
-- **On the four recordings** the rule changes 38 words. Followed to the word that stood there in the end, 23 come out as that word and 5 that were kept would be changed.
+- **Names and your own words stay.** A name typed with its capital (`Jim`) is not read as another word, and neither is a short word you have written before.
+- **On the four recordings** the rule changes 36 words. Followed to the word that stood there in the end, 21 come out as that word and 5 that were kept would be changed.
 - **In the `-recording` file:** the keyboard's line for a word names the word this rule writes in `short`, and the word's own line says `by` `short`.
 
 ## 0.20.0

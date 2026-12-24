@@ -1148,8 +1148,11 @@ class ReplayTest {
         val outcome = replay.outcome(replay.only(), rule021)
         assertEquals("ib", outcome.writes)
         assertEquals(Gap.SENTENCE_LANGUAGE, outcome.gap)
-        // a rule that does not ask has no gap, and neither have letters the rule is not asked for
+        // a rule that does not ask has no gap
         assertNull(replay.outcome(replay.only(), rule020).gap)
+        // and neither have letters the rule is not asked for: four of them
+        val long = short(MadeUpReplay.TypedWord("ibnm", mapOf(1 to 'n'), emptyList()), words = null)
+        assertTrue(long.outcome(long.only(), rule021).gap != Gap.SENTENCE_LANGUAGE)
     }
 
     @Test
@@ -1157,6 +1160,5 @@ class ReplayTest {
         assertTrue(Replay.ruleOf("0.21.0").shortWord)
         assertTrue(Replay.ruleOf("0.21.0-recording").shortWord)
         assertFalse(Replay.ruleOf("0.20.0").shortWord)
-        assertEquals(rule021.shortWord, Replay.ruleOf("0.21.0").shortWord)
     }
 }

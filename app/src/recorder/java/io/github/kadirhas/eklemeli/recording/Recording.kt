@@ -645,7 +645,7 @@ object Recording {
             offer, answer?.fixes?.firstOrNull()?.changes.orEmpty().map { it.name }.sorted(), continuedPack, continuedOther,
             newlyAsked(SuffixChain.takeAsked(), askedWritten, small = false) + newlyAsked(SuffixChain.takeAskedSmall(), askedSmallWritten, small = true) +
                 newlyCounted(SuffixChain.takeAskedCounts()),
-            restore, name, suggestion, suggestionSupport, suggestionCount, suggestionWrites, respelled,
+            restore, name, suggestion, suggestionSupport, suggestionCount, suggestionWrites, respelled, short,
         ))
     }
 

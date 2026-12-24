@@ -12,9 +12,27 @@ class ShortWordTest {
     private fun count(words: Map<String, Int>): (String) -> Int = { words[it] ?: -1 }
 
     /** [typed] with the letter at each index of [leans] touched that share of the way towards the named key. */
-    private fun fix(typed: String, vararg leans: Pair<Int, Pair<Char, Double>>, words: Map<String, Int> = list, rule: FixRule = this.rule, kept: Int = 0): String? {
+    private fun fix(
+        typed: String, vararg leans: Pair<Int, Pair<Char, Double>>, words: Map<String, Int> = list, rule: FixRule = this.rule, kept: Int = 0,
+        facts: ShortWord.Facts = ShortWord.Facts(),
+    ): String? {
         val touches = leans.associate { (index, lean) -> index to MadeUpKeys.towards(typed[index].lowercaseChar(), lean.first, lean.second) }
-        return ShortWord.fix(typed, MadeUpKeys.meantOf(typed, touches, rule, kept), count(words))
+        return ShortWord.fix(typed, MadeUpKeys.meantOf(typed, touches, rule, kept), facts, count(words))
+    }
+
+    @Test
+    fun lettersTheOwnerTookBackOrTheEngineKeepsOrHasAFixForStay() {
+        assertNull(fix("ti", 1 to ('o' to 0.3), facts = ShortWord.Facts(leftAlone = true)))
+        assertNull(fix("ti", 1 to ('o' to 0.3), facts = ShortWord.Facts(keptAsTyped = true)))
+        assertNull(fix("ti", 1 to ('o' to 0.3), facts = ShortWord.Facts(engineDecides = true)))
+    }
+
+    @Test
+    fun aNameTypedWithItsCapitalStays() {
+        // the list has the letters with a capital only: typed so, it is that entry; typed small, it is no word
+        val names = list + ("Ti" to 90)
+        assertNull(fix("Ti", 1 to ('o' to 0.3), words = names))
+        assertEquals("to", fix("ti", 1 to ('o' to 0.3), words = names))
     }
 
     @Test

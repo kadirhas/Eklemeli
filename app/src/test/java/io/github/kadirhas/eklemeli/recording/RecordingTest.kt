@@ -757,6 +757,19 @@ class RecordingTest {
         }
     }
 
+    @Test fun `a word the rule for short words wrote is named on the engine line and called the rule's`() {
+        start()
+        touch()
+        Recording.engine("ib", null, false, false, false, false, false, true, null, false, false, short = "in")
+        assertEquals("in", last("engine").text("short"))
+        Recording.word("ib", "in", false, " ")
+        assertEquals("short", last("word").text("by"))
+        // the word is over: the next line names no such word
+        touch()
+        Recording.engine("ib", null, false, false, false, false, false, true, null, false, false)
+        assertFalse("short" in last("engine"))
+    }
+
     @Test fun `a word the suggestion rule wrote is called the rule's`() {
         start()
         touch()

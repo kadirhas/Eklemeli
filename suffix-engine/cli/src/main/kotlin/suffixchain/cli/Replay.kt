@@ -615,7 +615,7 @@ class Replay(
         // A short word that is no word of the sentence's language, where nothing above writes (design 7.27).
         var byShortWord = false
         if (rule.shortWord && case.sort != Sort.REBUILT && said.fix == null && (stockWord == null || behind != null) && suggested?.writes == null) {
-            val short = shortWord(case, rule, Picture(spread, shiftAcross, shiftUp))
+            val short = shortWord(case, said, rule, Picture(spread, shiftAcross, shiftUp))
             if (short.unknown && gap == null) gap = Gap.SENTENCE_LANGUAGE
             if (short.writes != null) {
                 writes = short.writes
@@ -642,7 +642,7 @@ class Replay(
      * counts of the lists of the language its sentence was read as. The word gets the first
      * capital of the typed letters.
      */
-    private fun shortWord(case: Case, asked: FixRule, picture: Picture): Short {
+    private fun shortWord(case: Case, said: Said, asked: FixRule, picture: Picture): Short {
         val typed = case.typed
         if (typed.length !in ShortWord.SHORTEST..ShortWord.LONGEST) return Short(null, false)
         val capitals = typed.count { it.isUpperCase() }
@@ -652,12 +652,15 @@ class Replay(
             continuedInPackLanguage = false, continuedInOtherLanguage = false,
         )
         if (!SpaceRule.mayWrite(spaceFacts, FixFor.SHORT_WORD, packSentence = false)) return Short(null, false)
-        val count = sentenceCount ?: return Short(null, typed.all { it.isLetter() })
         val grid = grid(case.keys, picture, case.lacks)
         val rule = ruleOn(grid, case.ownLanguage, asked)
         var unknown = false
-        val word = ShortWord.fix(typed, reading(grid, typed, case.letters, case.keptLetters, rule)) { asked ->
-            count(case, asked) ?: run { unknown = true; 0 }
+        val facts = ShortWord.Facts(
+            leftAlone = personalAt(case.tableAt).isLeftAlone(typed), keptAsTyped = said.keepsAsTyped,
+            engineDecides = said.fix != null || said.answer.otherLanguage,
+        )
+        val word = ShortWord.fix(typed, reading(grid, typed, case.letters, case.keptLetters, rule), facts) { asked ->
+            sentenceCount?.invoke(case, asked) ?: run { unknown = true; 0 }
         }
         if (unknown) return Short(null, true)
         // The capital of no language in particular, as for the first suggestion ("In", not the Turkish capital of "i").

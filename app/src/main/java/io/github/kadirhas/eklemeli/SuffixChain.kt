@@ -565,7 +565,8 @@ object SuffixChain {
      * touch of that letter leans towards the other key; in small letters, else null. Asked where
      * neither the engine nor HeliBoard's corrector writes another word; the conditions of the
      * space itself are the caller's. Letters taken back before stay, and so do letters the engine
-     * knows something for in a sentence of the pack's language.
+     * keeps as typed or has a fix of its own for. In a sentence of the pack's language a complete
+     * word of the pack is a word.
      *
      * @param answer the engine's answer for the same letters
      */
@@ -574,13 +575,17 @@ object SuffixChain {
         val facilitator = dictionaries ?: return null
         val meant = pinnedSwaps ?: (pinnedPicture ?: keyboardPicture)?.reading(points, typed) ?: return null
         if (!meant.rule.shortWord || typed.length !in ShortWord.SHORTEST..ShortWord.LONGEST) return null
-        if (answer.clearFix() != null || answer.otherLanguage || current.personal.isLeftAlone(typed)) return null
+        val facts = ShortWord.Facts(
+            leftAlone = current.personal.isLeftAlone(typed), keptAsTyped = keepsAsTyped(typed, points, packSentence),
+            engineDecides = answer.clearFix() != null || answer.otherLanguage,
+        )
         // The language the bar goes by is the reading of the sentence (design 7.22).
         val sentence = facilitator.currentLocale
-        if (sentence.language == current.locale.language && FirstSuggestion.engineKnows(answer, keepsAsTyped(typed, points, packSentence))) return null
-        val word = ShortWord.fix(typed, meant) { asked ->
+        val inPackLanguage = sentence.language == current.locale.language
+        val word = ShortWord.fix(typed, meant, facts) { asked ->
             val counted = facilitator.mainDictionaryFrequency(asked, sentence)
-            if (counted >= 0) counted else if (facilitator.isValidWord(asked, sentence)) 0 else -1
+            // A complete word of the pack that the language's list does not count is a word, too rare to be written.
+            if (counted >= 0) counted else if (facilitator.isValidWord(asked, sentence) || (inPackLanguage && current.personal.knows(asked))) 0 else -1
         } ?: return null
         lastSuggestionFix = typed to word
         return word
@@ -960,6 +965,9 @@ object SuffixChain {
             count
         }
     }
+
+    /** True if the language the bar goes by, the reading of the sentence (design 7.22), is the pack's. */
+    fun sentenceIsInPackLanguage(): Boolean = loaded?.let(::sentenceIsInPackLanguage) ?: false
 
     private fun sentenceIsInPackLanguage(current: Loaded): Boolean {
         val facilitator = dictionaries ?: return true

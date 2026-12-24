@@ -1063,7 +1063,7 @@ class SuggestTest {
     private fun typeEnglishBesideTurkish() {
         typeWithTouchPoints()
         SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
-        val counts = mapOf("what" to 190, "when" to 150, "wash" to 120, "in" to 240, "im" to 40)
+        val counts = mapOf("what" to 190, "when" to 150, "wash" to 120, "in" to 240, "im" to 40, "Ib" to 60)
         val english = Mockito.mock(DictionaryFacilitator::class.java)
         Mockito.`when`(english.mainLocale).thenReturn(Locale.ENGLISH)
         Mockito.`when`(english.currentLocale).thenReturn(Locale.ENGLISH)
@@ -1214,6 +1214,15 @@ class SuggestTest {
         tapTypingSuggestions = suggestionResults(emptyList())
         val results = typed("im", 1 to 'n')
         assert(!results.willAutoCorrect)
+    }
+
+    @Test fun `a name typed with its capital stays`() {
+        typeEnglishBesideTurkish()
+        // the list has `Ib` with a capital only: typed small it is no word, typed with the capital it is that entry
+        tapTypingSuggestions = suggestionResults(emptyList())
+        assertEquals("in", written(typed("ib", 1 to 'n')).word)
+        tapTypingSuggestions = suggestionResults(emptyList())
+        assert(!typed("Ib", 1 to 'n').willAutoCorrect)
     }
 
     @Test fun `a short word yields to a correction of the keyboard's own to another word`() {
