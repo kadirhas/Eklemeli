@@ -39,7 +39,7 @@ Android 15. The debug build installed fresh and walked through the welcome scree
 7. The two pages use the app's ordinary look, HeliBoard's welcome screens their own colours; and the way out of the language page without an answer is the back key, which closes the app.
 8. The settings line opens the second page only. The language page is not opened again: its answer would replace keyboards arranged since in Languages & Layouts.
 9. The settings line and the pages have no automated test; they were walked on the emulator.
-10. The Turkish closing line is the builder's pick among three put to the owner; the Turkish and Swedish texts wait for the owner's reading.
+10. The Turkish closing line was put to the owner as one of three and chosen by them (2026-12-24). The other Turkish and Swedish texts are the builder's; the owner released the version without changing them.
 
 The files of the final code (after the fixes of package 24's second review and the Swedish wording) were built again and pass the check; the signed `-recording` file was installed on the emulator and a line typed with it came out as before (`Merhaba yapacak geliyor `), 0 crashes. The two walks above were not repeated on it.
 
