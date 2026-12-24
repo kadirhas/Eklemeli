@@ -41,6 +41,8 @@ Android 15. The debug build installed fresh and walked through the welcome scree
 9. The settings line and the pages have no automated test; they were walked on the emulator.
 10. The Turkish closing line is the builder's pick among three put to the owner; the Turkish and Swedish texts wait for the owner's reading.
 
+The files of the final code (after the fixes of package 24's second review and the Swedish wording) were built again and pass the check; the signed `-recording` file was installed on the emulator and a line typed with it came out as before (`Merhaba yapacak geliyor `), 0 crashes. The two walks above were not repeated on it.
+
 A second review read the settings line and the Swedish texts after they were built: no defect; three Swedish wordings were made more natural at its word. Its remarks: "How it works" is the only page of the settings without the bar and arrow at the top (its button and the back key lead back), and on a keyboard without Turkish the page's `gel` shows nothing.
 
 An independent review read the draft: the saving uses the same mechanism as HeliBoard's own language screens, and nothing changes for an installed keyboard. Its findings (a guard that did not do what its comment said, an English that depended on chance) were fixed with tests.
