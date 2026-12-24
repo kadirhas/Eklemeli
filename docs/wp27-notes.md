@@ -1,6 +1,6 @@
 # Package 27 notes: a correction that changes no letter (version 0.20.0)
 
-The owner chose this package on 2026-12-24 from the count of corrections that are taken back, and said to go on building while away. The design (7.26) changed twice under the numbers and the owner has not read it. Nothing is merged or released.
+The owner chose this package on 2026-12-24 from the count of corrections that are taken back, and said to go on building while away. The design (7.26) changed twice under the numbers. The owner read the report of it the same evening and said to merge and release: 0.20.0.
 
 ## What was found
 

@@ -1829,7 +1829,7 @@ any other app                       [>]  yapacak | yapacaklar | yapacağım    a
 
 **Not in this package.** The strength of the correction. A page for the recording APK. Any permission. A look or theme. The order of the list after the phone's languages (English second on a phone in Turkish would read better than Bulgarian).
 
-### 7.26 A correction that changes no letter (builder's proposal, built 2026-12-24; the owner has not read it yet)
+### 7.26 A correction that changes no letter (builder's proposal, built 2026-12-24; released the same day at the owner's word, given on the builder's report)
 
 **Intent.** On 2026-12-24 the corrections the owner takes back were counted on the four recordings: 90 of 657. Three small groups held most of the keyboard's own mistakes, and the owner chose the package that looks at them. Looked at case by case (`docs/wp27-notes.md`), they are one thing. A short word is typed with one wrong key (the made-up `tc` for `to`). HeliBoard's corrector looks the letters up in the word lists of every enabled language without looking at capitals or at the marks on letters, finds the same letters as an abbreviation (`TC`) or as a word of another language with a mark (`dor` as `dör`), and writes that. No letter was corrected: the wrong key is still there, now in capitals. Such a correction is called a respelling here.
 
@@ -1954,6 +1954,8 @@ Each is a stopping point. The detailed plan is written separately.
 | 24 | Small fixes: softened forms, one capital, and boxes that do not say they are text boxes (7.24; owner's decision, 2026-12-24). Built in one piece | With `kitabım` written often, `kitap` offers it first; `YAPACAK` typed once with caps lock is not offered in capitals from then on; a new contact's name box in Google's contact app has a bar and is corrected (the owner's phone shows that) |
 | 18 | The first start: which languages, and what the bar does (7.25; owner's decision, 2026-12-24). Built in one piece | A fresh install asks "Which languages do you type in?" with Turkish and the phone's languages ticked and makes one keyboard of the answer; a second page shows the bar in three lines with a box to try it in; an update asks nothing |
 | 27 | A correction that changes no letter (7.26; built 2026-12-24 at the owner's word to go on while away, the design not read by them yet). Built in one piece: count, bench and engine first, then the keyboard | Where HeliBoard would write `TC` for `tc` or `dör` for `dor`, the engine's fix or the next suggestion is written when the touches speak for it; a table that says what the rule does with the 57 such corrections of the recordings |
+
+**State on 2026-12-24 (night):** the owner read the report of package 27 (what was found, what the rule does on the recordings, the builder's calls) and said to merge and release it: 0.20.0. Open: the owner's phone test, a recording made on 0.20.0 as the first independent look, and the short words with one neighbouring key wrong as a package of their own.
 
 **State on 2026-12-24 (evening):** package 27 (7.26), a correction that changes no letter, is built as version 0.20.0 on a local branch (`docs/wp27-notes.md`). The owner chose the package and said to go on building while away; the design itself, which changed twice under the numbers, they have not read. It is not merged and not released: both wait for their word.
 
