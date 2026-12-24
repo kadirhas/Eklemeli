@@ -40,7 +40,7 @@ The reader of places (`NextPlaces`, behind `next.sh` and `language.sh`) took eve
 | Kept places | 3,164 | 3,332 |
 | Before the first letter: today's bar | 341 (10.8%) | 369 (11.1%) |
 | Before the first letter: with the tables | 488 (15.4%) | 526 (15.8%) |
-| The same in Turkish sentences | 62 → 120 of 1,495 | 79 → 147 of 1,639 |
+| In Turkish sentences: today's bar, with the tables | 62, 120 of 1,495 | 79, 147 of 1,639 |
 | After one letter: today's bar | 349 of 1,613 (21.6%) | 367 of 1,678 (21.9%) |
 | After one letter: with the tables | 451 (28.0%) | 472 (28.1%) |
 | The gate of 7.21 | met | met |
@@ -55,6 +55,34 @@ The numbers in `docs/wp14-notes.md` and `docs/wp16-notes.md` are those of the da
 - **A word of the pack written once with a capital, or once in capitals, is written that way from then on** (first on the bar, and by the space when it fixes a typo: `yaoacak` → `YAPACAK`). How many uses make a spelling is a choice, so it waits too.
 - **A count at the largest number wraps with the next use.** Only a damaged or hand-edited table file can hold such a count.
 - **The bench: a backspace run that goes through the last word into the word before** leaves the earlier word counted as "typed right" in `replay.sh`. Whether that is a defect is the owner's call: the sibling case (the cursor moved back into a word) is a known limit of package 8.
+
+## On the emulator
+
+Android 15, Turkish keys with English and Swedish, the signed normal APK of 0.17.1 on a clean package, in the message app's box. 0.17.0 was typed first for the lines of the first block.
+
+| Typed (`L` = a tap on the bar's left word) | 0.17.0 | 0.17.1 |
+|---|---|---|
+| `gel`, `L`, `"sonra` | `Geliyor"sonra` | `Geliyor "sonra` |
+| `"gel`, `L`, `"sonra` (the quote closes) | `"Geliyor"sonra` | `"Geldi"sonra` |
+| `gel`, `L`, `(sonra` | `Geldi (sonra` | `Geliyor (sonra` |
+| `gel`, `L`, `)sonra` | `Geldi)sonra` | `Geldi)sonra` |
+| `gel`, `L`, `?sonra` | `Geliyor? Sonra` | `Geliyor? Sonra` |
+| `gel`, `L`, `!` | `Geldi! ` | `Geldi! ` |
+| `gel`, `L`, space, `sonra` | `Geliyor sonra` | `Geliyor sonra` |
+| `gel`, `L`, two spaces, `sonra` | `Geldi. Sonra` | `Geldi. Sonra` |
+
+Only the opening quote differs. Which form stands at the left (`Geldi`, `Geliyor`) changes from line to line in both versions, as the bar learns from the taps.
+
+On 0.17.1 alone:
+
+- `gel`, a tap on the bar, then an emoji from the emoji page: `Geliyor 😀`, the space stays.
+- `ırmak geldi.iyi` gives `Irmak geldi. İyi`; the cursor moved behind `Irmak` with the arrow keys and a space typed: `Irmak  geldi. İyi`, the first letter stays.
+- `ıspanak`, Enter, `i`, two backspaces, space: `Ispanak `, the first letter stays.
+- The twelve lines of `suffix-engine/emulator/mark-list.txt` that tap the bar or type a quote or a bracket: the marks and their spaces are as the list expects in all twelve; three lines show another form than the list names (`Geliyor` where the list has `Geldi` or `Gelirken`), from the same learning.
+- `suffix-engine/emulator/language-list.txt`, which types the capital `I` and `İ` in sentences of three languages: 16 of 16 lines as the list expects.
+- No crash in the phone's log during the runs.
+
+Not typed: the incognito fix, the two `ı`/`i` comparisons, the form offered twice and the spelling after a word is taken back. Each needs a learned table that is tedious to build by taps; their tests stand for them.
 
 ## Checked
 
