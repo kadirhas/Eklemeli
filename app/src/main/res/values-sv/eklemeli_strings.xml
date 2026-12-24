@@ -7,9 +7,9 @@
     <string name="first_languages_hint">Alla i ett tangentbord: du skriver utan att byta.</string>
     <string name="first_continue">Fortsätt</string>
     <string name="first_how_title">Så fungerar det</string>
-    <string name="first_how_1">1. När du skriver turkiska visas fortsättningen på ordet ovanför tangenterna. Skriv gel och tryck på ett av orden.</string>
-    <string name="first_how_2">2. En fel tangent rättas när du trycker på mellanslag: yaoacak blir yapacak.</string>
-    <string name="first_how_3">3. Ville du inte ha en rättning? Tryck på backsteg en gång.</string>
+    <string name="first_how_1">1. När du skriver på turkiska visas fortsättningen på ordet ovanför tangenterna. Skriv gel och tryck på ett av orden.</string>
+    <string name="first_how_2">2. Trycker du på fel tangent rättas ordet när du trycker på mellanslag: yaoacak blir yapacak.</string>
+    <string name="first_how_3">3. Ville du inte ha rättningen? Tryck på backsteg en gång.</string>
     <string name="first_try_here">Prova här</string>
     <string name="first_done">Klar</string>
 </resources>

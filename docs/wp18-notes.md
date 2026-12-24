@@ -24,7 +24,7 @@ Android 15. The debug build installed fresh and walked through the welcome scree
 
 - Phone in Turkish: the language page with only `Türkçe` ticked; with `English (United States)` ticked too the keyboard saved is the Turkish one with English added. The second page, then HeliBoard's closing screen with `Tebrikler, klavyeniz hazır!`.
 - The settings' first page has the line `Nasıl çalışır?` above `Hakkında`. It opens the second page; in its box `gel` shows `geliyor | geldi | geldik`, and `Bitti` leads back to the settings.
-- Phone in Swedish: both pages in Swedish, `Türkçe` and `Svenska` ticked, and the keyboard saved is the Turkish one with Swedish added. (A second phone language could not be set on the emulator; the ticks for two phone languages are in `FirstLanguagesTest`.)
+- Phone in Swedish (walked before three of the Swedish lines got their final wording): both pages in Swedish, `Türkçe` and `Svenska` ticked, and the keyboard saved is the Turkish one with Swedish added. (A second phone language could not be set on the emulator; the ticks for two phone languages are in `FirstLanguagesTest`.)
 - An update: the signed 0.19.0 over a signed 0.18.0 whose keyboard is Turkish with English and Swedish. The app opens its settings and asks nothing, the keyboard is the same afterwards, and the question is marked as answered. Typed there: `merhaba`, `yaoacak` and a space, `gel` and a tap give `Merhaba yapacak geliyor `. No crash in the log.
 - `.github/check-apks.sh` passes for the signed pair: no recorder in the normal APK, the same certificate, version code 31.
 
@@ -41,6 +41,8 @@ Android 15. The debug build installed fresh and walked through the welcome scree
 9. The settings line and the pages have no automated test; they were walked on the emulator.
 10. The Turkish closing line is the builder's pick among three put to the owner; the Turkish and Swedish texts wait for the owner's reading.
 
+A second review read the settings line and the Swedish texts after they were built: no defect; three Swedish wordings were made more natural at its word. Its remarks: "How it works" is the only page of the settings without the bar and arrow at the top (its button and the back key lead back), and on a keyboard without Turkish the page's `gel` shows nothing.
+
 An independent review read the draft: the saving uses the same mechanism as HeliBoard's own language screens, and nothing changes for an installed keyboard. Its findings (a guard that did not do what its comment said, an English that depended on chance) were fixed with tests.
 
 ## The texts
@@ -51,8 +53,8 @@ An independent review read the draft: the saving uses the same mechanism as Heli
 | Page 1, line | All of them in one keyboard: you type without switching. | Hepsi tek klavyede: dil değiştirmeden yazarsınız. | Alla i ett tangentbord: du skriver utan att byta. |
 | Button | Continue | Devam | Fortsätt |
 | Page 2, title (and the settings line) | How it works | Nasıl çalışır? | Så fungerar det |
-| 1 | As you type Turkish, the rest of the word shows above the keys. Type gel and tap one of the words. | Türkçe yazarken kelimenin devamı tuşların üstünde çıkar. gel yazın ve çıkan kelimelerden birine dokunun. | När du skriver turkiska visas fortsättningen på ordet ovanför tangenterna. Skriv gel och tryck på ett av orden. |
-| 2 | A wrong key is fixed when you press space: yaoacak becomes yapacak. | Yanlış tuşa basarsanız boşluk tuşu düzeltir: yaoacak, yapacak olur. | En fel tangent rättas när du trycker på mellanslag: yaoacak blir yapacak. |
-| 3 | If you did not want a fix, press backspace once. | Düzeltmeyi istemediyseniz silme tuşuna bir kez basın. | Ville du inte ha en rättning? Tryck på backsteg en gång. |
+| 1 | As you type Turkish, the rest of the word shows above the keys. Type gel and tap one of the words. | Türkçe yazarken kelimenin devamı tuşların üstünde çıkar. gel yazın ve çıkan kelimelerden birine dokunun. | När du skriver på turkiska visas fortsättningen på ordet ovanför tangenterna. Skriv gel och tryck på ett av orden. |
+| 2 | A wrong key is fixed when you press space: yaoacak becomes yapacak. | Yanlış tuşa basarsanız boşluk tuşu düzeltir: yaoacak, yapacak olur. | Trycker du på fel tangent rättas ordet när du trycker på mellanslag: yaoacak blir yapacak. |
+| 3 | If you did not want a fix, press backspace once. | Düzeltmeyi istemediyseniz silme tuşuna bir kez basın. | Ville du inte ha rättningen? Tryck på backsteg en gång. |
 | The box | Try it here | Burada deneyin | Prova här |
 | Button | Done | Bitti | Klar |
