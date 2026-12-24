@@ -52,4 +52,18 @@ class SentenceListsTest {
         assertEquals("tr", read[0])
         assertEquals("en", read.last())
     }
+
+    @Test
+    fun aWordsCountIsAskedOfTheListOfTheLanguageTheSentenceWasReadAs() {
+        // design 7.27: how common a word is where the sentence is; below 0 where it is no word there
+        val lists = mapOf("en" to mapOf("in" to 240, "Ib" to 90), "tr" to mapOf("in" to 3))
+        val sentence = SentenceLists(lists, listOf("en", "tr", null), words, packLanguage = "tr", packKnows = { it == "ib" })
+        assertEquals(240, sentence.count(cases, whole[0], "in"))
+        // an entry with a capital is a name or an abbreviation: the small letters are no word
+        assertEquals(-1, sentence.count(cases, whole[0], "ib"))
+        assertEquals(3, sentence.count(cases, whole[1], "in"))
+        // the pack knows a word that its language's list does not count: a word, and too rare to be written
+        assertEquals(0, sentence.count(cases, whole[1], "ib"))
+        assertNull(sentence.count(cases, whole[2], "in"))
+    }
 }

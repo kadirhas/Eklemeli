@@ -228,7 +228,8 @@ private fun run(args: Array<String>) {
                 val sentenceLists = replayArgs.dicts?.let { SentenceLists.of(sessions, engine, pack.language, it) }
                 lateinit var replay: Replay
                 val sentenceHas = sentenceLists?.let { lists -> { case: Case, word: String -> lists.has(replay.cases.cases, case, word) } }
-                replay = Replay(engine, sessions, Locale.forLanguageTag(pack.language), TurkishQ.partners, otherWords, otherSmallWords, otherWordCounts, sentenceHas)
+                val sentenceCount = sentenceLists?.let { lists -> { case: Case, word: String -> lists.count(replay.cases.cases, case, word) } }
+                replay = Replay(engine, sessions, Locale.forLanguageTag(pack.language), TurkishQ.partners, otherWords, otherSmallWords, otherWordCounts, sentenceHas, sentenceCount)
                 sentenceLists?.tiedOf(replay.cases.cases)?.let { (lines, languages) ->
                     println("the sentence's language (design 7.26): ${replay.cases.cases.count { it.sort == Sort.WHOLE }} whole words, $lines tied to a word line, $languages of them with a language")
                 }

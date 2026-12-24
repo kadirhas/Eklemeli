@@ -144,7 +144,8 @@ object RecordingLines {
      * the engine's own. Since 0.20.0 also, only where there is one: [respelled], the keyboard's own
      * correction ([stockCorrection]) where it changes no letter, only capitals or a mark, and so does
      * not hold the engine's fix or the next suggestion back (design 7.26); [suggestion] is then the
-     * one behind it. The word itself: where it yielded, no other line says what it was.
+     * one behind it. The word itself: where it yielded, no other line says what it was. Since 0.21.0
+     * also, only where there is one: [short], the word the rule for short words writes (design 7.27).
      */
     fun engine(
         t: Long, typed: String, fix: String?, forStart: Boolean, fixes: List<FixScore>, source: String,
@@ -153,7 +154,7 @@ object RecordingLines {
         offer: String?, changes: List<String>, continuedPack: Boolean, continuedOther: Boolean, asked: List<Asked>,
         restore: Boolean, name: Boolean,
         suggestion: String? = null, suggestionSupport: Double = 0.0, suggestionCount: Int = 0, suggestionWrites: Boolean = false,
-        respelled: String? = null,
+        respelled: String? = null, short: String? = null,
     ) = line("engine", t) {
         put("typed", typed)
         put("fix", fix?.let { JsonPrimitive(it) } ?: JsonNull)
@@ -190,6 +191,7 @@ object RecordingLines {
         put("restore", restore)
         put("name", name)
         if (respelled != null) put("respelled", respelled)
+        if (short != null) put("short", short)
         put("suggestion", if (suggestion == null) JsonNull else buildJsonObject {
             put("w", suggestion)
             put("support", suggestionSupport)
@@ -297,12 +299,14 @@ object RecordingLines {
      * space was allowed to write), the capital-letter rule of package 4 (`capital`), or else
      * HeliBoard's own correction (`heliboard`). Since 0.14.0 also the rule for letters that are no
      * word (`suggestion`; [suggestionFix] is the first suggestion of the dictionaries that the
-     * last answer let the space write, design 7.20).
+     * last answer let the space write, design 7.20). Since 0.21.0 also the rule for short words
+     * (`short`; [shortFix] is the word the last answer let the space write, design 7.27).
      */
-    fun decidedBy(typed: String, written: String, picked: Boolean, engineFix: String?, suggestionFix: String? = null): String = when {
+    fun decidedBy(typed: String, written: String, picked: Boolean, engineFix: String?, suggestionFix: String? = null, shortFix: String? = null): String = when {
         picked -> "pick"
         written == typed -> "typed"
         written == suggestionFix -> "suggestion"
+        written == shortFix -> "short"
         written == engineFix -> "engine"
         onlyTheFirstCapitalDiffers(typed, written) -> "capital"
         else -> "heliboard"

@@ -130,6 +130,6 @@ object WordReadings {
      * of "ı" on a keyboard that has one, and from the key of "i" elsewhere: the first of the two
      * that answers is the key that was touched.
      */
-    private fun guessesAt(index: Int, typed: Char, small: Char, meant: Meant): List<LetterGuess> =
+    internal fun guessesAt(index: Int, typed: Char, small: Char, meant: Meant): List<LetterGuess> =
         if (typed == 'I') meant.at(index, '\u0131').ifEmpty { meant.at(index, small) } else meant.at(index, small)
 }

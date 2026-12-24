@@ -58,7 +58,7 @@ class KeyboardPicture internal constructor(private val grid: KeyGrid, internal v
         grid.lacking.isEmpty() -> FixRule.KEYBOARD
         ownLanguage -> FixRule.PLAIN
         else -> FixRule.PLAIN.copy(restoreOtherFrom = Long.MAX_VALUE)
-    }.withNames().withOtherLanguageDigits().withFirstSuggestion()
+    }.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords()
 
     /**
      * What the letters of [typed] may have been meant as, from where each was touched, under

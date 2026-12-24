@@ -296,6 +296,23 @@ class RecordingLinesTest {
 
     // ---- since 0.20.0 (design 7.26) ----
 
+    @Test fun `an engine line names the word the rule for short words writes`() {
+        fun line(short: String?) = parse(RecordingLines.engine(
+            5, "ib", null, forStart = false, fixes = emptyList(), source = "NONE",
+            inPackDicts = false, inOtherLanguage = false, packSentence = false, barSentence = false,
+            mayWrite = false, stockCorrection = false, continued = true,
+            offer = null, changes = emptyList(), continuedPack = false, continuedOther = true, asked = emptyList(),
+            restore = false, name = false, short = short,
+        ))
+        assertEquals("in", line("in")["short"]!!.jsonPrimitive.content)
+        assertEquals("suggestion", line("in").keys.last())
+        // every other line is as it was before 0.21.0
+        assertFalse("short" in line(null))
+        // and the word line says who decided
+        assertEquals("short", RecordingLines.decidedBy("ib", "in", false, null, null, "in"))
+        assertEquals("typed", RecordingLines.decidedBy("ib", "ib", false, null, null, "in"))
+    }
+
     @Test fun `an engine line names the keyboard's own correction where it only respells the typed letters`() {
         fun line(respelled: String?) = parse(RecordingLines.engine(
             5, "wjst", null, forStart = false, fixes = emptyList(), source = "NONE",

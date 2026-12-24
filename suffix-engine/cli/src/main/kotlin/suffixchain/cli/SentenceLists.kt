@@ -13,7 +13,10 @@ import java.util.Locale
  * word (since 0.16.0); for an older file it is the reading of design 7.22 run over the file's
  * written words, from the start of the file.
  */
-class SentenceLists(private val lists: Map<String, Map<String, Int>>, private val languages: List<String?>, private val words: List<WrittenWord>) {
+class SentenceLists(
+    private val lists: Map<String, Map<String, Int>>, private val languages: List<String?>, private val words: List<WrittenWord>,
+    private val packLanguage: String? = null, private val packKnows: (String) -> Boolean = { false },
+) {
     private var tied: IdentityHashMap<Case, Int>? = null
 
     /** How many of [cases] have a word line, and how many of them a language. */
@@ -30,6 +33,18 @@ class SentenceLists(private val lists: Map<String, Map<String, Int>>, private va
         val at = ties(cases)[case] ?: return null
         val list = lists[languages[at] ?: return null] ?: return null
         return word in list
+    }
+
+    /**
+     * Design 7.27: how common [word], in small letters, is in the list of the language the
+     * sentence of [case] was read as, 0 to 255; below 0 if it is no word there. A word the pack
+     * knows and its language's list does not count is a word, counted 0. Null as for [has].
+     */
+    fun count(cases: List<Case>, case: Case, word: String): Int? {
+        val at = ties(cases)[case] ?: return null
+        val language = languages[at] ?: return null
+        val list = lists[language] ?: return null
+        return list[word] ?: if (language == packLanguage && packKnows(word)) 0 else -1
     }
 
     companion object {
@@ -84,7 +99,7 @@ class SentenceLists(private val lists: Map<String, Map<String, Int>>, private va
             val asked = HashMap<String, Map<String, Int>>()
             val counts = { word: String -> asked.getOrPut(word) { LanguageReport.counts(word, lists, packLanguage, engine::wordCount, top, packKnows) } }
             val words = LanguageWords.of(sessions)
-            return SentenceLists(lists, languages(words, counts, order), words)
+            return SentenceLists(lists, languages(words, counts, order), words, packLanguage, packKnows)
         }
     }
 }

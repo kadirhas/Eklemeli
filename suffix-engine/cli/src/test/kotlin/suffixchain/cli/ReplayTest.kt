@@ -711,9 +711,10 @@ class ReplayTest {
         assertEquals(newest, Replay.ruleOf("0.12.0-recording"))
         assertEquals(newest, Replay.ruleOf("0.13.1"))
         // a later version, and one that cannot be read, is the newest rule: since 0.14.0 with the first suggestion,
-        // since 0.20.0 with the rule for the keyboard's own correction
-        assertEquals(newest.withFirstSuggestion().withStockRule(), Replay.ruleOf("1.0.0"))
-        assertEquals(newest.withFirstSuggestion().withStockRule(), Replay.ruleOf("a version that cannot be read"))
+        // since 0.20.0 with the rule for the keyboard's own correction, since 0.21.0 with the rule for short words
+        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords(), Replay.ruleOf("1.0.0"))
+        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords(), Replay.ruleOf("a version that cannot be read"))
+        assertEquals(newest.withFirstSuggestion().withStockRule(), Replay.ruleOf("0.20.0-recording"))
         assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("0.11.1"))
         assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("0.11.2-recording"))
     }
@@ -1088,5 +1089,74 @@ class ReplayTest {
         assertEquals(Replay.ruleOf("0.20.0"), Replay.ruleOf("0.20.0-recording"))
         val rule = Replay.ruleOf("0.20.0")
         assertFalse(rule.overStock || rule.respellingDropped || rule.respellingBySentence)
+    }
+
+    // ---- a short word with one key beside the meant one (design 7.27) ----------------------------
+
+    private val rule021 = rule020.withShortWords()
+
+    /** The lists of the language the made-up sentence is read as: "in" is common there, "ib" no word. */
+    private val sentenceWords = mapOf("in" to 240, "the" to 255, "is" to 230)
+
+    private fun short(
+        word: MadeUpReplay.TypedWord, words: Map<String, Int>? = sentenceWords, version: String = "0.13.1-recording",
+    ): Replay = MadeUpReplay.replayTyped(listOf(word), listCounts, version, sentenceCount = words?.let { list -> { _: Case, asked: String -> list[asked] ?: -1 } })
+
+    @Test
+    fun aShortWordIsReadAsTheCommonWordAKeyAway() {
+        val replay = short(MadeUpReplay.TypedWord("ib", mapOf(1 to 'n'), emptyList()))
+        val case = replay.only()
+        val outcome = replay.outcome(case, rule021)
+        assertEquals("in", outcome.writes)
+        assertTrue(outcome.byShortWord)
+        assertNull(outcome.gap)
+        // the rule of a keyboard before 0.21.0 leaves the letters
+        assertEquals("ib", replay.outcome(case, rule020).writes)
+        assertFalse(replay.outcome(case, rule020).byShortWord)
+    }
+
+    @Test
+    fun aShortWordStaysWhereTheTouchOrTheListDoesNotSpeakForAnother() {
+        // every key touched in its middle
+        val middle = short(MadeUpReplay.TypedWord("ib", emptyMap(), emptyList()))
+        assertEquals("ib", middle.outcome(middle.only(), rule021).writes)
+        // the letters are a word of the sentence's language
+        val word = short(MadeUpReplay.TypedWord("ib", mapOf(1 to 'n'), emptyList()), sentenceWords + ("ib" to 4))
+        assertEquals("ib", word.outcome(word.only(), rule021).writes)
+        // the word a key away is rare
+        val rare = short(MadeUpReplay.TypedWord("ib", mapOf(1 to 'n'), emptyList()), mapOf("in" to 90))
+        assertEquals("ib", rare.outcome(rare.only(), rule021).writes)
+    }
+
+    @Test
+    fun aShortWordYieldsToTheKeyboardsOwnCorrectionToAnotherWord() {
+        val replay = short(MadeUpReplay.TypedWord("ib", mapOf(1 to 'n'), listOf("ibn" to "heliboard"), stock = true))
+        assertEquals("ibn", replay.outcome(replay.only(), rule021).writes)
+    }
+
+    @Test
+    fun aShortWordIsReadBehindARespelling() {
+        // the keyboard's own correction only writes the letters in capitals (design 7.26)
+        val replay = short(MadeUpReplay.TypedWord("ib", mapOf(1 to 'n'), listOf("IB" to "heliboard"), stock = true))
+        assertEquals("in", replay.outcome(replay.only(), rule021).writes)
+        assertEquals("IB", replay.outcome(replay.only(), rule020).writes)
+    }
+
+    @Test
+    fun whereNobodySaysTheSentencesLanguageAShortWordIsAGap() {
+        val replay = short(MadeUpReplay.TypedWord("ib", mapOf(1 to 'n'), emptyList()), words = null)
+        val outcome = replay.outcome(replay.only(), rule021)
+        assertEquals("ib", outcome.writes)
+        assertEquals(Gap.SENTENCE_LANGUAGE, outcome.gap)
+        // a rule that does not ask has no gap, and neither have letters the rule is not asked for
+        assertNull(replay.outcome(replay.only(), rule020).gap)
+    }
+
+    @Test
+    fun aKeyboardFrom021AsksTheShortWordRule() {
+        assertTrue(Replay.ruleOf("0.21.0").shortWord)
+        assertTrue(Replay.ruleOf("0.21.0-recording").shortWord)
+        assertFalse(Replay.ruleOf("0.20.0").shortWord)
+        assertEquals(rule021.shortWord, Replay.ruleOf("0.21.0").shortWord)
     }
 }

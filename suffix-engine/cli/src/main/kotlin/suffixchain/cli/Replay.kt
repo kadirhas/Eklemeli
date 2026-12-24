@@ -8,6 +8,7 @@ import suffixchain.engine.FixFor
 import suffixchain.engine.FixRule
 import suffixchain.engine.KeyGrid
 import suffixchain.engine.Meant
+import suffixchain.engine.ShortWord
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.PersonalTable
 import suffixchain.engine.SpaceFacts
@@ -108,6 +109,7 @@ enum class HeldBy {
 class Outcome(
     val writes: String, val engineFix: String?, val gap: Gap?, val heldBy: HeldBy?, val nanos: Long, val byWordList: Boolean = false,
     val wordFixes: List<String> = emptyList(), val bySuggestion: Boolean = false, val couldSuggest: Boolean = false, val noWord: Boolean = false,
+    val byShortWord: Boolean = false,
 )
 
 /**
@@ -169,6 +171,7 @@ class Replay(
     private val otherSmallWords: ((String) -> Boolean)? = null,
     private val otherWordCounts: ((String) -> Int)? = null,
     private val sentenceHas: ((Case, String) -> Boolean?)? = null,
+    private val sentenceCount: ((Case, String) -> Int?)? = null,
 ) {
     val cases: CaseList = ReplayCases.of(sessions, partners, locale, engine.names)
 
@@ -609,6 +612,16 @@ class Replay(
             if (gap == null && suggested.unknown) gap = Gap.OTHER_LANGUAGE
             if (gap == null && suggested.noCandidate) gap = Gap.NO_CANDIDATE
         }
+        // A short word that is no word of the sentence's language, where nothing above writes (design 7.27).
+        var byShortWord = false
+        if (rule.shortWord && case.sort != Sort.REBUILT && said.fix == null && (stockWord == null || behind != null) && suggested?.writes == null) {
+            val short = shortWord(case, rule, Picture(spread, shiftAcross, shiftUp))
+            if (short.unknown && gap == null) gap = Gap.SENTENCE_LANGUAGE
+            if (short.writes != null) {
+                writes = short.writes
+                byShortWord = true
+            }
+        }
         if (!isReproduced(case)) gap = Gap.NOT_REPRODUCED
         val meant = case.meant
         val heldBy = if (meant == null || same(writes, meant)) null else heldBy(case, meant, said, rule, stockWord != null, continuedHeld)
@@ -616,7 +629,39 @@ class Replay(
         return Outcome(
             writes, said.fix, gap, heldBy, said.nanos, said.byList || suggested?.byList == true, wordFixes,
             bySuggestion = suggested?.writes != null, couldSuggest = suggested?.could == true, noWord = suggested?.noWord == true,
+            byShortWord = byShortWord,
         )
+    }
+
+    /** What the rule for short words did with a case (design 7.27); [unknown]: nobody says what the sentence's language has. */
+    private class Short(val writes: String?, val unknown: Boolean)
+
+    /**
+     * Asks the rule for short words as the keyboard does (`Suggest.kt`), where neither the engine
+     * nor the keyboard's own corrector writes another word: with the touches of the case and the
+     * counts of the lists of the language its sentence was read as. The word gets the first
+     * capital of the typed letters.
+     */
+    private fun shortWord(case: Case, asked: FixRule, picture: Picture): Short {
+        val typed = case.typed
+        if (typed.length !in ShortWord.SHORTEST..ShortWord.LONGEST) return Short(null, false)
+        val capitals = typed.count { it.isUpperCase() }
+        val spaceFacts = SpaceFacts(
+            correctionOn = sessions[case.session].autoCorrection, stockCorrection = false, composing = true, reopened = false,
+            hasDigits = typed.any { it.isDigit() }, mostlyCapitals = capitals > 1 && capitals != typed.length, endsWithQuote = typed.endsWith('\''),
+            continuedInPackLanguage = false, continuedInOtherLanguage = false,
+        )
+        if (!SpaceRule.mayWrite(spaceFacts, FixFor.SHORT_WORD, packSentence = false)) return Short(null, false)
+        val count = sentenceCount ?: return Short(null, typed.all { it.isLetter() })
+        val grid = grid(case.keys, picture, case.lacks)
+        val rule = ruleOn(grid, case.ownLanguage, asked)
+        var unknown = false
+        val word = ShortWord.fix(typed, reading(grid, typed, case.letters, case.keptLetters, rule)) { asked ->
+            count(case, asked) ?: run { unknown = true; 0 }
+        }
+        if (unknown) return Short(null, true)
+        // The capital of no language in particular, as for the first suggestion ("In", not the Turkish capital of "i").
+        return Short(word?.let { if (typed[0].isUpperCase()) it.replaceFirstChar { first -> first.titlecase(Locale.ROOT) } else it }, false)
     }
 
     /**
@@ -775,12 +820,14 @@ class Replay(
             val named = FixRule.KEYBOARD.withNames()
             val digits = named.withOtherLanguageDigits()
             val first = digits.withFirstSuggestion()
-            val newest = first.withStockRule()
+            val stock = first.withStockRule()
+            val newest = stock.withShortWords()
             val numbers = version.takeWhile { it.isDigit() || it == '.' }.split('.').map { it.toIntOrNull() }
             val major = numbers.getOrNull(0) ?: return newest
             val minor = numbers.getOrNull(1) ?: return newest
             return when {
-                major > 0 || minor >= 20 -> newest
+                major > 0 || minor >= 21 -> newest
+                minor >= 20 -> stock
                 minor >= 14 -> first
                 minor >= 12 -> digits
                 minor >= 11 -> named

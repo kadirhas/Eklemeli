@@ -140,4 +140,14 @@ class SpaceRuleTest {
         assertFalse(SpaceRule.mayWrite(facts(stockCorrection = true, reopened = true), FixFor.UNKNOWN_LETTERS, packSentence = true, stockYields = true))
         assertFalse(SpaceRule.mayWrite(facts(stockCorrection = true, correctionOn = false), FixFor.UNKNOWN_LETTERS, packSentence = true, stockYields = true))
     }
+
+    // design 7.27: every two letters begin some word, so a suggestion that continues them says nothing about a short word
+    @Test
+    fun aShortWordIsWrittenWhereASuggestionContinuesTheLetters() {
+        assertTrue(SpaceRule.mayWrite(ok.with(pack = true, other = true), FixFor.SHORT_WORD, packSentence = false))
+        assertFalse(SpaceRule.mayWrite(facts(stockCorrection = true), FixFor.SHORT_WORD, packSentence = false))
+        assertTrue(SpaceRule.mayWrite(facts(stockCorrection = true), FixFor.SHORT_WORD, packSentence = false, stockYields = true))
+        assertFalse(SpaceRule.mayWrite(facts(reopened = true), FixFor.SHORT_WORD, packSentence = false))
+        assertFalse(SpaceRule.mayWrite(facts(correctionOn = false), FixFor.SHORT_WORD, packSentence = false))
+    }
 }

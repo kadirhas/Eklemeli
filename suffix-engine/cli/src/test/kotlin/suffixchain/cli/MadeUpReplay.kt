@@ -258,9 +258,10 @@ object MadeUpReplay {
     /** The replay of [linesTyped] with the words of [list], each with how common it is, as the only word list. */
     fun replayTyped(
         words: List<TypedWord>, list: Map<String, Int>, version: String = "0.13.1-recording", sentenceHas: ((Case, String) -> Boolean?)? = null,
+        sentenceCount: ((Case, String) -> Int?)? = null,
     ): Replay = Replay(
         engine08(), RecordingFile.read(linesTyped(words, version).asSequence()), tr, TurkishQ.partners,
-        DictWords.asker(listOf(list.keys)), null, DictWords.counter(listOf(list)), sentenceHas,
+        DictWords.asker(listOf(list.keys)), null, DictWords.counter(listOf(list)), sentenceHas, sentenceCount,
     )
 
     // ---- a recording of 0.17.0 (design 7.23), every word invented as well -------------------------

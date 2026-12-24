@@ -27,6 +27,7 @@ import suffixchain.engine.PersonalEngine
 import suffixchain.engine.PersonalTable
 import suffixchain.engine.PlainLetters
 import suffixchain.engine.Sentences
+import suffixchain.engine.ShortWord
 import suffixchain.engine.Suggestion
 import suffixchain.engine.SuffixEngine
 import suffixchain.engine.WordReadings
@@ -556,6 +557,33 @@ object SuffixChain {
             ?: return SuggestionFix(candidate, WordReadings.of(typed, candidate, meant)?.support ?: 0.0, count, writes = false)
         lastSuggestionFix = typed to candidate
         return SuggestionFix(candidate, reading.support, count, writes = true)
+    }
+
+    /**
+     * Two or three letters that are no word of the language the sentence is read as (design 7.27):
+     * the common word of that language with one letter replaced by a key beside it, where the
+     * touch of that letter leans towards the other key; in small letters, else null. Asked where
+     * neither the engine nor HeliBoard's corrector writes another word; the conditions of the
+     * space itself are the caller's. Letters taken back before stay, and so do letters the engine
+     * knows something for in a sentence of the pack's language.
+     *
+     * @param answer the engine's answer for the same letters
+     */
+    fun shortWordFix(typed: String, points: TouchPoints?, packSentence: Boolean, answer: PersonalEngine.Answer): String? {
+        val current = loaded ?: return null
+        val facilitator = dictionaries ?: return null
+        val meant = pinnedSwaps ?: (pinnedPicture ?: keyboardPicture)?.reading(points, typed) ?: return null
+        if (!meant.rule.shortWord || typed.length !in ShortWord.SHORTEST..ShortWord.LONGEST) return null
+        if (answer.clearFix() != null || answer.otherLanguage || current.personal.isLeftAlone(typed)) return null
+        // The language the bar goes by is the reading of the sentence (design 7.22).
+        val sentence = facilitator.currentLocale
+        if (sentence.language == current.locale.language && FirstSuggestion.engineKnows(answer, keepsAsTyped(typed, points, packSentence))) return null
+        val word = ShortWord.fix(typed, meant) { asked ->
+            val counted = facilitator.mainDictionaryFrequency(asked, sentence)
+            if (counted >= 0) counted else if (facilitator.isValidWord(asked, sentence)) 0 else -1
+        } ?: return null
+        lastSuggestionFix = typed to word
+        return word
     }
 
     /** [word] in small letters, letter by letter and by no language's rules, as the lists of the other languages are asked. */

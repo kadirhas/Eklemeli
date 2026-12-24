@@ -41,6 +41,9 @@ enum class FixFor {
 
     /** They are a name of the pack as the typist wrote it: the capital and the mark are added, no letter is taken for a mistake. */
     NAME,
+
+    /** They are two or three letters and no word of the sentence's language (design 7.27, [ShortWord]). */
+    SHORT_WORD,
 }
 
 /** Whether the space writes the engine's fix: one function for the keyboard and for a replay on the PC. */
@@ -79,6 +82,8 @@ object SpaceRule {
         if (fixFor == FixFor.RESTORED || fixFor == FixFor.NAME) return true
         if (facts.stockCorrection && !stockYields) return false
         return when (fixFor) {
+            // Every two letters begin some word: a suggestion that continues them says nothing here.
+            FixFor.SHORT_WORD -> true
             FixFor.UNKNOWN_LETTERS -> !facts.continuedInPackLanguage && !facts.continuedInOtherLanguage
             FixFor.START_OF_A_WORD -> packSentence || !facts.continuedInOtherLanguage
             FixFor.A_WORD, FixFor.RESTORED, FixFor.NAME -> false

@@ -283,6 +283,17 @@ object SuffixBar {
         return entry(fix.word, capsMode, Locale.ROOT, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION)
     }
 
+    /**
+     * A short word with one key beside the meant one (design 7.27): the entry the space writes for
+     * [typed], else null. Asked right after [answer] for the same letters, where neither rule
+     * above writes. A fix as the engine's own are, with the capital of no language in particular.
+     */
+    fun shortWordFix(typed: String, capsMode: CapsMode, points: TouchPoints?, packSentence: Boolean): SuggestedWordInfo? {
+        val answer = lastEngineAnswer ?: return null
+        val word = SuffixChain.shortWordFix(typed, points, packSentence, answer) ?: return null
+        return entry(word, capsMode, Locale.ROOT, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION)
+    }
+
     private fun entry(word: String, capsMode: CapsMode, locale: Locale, score: Int, kind: Int) = SuggestedWordInfo(
         capitalize(word, capsMode, locale), "", score, kind, SuffixChain.SOURCE,
         SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE,

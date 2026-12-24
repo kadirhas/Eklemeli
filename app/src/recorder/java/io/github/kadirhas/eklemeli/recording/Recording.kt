@@ -449,6 +449,8 @@ object Recording {
     @Volatile private var engineFix: String? = null
     /** The first suggestion the rule for letters that are no word let the space write, by the last `engine` line (design 7.20). */
     @Volatile private var suggestionFix: String? = null
+    /** The word the rule for short words let the space write, by the last `engine` line (design 7.27). */
+    @Volatile private var shortFix: String? = null
     /** What this session has written about "is this a word of another language": every string once, and again if its answer changes. */
     private val askedWritten = HashMap<String, Boolean>()
     /** The same for "is this, in small letters, a common word of another language", which is asked about a name of the pack. */
@@ -625,11 +627,12 @@ object Recording {
         typed: String, fix: String?, forStart: Boolean, packSentence: Boolean, mayWrite: Boolean,
         stockCorrection: Boolean, continuedPack: Boolean, continuedOther: Boolean, offer: String?, restore: Boolean,
         name: Boolean, suggestion: String? = null, suggestionSupport: Double = 0.0, suggestionCount: Int = 0, suggestionWrites: Boolean = false,
-        respelled: String? = null,
+        respelled: String? = null, short: String? = null,
     ) {
         if (!live()) return
         engineFix = fix.takeIf { mayWrite }
         suggestionFix = suggestion.takeIf { suggestionWrites }
+        shortFix = short
         // a word nobody typed here, taken up at the cursor: nothing about it is written. What was asked on its
         // behalf was not kept ([asksAbout]); what waits to be written belongs to a word that was typed.
         if (typedText.hides(typed)) return
@@ -716,12 +719,13 @@ object Recording {
         if (!hidden) {
             val reading = SuffixChain.readingForRecording()
             write(RecordingLines.word(
-                sinceStart(), typed, written, RecordingLines.decidedBy(typed, written, picked, engineFix, suggestionFix), sep,
+                sinceStart(), typed, written, RecordingLines.decidedBy(typed, written, picked, engineFix, suggestionFix, shortFix), sep,
                 reading?.first, reading?.second,
             ))
         }
         engineFix = null
         suggestionFix = null
+        shortFix = null
         lastWritten = written
         lastSeparator = sep
         if (!hidden) {

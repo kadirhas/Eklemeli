@@ -231,14 +231,20 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 SuffixBar.suggestionFix(typedWordString, capsMode, suggestionsContainer.getOrNull(behind), suggestionsContainer.getOrNull(behind + 1),
                     touchPointsOnce.value, packSentence, behindRespelling = respelled)
             } else null
+            // Eklemeli: two or three letters that are no word of the sentence's language and that nothing above
+            // corrects: the common word one neighbouring key away, where the touch leans towards that key (design 7.27).
+            val shortFix = if (fix == null && suggestionFix == null && (!hasAutoCorrection || respelled) &&
+                SpaceRule.mayWrite(spaceFacts, FixFor.SHORT_WORD, packSentence = false, stockYields = respelled)) {
+                SuffixBar.shortWordFix(typedWordString, capsMode, touchPointsOnce.value, packSentence)
+            } else null
             val looked = SuffixBar.lastSuggestion // Eklemeli: what the rule looked at, written or not
             if (Recording.live()) Recording.engine( // Eklemeli: the recording mode
                 typedWordString, fix?.word, fixIsForStart, packSentence, engineFix != null, stockHasAutoCorrection,
                 continuedInPackLanguage, continuedInOtherLanguage, offer?.word, fixIsRestore, fixIsName,
                 looked?.word, looked?.support ?: 0.0, looked?.count ?: 0, suggestionFix != null,
-                if (respelled) suggestionsContainer.firstOrNull()?.word else null,
+                if (respelled) suggestionsContainer.firstOrNull()?.word else null, shortFix?.word,
             )
-            val spaceFix = engineFix ?: suggestionFix // Eklemeli
+            val spaceFix = engineFix ?: suggestionFix ?: shortFix // Eklemeli
             if (spaceFix != null) hasAutoCorrection = true
             // Eklemeli: one guess from the word before and the typed letters, where next-word suggestions are on (design 7.21).
             // A pair HeliBoard has for this word before, learned or its own, comes before the table's word.

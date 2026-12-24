@@ -1860,6 +1860,29 @@ Where neither is written, the respelling is written as before. A correction of t
 
 **Tests.** `StockRuleTest` (what is a respelling and what is not), `SpaceRuleTest` (the correction yields only when asked to), `ReplayTest` and `ReplayReportTest` (the rule and its rows on made-up words; a line of 0.20.0 is reproduced), `SentenceListsTest`, and in the keyboard `SuggestTest` (capitals and a mark yield to the next suggestion; a respelling yields to the engine's fix; it stays where the touches speak for no other word; an abbreviation typed on the middles of its keys keeps its capitals beside a common word; a correction to another word does not yield) and `RecordingLinesTest` (the new field). `FirstSuggestionTest` has the guard.
 
+### 7.27 A short word with one key beside the meant one (approved by the owner 2026-12-24, built the same night)
+
+**Intent.** What 7.26 left: a word of two or three letters typed with one wrong key, where the owner meant an everyday word (the made-up `ib` for `in`). Nothing fixes these. The engine's own search does not reach words that short, the rule of 7.20 starts at three letters and needs a suggestion of HeliBoard's own, and HeliBoard's corrector leaves the letters alone because they are often a word of another enabled language.
+
+**The rule.** At the space, for two or three typed letters with no capital behind the first:
+
+1. the letters are no word of the language the sentence is read as (7.22), in small letters; a word of another enabled language does not count;
+2. one letter replaced by a key beside it gives a word of that language counted 150 or more of 255;
+3. the touch of that letter speaks for the other key with at least 0.018 against its own, which on keys of one row is a touch a quarter of the way from the middle of its key to the middle of the other;
+4. of several such words the most common is written.
+
+It is asked only where nothing else writes another word: the engine has no fix, the rule of 7.20 writes nothing, and HeliBoard's corrector has no correction or only a respelling (7.26). The space's conditions hold as for any fix (correction on, a word being typed, not reopened), but a suggestion that continues the letters does not hold it back: every two letters begin some word. Letters the owner took back before stay, and in a sentence of the pack's language so do letters the engine knows anything for. Backspace takes the word back as for any fix.
+
+**Three settings were put to the owner** (the sketch outside the repository; unit: one word line, 3,755 in the four recordings, 102 where the rule could be asked; each followed to the word that stood there in the end): any word of the sentence's language, 36 right and 7 broken; common words only, 30 and 4; only letters that are a word of no enabled language, 16 and 1. The owner chose the common words.
+
+**The check before the keyboard.** The sketch measured the touch by geometry; the keyboard has its own touch reading. So the rule was built in the engine and on the bench first, with the line: at least 3 right for each broken and at least 20 right. Unit: the 3,449 whole words the bench follows, against the rule of 0.20.0. The rule changes 38: 23 become the word the owner ended with, 5 that were kept (one of them after being taken back once) are changed, 3 were wrong before and are wrong after, and for 7 nothing stood there in the end. With the support at 0.05: 21 and 4; with words counted 100 or more: 29 and 7; with any word: 30 and 8. The line is met; the numbers were not tuned further. They are measured on the recordings the pattern was found on: a recording made on 0.21.0 is the first independent look.
+
+**In the code.** `ShortWord.fix` in the engine (`FixRule.shortWord`, `shortWordSupport`, `shortWordCount`; `FixFor.SHORT_WORD` in `SpaceRule`). `Suggest.kt` asks it last, through `SuffixBar.shortWordFix` and `SuffixChain.shortWordFix`, which asks HeliBoard's dictionaries of the sentence's language. The recorder's engine line names the word in `short`, and the word line says `by` `short`. On the bench `Replay.outcome` asks it with `SentenceLists.count`; a keyboard since 0.21.0 asks under it (`Replay.ruleOf`).
+
+**Not built.** Four letters (no gain on the recordings: HeliBoard corrects those itself), two wrong keys, a missing or an extra letter, words with a capital in the list (names and abbreviations are never written by the rule), a row of its own in the bench's report.
+
+**Tests.** `ShortWordTest`, `SpaceRuleTest`, `ReplayTest` (the rule on made-up words; where nobody says the sentence's language it is a gap), `SentenceListsTest`, and in the keyboard `SuggestTest` and `RecordingLinesTest`.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -1954,6 +1977,9 @@ Each is a stopping point. The detailed plan is written separately.
 | 24 | Small fixes: softened forms, one capital, and boxes that do not say they are text boxes (7.24; owner's decision, 2026-12-24). Built in one piece | With `kitabım` written often, `kitap` offers it first; `YAPACAK` typed once with caps lock is not offered in capitals from then on; a new contact's name box in Google's contact app has a bar and is corrected (the owner's phone shows that) |
 | 18 | The first start: which languages, and what the bar does (7.25; owner's decision, 2026-12-24). Built in one piece | A fresh install asks "Which languages do you type in?" with Turkish and the phone's languages ticked and makes one keyboard of the answer; a second page shows the bar in three lines with a box to try it in; an update asks nothing |
 | 27 | A correction that changes no letter (7.26; built 2026-12-24 at the owner's word to go on while away, the design not read by them yet). Built in one piece: count, bench and engine first, then the keyboard | Where HeliBoard would write `TC` for `tc` or `dör` for `dor`, the engine's fix or the next suggestion is written when the touches speak for it; a table that says what the rule does with the 57 such corrections of the recordings |
+| 28 | A short word with one key beside the meant one (7.27; the owner chose the setting "common words only" on 2026-12-24). Bench and engine first, with a check on the recordings before the keyboard was touched | `ib` typed with the touch leaning towards `n` comes out as `in` | 0.21.0 |
+
+**State on 2026-12-24 (late night):** package 28 (7.27), a short word with one key beside the meant one, is built as version 0.21.0 on a local branch (`docs/wp28-notes.md`). The owner approved the rule and its setting; the check on the bench was met (23 right, 5 broken). It is not merged and not released.
 
 **State on 2026-12-24 (night):** the owner read the report of package 27 (what was found, what the rule does on the recordings, the builder's calls) and said to merge and release it: 0.20.0. Open: the owner's phone test, a recording made on 0.20.0 as the first independent look, and the short words with one neighbouring key wrong as a package of their own.
 

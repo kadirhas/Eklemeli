@@ -135,6 +135,13 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  *     in place of [suggestionFloor]: the typed letters are an entry of a word list there, so a
  *     wrong key touched in its middle (about 104 points) is read for the commonest words only.
  *     Up to 60 no word of the four recordings is written differently (`docs/wp27-notes.md`)
+ * @param shortWord design 7.27: typed letters of two or three that are no word of the sentence's
+ *     language may be written as a word of that language with one letter replaced by a key beside
+ *     it ([ShortWord]). The two numbers below belong to that rule alone
+ * @param shortWordSupport 7.27: what the touch must say for the other key, against the typed one.
+ *     0.018 is a touch a quarter of the way from the middle of its key to the middle of the key
+ *     beside it in the same row (`docs/wp28-notes.md`)
+ * @param shortWordCount 7.27: how common the word must be in the lists of the sentence's language, 0 to 255
  * @param respellingDropped 7.26, a row of the bench that no keyboard asks under: where neither
  *     is written, the typed letters stay
  * @param respellingBySentence 7.26, a row of the bench that no keyboard asks under: such a
@@ -186,6 +193,9 @@ data class FixRule(
     val suggestionOverWords: Boolean = false,
     val respellingYields: Boolean = false,
     val respellingFloor: Double = 60.0,
+    val shortWord: Boolean = false,
+    val shortWordSupport: Double = 0.018,
+    val shortWordCount: Int = 150,
     val respellingDropped: Boolean = false,
     val respellingBySentence: Boolean = false,
     val overStock: Boolean = false,
@@ -217,6 +227,12 @@ data class FixRule(
      * only respells the typed letters yields to the engine's fix and to the next suggestion (design 7.26).
      */
     fun withStockRule(): FixRule = copy(respellingYields = true)
+
+    /**
+     * This rule as a keyboard asks under it since 0.21.0: a word of two or three letters that is no
+     * word of the sentence's language is read as a common word one neighbouring key away (design 7.27).
+     */
+    fun withShortWords(): FixRule = copy(shortWord = true)
 
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1

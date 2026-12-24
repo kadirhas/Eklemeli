@@ -1063,7 +1063,7 @@ class SuggestTest {
     private fun typeEnglishBesideTurkish() {
         typeWithTouchPoints()
         SuffixChain.setPictureForTest(TurkishKeys.pictureWithNumberRow)
-        val counts = mapOf("what" to 190, "when" to 150, "wash" to 120)
+        val counts = mapOf("what" to 190, "when" to 150, "wash" to 120, "in" to 240, "im" to 40)
         val english = Mockito.mock(DictionaryFacilitator::class.java)
         Mockito.`when`(english.mainLocale).thenReturn(Locale.ENGLISH)
         Mockito.`when`(english.currentLocale).thenReturn(Locale.ENGLISH)
@@ -1187,6 +1187,53 @@ class SuggestTest {
         val results = typed("wjst", 1 to 'h', 2 to 'a')
         assert(results.willAutoCorrect)
         assertEquals("wast", written(results).word)
+    }
+
+    // ------- Eklemeli: a short word with one key beside the meant one (7.27) ---------
+
+    @Test fun `a short word is written as the common word one key away when the touch leans towards it`() {
+        typeEnglishBesideTurkish()
+        // `ibis` continues the letters, as some word does for every two letters: it does not hold the rule back
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("ibis", 1000, Locale.ENGLISH)))
+        val results = typed("ib", 1 to 'n')
+        assert(results.willAutoCorrect)
+        assertEquals("in", written(results).word)
+        assert(written(results).sourceDict === SuffixChain.SOURCE)
+        assert("ib" in words(results)) // the typed letters stay within reach
+    }
+
+    @Test fun `a short word touched on the middles of its keys stays`() {
+        typeEnglishBesideTurkish()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("ibis", 1000, Locale.ENGLISH)))
+        val results = typed("ib")
+        assert(!results.willAutoCorrect)
+    }
+
+    @Test fun `a short word that is a word of the sentence's language stays`() {
+        typeEnglishBesideTurkish()
+        tapTypingSuggestions = suggestionResults(emptyList())
+        val results = typed("im", 1 to 'n')
+        assert(!results.willAutoCorrect)
+    }
+
+    @Test fun `a short word yields to a correction of the keyboard's own to another word`() {
+        typeEnglishBesideTurkish()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("ibn", 650000, Locale.ENGLISH)))
+        val results = typed("ib", 1 to 'n')
+        assert(results.willAutoCorrect)
+        assertEquals("ibn", written(results).word)
+    }
+
+    @Test fun `a short word is read where the keyboard's own correction only writes capitals`() {
+        typeEnglishBesideTurkish()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("IB", Int.MAX_VALUE, Locale.ENGLISH)))
+        val results = typed("ib", 1 to 'n')
+        assert(results.willAutoCorrect)
+        assertEquals("in", written(results).word)
+        assert("IB" in words(results))
+        // touched on the middles of its keys, the capitals are written as before
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("IB", Int.MAX_VALUE, Locale.ENGLISH)))
+        assertEquals("IB", written(typed("ib")).word)
     }
 
     // ------- Eklemeli: the offer stands where the strip shows it (7.17) ---------
