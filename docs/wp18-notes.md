@@ -18,7 +18,15 @@ Android 15, the draft's debug build installed fresh.
 
 Seen on the way: HeliBoard's own Turkish "all set" line says `Tebrikler, artık hazırsın!` (the informal form), next to lines in the formal one.
 
-EMULATOR_FINAL_PLACEHOLDER
+## On the emulator: 0.19.0
+
+Android 15. The debug build installed fresh and walked through the welcome screens; then the signed normal APK installed over a signed 0.18.0.
+
+- Phone in Turkish: the language page with only `Türkçe` ticked; with `English (United States)` ticked too the keyboard saved is the Turkish one with English added. The second page, then HeliBoard's closing screen with `Tebrikler, klavyeniz hazır!`.
+- The settings' first page has the line `Nasıl çalışır?` above `Hakkında`. It opens the second page; in its box `gel` shows `geliyor | geldi | geldik`, and `Bitti` leads back to the settings.
+- Phone in Swedish: both pages in Swedish, `Türkçe` and `Svenska` ticked, and the keyboard saved is the Turkish one with Swedish added. (A second phone language could not be set on the emulator; the ticks for two phone languages are in `FirstLanguagesTest`.)
+- An update: the signed 0.19.0 over a signed 0.18.0 whose keyboard is Turkish with English and Swedish. The app opens its settings and asks nothing, the keyboard is the same afterwards, and the question is marked as answered. Typed there: `merhaba`, `yaoacak` and a space, `gel` and a tap give `Merhaba yapacak geliyor `. No crash in the log.
+- `.github/check-apks.sh` passes for the signed pair: no recorder in the normal APK, the same certificate, version code 31.
 
 ## The builder's calls (each is the owner's to change)
 
