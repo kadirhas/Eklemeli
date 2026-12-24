@@ -131,6 +131,10 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  * @param respellingYields design 7.26: a correction of the keyboard's own that changes no letter
  *     ([StockRule.respelling]) yields to the engine's fix and to the keyboard's next suggestion,
  *     where their own rules let them be written; where neither is, it is written as before
+ * @param respellingFloor 7.26: the score the next suggestion must reach behind such a correction,
+ *     in place of [suggestionFloor]: the typed letters are an entry of a word list there, so a
+ *     wrong key touched in its middle (about 104 points) is read for the commonest words only.
+ *     Up to 60 no word of the four recordings is written differently (`docs/wp27-notes.md`)
  * @param respellingDropped 7.26, a row of the bench that no keyboard asks under: where neither
  *     is written, the typed letters stay
  * @param respellingBySentence 7.26, a row of the bench that no keyboard asks under: such a
@@ -181,6 +185,7 @@ data class FixRule(
     val suggestionBarSentence: Boolean = false,
     val suggestionOverWords: Boolean = false,
     val respellingYields: Boolean = false,
+    val respellingFloor: Double = 60.0,
     val respellingDropped: Boolean = false,
     val respellingBySentence: Boolean = false,
     val overStock: Boolean = false,

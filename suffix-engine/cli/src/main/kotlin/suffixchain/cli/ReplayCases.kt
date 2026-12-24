@@ -39,9 +39,9 @@ class TypedLetter(val char: Char, val x: Int, val y: Int)
  *     than 0.14.0
  * @param suggestionWrites the space was allowed to write [suggestion]; null for a recording older
  *     than 0.14.0
- * @param respelled the keyboard's own correction only respelled the typed letters and so held
- *     neither the engine's fix nor the next suggestion back (design 7.26, since 0.20.0);
- *     [suggestion] is then the one behind that correction
+ * @param respelled the keyboard's own correction where it only respelled the typed letters and so
+ *     held neither the engine's fix nor the next suggestion back (design 7.26, since 0.20.0);
+ *     [suggestion] is then the one behind that correction. Null where there was none
  */
 class RecordedFacts(
     val typed: String, val fix: String?, val forStart: Boolean, val source: String, val inPackDicts: Boolean,
@@ -49,7 +49,7 @@ class RecordedFacts(
     val stockCorrection: Boolean = false, val fixes: List<String> = emptyList(), val offer: String? = null,
     val continuedPack: Boolean? = null, val continuedOther: Boolean? = null, val asked: Map<String, Boolean> = emptyMap(),
     val restore: Boolean? = null, val name: Boolean? = null, val askedSmall: Map<String, Boolean> = emptyMap(),
-    val suggestion: String? = null, val suggestionWrites: Boolean? = null, val respelled: Boolean = false,
+    val suggestion: String? = null, val suggestionWrites: Boolean? = null, val respelled: String? = null,
 )
 
 /**
@@ -545,7 +545,7 @@ object ReplayCases {
             (line.json["suggestion"] as? JsonObject)?.field("w"),
             if (line.has("suggestion")) (line.json["suggestion"] as? JsonObject)?.field("writes") == "true" else null,
             // since 0.20.0, only where it is so
-            line.has("respelled") && line.flag("respelled"),
+            if (line.has("respelled")) line.textOrNull("respelled") else null,
         )
 
         private fun case(

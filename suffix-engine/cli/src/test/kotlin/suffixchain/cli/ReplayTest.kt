@@ -1015,11 +1015,28 @@ class ReplayTest {
     }
 
     @Test
+    fun behindARespellingAKeyHitInItsMiddleKeepsTheRespelling() {
+        // `when` is counted 150: a key hit in its middle costs about 104 points, and behind a respelling the score must reach 60
+        val counts = listCounts + ("when" to 150)
+        fun typedAs(touches: Map<Int, Char>, respelled: Boolean = true) = MadeUpReplay.replayTyped(listOf(
+            if (respelled) MadeUpReplay.TypedWord("wjen", touches, listOf("WJEN" to "heliboard", "when" to "heliboard"), stock = true)
+            else MadeUpReplay.TypedWord("wjen", touches, listOf("when" to "heliboard")),
+        ), counts)
+        // letters that are no entry of any list: read for the common word, as since 0.14.0
+        val noEntry = typedAs(emptyMap(), respelled = false)
+        assertEquals("when", noEntry.outcome(noEntry.only(), rule020).writes)
+        val middle = typedAs(emptyMap())
+        assertEquals("WJEN", middle.outcome(middle.only(), rule020).writes)
+        val leaning = typedAs(mapOf(1 to 'h'))
+        assertEquals("when", leaning.outcome(leaning.only(), rule020).writes)
+    }
+
+    @Test
     fun aLineOf020WhoseRespellingYieldedToTheEnginesFixIsReproduced() {
         // the line says that the keyboard had a correction of its own and that the engine's fix was written all the same
         val word = MadeUpReplay.TypedWord(
             "gwldi", mapOf(1 to 'e'), listOf("geldi" to "engine", "GWLDI" to "heliboard"), stock = true, fix = "geldi",
-            packSentence = true, barSentence = true, respelled = true,
+            packSentence = true, barSentence = true, respelled = "GWLDI",
         )
         val replay = MadeUpReplay.replayTyped(listOf(word), listCounts, "0.20.0-recording")
         val case = replay.only()
@@ -1027,13 +1044,32 @@ class ReplayTest {
         val outcome = replay.outcome(case, replay.recordedRule(case.session))
         assertEquals("geldi", outcome.writes)
         assertNull(outcome.gap)
+        // the rule of a keyboard before 0.20.0 writes what that keyboard would have written: the line names it
+        assertEquals("GWLDI", replay.outcome(case, Replay.ruleOf("0.19.0")).writes)
+    }
+
+    @Test
+    fun aLineOf020WhoseRespellingYieldedToTheNextSuggestionIsReproduced() {
+        // the bar leads with the word that was written; the line names the respelling and the word the rule looked at
+        val word = MadeUpReplay.TypedWord(
+            "wjst", borders, listOf("what" to "engine", "WJST" to "heliboard", "wash" to "heliboard"), stock = true,
+            respelled = "WJST", suggestion = "what",
+        )
+        val replay = MadeUpReplay.replayTyped(listOf(word), listCounts, "0.20.0-recording")
+        val case = replay.only()
+        assertEquals("what", case.phoneWrote)
+        val outcome = replay.outcome(case, replay.recordedRule(case.session))
+        assertEquals("what", outcome.writes)
+        assertTrue(outcome.bySuggestion)
+        assertNull(outcome.gap)
+        assertEquals("WJST", replay.outcome(case, Replay.ruleOf("0.19.0")).writes)
     }
 
     @Test
     fun whereAKeyboardOf020DidNotAskBehindARespellingTheBenchDoesNotAskEither() {
         // nothing in the line says why the phone did not ask (the next suggestion may be a word of the pack's language)
         val word = MadeUpReplay.TypedWord(
-            "wjst", borders, listOf("WJST" to "heliboard", "what" to "heliboard"), stock = true, respelled = true, notAsked = true,
+            "wjst", borders, listOf("WJST" to "heliboard", "what" to "heliboard"), stock = true, respelled = "WJST", notAsked = true,
         )
         val replay = MadeUpReplay.replayTyped(listOf(word), listCounts, "0.20.0-recording")
         val case = replay.only()

@@ -479,7 +479,7 @@ class Replay(
         if (!same(said.fix, facts.fix)) return false
         if (said.fix == null) return !facts.mayWrite
         // Since 0.20.0 a correction of the keyboard's own that only respells the typed letters holds no fix back (design 7.26).
-        val stock = facts.stockCorrection && !said.keepsAsTyped && !facts.respelled
+        val stock = facts.stockCorrection && !said.keepsAsTyped && facts.respelled == null
         val (inPack, inOther) = mayWrite(typed, said, correctionOn, stock, reopened, facts, facts.packSentence)
         return facts.mayWrite == inPack || facts.mayWrite == inOther
     }
@@ -516,12 +516,13 @@ class Replay(
         // why (the keyboard's own correction wrote the word, or the first suggestion was a word of the pack's
         // language). Under the rule of its own keyboard the bench does not ask either; another row asks the bar.
         // Behind a respelling a keyboard since 0.20.0 asked the rule itself, and its line names the word it looked at.
-        val recordedBehind = dropped == null || facts?.respelled == true
+        val recordedBehind = dropped == null || facts?.respelled != null
         if (facts != null && facts.suggestion == null && facts.suggestionWrites == false && asked == recordedRule(case.session) && recordedBehind) return nothing()
         val ruleFacts = FirstSuggestion.Facts(
             typedIsWordOfAList = listed, engineKnowsTyped = knows, leftAlone = personalAt(case.tableAt).isLeftAlone(typed),
             packSentence = case.packSentence, barInPackLanguage = case.barSentence,
             typedCount = if (listed && rule.suggestionOverWords) counting(asking)(small(typed)) else 0,
+            behindRespelling = dropped != null,
         )
         if (!FirstSuggestion.asks(typed, rule, ruleFacts)) return nothing()
         val capitals = typed.count { it.isUpperCase() }
@@ -559,11 +560,13 @@ class Replay(
             case.tableAt, rule, Picture(spread, shiftAcross, shiftUp), case.lacks, case.ownLanguage,
         )
         var gap = if (said.unknown) Gap.OTHER_LANGUAGE else null
-        // Where the keyboard's own correction would be written, it is: nothing in the engine changes that.
+        // Where the keyboard's own correction would be written, it is, unless it only respells the typed letters (design 7.26).
         val bar = case.bar
         val recordedStock = when {
             // The keyboard's own correction does not hold a name back (design 7.16).
             said.isName -> null
+            // A respelling that yielded on the phone: the engine's line names it, the bar leads with what was written.
+            facts?.respelled != null -> facts.respelled
             bar != null -> bar.writes.takeIf { bar.stock }
             facts != null && facts.stockCorrection && !said.keepsAsTyped -> case.phoneWrote
             else -> null
@@ -761,8 +764,8 @@ class Replay(
 
         /**
          * The rule of the keyboard that says it is [version] ("0.8.0-recording"): since 0.20.0 its
-         * own correction yields to the engine's fix and is dropped where it only respells the typed
-         * letters (design 7.26), since 0.14.0
+         * own correction yields to the engine's fix and to the next suggestion where it only respells
+         * the typed letters (design 7.26), since 0.14.0
          * letters that are no word may be written as the keyboard's own first suggestion, since 0.12.0
          * a digit is read as a letter of a word of another language, since 0.11.0 the names of
          * the pack are read, from 0.8.0 on it is [FixRule.KEYBOARD], before that [FixRule.TAPS].

@@ -187,13 +187,17 @@ object MadeUpReplay {
      * @param listed the file says the typed letters are a word of another language
      * @param thenTapped the owner took the separator back and tapped this word on the bar
      * @param notAsked the line says, as a keyboard of 0.14.0 does, that the rule of the first suggestion was not asked
-     * @param respelled the line says, as a keyboard of 0.20.0 does, that the keyboard's own correction only respells the
-     *     typed letters; with [fix] it yielded: the first of [bar] is that correction, and the engine's fix was written
+     * @param respelled the line names, as a keyboard of 0.20.0 does, the keyboard's own correction that only respells the
+     *     typed letters. With [fix] it yielded to the engine's fix, with [suggestion] to that word: the bar then leads with
+     *     what was written and says that it is not the keyboard's own correction
+     * @param suggestion the line names, as a keyboard since 0.14.0 does, the word the rule of the first suggestion looked
+     *     at, and says that the space wrote it
      */
     class TypedWord(
         val text: String, val towards: Map<Int, Char> = emptyMap(), val bar: List<Pair<String, String>> = emptyList(),
         val stock: Boolean = false, val fix: String? = null, val packSentence: Boolean = false, val barSentence: Boolean = false,
-        val listed: Boolean = false, val thenTapped: String? = null, val notAsked: Boolean = false, val respelled: Boolean = false,
+        val listed: Boolean = false, val thenTapped: String? = null, val notAsked: Boolean = false, val respelled: String? = null,
+        val suggestion: String? = null,
     )
 
     /** A session as a keyboard of [version] writes it, in which [words] are typed, each ended by a space. */
@@ -230,16 +234,18 @@ object MadeUpReplay {
                     """"source":"${if (word.fix != null) "CORRECTED" else "NONE"}","inPackDicts":false,"inOtherLanguage":${word.listed},""" +
                     """"packSentence":${word.packSentence},"barSentence":${word.barSentence},"mayWrite":${word.fix != null},"stockCorrection":${word.stock},""" +
                     """"continued":$continued,"offer":null,"changes":[],"continuedPack":false,"continuedOther":$continued,"asked":[],"restore":false,"name":false""" +
-                    (if (word.respelled) ",\"respelled\":true" else "") + (if (word.notAsked) ",\"suggestion\":null" else "") + "}",
+                    (word.respelled?.let { ",\"respelled\":\"$it\"" } ?: "") + (if (word.notAsked) ",\"suggestion\":null" else "") +
+                    (word.suggestion?.let { ",\"suggestion\":{\"w\":\"$it\",\"support\":0.5,\"count\":190,\"writes\":true}" } ?: "") + "}",
             )
             val entries = (listOf(word.text to "typed") + word.bar).joinToString(",") { """{"w":"${it.first}","kind":"${it.second}","own":false}""" }
-            val willWrite = if ((word.stock || word.fix != null) && word.bar.isNotEmpty()) 1 else -1
-            // a respelling that yielded: the space writes the engine's fix, not the keyboard's own correction
-            val stockWrites = word.stock && !(word.respelled && word.fix != null)
+            val yielded = word.respelled != null && (word.fix != null || word.suggestion != null)
+            val willWrite = if ((word.stock || word.fix != null || yielded) && word.bar.isNotEmpty()) 1 else -1
+            // a respelling that yielded: the space writes the engine's fix or the next suggestion, not the keyboard's own correction
+            val stockWrites = word.stock && !yielded
             add("""{"e":"bar","t":TIME,"words":[$entries],"of":${word.bar.size + 1},"willWrite":$willWrite,"stock":$stockWrites,"ms":30,"shown":[1,2]}""")
             add("""{"e":"key","t":TIME,"c":32,"out":" ","x":495,"y":742,"repeat":false,"popup":false}""")
-            val written = if (stockWrites) word.bar.first().first else word.fix ?: word.text
-            val by = if (stockWrites) "heliboard" else if (word.fix != null) "engine" else "typed"
+            val written = if (stockWrites) word.bar.first().first else word.fix ?: word.suggestion ?: word.text
+            val by = if (stockWrites) "heliboard" else if (word.fix != null) "engine" else if (word.suggestion != null) "suggestion" else "typed"
             add("""{"e":"word","t":TIME,"typed":"${word.text}","written":"$written","by":"$by","sep":" "}""")
             word.thenTapped?.let { tapped ->
                 add("""{"e":"backspace","t":TIME,"deleted":" ","what":"letter","repeat":false}""")

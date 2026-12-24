@@ -62,12 +62,11 @@ object SpaceRule {
      * only the keyboard's conditions for any correction (design 7.14). A name of the pack read
      * from the letters as they were typed is written under the same conditions (design 7.16).
      *
+     * The keyboard's own correction holds every other fix back. Since 0.20.0 one that only
+     * respells the typed letters ([StockRule.respelling]) yields (design 7.26): the engine read
+     * where the keys were touched, the keyboard's corrector only found the same letters in a word list.
+     *
      * @param packSentence the words before show a sentence of the pack's language
-     *
-     * The keyboard's own correction holds every fix back. Since 0.20.0 one that only respells
-     * the typed letters ([StockRule.respelling]) yields (design 7.26): the engine read where the
-     * keys were touched, the keyboard's corrector only found the same letters in a word list.
-     *
      * @param fixReplacesEveryDigit the fix has no digit left; without it a word with a digit is never changed
      * @param stockYields the keyboard's own correction does not hold the fix back: it only respells the typed letters
      */

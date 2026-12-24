@@ -126,7 +126,7 @@ class SpaceRuleTest {
         for ((why, facts) in held) assertFalse(SpaceRule.mayWrite(facts, FixFor.NAME, true), why)
     }
 
-    // design 7.26: the keyboard's own correction to another word does not hold the engine's fix back
+    // design 7.26: the keyboard's own correction does not hold a fix back where the caller says it yields (it only respells the typed letters)
     @Test
     fun theKeyboardsOwnCorrectionYieldsToAFixForLettersThatAreNoWord() {
         val stock = facts(stockCorrection = true)

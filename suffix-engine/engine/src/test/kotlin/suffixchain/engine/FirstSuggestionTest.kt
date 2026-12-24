@@ -10,8 +10,8 @@ class FirstSuggestionTest {
 
     private fun facts(
         typedIsWordOfAList: Boolean = false, engineKnowsTyped: Boolean = false, leftAlone: Boolean = false,
-        packSentence: Boolean = false, barInPackLanguage: Boolean = false, typedCount: Int = 0,
-    ) = FirstSuggestion.Facts(typedIsWordOfAList, engineKnowsTyped, leftAlone, packSentence, barInPackLanguage, typedCount)
+        packSentence: Boolean = false, barInPackLanguage: Boolean = false, typedCount: Int = 0, behindRespelling: Boolean = false,
+    ) = FirstSuggestion.Facts(typedIsWordOfAList, engineKnowsTyped, leftAlone, packSentence, barInPackLanguage, typedCount, behindRespelling)
 
     /** "wjst" touched towards "h" and "a", asked about "what". */
     private fun what(count: Int = 190, rule: FixRule = MadeUpKeys.rule, facts: FirstSuggestion.Facts = facts()) =
@@ -42,6 +42,21 @@ class FirstSuggestionTest {
         assertNotNull(asked(190))
         assertNull(asked(100))
         assertEquals(0.0, FixRule.KEYBOARD.suggestionFloor)
+    }
+
+    @Test
+    fun behindARespellingAKeyHitInItsMiddleIsReadForTheCommonestWordsOnly() {
+        // design 7.26: the typed letters are an entry of a word list in capitals or with a mark, so a touch that
+        // does not lean has to be outweighed by more: the score must reach 60, not 0
+        fun asked(count: Int, behind: Boolean) =
+            FirstSuggestion.writes("wjat", "what", count, MadeUpKeys.meantOf("wjat"), facts(behindRespelling = behind))
+        assertNotNull(asked(150, behind = false))
+        assertNull(asked(150, behind = true))
+        assertNotNull(asked(190, behind = true))
+        // a touch that leans towards the word's letter is read as before
+        val leaning = MadeUpKeys.meantOf("wjat", mapOf(1 to MadeUpKeys.towards('j', 'h')))
+        assertNotNull(FirstSuggestion.writes("wjat", "what", 100, leaning, facts(behindRespelling = true)))
+        assertEquals(60.0, FixRule.KEYBOARD.respellingFloor)
     }
 
     @Test
