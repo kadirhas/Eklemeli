@@ -1,6 +1,6 @@
 # Package 28 notes: a short word with one key beside the meant one (version 0.21.0)
 
-The owner approved the rule and the setting "common words only" on 2026-12-24. Design 7.27. No word of a recording is in this file; the scripts and their outputs are outside the repository.
+The owner approved the rule and the setting "common words only" on 2026-12-24, read the report of the build the same night and said to release it: 0.21.0. Design 7.27. No word of a recording is in this file; the scripts and their outputs are outside the repository.
 
 ## The sketch
 

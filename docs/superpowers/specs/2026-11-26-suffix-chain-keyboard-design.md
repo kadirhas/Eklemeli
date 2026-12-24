@@ -1860,7 +1860,7 @@ Where neither is written, the respelling is written as before. A correction of t
 
 **Tests.** `StockRuleTest` (what is a respelling and what is not), `SpaceRuleTest` (the correction yields only when asked to), `ReplayTest` and `ReplayReportTest` (the rule and its rows on made-up words; a line of 0.20.0 is reproduced), `SentenceListsTest`, and in the keyboard `SuggestTest` (capitals and a mark yield to the next suggestion; a respelling yields to the engine's fix; it stays where the touches speak for no other word; an abbreviation typed on the middles of its keys keeps its capitals beside a common word; a correction to another word does not yield) and `RecordingLinesTest` (the new field). `FirstSuggestionTest` has the guard.
 
-### 7.27 A short word with one key beside the meant one (approved by the owner 2026-12-24, built the same night)
+### 7.27 A short word with one key beside the meant one (approved by the owner 2026-12-24, built and released the same night at the owner's word)
 
 **Intent.** What 7.26 left: a word of two or three letters typed with one wrong key, where the owner meant an everyday word (the made-up `ib` for `in`). Nothing fixes these. The engine's own search does not reach words that short, the rule of 7.20 starts at three letters and needs a suggestion of HeliBoard's own, and HeliBoard's corrector leaves the letters alone because they are often a word of another enabled language.
 
@@ -1983,7 +1983,7 @@ Each is a stopping point. The detailed plan is written separately.
 | 27 | A correction that changes no letter (7.26; built 2026-12-24 at the owner's word to go on while away, the design not read by them yet). Built in one piece: count, bench and engine first, then the keyboard | Where HeliBoard would write `TC` for `tc` or `dör` for `dor`, the engine's fix or the next suggestion is written when the touches speak for it; a table that says what the rule does with the 57 such corrections of the recordings |
 | 28 | A short word with one key beside the meant one (7.27; the owner chose the setting "common words only" on 2026-12-24). Bench and engine first, with a check on the recordings before the keyboard was touched | `ib` typed with the touch leaning towards `n` comes out as `in` | 0.21.0 |
 
-**State on 2026-12-24 (late night):** package 28 (7.27), a short word with one key beside the meant one, is built as version 0.21.0 on a local branch (`docs/wp28-notes.md`). The owner approved the rule and its setting; the check on the bench was met (21 right, 5 broken). It is not merged and not released.
+**State on 2026-12-24 (late night):** package 28 (7.27), a short word with one key beside the meant one, is built as version 0.21.0 (`docs/wp28-notes.md`). The owner approved the rule and its setting; the check on the bench was met (21 right, 5 broken). The owner read the report (the count, the review's fixes, what to expect on the phone, the builder's calls) and said to push and release it: 0.21.0. Open: the owner's phone test, and a recording made on 0.21.0 as the first independent look.
 
 **State on 2026-12-24 (night):** the owner read the report of package 27 (what was found, what the rule does on the recordings, the builder's calls) and said to merge and release it: 0.20.0. Open: the owner's phone test, a recording made on 0.20.0 as the first independent look, and the short words with one neighbouring key wrong as a package of their own.
 
