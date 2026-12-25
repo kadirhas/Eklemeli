@@ -1266,6 +1266,54 @@ class SuggestTest {
         assertEquals("IB", written(typed("ib")).word)
     }
 
+    // ------- Eklemeli: two neighbouring letters in the wrong order (7.29) ---------
+
+    @Test fun `letters with two neighbours in the wrong order are written as the common word`() {
+        typeWithTouchPoints()
+        tapTypingSuggestions = suggestionResults(emptyList())
+        val results = typed("geliyroum")
+        assert(results.willAutoCorrect)
+        assertEquals("geliyorum", written(results).word)
+        assert(written(results).sourceDict === SuffixChain.SOURCE)
+        assert("geliyroum" in words(results)) // the typed letters stay within reach
+    }
+
+    @Test fun `swapped letters keep the capital they were typed with`() {
+        typeWithTouchPoints()
+        tapTypingSuggestions = suggestionResults(emptyList())
+        assertEquals("Geliyorum", written(typed("Geliyroum", caps = CapsMode.AUTO)).word)
+    }
+
+    @Test fun `swapped letters yield to a correction of the keyboard's own`() {
+        typeWithTouchPoints()
+        enableAutocorrect(confidenceVeryAggressive)
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("geliyordum", 650000, turkish)))
+        val results = typed("geliyroum")
+        assert(results.willAutoCorrect)
+        assertEquals("geliyordum", written(results).word)
+    }
+
+    @Test fun `swapped letters stay while a suggestion continues them`() {
+        typeWithTouchPoints()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("geliyroumlar", 1000, turkish)))
+        assert(!typed("geliyroum").willAutoCorrect)
+    }
+
+    @Test fun `swapped letters stay in a sentence read as another language`() {
+        typeEnglishBesideTurkish()
+        tapTypingSuggestions = suggestionResults(emptyList())
+        assert(!typed("geliyroum").willAutoCorrect)
+    }
+
+    @Test fun `swapped letters taken back before stay`() {
+        typeWithTouchPoints()
+        tapTypingSuggestions = suggestionResults(emptyList())
+        assertEquals("geliyorum", written(typed("geliyroum")).word)
+        SuffixChain.fixTakenBack("geliyroum", "geliyorum")
+        tapTypingSuggestions = suggestionResults(emptyList())
+        assert(!typed("geliyroum").willAutoCorrect)
+    }
+
     // ------- Eklemeli: the offer stands where the strip shows it (7.17) ---------
 
     /** While a word is typed: the entries a strip of three shows hold the offer `kalın` for `kalım`. */

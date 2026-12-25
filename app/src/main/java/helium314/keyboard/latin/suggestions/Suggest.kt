@@ -239,14 +239,20 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 SpaceRule.mayWrite(spaceFacts, FixFor.SHORT_WORD, packSentence = false, stockYields = respelled)) {
                 SuffixBar.shortWordFix(typedWordString, capsMode, touchPointsOnce.value, packSentence)
             } else null
+            // Eklemeli: letters that are no word and that nothing above corrects: the common word of the pack with two
+            // neighbouring letters in the other order, under the space's conditions for unknown letters (design 7.29).
+            val swappedFix = if (fix == null && suggestionFix == null && shortFix == null && (!hasAutoCorrection || respelled) &&
+                SpaceRule.mayWrite(spaceFacts, FixFor.UNKNOWN_LETTERS, packSentence = false, stockYields = respelled)) {
+                SuffixBar.swappedFix(typedWordString, capsMode, touchPointsOnce.value, packSentence)
+            } else null
             val looked = SuffixBar.lastSuggestion // Eklemeli: what the rule looked at, written or not
             if (Recording.live()) Recording.engine( // Eklemeli: the recording mode
                 typedWordString, fix?.word, fixIsForStart, packSentence, engineFix != null, stockHasAutoCorrection,
                 continuedInPackLanguage, continuedInOtherLanguage, offer?.word, fixIsRestore, fixIsName,
                 looked?.word, looked?.support ?: 0.0, looked?.count ?: 0, suggestionFix != null,
-                if (respelled) suggestionsContainer.firstOrNull()?.word else null, shortFix?.word,
+                if (respelled) suggestionsContainer.firstOrNull()?.word else null, shortFix?.word, swappedFix?.word,
             )
-            val spaceFix = engineFix ?: suggestionFix ?: shortFix // Eklemeli
+            val spaceFix = engineFix ?: suggestionFix ?: shortFix ?: swappedFix // Eklemeli
             if (spaceFix != null) hasAutoCorrection = true
             // Eklemeli: one guess from the word before and the typed letters, where next-word suggestions are on (design 7.21).
             // A pair HeliBoard has for this word before, learned or its own, comes before the table's word.

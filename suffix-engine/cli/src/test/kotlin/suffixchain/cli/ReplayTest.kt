@@ -712,8 +712,10 @@ class ReplayTest {
         assertEquals(newest, Replay.ruleOf("0.13.1"))
         // a later version, and one that cannot be read, is the newest rule: since 0.14.0 with the first suggestion,
         // since 0.20.0 with the rule for the keyboard's own correction, since 0.21.0 with the rule for short words
-        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords(), Replay.ruleOf("1.0.0"))
-        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords(), Replay.ruleOf("a version that cannot be read"))
+        // and since 0.21.2 with the rule for swapped letters
+        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters(), Replay.ruleOf("1.0.0"))
+        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters(), Replay.ruleOf("a version that cannot be read"))
+        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords(), Replay.ruleOf("0.21.1-recording"))
         assertEquals(newest.withFirstSuggestion().withStockRule(), Replay.ruleOf("0.20.0-recording"))
         assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("0.11.1"))
         assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("0.11.2-recording"))
@@ -1160,5 +1162,55 @@ class ReplayTest {
         assertTrue(Replay.ruleOf("0.21.0").shortWord)
         assertTrue(Replay.ruleOf("0.21.0-recording").shortWord)
         assertFalse(Replay.ruleOf("0.20.0").shortWord)
+    }
+
+    // ---- two neighbouring letters in the wrong order (design 7.29) --------------------------------
+
+    private val rule0212 = rule021.withSwappedLetters()
+
+    private fun swapped(word: MadeUpReplay.TypedWord): Replay = MadeUpReplay.replayTyped(listOf(word), listCounts)
+
+    @Test
+    fun swappedLettersAreReadAsTheCommonWordOfThePack() {
+        val replay = swapped(MadeUpReplay.TypedWord("gledi", barSentence = true))
+        val case = replay.only()
+        val outcome = replay.outcome(case, rule0212)
+        assertEquals("geldi", outcome.writes)
+        assertTrue(outcome.bySwappedLetters)
+        // the rule of a keyboard before 0.21.2 leaves the letters
+        assertEquals("gledi", replay.outcome(case, rule021).writes)
+        assertFalse(replay.outcome(case, rule021).bySwappedLetters)
+    }
+
+    @Test
+    fun swappedLettersStayWhereTheKeyboardWouldNotAsk() {
+        // the bar does not go by the pack's language
+        val other = swapped(MadeUpReplay.TypedWord("gledi"))
+        assertEquals("gledi", other.outcome(other.only(), rule0212).writes)
+        // the letters are a word of a list
+        val listed = swapped(MadeUpReplay.TypedWord("gledi", barSentence = true, listed = true))
+        assertEquals("gledi", listed.outcome(listed.only(), rule0212).writes)
+        // a suggestion continues them: the word may be unfinished
+        val continued = swapped(MadeUpReplay.TypedWord("gledi", bar = listOf("glediler" to "heliboard"), barSentence = true))
+        assertEquals("gledi", continued.outcome(continued.only(), rule0212).writes)
+        // the pack has the turned word too rarely ("feldispat", 20 times)
+        val rare = swapped(MadeUpReplay.TypedWord("feldisapt", barSentence = true))
+        assertEquals("feldisapt", rare.outcome(rare.only(), rule0212).writes)
+    }
+
+    @Test
+    fun swappedLettersYieldToTheKeyboardsOwnCorrection() {
+        val replay = swapped(MadeUpReplay.TypedWord("gledi", bar = listOf("geldik" to "heliboard"), stock = true, barSentence = true))
+        assertEquals("geldik", replay.outcome(replay.only(), rule0212).writes)
+    }
+
+    @Test
+    fun aKeyboardFrom0212AsksTheSwapRule() {
+        assertTrue(Replay.ruleOf("0.21.2").swappedLetters)
+        assertTrue(Replay.ruleOf("0.21.2-recording").swappedLetters)
+        assertTrue(Replay.ruleOf("0.22.0").swappedLetters)
+        assertFalse(Replay.ruleOf("0.21.1").swappedLetters)
+        assertFalse(Replay.ruleOf("0.21.0-recording").swappedLetters)
+        assertTrue(Replay.ruleOf("0.21.1").shortWord)
     }
 }

@@ -87,6 +87,10 @@ internal val replaySettings: List<Setting> = run {
         Setting("digits of both kinds", { it.copy(digits = true).withOtherLanguageDigits() }),
         // a digit may also be read where it was touched on its own key (the bound of 0.12.0 taken away)
         Setting("digits, other languages, on the key too", { it.withOtherLanguageDigits().copy(otherLanguageDepth = Double.NEGATIVE_INFINITY) }),
+        // two neighbouring letters in the wrong order (design 7.29), and how often the pack must have the turned word
+        Setting("swapped letters", { it.withSwappedLetters() }),
+        Setting("swapped letters, count 20", { it.withSwappedLetters().copy(swappedCount = 20) }),
+        Setting("swapped letters, count 1000", { it.withSwappedLetters().copy(swappedCount = 1000) }),
     ) +
         firstSuggestionRows() +
         ownCorrectionRows() +

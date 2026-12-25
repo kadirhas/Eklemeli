@@ -296,6 +296,23 @@ class RecordingLinesTest {
 
     // ---- since 0.20.0 (design 7.26) ----
 
+    @Test fun `an engine line names the word the rule for swapped letters writes`() {
+        fun line(swapped: String?) = parse(RecordingLines.engine(
+            5, "geliyroum", null, forStart = false, fixes = emptyList(), source = "NONE",
+            inPackDicts = false, inOtherLanguage = false, packSentence = true, barSentence = true,
+            mayWrite = false, stockCorrection = false, continued = false,
+            offer = null, changes = emptyList(), continuedPack = false, continuedOther = false, asked = emptyList(),
+            restore = false, name = false, swapped = swapped,
+        ))
+        assertEquals("geliyorum", line("geliyorum")["swapped"]!!.jsonPrimitive.content)
+        assertEquals("suggestion", line("geliyorum").keys.last())
+        // every other line is as it was before 0.21.2
+        assertFalse("swapped" in line(null))
+        // and the word line says who decided
+        assertEquals("swapped", RecordingLines.decidedBy("geliyroum", "geliyorum", false, null, null, null, "geliyorum"))
+        assertEquals("typed", RecordingLines.decidedBy("geliyroum", "geliyroum", false, null, null, null, "geliyorum"))
+    }
+
     @Test fun `an engine line names the word the rule for short words writes`() {
         fun line(short: String?) = parse(RecordingLines.engine(
             5, "ib", null, forStart = false, fixes = emptyList(), source = "NONE",

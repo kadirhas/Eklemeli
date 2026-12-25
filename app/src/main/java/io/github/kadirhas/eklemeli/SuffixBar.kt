@@ -296,6 +296,17 @@ object SuffixBar {
         return entry(word, capsMode, locale, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION)
     }
 
+    /**
+     * Two neighbouring letters in the wrong order (design 7.29): the entry the space writes for
+     * [typed], else null. Asked right after [answer] for the same letters, where no rule above
+     * writes. The word is the pack's and gets its language's capital.
+     */
+    fun swappedFix(typed: String, capsMode: CapsMode, points: TouchPoints?, packSentence: Boolean): SuggestedWordInfo? {
+        val answer = lastEngineAnswer ?: return null
+        val word = SuffixChain.swappedFix(typed, points, packSentence, answer) ?: return null
+        return entry(word, capsMode, SuffixChain.locale ?: Locale.ROOT, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION)
+    }
+
     private fun entry(word: String, capsMode: CapsMode, locale: Locale, score: Int, kind: Int) = SuggestedWordInfo(
         capitalize(word, capsMode, locale), "", score, kind, SuffixChain.SOURCE,
         SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE,

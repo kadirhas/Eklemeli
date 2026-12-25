@@ -1,0 +1,69 @@
+package suffixchain.engine
+
+/**
+ * Two neighbouring letters typed in the wrong order (design 7.29): one function for the keyboard
+ * and for a replay on the PC. The engine's own search reads a wrong key, never the order of the
+ * keys, and the keyboard's corrector rarely writes such a word while several languages are on.
+ *
+ * The conditions of the space itself stay with [SpaceRule.mayWrite], asked for [FixFor.UNKNOWN_LETTERS].
+ */
+object SwappedLetters {
+    /** The fewest typed letters the rule is asked for. */
+    const val SHORTEST = 4
+
+    /**
+     * What the keyboard knows about the typed letters and the sentence.
+     *
+     * @param leftAlone the letters were taken back before
+     * @param engineKnows the engine knows something for them, as [FirstSuggestion.engineKnows] says,
+     *     or has a fix of its own, written or held back
+     * @param wordOfAList they are a word of a list of an enabled language, as typed or with a capital
+     * @param sentenceInPackLanguage the language the bar goes by is the pack's
+     */
+    class Facts(
+        val leftAlone: Boolean = false, val engineKnows: Boolean = false, val wordOfAList: Boolean = false,
+        val sentenceInPackLanguage: Boolean = true,
+    )
+
+    /**
+     * The word the space may write for [typed], in small letters, or null.
+     *
+     * Asked for four letters or more with no capital behind the first. A candidate is the typed
+     * letters with two neighbouring, different letters in the other order, where the pack has that
+     * word [FixRule.swappedCount] times or more. Letters one swap away from two such words stay.
+     *
+     * @param count how often the pack has exactly this word, given in small letters; 0 if it has it not
+     */
+    fun fix(typed: String, rule: FixRule, facts: Facts, count: (String) -> Long): String? {
+        if (!rule.swappedLetters || typed.length < SHORTEST) return null
+        if (!typed.all { it.isLetter() } || (1 until typed.length).any { typed[it].isUpperCase() }) return null
+        if (facts.leftAlone || facts.engineKnows || facts.wordOfAList || !facts.sentenceInPackLanguage) return null
+        // Letter by letter and by no language's rules; a capital "I" is also the capital of the key of "ı".
+        val small = CharArray(typed.length) { typed[it].lowercaseChar() }
+        val starts = if (typed[0] == 'I') charArrayOf('\u0131', 'i') else charArrayOf(small[0])
+        var found: String? = null
+        for (start in starts) {
+            for (index in 0 until small.size - 1) {
+                val letters = small.copyOf().also { it[0] = start }
+                if (letters[index] == letters[index + 1]) continue
+                letters[index] = letters[index + 1].also { letters[index + 1] = letters[index] }
+                val word = String(letters)
+                if (count(word) < rule.swappedCount) continue
+                if (found != null && found != word) return null
+                found = word
+            }
+        }
+        return found
+    }
+
+    /**
+     * True if the engine reads the typed letters it answered [answer] for as they are: as
+     * [FirstSuggestion.engineKnows] says it, but for a name. There any name among the fixes
+     * counts; here only a name the letters are with no letter changed. Letters typed with a
+     * capital are also searched among the names a key away, and a guess the engine itself is not
+     * sure enough to write must not hold back a rule that needs no changed letter at all.
+     */
+    fun engineKnows(answer: PersonalEngine.Answer, keepsAsTyped: Boolean): Boolean =
+        keepsAsTyped || (answer.source != PersonalEngine.Source.NONE && answer.source != PersonalEngine.Source.CORRECTED) ||
+            answer.typedIsWord || answer.restored || answer.startIsKnown || answer.fixes.any { it.isNameReading }
+}

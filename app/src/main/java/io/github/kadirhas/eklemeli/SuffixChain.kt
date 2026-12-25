@@ -28,6 +28,7 @@ import suffixchain.engine.PersonalTable
 import suffixchain.engine.PlainLetters
 import suffixchain.engine.Sentences
 import suffixchain.engine.ShortWord
+import suffixchain.engine.SwappedLetters
 import suffixchain.engine.Suggestion
 import suffixchain.engine.SuffixEngine
 import suffixchain.engine.WordReadings
@@ -596,6 +597,38 @@ object SuffixChain {
             // A complete word of the pack that the language's list does not count is a word, too rare to be written.
             if (counted >= 0) counted else if (facilitator.isValidWord(asked, sentence) || (inPackLanguage && current.personal.knows(asked))) 0 else -1
         } ?: return null
+        lastSuggestionFix = typed to word
+        return word
+    }
+
+    /**
+     * Letters that are no word, with two neighbouring letters in the wrong order (design 7.29):
+     * the word of the pack they are with that pair turned, in small letters, else null. Asked
+     * where nothing above writes another word; the conditions of the space itself are the
+     * caller's. Not asked for letters that are a word of a list of an enabled language, that the
+     * engine reads as they are ([SwappedLetters.engineKnows]: a guess at a name a key away, which
+     * it was not sure enough to write, does not count) or has a fix of its own for, or that were
+     * taken back before, and only where the bar goes by the pack's language.
+     *
+     * @param answer the engine's answer for the same letters
+     */
+    fun swappedFix(typed: String, points: TouchPoints?, packSentence: Boolean, answer: PersonalEngine.Answer): String? {
+        val current = loaded ?: return null
+        val rule = (pinnedSwaps ?: (pinnedPicture ?: keyboardPicture)?.reading(points, typed) ?: return null).rule
+        if (!rule.swappedLetters || typed.length < SwappedLetters.SHORTEST) return null
+        val count = { word: String -> current.engine.wordCount(word) }
+        // The pack first: most letters have no such word, and then nobody else needs to be asked anything.
+        if (SwappedLetters.fix(typed, rule, SwappedLetters.Facts(), count) == null) return null
+        // Not a question for the recording: it is asked for this rule, not by the engine.
+        val isOtherWord = otherWords(current, forRecording = false)
+        val facts = SwappedLetters.Facts(
+            leftAlone = current.personal.isLeftAlone(typed),
+            engineKnows = SwappedLetters.engineKnows(answer, keepsAsTyped(typed, points, packSentence)) ||
+                answer.clearFix() != null || answer.otherLanguage,
+            wordOfAList = isWordOfDictionaries(typed, current) || isOtherWord(typed.lowercase(current.locale)) || isOtherWord(small(typed)),
+            sentenceInPackLanguage = sentenceIsInPackLanguage(current),
+        )
+        val word = SwappedLetters.fix(typed, rule, facts, count) ?: return null
         lastSuggestionFix = typed to word
         return word
     }

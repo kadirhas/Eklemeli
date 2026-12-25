@@ -142,6 +142,9 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  *     0.018 is a touch a quarter of the way from the middle of its key to the middle of the key
  *     beside it in the same row (`docs/wp28-notes.md`)
  * @param shortWordCount 7.27: how common the word must be in the lists of the sentence's language, 0 to 255
+ * @param swappedLetters design 7.29: typed letters of four or more that are no word may be written as the
+ *     word of the pack that has two neighbouring letters of them in the other order ([SwappedLetters])
+ * @param swappedCount 7.29: how often the pack must have that word
  * @param respellingDropped 7.26, a row of the bench that no keyboard asks under: where neither
  *     is written, the typed letters stay
  * @param respellingBySentence 7.26, a row of the bench that no keyboard asks under: such a
@@ -196,6 +199,8 @@ data class FixRule(
     val shortWord: Boolean = false,
     val shortWordSupport: Double = 0.018,
     val shortWordCount: Int = 150,
+    val swappedLetters: Boolean = false,
+    val swappedCount: Long = 100,
     val respellingDropped: Boolean = false,
     val respellingBySentence: Boolean = false,
     val overStock: Boolean = false,
@@ -233,6 +238,12 @@ data class FixRule(
      * word of the sentence's language is read as a common word one neighbouring key away (design 7.27).
      */
     fun withShortWords(): FixRule = copy(shortWord = true)
+
+    /**
+     * This rule as a keyboard asks under it since 0.21.2: letters that are no word are read as the
+     * common word with two neighbouring letters in the other order (design 7.29).
+     */
+    fun withSwappedLetters(): FixRule = copy(swappedLetters = true)
 
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1

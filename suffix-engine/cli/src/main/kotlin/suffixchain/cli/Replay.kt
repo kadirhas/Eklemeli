@@ -9,6 +9,7 @@ import suffixchain.engine.FixRule
 import suffixchain.engine.KeyGrid
 import suffixchain.engine.Meant
 import suffixchain.engine.ShortWord
+import suffixchain.engine.SwappedLetters
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.PersonalTable
 import suffixchain.engine.SpaceFacts
@@ -110,6 +111,7 @@ class Outcome(
     val writes: String, val engineFix: String?, val gap: Gap?, val heldBy: HeldBy?, val nanos: Long, val byWordList: Boolean = false,
     val wordFixes: List<String> = emptyList(), val bySuggestion: Boolean = false, val couldSuggest: Boolean = false, val noWord: Boolean = false,
     val byShortWord: Boolean = false,
+    val bySwappedLetters: Boolean = false,
 )
 
 /**
@@ -622,6 +624,17 @@ class Replay(
                 byShortWord = true
             }
         }
+        // Letters that are no word with two neighbours in the wrong order, where nothing above writes (design 7.29).
+        var bySwappedLetters = false
+        if (rule.swappedLetters && case.sort != Sort.REBUILT && said.fix == null && (stockWord == null || behind != null) &&
+            suggested?.writes == null && !byShortWord
+        ) {
+            val swapped = swappedLetters(case, said, rule, continuedToo)
+            if (swapped != null) {
+                writes = swapped
+                bySwappedLetters = true
+            }
+        }
         if (!isReproduced(case)) gap = Gap.NOT_REPRODUCED
         val meant = case.meant
         val heldBy = if (meant == null || same(writes, meant)) null else heldBy(case, meant, said, rule, stockWord != null, continuedHeld)
@@ -629,8 +642,37 @@ class Replay(
         return Outcome(
             writes, said.fix, gap, heldBy, said.nanos, said.byList || suggested?.byList == true, wordFixes,
             bySuggestion = suggested?.writes != null, couldSuggest = suggested?.could == true, noWord = suggested?.noWord == true,
-            byShortWord = byShortWord,
+            byShortWord = byShortWord, bySwappedLetters = bySwappedLetters,
         )
+    }
+
+    /**
+     * Asks the rule for swapped letters as the keyboard does (`Suggest.kt`), where nothing above
+     * writes another word: under the space's conditions for unknown letters, with what the case's
+     * line says about the lists and the bar's language, and the pack's own counts. The word gets
+     * the first capital of the typed letters, by the pack's language.
+     */
+    private fun swappedLetters(case: Case, said: Said, asked: FixRule, continuedToo: Boolean): String? {
+        val typed = case.typed
+        if (typed.length < SwappedLetters.SHORTEST) return null
+        val facts = case.facts
+        val listed = if (facts != null) facts.inPackDicts || facts.inOtherLanguage else Asking()(typed.lowercase(locale))
+        val capitals = typed.count { it.isUpperCase() }
+        val bar = case.bar
+        val continued = !continuedToo && (facts?.continued ?: (bar?.words?.drop(1)?.any { it.length > typed.length && it.startsWith(typed, ignoreCase = true) } == true))
+        val spaceFacts = SpaceFacts(
+            correctionOn = sessions[case.session].autoCorrection, stockCorrection = false, composing = true, reopened = false,
+            hasDigits = typed.any { it.isDigit() }, mostlyCapitals = capitals > 1 && capitals != typed.length, endsWithQuote = typed.endsWith('\''),
+            continuedInPackLanguage = continued && facts?.continuedPack != false, continuedInOtherLanguage = continued && facts?.continuedOther != false,
+        )
+        if (!SpaceRule.mayWrite(spaceFacts, FixFor.UNKNOWN_LETTERS, packSentence = false)) return null
+        val ruleFacts = SwappedLetters.Facts(
+            leftAlone = personalAt(case.tableAt).isLeftAlone(typed),
+            engineKnows = SwappedLetters.engineKnows(said.answer, said.keepsAsTyped) || said.fix != null || said.answer.otherLanguage,
+            wordOfAList = listed, sentenceInPackLanguage = case.barSentence,
+        )
+        val word = SwappedLetters.fix(typed, asked, ruleFacts) { engine.wordCount(it) } ?: return null
+        return if (typed[0].isUpperCase()) word.replaceFirstChar { it.titlecase(locale) } else word
     }
 
     /** What the rule for short words did with a case (design 7.27); [unknown]: nobody says what the sentence's language has. */
@@ -817,6 +859,8 @@ class Replay(
          * letters that are no word may be written as the keyboard's own first suggestion, since 0.12.0
          * a digit is read as a letter of a word of another language, since 0.11.0 the names of
          * the pack are read, from 0.8.0 on it is [FixRule.KEYBOARD], before that [FixRule.TAPS].
+         * Since 0.21.0 two or three letters are read as a common word a key away (design 7.27), and
+         * since 0.21.2 letters that are no word as the word with two neighbours turned (design 7.29).
          * A version that cannot be read is taken as the newest.
          */
         fun ruleOf(version: String): FixRule {
@@ -824,12 +868,15 @@ class Replay(
             val digits = named.withOtherLanguageDigits()
             val first = digits.withFirstSuggestion()
             val stock = first.withStockRule()
-            val newest = stock.withShortWords()
+            val short = stock.withShortWords()
+            val newest = short.withSwappedLetters()
             val numbers = version.takeWhile { it.isDigit() || it == '.' }.split('.').map { it.toIntOrNull() }
             val major = numbers.getOrNull(0) ?: return newest
             val minor = numbers.getOrNull(1) ?: return newest
+            val patch = numbers.getOrNull(2) ?: 0
             return when {
-                major > 0 || minor >= 21 -> newest
+                major > 0 || minor > 21 || (minor == 21 && patch >= 2) -> newest
+                minor >= 21 -> short
                 minor >= 20 -> stock
                 minor >= 14 -> first
                 minor >= 12 -> digits

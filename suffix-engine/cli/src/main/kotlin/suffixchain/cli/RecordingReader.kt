@@ -37,7 +37,7 @@ object RecordingReader {
                 "word" -> {
                     words++
                     // since 0.14.0 a word can also be written by the rule of the first suggestion (design 7.20)
-                    if (line.text("by") == "engine" || line.text("by") == "suggestion" || line.text("by") == "short") fixesWritten++
+                    if (line.text("by") == "engine" || line.text("by") == "suggestion" || line.text("by") == "short" || line.text("by") == "swapped") fixesWritten++
                 }
                 "undo" -> when (line.text("what")) {
                     "fix" -> fixesTakenBack++

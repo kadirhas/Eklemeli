@@ -757,6 +757,21 @@ class RecordingTest {
         }
     }
 
+    @Test fun `a word the rule for swapped letters wrote is named on the engine line and called the rule's`() {
+        start()
+        touch()
+        Recording.engine("geliyroum", null, false, true, false, false, false, false, null, false, false, swapped = "geliyorum")
+        assertEquals("geliyorum", last("engine").text("swapped"))
+        Recording.word("geliyroum", "geliyorum", false, " ")
+        assertEquals("swapped", last("word").text("by"))
+        // the word is over: the next line names no such word
+        touch()
+        Recording.engine("geliyroum", null, false, true, false, false, false, false, null, false, false)
+        assertFalse("swapped" in last("engine"))
+        Recording.word("geliyroum", "geliyorum", false, " ")
+        assertEquals("heliboard", last("word").text("by"))
+    }
+
     @Test fun `a word the rule for short words wrote is named on the engine line and called the rule's`() {
         start()
         touch()
