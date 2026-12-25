@@ -1887,6 +1887,20 @@ It is asked only where nothing else writes another word: the engine has no fix, 
 
 **Tests.** `ShortWordTest`, `SpaceRuleTest`, `ReplayTest` (the rule on made-up words; where nobody says the sentence's language it is a gap), `SentenceListsTest`, and in the keyboard `SuggestTest` and `RecordingLinesTest`.
 
+### 7.28 A list the emulator types before each version (the owner's choice 2026-12-24, built the same night)
+
+**Why.** Every rule of sections 7.9 to 7.27 was typed on the emulator once, when it was built, with a list of made-up lines written for it. After that the list lay still: the next package typed its own list and trusted the tests for the rest. The tests hold the engine and the keyboard's decisions, each on its own; what the field holds after real touches, with HeliBoard's corrector, the bar and the rules together, only the emulator shows. With some twenty rules at the space, a change to one can move another without a test seeing it.
+
+**What.** `suffix-engine/emulator/sweep.py` types all the lists with one build and compares each line with what the last released version wrote for it (`suffix-engine/emulator/baseline/<run>.tsv`, one line of the list and the field's text per row). The lists are the ones the packages wrote (the comma and the dot, digits, names, suggestions for English slips, the sentence's language, plain typing), and two new ones for what had no list of its own: the rules at the space in a row (`space-list.txt`) and short words (`short-list.txt`). All of it is made-up text.
+
+**A run.** Each list starts from a keyboard that knows nothing: its data cleared, the run's settings written, started three times (the first start after a clearing can read half a word list). A line that comes out other than the baseline is typed a second time and reported only if it differs twice: the emulator drops a touch now and then. A line with a backspace or a tap on the bar is typed once: the keyboard remembers a word taken back and a word tapped, and a second typing would change what the lines after it show. On a list's first run, before it has a baseline, the list's own expected text stands in.
+
+**A difference is a defect or a change that was meant.** A meant change is taken over with `sweep.py accept`, and the commit that changes a rule then shows in `baseline/` what the rule changed on screen. The baseline is what the keyboard wrote, not what is right: a line the keyboard gets wrong today stays in it as it is, and the list's own column says what was hoped for.
+
+**What it does not see.** Touches on the emulator land where they are aimed; a thumb does not. Boxes of other apps (the phone's contact app, a browser) are not typed into; the lists use the message app's box. The bar is read only where a line taps it. And it takes time: the quick part (the rules at the space and the newest lists, `--quick`) about half an hour, everything a few hours (`docs/wp29-notes.md` has the measured times).
+
+**Before a release:** the quick part for a change that stays inside one rule, everything for a change to the engine's search, the tap model, or HeliBoard's shared code.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -1982,6 +1996,9 @@ Each is a stopping point. The detailed plan is written separately.
 | 18 | The first start: which languages, and what the bar does (7.25; owner's decision, 2026-12-24). Built in one piece | A fresh install asks "Which languages do you type in?" with Turkish and the phone's languages ticked and makes one keyboard of the answer; a second page shows the bar in three lines with a box to try it in; an update asks nothing |
 | 27 | A correction that changes no letter (7.26; built 2026-12-24 at the owner's word to go on while away, the design not read by them yet). Built in one piece: count, bench and engine first, then the keyboard | Where HeliBoard would write `TC` for `tc` or `dör` for `dor`, the engine's fix or the next suggestion is written when the touches speak for it; a table that says what the rule does with the 57 such corrections of the recordings |
 | 28 | A short word with one key beside the meant one (7.27; the owner chose the setting "common words only" on 2026-12-24). Bench and engine first, with a check on the recordings before the keyboard was touched | `ib` typed with the touch leaning towards `n` comes out as `in` | 0.21.0 |
+| 29 | A list the emulator types before each version, and small leftovers (7.28; the owner's choice, 2026-12-24). The lists of the packages in one command, a baseline per list, two new lists | `sweep.py run <apk>` types 732 made-up lines and names every line that came out other than with the last version | (no version; with the next) |
+
+**State on 2026-12-25:** package 29 (7.28) is built without a version of its own (`docs/wp29-notes.md`): the emulator types all lists in one command against a baseline recorded with 0.21.0, and one leftover of packages 21 and 28 is fixed in the engine (the mark of a word taken back, at a sentence start), which the phone does not show.
 
 **State on 2026-12-24 (late night):** package 28 (7.27), a short word with one key beside the meant one, is built as version 0.21.0 (`docs/wp28-notes.md`). The owner approved the rule and its setting; the check on the bench was met (21 right, 5 broken). The owner read the report (the count, the review's fixes, what to expect on the phone, the builder's calls) and said to push and release it: 0.21.0. Open: the owner's phone test, and a recording made on 0.21.0 as the first independent look.
 

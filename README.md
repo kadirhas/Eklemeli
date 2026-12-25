@@ -40,6 +40,10 @@ I wanted a keyboard that follows the word as it grows. Nobody makes one, so I'm 
 
 **A slip in an English or Swedish word.** Letters that are no word in any of your languages become the first word of the keyboard's own suggestions when your touches and the word's commonness speak for it: `toge4jer` becomes `together`, and `tgw` becomes `the` if the two wrong keys were touched towards the right ones. The further the letters are from the word, the more common it has to be; random letters and a code stay. A name no list has can be changed if it lies one letter from a common word: one backspace takes the fix back, and that string is then left alone. In a Turkish sentence the Turkish rules act instead.
 
+**The shortest words.** A word of two or three letters with one wrong key is too short for the rules above. When the letters are no word in the language of the sentence, one neighbouring key gives a common word of that language, and your touch leaned towards that key, the space writes that word: `ib` becomes `in`. Touched in the middle of its keys, a short word is never changed, and a name typed with its capital stays.
+
+**A correction that changes no letter.** Where the keyboard's own correction would only put a word in capitals or add a mark to a letter (`trt` to `TRT`), Eklemeli first looks for the word you meant: with the last touch leaning towards `y` the space writes `try`. Typed precisely, an abbreviation keeps its capitals.
+
 **The right capital I.** Turkish has two: `İ` and `I`. With Turkish and another language enabled, a first letter the keyboard capitalised by itself follows the language of the word: `İyi` but `I think`, on either layout.
 
 **It learns how you write.** A form you wrote once is offered first the next time. Before you type, the bar shows your most used words of the language you are writing in. All of it stays on the phone.
@@ -56,11 +60,13 @@ I wanted a keyboard that follows the word as it grows. Nobody makes one, so I'm 
 
 **It helps before you find the settings.** Correction, the bar and the comma's space work in every text field from the first word, also where the app did not ask for them; a password field is left alone, and a field for a web or e-mail address is not corrected.
 
+**The first start asks which languages you type in.** Turkish and the phone's languages are ticked, and your answer becomes one keyboard: the Turkish letters with the other languages added. A second page shows what the bar does, with a box to try it in; "How it works" in the settings opens it again.
+
 **Names with their capital and their apostrophe.** The space writes `ankaraya` as `Ankara'ya` and `ahmetin` as `Ahmet'in`; the plural takes no apostrophe (`Ahmetler`). An apostrophe you type yourself always stays. The list holds well-known names only, and one backspace takes a fix back for good.
 
 **Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard)** 4.3-beta2, which Eklemeli is a fork of: fully offline, themes, layouts and typing in several languages at once.
 
-The project is early. The suffix bar arrived in 0.2, the capital I in 0.3, learning and foreign stems in 0.4, the fixes for a wrong key in 0.5, 0.6 and 0.8, Turkish letters without Turkish keys in 0.9, the comma and dot in 0.10, names with their apostrophe in 0.11, a digit hit for a letter in English and Swedish words in 0.12, other slips in such words in 0.14, the next word from the word before in 0.15, and the new reading of the sentence's language in 0.16. Since 0.11.2 the settings that all of this needs are on from the start.
+The project is early. The suffix bar arrived in 0.2, the capital I in 0.3, learning and foreign stems in 0.4, the fixes for a wrong key in 0.5, 0.6 and 0.8, Turkish letters without Turkish keys in 0.9, the comma and dot in 0.10, names with their apostrophe in 0.11, a digit hit for a letter in English and Swedish words in 0.12, other slips in such words in 0.14, the next word from the word before in 0.15, the new reading of the sentence's language in 0.16, the first start in 0.19, and the corrections that change no letter and the shortest words in 0.20 and 0.21. Since 0.11.2 the settings that all of this needs are on from the start.
 
 <br clear="right">
 
