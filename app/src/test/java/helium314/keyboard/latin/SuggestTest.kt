@@ -620,6 +620,27 @@ class SuggestTest {
         assert(!results.willAutoCorrect)
     }
 
+    // The space never splits one typed word into several (docs/wp31-notes.md); the bar goes on offering them.
+    @Test fun `the space does not write several words for one typed word`() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        currentTypingLocale = turkish
+        enableAutocorrect(confidenceVeryAggressive)
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("gelme niz", 650000, turkish)))
+        val split = getSuggestedWords(false, "gelbeniz", CapsMode.OFF)
+        assert(!split.willAutoCorrect)
+        assert("gelme niz" in words(split))
+        // one word for the same letters is written as before
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("gelmeniz", 650000, turkish)))
+        assert(getSuggestedWords(false, "gelbeniz", CapsMode.OFF).willAutoCorrect)
+    }
+
+    @Test fun `without the pack several words for one typed word are written as HeliBoard does`() {
+        SuffixChain.setEngineForTest(null)
+        enableAutocorrect(confidenceVeryAggressive)
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("thank you", 650000, currentTypingLocale)))
+        assert(getSuggestedWords(false, "thankyou", CapsMode.OFF).willAutoCorrect)
+    }
+
     @Test fun `no continuations when the setting is off`() {
         SuffixChain.setEngineForTest(TestPack.engine())
         currentTypingLocale = turkish

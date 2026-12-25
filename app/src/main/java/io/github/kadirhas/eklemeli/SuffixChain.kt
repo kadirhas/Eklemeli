@@ -474,6 +474,15 @@ object SuffixChain {
         return correction.count { it == mark } < typed.count { it == mark }
     }
 
+    /**
+     * True if [correction] makes several words of the one word [typed]. The space does not write
+     * such a correction of the keyboard's own while the pack is on; the bar still offers it
+     * (docs/wp31-notes.md: on six recordings the space wrote one three times and all were taken back).
+     */
+    @JvmStatic
+    fun splitsWord(typed: String, correction: String): Boolean =
+        correction.any { it.isWhitespace() } && typed.none { it.isWhitespace() }
+
     /** True if the keyboard on screen has no key for some letter of the pack's language, so that plain letters are read as those letters. */
     @JvmStatic
     fun keyboardLacksLetters(): Boolean = pinnedSwaps == null && (pinnedPicture ?: keyboardPicture)?.rule?.restores == true

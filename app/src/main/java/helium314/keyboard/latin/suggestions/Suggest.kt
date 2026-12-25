@@ -155,9 +155,11 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val packSentenceOnce = lazy(LazyThreadSafetyMode.NONE) { SuffixChain.wordsBeforeShowPackLanguage(ngramContext) }
         val touchPointsOnce = lazy(LazyThreadSafetyMode.NONE) { TouchPoints.of(wordComposer) }
         // Eklemeli: a correction that takes a typed apostrophe out is none, for every word (design 7.16).
+        // Eklemeli: nor is one that makes several words of the typed word; the strip still offers it (docs/wp31-notes.md).
         var hasAutoCorrection = stockHasAutoCorrection && !(chainActive &&
             (SuffixChain.keepsAsTyped(typedWordString, touchPointsOnce.value, packSentenceOnce.value) || // Eklemeli
-                SuffixChain.dropsMark(typedWordString, suggestionsContainer.firstOrNull()?.word ?: ""))) // Eklemeli
+                SuffixChain.dropsMark(typedWordString, suggestionsContainer.firstOrNull()?.word ?: "") || // Eklemeli
+                SuffixChain.splitsWord(typedWordString, suggestionsContainer.firstOrNull()?.word ?: ""))) // Eklemeli
         var offeredWord: String? = null // Eklemeli: the word offered for the word as typed, to keep it on the strip below
         // Eklemeli: the word in front of the cursor in its sentence, also across a comma, for the tables of word pairs (design 7.21)
         val wordBeforeOnce = lazy(LazyThreadSafetyMode.NONE) {

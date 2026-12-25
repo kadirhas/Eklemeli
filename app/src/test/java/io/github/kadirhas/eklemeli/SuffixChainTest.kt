@@ -923,6 +923,14 @@ class SuffixChainTest {
         assertEquals("Ankara'ya", SuffixChain.answer("ankaraya").clearFix()?.text)
     }
 
+    @Test fun `a correction with a space in it splits the typed word`() {
+        assertTrue(SuffixChain.splitsWord("gelbeniz", "gelme niz"))
+        assertTrue(SuffixChain.splitsWord("gelbeniz", "gel be niz"))
+        assertFalse(SuffixChain.splitsWord("gelbeniz", "gelmeniz"))
+        assertFalse(SuffixChain.splitsWord("gelbeniz", "gelbeniz"))
+        assertFalse(SuffixChain.splitsWord("dont", "don't"))
+    }
+
     @Test
     fun aCorrectionThatTakesTheMarkOutIsKnown() {
         withNames()
