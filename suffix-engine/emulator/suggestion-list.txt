@@ -63,3 +63,21 @@ bugün_tg›w›_	Bugün tgw\s
 bugün_hava_çok_güzel_	Bugün hava çok güzel\s
 yarın_hava_çok_güzel_	Yarın hava çok güzel\s
 tg›w›_	Tgw\s
+#
+# Two neighbouring letters in the wrong order (package 32, design 7.29), since 0.21.2. The bar
+# goes by Turkish here. Letters that are no word and that nothing else corrects are written as
+# the common Turkish word they are with one pair turned; the first capital is kept.
+bugün_yapamıyroum_	Bugün yapamıyorum\s
+yapamıyroum_	Yapamıyorum\s
+bugün_görüşüürz_	Bugün görüşürüz\s
+# The keyboard's own corrector is asked first and turns many pairs itself, as before.
+bugün_geliyroum_	Bugün geliyorum\s
+# Letters that are a form of a word stay (`güz` with `-le`), and so does the question word
+# written without its space: `canmı` is not read as `canım`.
+bugün_hava_çok_güzle_	Bugün hava çok güzle\s
+bugün_canmı_	Bugün canmı\s
+# One backspace takes it back, and the letters are left alone from then on.
+bugün_düşünüyroum_<	Bugün düşünüyroum
+bugün_düşünüyroum_	Bugün düşünüyroum\s
+# In a sentence that is not Turkish the rule is not asked.
+today_the_week_yapamıyroum_	Today the week yapamıyroum\s
