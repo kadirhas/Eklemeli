@@ -238,11 +238,20 @@ public final class InputLogic {
         return before != null && TextUtils.equals(before, mChainFormBeforeSpace + " ");
     }
 
+    /** Eklemeli: how many letters {@code shorter} and {@code longer} begin with in common, never half of a letter of two parts. */
+    static int lettersInCommon(final String shorter, final String longer) {
+        final int most = Math.min(shorter.length(), longer.length());
+        int same = 0;
+        while (same < most && shorter.charAt(same) == longer.charAt(same)) same++;
+        if (same > 0 && Character.isHighSurrogate(shorter.charAt(same - 1))) same--;
+        return same;
+    }
+
     /**
      * Eklemeli: a tapped word that follows the chain rule. It is committed and a space is added
      * at once, wherever HeliBoard writes automatic spaces (design 7.19); elsewhere the word
      * stays open with the form as its text. A continuation tapped right after an automatic
-     * space replaces the form and that space.
+     * space replaces that space and the form, from the first letter that differs.
      */
     private InputTransaction onPickSuffixContinuation(final SettingsValues settingsValues,
             final SuggestedWordInfo suggestionInfo, final CapsMode keyboardCapsMode, final LatinIME.UIHandler handler) {
@@ -251,12 +260,17 @@ public final class InputLogic {
                 Event.createSuggestionPickedEvent(suggestionInfo), SystemClock.uptimeMillis(), mSpaceState, keyboardCapsMode);
         inputTransaction.setDidAffectContents();
         mConnection.beginBatchEdit();
+        int keptLetters = 0; // of a shorter form this tap goes on with: they stand in the text already
         // Only a longer form of the word before the automatic space goes on with that word; any
         // other tapped word, such as one of the fill words, is the next word.
         if (isRightAfterAutomaticChainSpace() && SuffixChain.continues(mChainFormBeforeSpace, form)) {
             // The word did not end at the shorter form: what was learned from it is taken back.
             unlearnWord(mChainFormBeforeSpace, settingsValues, DictionaryFacilitator.UnlearnEvent.BACKSPACE);
-            mConnection.deleteTextBeforeCursor(mChainFormBeforeSpace.length() + 1);
+            // The letters both forms begin with stay where they are and only the rest is replaced:
+            // a box must not be empty for a moment, some start over then and lose the longer form
+            // (docs/wp31-notes.md).
+            keptLetters = lettersInCommon(mChainFormBeforeSpace, form);
+            mConnection.deleteTextBeforeCursor(mChainFormBeforeSpace.length() - keptLetters + 1);
         } else if (!mWordComposer.isComposingWord() && SpaceState.PHANTOM == mSpaceState && !mJustRevertedACommit) {
             // A space HeliBoard still owes to the previous word, as in its own pick.
             insertAutomaticSpaceIfOptionsAndTextAllow(settingsValues);
@@ -283,9 +297,10 @@ public final class InputLogic {
             mChainFormUsuallyEnds = SuffixChain.usuallyEndsAfter(form);
             // Committed as plain text, without the alternatives HeliBoard usually attaches: if the
             // space is deleted, the word must come back with fresh continuations, not old ones.
+            // The kept letters stand before the cursor like a word being typed: the word before is the second one back.
             final NgramContext ngramContext = mConnection.getNgramContextFromNthPreviousWord(
-                    settingsValues.mSpacingAndPunctuations, mWordComposer.isComposingWord() ? 2 : 1);
-            mConnection.commitText(form, 1);
+                    settingsValues.mSpacingAndPunctuations, mWordComposer.isComposingWord() || keptLetters > 0 ? 2 : 1);
+            mConnection.commitText(form.substring(keptLetters), 1);
             performAdditionToUserHistoryDictionary(settingsValues, form, ngramContext);
             mLastComposedWord = mWordComposer.commitWord(LastComposedWord.COMMIT_TYPE_MANUAL_PICK, form,
                     LastComposedWord.NOT_A_SEPARATOR, ngramContext);
@@ -295,6 +310,8 @@ public final class InputLogic {
             mChainFormBeforeSpace = form;
             mChainCursorAfterSpace = mConnection.getExpectedSelectionStart();
         } else {
+            // The word stays open as a whole, so the kept letters go too.
+            if (keptLetters > 0) mConnection.deleteTextBeforeCursor(keptLetters);
             final int[] codePoints = StringUtils.toCodePointArray(form);
             mWordComposer.setComposingWord(codePoints, getCoordinatesForCurrentKeyboard(codePoints));
             mWordComposer.setKeptOpenAfterTap();

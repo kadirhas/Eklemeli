@@ -1086,6 +1086,36 @@ class InputLogicTest {
         assertEquals(listOf("yapacaklar", "yapacak"), chainSuggestions("yapac").take(2))
     }
 
+    @Test fun `a longer form tapped for the only word of a box that starts over when emptied is written`() {
+        typeTurkish()
+        ShadowInputMethodService.startsOverWhenEmptied = true
+        chainInput("yap")
+        tapContinuation("yapacak")
+        assertEquals("yapacak ", text)
+        tapContinuation("yapacaklar")
+        assertEquals("yapacaklar ", text)
+        assertEquals(listOf("yapacaklar", "yapacak"), chainSuggestions("yapac").take(2))
+    }
+
+    @Test fun `a longer form that softens the last letter of the tapped form replaces it from that letter on`() {
+        typeTurkish()
+        ShadowInputMethodService.startsOverWhenEmptied = true
+        chainInput("kit")
+        tapContinuation("kitap")
+        assertEquals("kitap ", text)
+        tapContinuation("kitabı")
+        assertEquals("kitabı ", text)
+    }
+
+    @Test fun `a longer form tapped behind other words keeps them`() {
+        typeTurkish()
+        ShadowInputMethodService.startsOverWhenEmptied = true
+        chainInput("bugün yap")
+        tapContinuation("yapacak")
+        tapContinuation("yapacaklar")
+        assertEquals("bugün yapacaklar ", text)
+    }
+
     @Test fun `a fill word tapped after an automatic space is the next word`() {
         typeTurkish()
         chainInput("yap")

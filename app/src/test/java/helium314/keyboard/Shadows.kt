@@ -147,6 +147,11 @@ class ShadowInputMethodService {
         private val answeredSelectionStart get() = beforeLastDeletion?.second ?: selectionStart
         private val answeredSelectionEnd get() = beforeLastDeletion?.third ?: selectionEnd
 
+        // Eklemeli: a box that starts over when a deletion leaves it empty, as a chat app's box was seen to do on
+        // a phone (docs/wp31-notes.md): what the keyboard writes in the same go no longer arrives.
+        var startsOverWhenEmptied = false
+        private var startedOver = false
+
         // convenience for access
         val textBeforeCursor get() = text.substring(0, selectionStart)
         val textAfterCursor get() = text.substring(selectionEnd)
@@ -168,6 +173,8 @@ class ShadowInputMethodService {
             currentImeOptions = 0
             answersLate = false
             beforeLastDeletion = null
+            startsOverWhenEmptied = false
+            startedOver = false
         }
     }
 
@@ -198,6 +205,7 @@ class ShadowInputMethodService {
         // this REPLACES currently composing text (even if at a different position)
         // moves the cursor: positive means relative to composing text start, negative means relative to start
         override fun setComposingText(newText: CharSequence, cursor: Int): Boolean {
+            if (startedOver) return true
             // first remove the composing text if any
             if (composingStart != -1 && composingEnd != -1)
                 text = text.substring(0, composingStart) + text.substring(composingEnd)
@@ -255,6 +263,7 @@ class ShadowInputMethodService {
         }
         // end a batch edit, but maybe there are multiple batch edits happening
         override fun endBatchEdit(): Boolean {
+            if (batchEdit == 1) startedOver = false
             if (batchEdit > 0)
                 return --batchEdit == 0
             return false // returns true if there is still a batch edit ongoing
@@ -298,6 +307,7 @@ class ShadowInputMethodService {
             // update selection
             selectionStart -= beforeLength
             selectionEnd -= beforeLength
+            if (startsOverWhenEmptied && text.isEmpty() && batchEdit > 0) startedOver = true
             return true
         }
         override fun sendKeyEvent(p0: KeyEvent): Boolean {
