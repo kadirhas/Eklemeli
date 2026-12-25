@@ -66,6 +66,9 @@
     <li><strong>Özel adları düzeltir.</strong> <code>ankaraya</code> yazdığınızda <code>Ankara'ya</code>, <code>ahmetin</code> yazdığınızda <code>Ahmet'in</code> olur: büyük harfi ve kesme işaretini klavye koyar. Yalnızca çok bilinen adları tanır.</li>
     <li><strong>İngilizce kelimelere Türkçe ek getirir.</strong> Türkçe bir cümlede <code>push</code> yazdığınızda <code>pushladım</code> önerilir.</li>
     <li><strong>Virgülden ve noktadan sonra boşluğu kendisi bırakır.</strong> <code>gelirken,</code> yazdığınızda boşluk hemen eklenir; kelimeyi çubuktan seçtiğinizde de böyledir.</li>
+    <li><strong>Sıradaki kelimeyi önerir.</strong> <code>teşekkür</code> yazıp boşluk bıraktığınızda çubukta <code>ederim</code> görünür. Öneriler, hangi kelimeden sonra en çok hangisinin geldiğini gösteren bir tablodan gelir; sık yazdığınız kelimeler önde kalır.</li>
+    <li><strong>Hangi dilde yazdığınızı anlar.</strong> Türkçe, İngilizce ve İsveççeyi aynı klavyede, dil değiştirmeden yazabilirsiniz. Türkçe bir mesajın ardından <code>maybe i should go</code> yazdığınızda <code>I</code> kendiliğinden büyük harfe döner.</li>
+    <li><strong>İngilizce ve İsveççe kelimelerdeki yanlış tuşları da düzeltir.</strong> <code>toge4jer</code> yazdığınızda kelime <code>together</code> olur. Kısa kelimelerde parmağınızın nereye değdiğine bakar: <code>ib</code> yazarken parmağınız <code>n</code> tuşuna doğru kaydıysa kelime <code>in</code> olur.</li>
   </ul>
   <img class="shot" src="img/suffix-bar.png" width="540" height="1165" loading="lazy" alt="Telefonda Eklemeli: Yap yazılıp sırayla Yapıyor, Yapıyorsun ve Yapıyorsunuz önerilerine dokunulmuş; çubuk her dokunuştan sonra sıradaki ekleri gösteriyor.">
   </div>
@@ -77,7 +80,7 @@
   <ul>
     <li><strong>Kaydırarak yazma hazır gelmez.</strong> Ayarlarda “hareketle yazma” adıyla geçen bu özellik kapalı kaynaklı bir kitaplık gerektirir; bu kitaplık uygulamanın içinde yoktur.</li>
     <li><strong>Kendi sesle yazma özelliği yoktur.</strong> Mikrofon tuşu, telefonunuzda kurulu bir sesle yazma uygulaması varsa ona geçer.</li>
-    <li><strong>Sonraki kelimeyi bir dil modeliyle tahmin etmez.</strong> Siz yazmaya başlamadan önce çubukta en çok kullandığınız kelimeler görünür.</li>
+    <li><strong>Sıradaki kelimeyi bir dil modeliyle tahmin etmez.</strong> Önerileri yalnızca bir önceki kelimeye bakan bir tablodan gelir; cümlenin tamamını hesaba katmaz.</li>
     <li><strong>Yalnızca Android'de çalışır ve henüz yolun başındadır.</strong> Android 5.0 ve üzeri gerekir; iPhone sürümü yoktur. Tek kişi geliştirdiği için sürümden sürüme değişir.</li>
   </ul>
 </section>
@@ -96,8 +99,8 @@
     <li>Telefonunuzdan <a href="https://github.com/kadirhas/Eklemeli/releases/latest">son sürüm sayfasını</a> açıp APK dosyasını indirin.</li>
     <li>İndirdiğiniz dosyayı açın. Android sorarsa tarayıcınıza ya da dosya yöneticinize uygulama yükleme izni verin.</li>
     <li>Android, geliştiricisi Google'a kayıtlı olmayan uygulamalar için bir defaya mahsus ek adımlar isteyebilir: geliştirici seçeneklerini açmak, telefonu yeniden başlatmak, bir gün beklemek, parmak izi, yüz ya da PIN ile onay vermek ve yüklemeyi yine de sürdürmek. Bu adımları <a href="https://developer.android.com/developer-verification/guides/faq">Google'ın kendi sayfası</a> anlatıyor (İngilizce).</li>
-    <li>Eklemeli'yi açın. İlk ekran sizi iki adımdan geçirir: “Eklemeli uygulamasını etkinleştirin” ve “Eklemeli uygulamasına geçin”.</li>
-    <li>Telefonunuzun dili Türkçe değilse Eklemeli'nin ayarlarından “Diller ve Düzenler” bölümüne girip listede Türkçeyi açın. Telefonunuzun dilinde de yazmaya devam edecekseniz onu da açın; çünkü dilleri kendiniz seçtiğinizde klavye telefonun dilini artık kendiliğinden kullanmaz. Türkçeyi İngilizce tuşlarla yazmak isterseniz listede Türkçeye dokunup düzen olarak QWERTY'yi seçin.</li>
+    <li>Eklemeli'yi açın. İlk ekranlar klavyeyi etkinleştirmenizi ve seçmenizi ister, ardından hangi dillerde yazdığınızı sorar. Türkçe ve telefonunuzun dili işaretli gelir; yazdığınız başka diller varsa onları da işaretleyin. Seçtiğiniz diller tek klavyede birleşir, yazarken dil değiştirmeniz gerekmez.</li>
+    <li>Son ekranda klavyeyi deneyebilirsiniz: <code>gel</code> yazıp önerilerden birine dokunun. Bu ekranı daha sonra ayarlardaki “Nasıl çalışır?” satırından yeniden açabilirsiniz. Türkçeyi İngilizce tuşlarla yazmak isterseniz ayarlarda “Diller ve Düzenler” bölümünde Türkçeye dokunup düzen olarak QWERTY'yi seçin.</li>
   </ol>
   <p>Eklemeli, telefonunuzdaki diğer klavyelerin yanına kurulur; dilediğiniz zaman eski klavyenize dönebilirsiniz.</p>
 </section>
@@ -110,7 +113,7 @@
   <h3>Gboard veya SwiftKey'den farkı ne?</h3>
   <p>Eklemeli, Türkçenin ek yapısı düşünülerek tasarlandı: bir öneriye dokunduğunuzda çubuk aynı kelimenin sıradaki eklerini gösterir. Açık kaynaklıdır ve internet izni yoktur. Gboard ve SwiftKey açık kaynaklı değildir; öte yandan Eklemeli'de bulunmayan özellikleri vardır: örneğin kaydırarak yazma onlarda hazır gelir, sonraki kelimeyi de bir dil modeliyle tahmin ederler.</p>
   <h3>İngilizce ya da başka bir dilde de yazabilir miyim?</h3>
-  <p>Evet. HeliBoard'un klavye düzenleri ve aynı anda birkaç dilde yazma özelliği Eklemeli'de de var. Türkçeyle birlikte başka bir dil de açıksa klavyenin kendiliğinden yazdığı büyük harf kelimenin diline uyar: <code>İyi</code>, ama <code>I think</code>. Ek önerileri ise yalnızca Türkçe için.</p>
+  <p>Evet. İlk açılışta seçtiğiniz diller tek klavyede birleşir; klavye hangi dilde yazdığınızı kelimelerinizden anlar. Türkçeyle birlikte başka bir dil de açıksa klavyenin kendiliğinden yazdığı büyük harf kelimenin diline uyar: <code>İyi</code>, ama <code>I think</code>. Ek önerileri ise yalnızca Türkçe için.</p>
   <h3>Kaydırarak yazma ya da sesle yazma var mı?</h3>
   <p>Hazır gelmiyor. Kaydırarak yazma için uygulamada bulunmayan, kapalı kaynaklı bir kitaplık gerekiyor. Mikrofon tuşu ise telefonunuzda kurulu bir sesle yazma uygulaması varsa ona geçiyor.</p>
   <h3>Neden Google Play'de yok?</h3>

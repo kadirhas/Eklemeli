@@ -66,6 +66,9 @@
     <li><strong>Names with their capital and their apostrophe.</strong> The space writes <code>ankaraya</code> as <code>Ankara'ya</code> and <code>ahmetin</code> as <code>Ahmet'in</code>. The list holds well-known names only.</li>
     <li><strong>English words with Turkish suffixes.</strong> In a Turkish sentence, <code>push</code> offers <code>pushladım</code>.</li>
     <li><strong>A comma or a dot with its space.</strong> <code>gelirken,</code> gets its space at once, also after a word tapped from the bar.</li>
+    <li><strong>It suggests the next word.</strong> After <code>teşekkür</code> and a space the bar shows <code>ederim</code>. The suggestions come from a table of which word most often follows which, and the words you write often stay in front.</li>
+    <li><strong>It knows which language you are writing.</strong> Turkish, English and Swedish share one keyboard, with nothing to switch. After a Turkish message, <code>maybe i should go</code> gets its capital <code>I</code> by itself.</li>
+    <li><strong>It fixes wrong keys in English and Swedish words too.</strong> <code>toge4jer</code> becomes <code>together</code>. In a short word it looks at where your finger landed: <code>ib</code> with the touch leaning towards <code>n</code> becomes <code>in</code>.</li>
   </ul>
   <img class="shot" src="../img/suffix-bar.png" width="540" height="1165" loading="lazy" alt="Eklemeli on a phone: after typing Yap and tapping Yapıyor, Yapıyorsun and Yapıyorsunuz, the bar offers the next suffixes after each tap.">
   </div>
@@ -77,7 +80,7 @@
   <ul>
     <li><strong>No swipe typing as installed.</strong> It needs a closed-source library, and the app does not include one.</li>
     <li><strong>No voice typing of its own.</strong> The microphone key hands over to a voice input app on your phone, if one is installed.</li>
-    <li><strong>No next-word guessing from a language model.</strong> Before you type, the bar shows your own most used words.</li>
+    <li><strong>No next-word guessing from a language model.</strong> Its suggestions come from a table that looks at the one word before, not at the whole sentence.</li>
     <li><strong>Android only, and early.</strong> It needs Android 5.0 or later, there is no iPhone version, and one person builds it, so it still changes from release to release.</li>
   </ul>
 </section>
@@ -96,8 +99,8 @@
     <li>On your phone, open the <a href="https://github.com/kadirhas/Eklemeli/releases/latest">latest release</a> and download the APK.</li>
     <li>Open the downloaded file. When Android asks, allow your browser or file manager to install apps.</li>
     <li>Android may ask for more before it installs an app whose developer is not registered with Google: a one-time setup in which you switch on developer mode, restart the phone, wait one day, confirm with your fingerprint, face or PIN, and then tap “Install anyway”. <a href="https://developer.android.com/developer-verification/guides/faq">Google describes these steps</a>.</li>
-    <li>Open Eklemeli. Its first screen leads you through two steps: “Enable Eklemeli” and “Switch to Eklemeli”.</li>
-    <li>If your phone is not set to Turkish, open Eklemeli's settings, go to “Languages &amp; Layouts” and switch on Turkish in the list. Switch on your phone's language there too if you want to keep it: once you choose languages yourself, the keyboard no longer follows the phone's. To write Turkish on English keys, tap Turkish in that list and choose the QWERTY layout.</li>
+    <li>Open Eklemeli. Its first screens ask you to enable the keyboard and to choose it, and then which languages you type in. Turkish and your phone's language are ticked; tick the others you write in. The languages you choose become one keyboard, so there is nothing to switch while you type.</li>
+    <li>The last screen has a box to try the keyboard in: type <code>gel</code> and tap one of the suggestions. “How it works” in the settings opens that screen again. To write Turkish on English keys, open “Languages &amp; Layouts” in the settings, tap Turkish and choose the QWERTY layout.</li>
   </ol>
   <p>Eklemeli installs next to your other keyboards, and you can switch back at any time.</p>
 </section>
@@ -110,7 +113,7 @@
   <h3>How is it different from Gboard or SwiftKey?</h3>
   <p>Eklemeli is built around the Turkish suffix chain: after a tap, the bar offers the next suffixes of the same word. It is open source and has no internet permission. Gboard and SwiftKey are not open source, and they offer things Eklemeli does not have, such as swipe typing out of the box and next-word prediction from a language model.</p>
   <h3>Can I also write in English or another language?</h3>
-  <p>Yes. Eklemeli keeps HeliBoard's layouts and its typing in several languages at once. With Turkish and another language switched on, a capital the keyboard writes by itself follows the language of the word: <code>İyi</code> but <code>I think</code>. The suffix chain itself is for Turkish.</p>
+  <p>Yes. The languages you choose at the first start become one keyboard, and the keyboard tells from your words which one you are writing. With Turkish and another language switched on, a capital the keyboard writes by itself follows the language of the word: <code>İyi</code> but <code>I think</code>. The suffix chain itself is for Turkish.</p>
   <h3>Does it have swipe typing or voice typing?</h3>
   <p>Not out of the box. Swipe typing needs a closed-source library that the app does not include, and the microphone key hands over to a voice input app on your phone, if one is installed.</p>
   <h3>Why is it not on Google Play?</h3>

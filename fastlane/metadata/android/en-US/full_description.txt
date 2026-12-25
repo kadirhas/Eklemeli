@@ -8,6 +8,9 @@ What it does:
   <li>Gives well-known names their capital and their apostrophe (ankaraya → Ankara'ya)</li>
   <li>Offers Turkish suffixes for English words in a Turkish sentence (push → pushladım)</li>
   <li>Writes the space after a comma or a dot</li>
+  <li>Suggests the next word: after teşekkür and a space the bar shows ederim</li>
+  <li>Turkish, English and Swedish on one keyboard: it tells from your words which language you are writing</li>
+  <li>Fixes wrong keys in English and Swedish words too (toge4jer → together)</li>
   <li>Learns the forms you write and offers them first the next time</li>
 </ul>
 
@@ -15,7 +18,7 @@ What it does not do:
 <ul>
   <li>No swipe typing as installed: it needs a closed-source library, and the app does not include one</li>
   <li>No voice typing of its own: the microphone key hands over to a voice input app on your phone, if one is installed</li>
-  <li>No next-word guessing from a language model: before you type, the bar shows your own most used words</li>
+  <li>No next-word guessing from a language model: its suggestions come from a table that looks at the one word before</li>
 </ul>
 
 Privacy:

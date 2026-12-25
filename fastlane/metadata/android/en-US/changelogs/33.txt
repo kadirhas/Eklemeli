@@ -1,0 +1,1 @@
+Short words with one wrong key: when two or three letters are no word in the language of the sentence, a neighbouring key gives a common word, and your touch leaned towards that key, the space writes that word (ib becomes in). A word touched in the middle of its keys is not changed; a name typed with its capital stays. One backspace takes the word back.

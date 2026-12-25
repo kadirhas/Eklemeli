@@ -8,6 +8,9 @@ Ne yapar:
   <li>Çok bilinen özel adların büyük harfini ve kesme işaretini koyar (ankaraya → Ankara'ya)</li>
   <li>Türkçe bir cümlede İngilizce kelimelere Türkçe ek önerir (push → pushladım)</li>
   <li>Virgülden ve noktadan sonra boşluğu kendisi bırakır</li>
+  <li>Sıradaki kelimeyi önerir: teşekkür yazıp boşluk bıraktığınızda çubukta ederim görünür</li>
+  <li>Türkçe, İngilizce ve İsveççeyi aynı klavyede yazarsınız; klavye hangi dilde yazdığınızı kelimelerinizden anlar</li>
+  <li>İngilizce ve İsveççe kelimelerdeki yanlış tuşları da düzeltir (toge4jer → together)</li>
   <li>Yazış biçiminizi öğrenir: bir kelimeyi bir kez yazdıysanız sonraki sefer önce onu önerir</li>
 </ul>
 
@@ -15,7 +18,7 @@ Ne yapmaz:
 <ul>
   <li>Kaydırarak yazma hazır gelmez: kapalı kaynaklı bir kitaplık gerektirir ve bu kitaplık uygulamanın içinde yoktur</li>
   <li>Kendi sesle yazma özelliği yoktur: mikrofon tuşu, telefonunuzda kurulu bir sesle yazma uygulaması varsa ona geçer</li>
-  <li>Sonraki kelimeyi bir dil modeliyle tahmin etmez: siz yazmaya başlamadan önce çubukta en çok kullandığınız kelimeler görünür</li>
+  <li>Sıradaki kelimeyi bir dil modeliyle tahmin etmez: önerileri yalnızca bir önceki kelimeye bakan bir tablodan gelir</li>
 </ul>
 
 Gizlilik:

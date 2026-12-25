@@ -258,7 +258,7 @@ class EachPage(unittest.TestCase):
     @each_page
     def test_sections(self, lang, page):
         self.assertEqual(page.section_order, SECTION_IDS)
-        self.assertEqual(page.sections['what']['li'], 6)
+        self.assertEqual(page.sections['what']['li'], 9)
         self.assertEqual(page.sections['limits']['li'], 4)
         self.assertGreaterEqual(page.sections['install']['ol_li'], 4)
         self.assertEqual(page.sections['faq']['h3'], 7)
@@ -376,6 +376,24 @@ class StoreTexts(unittest.TestCase):
                 self.assertNotIn('<script', full.lower())
                 for pattern in VERSION_OR_DATE:
                     self.assertIsNone(pattern.search(full), pattern.search(full))
+
+
+    def test_store_folders_are_eklemelis_own(self):
+        # A store shows what it finds: a folder left from HeliBoard would list the app as "HeliBoard" in that language.
+        self.assertEqual(sorted(os.listdir(os.path.join(ROOT, STORE))), ['en-US', 'tr-TR'])
+
+    def test_store_has_the_news_of_the_version_that_ships(self):
+        # F-Droid reads changelogs/<versionCode>.txt, at most 500 characters, and nothing of another app's versions.
+        gradle = read('app/build.gradle.kts')
+        code = re.search(r'versionCode = (\d+)', gradle).group(1)
+        for folder in ('en-US', 'tr-TR'):
+            with self.subTest(folder=folder):
+                names = os.listdir(os.path.join(ROOT, STORE, folder, 'changelogs'))
+                self.assertIn(code + '.txt', names)
+                self.assertTrue(all(int(name[:-4]) <= int(code) for name in names), 'news of a version that does not exist')
+                news = read(f'{STORE}/{folder}/changelogs/{code}.txt')
+                self.assertTrue(0 < len(news.strip()) <= 500, len(news))
+                self.assertNotIn('HeliBoard', news)
 
 
 class Readme(unittest.TestCase):
