@@ -1901,6 +1901,39 @@ It is asked only where nothing else writes another word: the engine has no fix, 
 
 **Before a release:** the quick part for a change that stays inside one rule, everything for a change to the engine's search, the tap model, or HeliBoard's shared code.
 
+### 7.29 Two neighbouring letters in the wrong order, and a name typed with its mark (the owner's word 2026-12-25, built the same day)
+
+**Why the letters.** The engine's search reads a typed letter as the key beside it, as a digit above it or as a letter the keyboard lacks; it never changes the order of letters. HeliBoard's corrector turns some pairs and leaves others, mostly in long Turkish forms its list does not have. In the sixth recording (hard sentences, 189 words) no word with two letters in the wrong order was fixed at the space. The owner marked 69 words of all six recordings that are no word and that nothing fixed: for a missing letter 6 slips stood against 24 right words and for one too many 3 against 12, so neither gets a rule; for two swapped letters 5 slips stood against no right word.
+
+**The rule** (`SwappedLetters.fix`, switched on with `FixRule.withSwappedLetters`). Typed letters, four or more, letters only, no capital behind the first: each pair of neighbouring letters is turned in its place, one pair at a time, and the pack is asked how often it has the result. If exactly one such word is counted 100 times or more (`swappedCount`), it is the fix. Two different words, or none, and the letters stay. A first capital `I` is tried as both of the Turkish small letters. The word comes back in small letters; the keyboard gives it the capital it was typed with.
+
+**Two things the letters themselves decide.** The Turkish question word written without its space (`canmı` for `can mı`) is one turned pair from the ending for "my" (`canım`), for every noun that ends in a consonant: letters that end in `mı`, `mi`, `mu` or `mü` behind a word of the pack stay. And where the pack has the typed letters themselves, the turned word must be there 1,000 times as often (`swappedTimes`): a pack is counted on text that has slips in it (one of the owner's five words is in the pack 4 times, the word it was meant as 50,000 times), but a rare word of its own is still a word.
+
+**Where it is asked.** Last at the space (`Suggest.kt`): behind the engine's fix, the first suggestion for letters that are no word (7.20) and the short word (7.27), and only where HeliBoard's own correction writes nothing: a correction that only respells the letters (7.26) stands too. The space's conditions are those of letters that are no word (`FixFor.UNKNOWN_LETTERS`): correction on, a word being typed, no digit, not mostly capitals, no suggestion that continues the letters.
+
+**What holds it back** (`SwappedLetters.Facts`, handed in by the keyboard and by the bench alike):
+
+- the letters are a word of a list of an enabled language;
+- the engine reads the letters as they are (a word or a start of the pack, a name, letters restored, kept as typed), has a clear fix of its own, or reads them as a word of another language. A guess at a name a key away, which the engine itself was not sure enough to write, does not count (`SwappedLetters.engineKnows`): letters typed with a capital are always searched among the names too, and two of the owner's slips began a sentence part with a capital;
+- the bar does not go by the pack's language. The pack's count says nothing about an English sentence, and HeliBoard's corrector knows the common English pairs itself;
+- the letters were taken back before.
+
+The keyboard asks the pack first: most letters have no such word, and then no list is asked anything.
+
+**Taken back.** One backspace restores the typed letters, as for every correction. The pair is remembered as the first suggestion's is (7.20), and the letters are left alone from then on.
+
+**Counted on the six recordings** (about 4,700 words) with the bench: the rule writes 5 words and changes nothing else. 3 of them the owner then corrected by hand to exactly that word, 1 was kept and marked as a slip by the owner later, 1 was kept and is not marked yet. The bench's own table calls the two kept words "newly broken" (it takes a kept word as meant) and does not see the three hand fixes as gains; the row `swapped letters` is to be read with that in mind. A count of 20 or of 1,000 in place of 100 writes the same 5.
+
+**Beside HeliBoard's corrector.** It is asked first and turns many pairs itself: of twelve made-up forms typed on the emulator it wrote seven and left five, all five of them longer forms its list does not have, and those the rule wrote. The rule fills in where that list ends.
+
+**In the recording.** The keyboard's line for a word names the word in `swapped`, and the word's own line says `by` `swapped`. The bench asks the rule for a keyboard of 0.21.2 or later.
+
+**Why the name.** The emulator's list (7.28) showed, for the release before, one line that was not as hoped: `Ankara'da`, typed with its capital and its mark, came out as `Ankara'ya`. It reproduces from a clean keyboard and is older than the list: HeliBoard's corrector learns the forms the user writes, and after `Ankara'ya` had been written twice it offered that form for the other suffix, strongly enough to be written. The engine kept a name typed with its mark only after a correction of it had been taken back. Now a name of the pack with the mark and a complete chain behind it is kept as typed from the first time (`PersonalEngine.keepsAsTyped`); the capital is still added, and letters behind the mark that are no chain are left to the corrector as before. On the six recordings 11 words were typed with an apostrophe and none was changed, so the owner never met this.
+
+**Not built.** A pair turned in a word with a second slip; letters that are not neighbours; a turned word of another language; a missing or an extra letter (the count above).
+
+**Tests.** `SwappedLettersTest`, `NameTypingTest`, `ReplayTest` (the rule on made-up words, the version it starts with), and in the keyboard `SuggestTest`, `RecordingTest` and `RecordingLinesTest`. On the emulator: lines at the end of `suggestion-list.txt`, and the `Ankara'da` line of `name-list.txt`.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -1999,6 +2032,9 @@ Each is a stopping point. The detailed plan is written separately.
 | 29 | A list the emulator types before each version, and small leftovers (7.28; the owner's choice, 2026-12-24). The lists of the packages in one command, a baseline per list, two new lists | `sweep.py run <apk>` types 732 made-up lines and names every line that came out other than with the last version | (no version; with the next) |
 | 30 | Ready for F-Droid (the owner's choice, 2026-12-24; `docs/wp30-notes.md`). The store folder holds Eklemeli's own texts and pictures, a recipe was tried with F-Droid's tools | F-Droid's scanner finds nothing, and the app built from the tag equals the published APK | (no version) |
 | 31 | Two fixes from a test on the phone (`docs/wp31-notes.md`; the owner's word, 2026-12-25). A longer form tapped for the only word of a box keeps the letters both forms share; the space writes no correction that splits the typed word | Tests with a box that starts over when emptied; the emulator's lists come out as the baseline. The app in which it was seen is not on the emulator | 0.21.1 |
+| 32 | Two neighbouring letters in the wrong order, and a name typed with its mark (7.29; the owner's word, 2026-12-25; `docs/wp32-notes.md`). Letters that are no word are written as the common word of the pack they are with one pair turned; a name typed with its apostrophe keeps the suffix that was typed | On the six recordings the rule writes 5 words: 3 the owner had fixed by hand to that word, 1 marked as a slip, 1 open. The emulator's lists: all 732 earlier lines as the baseline, the `Ankara'da` line now as hoped, and 9 new lines | 0.21.2 |
+
+**State on 2026-12-25 (evening):** version 0.21.2 (7.29, `docs/wp32-notes.md`) adds the one rule the count of the sixth recording left standing, two neighbouring letters in the wrong order, and repairs the line the emulator's list had shown: a name typed with its apostrophe is no longer changed into another form of the name. Open: the owner's mark for the one word the rule writes that they kept, and a recording on 0.21.2.
 
 **State on 2026-12-25 (later):** a sixth recording, hard sentences typed to a chat app, showed two defects, fixed as version 0.21.1 at the owner's word (`docs/wp31-notes.md`): a second tap on the bar could empty a box whose only word it replaced, and the space could split one long typed word into several. A rule for a missing or extra letter was counted with the owner's marks and is not built (14 slips against 36 right words); a rule for two swapped letters waits for a count on the bench. Open: the owner's phone test of the first fix, which the emulator cannot show.
 

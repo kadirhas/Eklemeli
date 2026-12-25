@@ -1,0 +1,5 @@
+İki değişiklik.
+
+Bir kelimede yan yana iki harfin yerini karıştırdıysanız boşluğa bastığınızda kelime düzelir: geliyroum yerine geliyorum. Yalnızca Türkçe yazarken ve ortaya sık kullanılan bir kelime çıkıyorsa çalışır. Düzeltmeyi istemezseniz silme tuşuna bir kez basmanız yeter.
+
+Kesme işaretiyle yazdığınız özel adların eki artık değişmiyor: Ankara'da yazdıysanız Ankara'da kalır. Önceden, birkaç kez Ankara'ya yazdıktan sonra Ankara'da da Ankara'ya dönüşebiliyordu.

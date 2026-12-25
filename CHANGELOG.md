@@ -2,6 +2,16 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.21.2
+
+One small rule at the space and one fix.
+
+- **`geliyroum` for `geliyorum`.** Two neighbouring letters typed in the wrong order were left as typed unless HeliBoard's corrector happened to know the pair. Now, when the letters are no word and nothing else corrects them, Eklemeli turns each pair of neighbours in its place and asks its Turkish list: if exactly one common word comes out, the space writes it. It works while the sentence is Turkish, for words of four letters or more. One backspace takes it back, and those letters are then left alone.
+- **What it leaves.** A word of any of your languages, a name, a word you have written before, letters a suggestion still continues, a question written without its space (`canmı` is not read as `canım`), and a word with a second slip besides the pair. A missing or an extra letter gets no rule: counted on the recordings, such a word was meant as typed more often than not.
+- **On the six recordings** (about 4,700 words) the rule writes 5 words: 3 had been fixed by hand to exactly that word, 1 was a slip that stayed, 1 is not decided. Nothing else changes.
+- **A name typed with its apostrophe keeps its suffix.** HeliBoard's corrector learns the forms you write. After `Ankara'ya` had been written twice, `Ankara'da` typed with its capital and apostrophe was changed into `Ankara'ya`. A name of Eklemeli's list with the apostrophe and a complete suffix is now kept as typed. Found by the emulator's list; on the recordings it never happened.
+- **In the `-recording` file:** the keyboard's line for a word names the word the new rule writes in `swapped`, and the word's own line says `by` `swapped`.
+
 ## 0.21.1
 
 Two fixes from a test on the phone, one found by reading the code, and a list for the emulator.

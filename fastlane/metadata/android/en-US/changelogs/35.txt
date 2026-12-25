@@ -1,0 +1,1 @@
+Two changes. Two neighbouring letters typed in the wrong order are now fixed at the space: geliyroum becomes geliyorum. This works while you write Turkish and only towards a common word; one backspace takes it back. And a name typed with its apostrophe keeps the suffix you typed: Ankara'da is no longer changed into Ankara'ya after that form was written a few times.
