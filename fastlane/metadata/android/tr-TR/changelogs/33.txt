@@ -1,1 +1,3 @@
-Tek tuşu yanlış basılmış kısa kelimeler: iki üç harfli yazdığınız şey cümlenin dilinde bir kelime değilse, komşu tuşla sık kullanılan bir kelime çıkıyorsa ve parmağınız o tuşa doğru kaymışsa boşluk o kelimeyi yazar (ib yerine in). Tuşların ortasına basarak yazdığınız kelimeye dokunmaz; büyük harfle yazdığınız adlar olduğu gibi kalır. Silme tuşuna bir kez basmanız düzeltmeyi geri alır.
+Kısa kelimelerdeki tek tuş hataları artık düzeliyor. İki üç harfli bir kelimede yanlış tuşa bastıysanız ve parmağınız doğru tuşa yakın düştüyse, boşluğa bastığınızda kelime düzelir: ib yerine in.
+
+Tuşlara tam ortasından basarak yazdığınız kelimelere ve büyük harfle yazdığınız adlara dokunmaz. Düzeltmeyi istemezseniz silme tuşuna bir kez basmanız yeter.
