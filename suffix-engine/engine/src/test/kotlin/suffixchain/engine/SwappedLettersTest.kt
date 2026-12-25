@@ -78,6 +78,33 @@ class SwappedLettersTest {
         assertNull(fix("buügn", rule = MadeUpKeys.rule))
     }
 
+    @Test
+    fun aFirstCapitalIIsReadAsEitherSmallLetter() {
+        val words = mapOf("ılık" to 400L, "iyilik" to 900L)
+        assertEquals("ılık", fix("Ilık".let { "Ilkı" }, words))
+        assertEquals("iyilik", fix("Iyiilk", words)) // typed on keys without the dotted capital
+        assertEquals("iyilik", fix("İyiilk", words))
+    }
+
+    @Test
+    fun aWordThePackHasItselfStaysUnlessTheTurnedWordIsFarMoreCommon() {
+        // "kavmi" is a rare word of the pack, "kavim" a common one: both are words
+        assertNull(fix("kavmi", mapOf("kavmi" to 12L, "kavim" to 300L)))
+        // the pack was counted on text with slips in it: four against fifty thousand is a slip
+        assertEquals("geliyorum", fix("geliyroum", mapOf("geliyroum" to 4L, "geliyorum" to 50_000L)))
+        assertNull(fix("geliyroum", mapOf("geliyroum" to 4L, "geliyorum" to 50_000L), rule = rule.copy(swappedTimes = 100_000)))
+    }
+
+    @Test
+    fun theQuestionWordWrittenWithoutItsSpaceStays() {
+        val words = mapOf("can" to 9000L, "canım" to 7000L, "göz" to 8000L, "gözüm" to 3000L, "elma" to 900L, "alim" to 300L)
+        assertNull(fix("canmı", words)) // "can mı", not "canım"
+        assertNull(fix("gözmü", words))
+        assertNull(fix("Canmı", words))
+        // letters before it that are no word: an ordinary slip
+        assertEquals("alim", fix("almi", words))
+    }
+
     // ---- what of the engine's answer holds the rule back ----
 
     private fun answer(source: PersonalEngine.Source, vararg fixes: PersonalEngine.Fix, typedIsWord: Boolean = false, startIsKnown: Boolean = false, restored: Boolean = false) =

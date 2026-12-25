@@ -1293,6 +1293,15 @@ class SuggestTest {
         assertEquals("geliyordum", written(results).word)
     }
 
+    @Test fun `swapped letters stand behind a correction that only respells them`() {
+        typeWithTouchPoints()
+        enableAutocorrect(confidenceVeryAggressive)
+        // some list has the same letters in capitals: the keyboard's own correction is not another word, and stands
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("GELİYROUM", Int.MAX_VALUE, turkish)))
+        val results = typed("geliyroum")
+        assert("geliyorum" !in words(results)) { words(results) }
+    }
+
     @Test fun `swapped letters stay while a suggestion continues them`() {
         typeWithTouchPoints()
         tapTypingSuggestions = suggestionResults(listOf(suggestion("geliyroumlar", 1000, turkish)))

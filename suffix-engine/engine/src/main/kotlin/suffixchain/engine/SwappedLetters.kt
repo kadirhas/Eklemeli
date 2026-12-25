@@ -12,6 +12,12 @@ object SwappedLetters {
     const val SHORTEST = 4
 
     /**
+     * The Turkish question word in its four forms. Written without its space it is one turned pair
+     * from the ending "my" (`canmı`, `canım`), for every noun that ends in a consonant.
+     */
+    val QUESTION_WORDS = setOf("m\u0131", "mi", "mu", "m\u00fc")
+
+    /**
      * What the keyboard knows about the typed letters and the sentence.
      *
      * @param leftAlone the letters were taken back before
@@ -31,6 +37,10 @@ object SwappedLetters {
      * Asked for four letters or more with no capital behind the first. A candidate is the typed
      * letters with two neighbouring, different letters in the other order, where the pack has that
      * word [FixRule.swappedCount] times or more. Letters one swap away from two such words stay.
+     * Where the pack has the typed letters themselves, the word must be there
+     * [FixRule.swappedTimes] times as often: a pack is counted on text that has slips in it, and a
+     * rare word of its own is still a word. Letters that end in the question word ([QUESTION_WORDS])
+     * behind a word of the pack stay: the space was left out, no pair was turned.
      *
      * @param count how often the pack has exactly this word, given in small letters; 0 if it has it not
      */
@@ -43,12 +53,17 @@ object SwappedLetters {
         val starts = if (typed[0] == 'I') charArrayOf('\u0131', 'i') else charArrayOf(small[0])
         var found: String? = null
         for (start in starts) {
+            val asTyped = String(small.copyOf().also { it[0] = start })
+            // "can mı" written without its space is not "canım" with a pair turned.
+            if (asTyped.takeLast(2) in QUESTION_WORDS && count(asTyped.dropLast(2)) > 0) return null
+            // Where the pack has the letters themselves, the turned word must be far more common.
+            val needed = maxOf(rule.swappedCount, count(asTyped) * rule.swappedTimes)
             for (index in 0 until small.size - 1) {
-                val letters = small.copyOf().also { it[0] = start }
+                val letters = asTyped.toCharArray()
                 if (letters[index] == letters[index + 1]) continue
                 letters[index] = letters[index + 1].also { letters[index + 1] = letters[index] }
                 val word = String(letters)
-                if (count(word) < rule.swappedCount) continue
+                if (count(word) < needed) continue
                 if (found != null && found != word) return null
                 found = word
             }

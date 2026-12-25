@@ -241,8 +241,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             } else null
             // Eklemeli: letters that are no word and that nothing above corrects: the common word of the pack with two
             // neighbouring letters in the other order, under the space's conditions for unknown letters (design 7.29).
-            val swappedFix = if (fix == null && suggestionFix == null && shortFix == null && (!hasAutoCorrection || respelled) &&
-                SpaceRule.mayWrite(spaceFacts, FixFor.UNKNOWN_LETTERS, packSentence = false, stockYields = respelled)) {
+            // Not behind a correction of the keyboard's own, also one that only respells the letters: that one stands.
+            val swappedFix = if (fix == null && suggestionFix == null && shortFix == null && !hasAutoCorrection &&
+                SpaceRule.mayWrite(spaceFacts, FixFor.UNKNOWN_LETTERS, packSentence = false)) {
                 SuffixBar.swappedFix(typedWordString, capsMode, touchPointsOnce.value, packSentence)
             } else null
             val looked = SuffixBar.lastSuggestion // Eklemeli: what the rule looked at, written or not

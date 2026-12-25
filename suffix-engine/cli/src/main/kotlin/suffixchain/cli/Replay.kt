@@ -626,9 +626,8 @@ class Replay(
         }
         // Letters that are no word with two neighbours in the wrong order, where nothing above writes (design 7.29).
         var bySwappedLetters = false
-        if (rule.swappedLetters && case.sort != Sort.REBUILT && said.fix == null && (stockWord == null || behind != null) &&
-            suggested?.writes == null && !byShortWord
-        ) {
+        // Not behind a correction of the keyboard's own, also one that only respells the letters.
+        if (rule.swappedLetters && case.sort != Sort.REBUILT && said.fix == null && stockWord == null && suggested?.writes == null && !byShortWord) {
             val swapped = swappedLetters(case, said, rule, continuedToo)
             if (swapped != null) {
                 writes = swapped
@@ -656,7 +655,7 @@ class Replay(
         val typed = case.typed
         if (typed.length < SwappedLetters.SHORTEST) return null
         val facts = case.facts
-        val listed = if (facts != null) facts.inPackDicts || facts.inOtherLanguage else Asking()(typed.lowercase(locale))
+        val listed = if (facts != null) facts.inPackDicts || facts.inOtherLanguage else Asking().let { it(typed.lowercase(locale)) || it(small(typed)) }
         val capitals = typed.count { it.isUpperCase() }
         val bar = case.bar
         val continued = !continuedToo && (facts?.continued ?: (bar?.words?.drop(1)?.any { it.length > typed.length && it.startsWith(typed, ignoreCase = true) } == true))

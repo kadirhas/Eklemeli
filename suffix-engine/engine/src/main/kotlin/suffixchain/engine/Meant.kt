@@ -145,6 +145,8 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  * @param swappedLetters design 7.29: typed letters of four or more that are no word may be written as the
  *     word of the pack that has two neighbouring letters of them in the other order ([SwappedLetters])
  * @param swappedCount 7.29: how often the pack must have that word
+ * @param swappedTimes 7.29: where the pack has the typed letters themselves, how many times as often it must have
+ *     the turned word: the pack was counted on text with slips in it, and a rare word of its own is still a word
  * @param respellingDropped 7.26, a row of the bench that no keyboard asks under: where neither
  *     is written, the typed letters stay
  * @param respellingBySentence 7.26, a row of the bench that no keyboard asks under: such a
@@ -201,6 +203,7 @@ data class FixRule(
     val shortWordCount: Int = 150,
     val swappedLetters: Boolean = false,
     val swappedCount: Long = 100,
+    val swappedTimes: Long = 1000,
     val respellingDropped: Boolean = false,
     val respellingBySentence: Boolean = false,
     val overStock: Boolean = false,
