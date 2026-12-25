@@ -1543,7 +1543,7 @@ class PersonalEngine(
                 rebuildIndex() // forms read as this stem are plain words again
                 forgotten = true
             }
-            if (table.endLeaveAlone(text)) forgotten = true
+            if (endLeaveAlone(text)) forgotten = true
             if (forgotten) changed()
         }
     }
@@ -1552,8 +1552,20 @@ class PersonalEngine(
     private fun forgetDigitWord(word: String) {
         val text = engine.normalizedWithDigits(word) ?: return
         synchronized(lock) {
-            if (table.endLeaveAlone(text)) changed()
+            if (endLeaveAlone(text)) changed()
         }
+    }
+
+    /** Ends the mark of [text] under either spelling of its `i` ([isLeftAlone]); true if there was one. Called under the lock. */
+    private fun endLeaveAlone(text: String): Boolean {
+        var ended = table.endLeaveAlone(text)
+        if (text.any { it == 'i' || it == '\u0131' }) {
+            val plain = text.replace('\u0131', 'i')
+            for (other in table.leftAlone { it.length == plain.length && it.replace('\u0131', 'i') == plain }) {
+                if (table.endLeaveAlone(other)) ended = true
+            }
+        }
+        return ended
     }
 
     /**
@@ -1572,10 +1584,21 @@ class PersonalEngine(
         }
     }
 
-    /** True if [word] is kept as typed because a fix for it was taken back. */
+    /**
+     * True if [word] is kept as typed because a fix for it was taken back. The letters may be a
+     * word of another language: there the keyboard's capital `I` at a sentence start is the small
+     * `i` of mid-sentence, while the pack's language reads it as its dotless letter. So letters
+     * with an `i` of any kind are also found under their other spelling ("ip" taken back holds
+     * for "Ip", and the other way round).
+     */
     fun isLeftAlone(word: String): Boolean {
         val text = aloneKey(word) ?: return false
-        synchronized(lock) { return table.isLeftAlone(text) }
+        synchronized(lock) {
+            if (table.isLeftAlone(text)) return true
+            if (text.none { it == 'i' || it == '\u0131' }) return false
+            val plain = text.replace('\u0131', 'i')
+            return table.leftAlone { it.length == plain.length && it.replace('\u0131', 'i') == plain }.isNotEmpty()
+        }
     }
 
     /** The user deleted the automatic space behind [form] and went on with the word. */

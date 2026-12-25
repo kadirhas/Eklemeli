@@ -568,6 +568,41 @@ class NameTypingTest {
     private val noOther: (String) -> Boolean = { false }
 
     @Test
+    fun lettersTakenBackAreLeftAloneWithEitherI() {
+        // A word of another language taken back in mid-sentence comes again at a sentence start with the keyboard's
+        // capital I, which the pack's language reads as its dotless letter; and the other way round.
+        val small = engine()
+        small.leaveAlone("ip")
+        assertTrue(small.isLeftAlone("ip"))
+        assertTrue(small.isLeftAlone("Ip"))
+        assertFalse(small.isLeftAlone("up"))
+        assertFalse(small.isLeftAlone("ipi"))
+        assertFalse(small.isLeftAlone("it")) // the same length and an i: the other letters still count
+        val capital = engine()
+        capital.leaveAlone("Ip")
+        assertTrue(capital.isLeftAlone("Ip"))
+        assertTrue(capital.isLeftAlone("ip"))
+        assertFalse(capital.isLeftAlone("op"))
+    }
+
+    @Test
+    fun removingAWordEndsItsMarkUnderEitherI() {
+        val engine = engine()
+        engine.leaveAlone("ip")
+        engine.forget("Ip") // removed from the bar at a sentence start
+        assertFalse(engine.isLeftAlone("ip"))
+        assertFalse(engine.isLeftAlone("Ip"))
+        // the other way round, and letters with a digit among them
+        engine.leaveAlone("Ip")
+        engine.forget("ip")
+        assertFalse(engine.isLeftAlone("Ip"))
+        engine.leaveAlone("ip4")
+        assertTrue(engine.isLeftAlone("Ip4"))
+        engine.forget("Ip4")
+        assertFalse(engine.isLeftAlone("ip4"))
+    }
+
+    @Test
     fun aNameTakenBackIsLeftAlone() {
         val engine = engine()
         assertEquals("Ankara'ya", engine.written("ankaraya"))

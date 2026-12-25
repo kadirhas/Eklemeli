@@ -68,6 +68,9 @@ class PersonalTable {
 
     fun isLeftAlone(word: String): Boolean = word in alone
 
+    /** The words left alone that meet [test]. */
+    fun leftAlone(test: (String) -> Boolean): List<String> = alone.filter(test)
+
     /** Returns true if [word] was left alone until now. */
     fun endLeaveAlone(word: String): Boolean = alone.remove(word)
 

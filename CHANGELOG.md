@@ -2,6 +2,13 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## Not released yet
+
+In the source, and part of the next version.
+
+- **A list of made-up sentences that the emulator types by itself.** `suffix-engine/emulator/sweep.py` types 734 lines into a clean keyboard (the space's corrections, short words, suggestions, the sentence's language, letter marks, digits, names, plain typing) and compares every line with what the last released version wrote. A line that comes out differently is either meant or a defect, and is seen before a version goes out. All of it takes about two and a half hours on the emulator, the part for the newest rules half an hour.
+- **The mark for a word you took back is found with either `i`.** When you undo a correction of a short word or of a string that is no word (`ip`), Eklemeli marks those letters to be left alone. The mark was kept in Turkish small letters, where a capital `I` is the dotless letter, so `Ip` at a sentence start did not find it. On the phone this rarely showed, because HeliBoard also remembers a word you kept; the mark now holds by itself.
+
 ## 0.21.0
 
 One more rule at the space, for the shortest words.
