@@ -1,0 +1,60 @@
+# The rules at the space and the taps on the bar, on the emulator (the safety net of package 29):
+# the keys of a line, a tab, and what the field should hold in 0.21.0, in a message field that
+# starts a sentence with a capital and on a keyboard that has learned nothing yet (app data
+# cleared). `sweep.py` types each line into an empty field, on the Turkish layout with English and
+# Swedish added and the number row shown.
+# The text is made up. \s is a space; S is shift; < the backspace; L C R a tap on the bar; behind a
+# letter, ← → touch it near the border to its neighbour and ‹ › a little towards it.
+# The order matters: the keyboard keeps what it has seen from line to line. The lines that take a
+# fix back, and the lines that teach the keyboard a word, stand at the end.
+#
+# ---- a Turkish word with wrong keys (0.5, 0.6, 0.8): the space writes the word
+yaoacak_	Yapacak\s
+yaoacaklsr_	Yapacaklar\s
+bugün_gelıyorum_	Bugün geliyorum\s
+bugün_gelyorum_	Bugün geliyorum\s
+yarın_okula_gideceğiz_	Yarın okula gideceğiz\s
+# a word typed right stays, and so does an English word inside a Turkish sentence
+bugün_hava_çok_güzel_	Bugün hava çok güzel\s
+bugün_meeting_var_	Bugün meeting var\s
+# letters that are no word and lie near none stay
+bugün_qxzw_var_	Bugün qxzw var\s
+#
+# ---- the capital I (0.3): it follows the language of the word
+iyi_misin_	İyi misin\s
+ışık_var_	Işık var\s
+i_think_so_	I think so\s
+#
+# ---- a tap on the bar (0.2), with its space (0.13.0), and the next suffix
+# (which form stands in which place of the bar follows what the lines above have taught)
+yapL	Yapma\s
+yapLL	Yapmaya\s
+gelLgit_	Geldi git\s
+gelL,git_	Geliyor, git\s
+# a space typed behind the tap's own space is not written; a second one makes the full stop (0.13.1)
+gelL_	Geliyor\s
+gelL__	Geliyor.\s
+# the bar before a letter is typed (0.15.0): the left place after a word
+teşekkür_L	Teşekkür ederiz\s
+#
+# ---- a correction that changes no letter (0.20.0)
+i_will_trt_	I will TRT\s
+i_will_trt→_	I will try\s
+i_am_tc_	I am TC\s
+the_dor_is_	The dör is\s
+bugün_atm_var_	Bugün ATM var\s
+#
+# ---- two spaces (HeliBoard) and a full stop
+bugün_geldim__yarın_	Bugün geldim. Yarın\s
+#
+# ---- one capital does not make a spelling (0.18.0); these lines teach the keyboard
+bugün_Syapacak_ve_yaoacak_	Bugün Yapacak ve yapacak\s
+#
+# ---- one letter too many is not fixed: the letters stay, and the keyboard takes them for a word of yours
+bugün_gelliyorum_	Bugün gelliyorum\s
+#
+# ---- one backspace right after the space puts the letters back. A fix of a wrong key is made
+# again the next time: only a fix that was the keyboard's guess (a name, a restored letter, a
+# digit, a suggestion, a short word) leaves the letters alone from then on.
+bugün_gelıyorum_<	Bugün gelıyorum
+bugün_gelıyorum_	Bugün geliyorum\s

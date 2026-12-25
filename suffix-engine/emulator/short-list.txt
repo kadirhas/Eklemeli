@@ -1,0 +1,51 @@
+# A short word with one key beside the meant one, on the emulator (package 28, design 7.27): the
+# keys of a line, a tab, and what the field should hold in 0.21.0, in a message field that starts
+# a sentence with a capital and on a keyboard that has learned nothing yet (app data cleared).
+# `sweep.py` types each line into an empty field, on the Turkish layout with English and Swedish
+# added and the number row shown.
+# The text is made up. \s is a space; S is shift; < the backspace. Behind a letter, ← → touch it
+# near the border to its neighbour (41 pixels from the middle of a key 90 wide) and ‹ › a little
+# towards it (20 pixels, less than a quarter of the way).
+# The order matters: the keyboard keeps what it has seen from line to line. The lines that take a
+# word back stand at the end.
+#
+# ---- Turkish first, while the keyboard still reads the box as Turkish: the same rule with the Turkish list
+bu_çok_iyi_v→u_	Bu çok iyi bu\s
+bu_çok_iyi_vu_	Bu çok iyi vu\s
+ben_dw→_geldim_	Ben de geldim\s
+sen_ve_ben_	Sen ve ben\s
+#
+# ---- English: the touch leans towards the key of a common word
+we_are_ib→_	We are in\s
+we_are_ib→_the_week_	We are in the week\s
+i_think_tg→e_	I think the\s
+we_cs←n_go_	We can go\s
+# as the first word of the field: the capital is the keyboard's
+ib→_the_week_	In the week\s
+#
+# ---- the same letters touched in the middle, or a little aside, stay as the keyboard had them
+we_are_ib_	We are IB\s
+we_are_ib›_	We are IB\s
+i_think_tge_	I think the\s
+#
+# ---- a word of the sentence's language stays, however the touch leans
+we_are_om→_	We are om\s
+i_cab→_go_	I cab go\s
+we_go_on←_	We go on\s
+go_yo←_the_	Go yo the\s
+#
+# ---- what the keyboard's own correction writes: the rule is not asked
+she_is_ob_	She is on\s
+#
+# ---- after many English words, three Turkish ones turn the reading back (design 7.22):
+# the letters are measured against the Turkish list again
+bu_çok_iyi_v→u_	Bu çok iyi bu\s
+#
+# ---- a word taken back by backspace stays as typed, and the letters are left alone from then on
+we_cs←n_<	We csn
+# (hoped for: `csn`. The short-word rule leaves the letters alone, and HeliBoard's own corrector
+# then writes them in capitals, as some list has them; see docs/wp29-notes.md)
+we_cs←n_go_	We csn go\s
+# and at the start of a sentence too, where the keyboard writes the letters with a capital
+we_are_ib→_<	We are ib
+ib→_the_week_	Ib the week\s

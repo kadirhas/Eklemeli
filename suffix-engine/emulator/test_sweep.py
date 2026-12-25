@@ -1,0 +1,111 @@
+"""Tests of the sweep's own reading, comparing and settings; nothing here needs an emulator."""
+import io
+import os
+import tempfile
+import unittest
+
+import sweep
+import type_list
+import type_marks
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+class SweepTest(unittest.TestCase):
+    def test_every_run_names_a_list_that_reads(self):
+        names = [run.name for run in sweep.RUNS]
+        self.assertEqual(len(names), len(set(names)), "two runs with one name")
+        for run in sweep.RUNS:
+            path = os.path.join(HERE, run.list)
+            self.assertTrue(os.path.exists(path), run.list)
+            if run.kind == "marks":
+                self.assertTrue(type_marks.read_list(path, run.layout), run.name)
+            else:
+                self.assertIn(run.part, type_list.read_list(path), run.name)
+
+    def test_every_baseline_belongs_to_a_run_and_every_run_has_one(self):
+        folder = os.path.join(HERE, "baseline")
+        kept = sorted(name[:-4] for name in os.listdir(folder) if name.endswith(".tsv"))
+        self.assertEqual(sorted(run.name for run in sweep.RUNS), kept)
+
+    def test_a_baseline_holds_the_lines_of_its_list_in_order(self):
+        for run in sweep.RUNS:
+            rows = sweep.read_rows(os.path.join(HERE, "baseline", run.name + ".tsv"))
+            self.assertEqual(sweep.lines_of(run), [row[0] for row in rows], run.name)
+
+    def test_the_settings_say_the_layout_and_the_languages(self):
+        turkish = sweep.settings(sweep.Run("x", "mark-list.txt", "marks", "tr"))
+        self.assertIn("tr§KeyboardLayoutSet=MAIN:turkish,SecondaryLocales=en-US:sv", turkish)
+        self.assertIn('<boolean name="show_number_row" value="true" />', turkish)
+        plain = sweep.settings(sweep.Run("x", "plain-list.txt", "list", "us", part="turkish first"))
+        self.assertIn("tr§KeyboardLayoutSet=MAIN:qwerty,SecondaryLocales=en-US", plain)
+        self.assertNotIn("MAIN:turkish", plain)
+        self.assertTrue(turkish.startswith("<?xml") and turkish.rstrip().endswith("</map>"))
+
+    def test_lines_that_differ_from_the_baseline_are_found(self):
+        before = [("gel_", "Gel "), ("git_", "Git "), ("al_", "Al ")]
+        now = [("gel_", "Gel "), ("git_", "Gıt "), ("al_", "Al ")]
+        self.assertEqual([("git_", "Git ", "Gıt ")], sweep.differing(before, now))
+        self.assertEqual([], sweep.differing(before, before))
+
+    def test_a_line_the_baseline_lacks_or_the_run_lacks_differs(self):
+        before = [("gel_", "Gel "), ("git_", "Git ")]
+        now = [("gel_", "Gel "), ("ver_", "Ver ")]
+        self.assertEqual([("git_", "Git ", None), ("ver_", None, "Ver ")], sweep.differing(before, now))
+
+    def test_rows_are_written_and_read_with_their_new_lines(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "a.tsv")
+            sweep.write_rows(path, [("gel^git_", "Gel\nGit "), ("x", "")])
+            self.assertEqual([("gel^git_", "Gel\nGit "), ("x", "")], sweep.read_rows(path))
+
+    def test_the_report_counts_and_names_the_lines(self):
+        out = io.StringIO()
+        clean = sweep.report({"marks": []}, {"marks": 3}, out)
+        self.assertTrue(clean)
+        self.assertIn("marks", out.getvalue())
+        self.assertIn("3 lines, all as the baseline", out.getvalue())
+        out = io.StringIO()
+        clean = sweep.report({"marks": [("git_", "Git ", "Gıt ")]}, {"marks": 3}, out)
+        self.assertFalse(clean)
+        self.assertIn("git_", out.getvalue())
+        self.assertIn("[Git ] -> [Gıt ]", out.getvalue())
+
+    def test_a_line_typed_twice_has_two_names(self):
+        # a line is typed again after a fix was taken back: the two results must not fall together
+        self.assertEqual(["a_", "b_", "a_ (again)", "a_ (again 2)"], sweep.named(["a_", "b_", "a_", "a_"]))
+        for run in sweep.RUNS:
+            names = sweep.lines_of(run)
+            self.assertEqual(len(names), len(set(names)), run.name)
+
+    def test_without_a_baseline_a_line_is_measured_against_its_list(self):
+        # the first run of a list: what the list expects stands in for the baseline, so that a dropped touch is typed again
+        run = sweep.Run("x", "mark-list.txt", "marks", "tr")
+        expected = sweep.expected_of(run)
+        self.assertEqual(sweep.lines_of(run), list(expected))
+        self.assertEqual("Gelirken, alırsın", expected["gelirken,alırsın"])
+
+    def test_a_run_starts_only_with_one_emulator_that_answers(self):
+        # with a second emulator up, adb answers nothing and every touch would be lost
+        self.assertIsNone(sweep.not_ready("device\n"))
+        self.assertIn("ANDROID_SERIAL", sweep.not_ready(""))
+        self.assertIn("ANDROID_SERIAL", sweep.not_ready("offline\n"))
+
+    def test_a_line_that_teaches_is_typed_once(self):
+        # a word taken back is remembered, and a word tapped on the bar moves up in it: a second
+        # typing would change what the lines after it show
+        self.assertTrue(sweep.teaches("bugün_gelıyorum_<"))
+        self.assertTrue(sweep.teaches("gelL_"))
+        self.assertTrue(sweep.teaches("teşekkür_C"))
+        self.assertTrue(sweep.teaches("yapR"))
+        self.assertFalse(sweep.teaches("bugün_Syapacak_ve_yaoacak_"))
+        self.assertFalse(sweep.teaches("we_are_ib→_"))
+
+    def test_the_quick_sweep_is_a_part_of_the_whole(self):
+        quick = [run for run in sweep.RUNS if run.quick]
+        self.assertTrue(quick)
+        self.assertTrue(len(quick) < len(sweep.RUNS))
+
+
+if __name__ == "__main__":
+    unittest.main()
