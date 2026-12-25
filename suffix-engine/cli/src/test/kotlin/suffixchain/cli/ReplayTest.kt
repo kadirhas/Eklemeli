@@ -1209,6 +1209,7 @@ class ReplayTest {
         assertTrue(Replay.ruleOf("0.21.2").swappedLetters)
         assertTrue(Replay.ruleOf("0.21.2-recording").swappedLetters)
         assertTrue(Replay.ruleOf("0.22.0").swappedLetters)
+        assertTrue(Replay.ruleOf("0.21.10").swappedLetters)
         assertFalse(Replay.ruleOf("0.21.1").swappedLetters)
         assertFalse(Replay.ruleOf("0.21.0-recording").swappedLetters)
         assertTrue(Replay.ruleOf("0.21.1").shortWord)

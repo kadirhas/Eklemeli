@@ -1814,6 +1814,22 @@ class InputLogicTest {
         assertEquals("yaptım ", typePlain("yaptim"))
     }
 
+    // Design 7.29. On the emulator the letters were written as the word again after the backspace.
+    @Test fun `swapped letters taken back are left alone from then on`() {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        typeTurkish()
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        typeWord("geliyroum")
+        press(' ')
+        assertEquals("geliyorum ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("geliyroum", text)
+        press(' ')
+        typeWord("geliyroum")
+        press(' ')
+        assertEquals("geliyroum geliyroum ", text)
+    }
+
     @Test fun `a typo fix taken back is not left alone`() {
         typeTurkishWithWrongLetters()
         typeWord("yaoacak")
