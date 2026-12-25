@@ -101,6 +101,17 @@ class SweepTest(unittest.TestCase):
         self.assertFalse(sweep.teaches("bugün_Syapacak_ve_yaoacak_"))
         self.assertFalse(sweep.teaches("we_are_ib→_"))
 
+    def test_a_word_list_is_compared_without_its_first_capital(self):
+        # a word typed alone starts the box and gets the keyboard's capital, the same word typed in
+        # a group does not: which of the two happened is the run's doing, not the keyboard's
+        run = [run for run in sweep.RUNS if run.kind == "list"][0]
+        before = [("words | gelmiş", "gelmiş"), ("words | ılık", "Ilık"), ("words | köy", "Koy"), ("sentences | süre doldu", "Süre doldu")]
+        now = [("words | gelmiş", "Gelmiş"), ("words | ılık", "ılık"), ("words | köy", "köy"), ("sentences | süre doldu", "süre Doldu")]
+        self.assertEqual([("words | köy", "Koy", "köy"), ("sentences | süre doldu", "Süre doldu", "süre Doldu")],
+                         sweep.differing(before, now, sweep.same_for(run)))
+        marks = [run for run in sweep.RUNS if run.kind == "marks"][0]
+        self.assertEqual([("git_", "git ", "Git ")], sweep.differing([("git_", "git ")], [("git_", "Git ")], sweep.same_for(marks)))
+
     def test_the_quick_sweep_is_a_part_of_the_whole(self):
         quick = [run for run in sweep.RUNS if run.quick]
         self.assertTrue(quick)

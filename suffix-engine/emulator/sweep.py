@@ -133,11 +133,20 @@ def read_rows(path):
     return rows
 
 
-def differing(before, now):
+def same_for(run):
+    """How two results of a line of [run] are compared. Word for word; a word list without the
+    capital of its first letter: a line typed alone starts the box and gets the keyboard's capital,
+    the same line typed in a group does not, and which of the two happened is the run's doing."""
+    if run.kind != "list":
+        return lambda a, b: a == b
+    return lambda a, b: a == b or (bool(a) and bool(b) and a[1:] == b[1:] and type_list.same(a[0], b[0]))
+
+
+def differing(before, now, same=lambda a, b: a == b):
     """[(line, what the baseline holds, what the run wrote)] for every line the two do not share
-    word for word; None on the side that lacks the line."""
+    by [same]; None on the side that lacks the line."""
     old, new = dict(before), dict(now)
-    out = [(line, got, new.get(line)) for line, got in before if new.get(line) != got]
+    out = [(line, got, new.get(line)) for line, got in before if line not in new or not same(got, new[line])]
     out += [(line, None, got) for line, got in now if line not in old]
     return out
 
@@ -303,7 +312,7 @@ def compare(out_dir, runs=None):
             continue
         rows = read_rows(path)
         counts[run.name] = len(rows)
-        differences[run.name] = differing(baseline_of(run), rows)
+        differences[run.name] = differing(baseline_of(run), rows, same_for(run))
     return report(differences, counts)
 
 
