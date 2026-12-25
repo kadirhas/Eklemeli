@@ -1393,7 +1393,8 @@ class PersonalEngine(
      *
      * With a [meant] whose rule reads names, a word that was left alone and reads as a name of the
      * pack, alone or with a complete chain, is kept: its fix, the capital and the mark, was taken
-     * back. That holds for joined letters and for text with the mark.
+     * back. Text with the mark that reads so is kept whether or not anything was taken back: the
+     * keyboard's own corrector must not write another form of the name over it (design 7.29).
      */
     fun keepsAsTyped(
         word: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant? = null, packSentence: Boolean = false,
@@ -1401,9 +1402,9 @@ class PersonalEngine(
         val names = meant != null && meant.rule.names && engine.names.size > 0
         val text = engine.normalized(word)
         if (text == null) {
-            // Text with the mark: kept if its fix, the name's capital, was taken back.
-            val key = (if (names) formKey(word) else null) ?: return false
-            synchronized(lock) { return table.isLeftAlone(key) }
+            // Text with the mark that reads as a name of the pack with a complete chain: the typist wrote the mark,
+            // so no letter of it is anybody's guess (design 7.29). The capital alone is the engine's own fix.
+            return names && formKey(word) != null
         }
         synchronized(lock) {
             if (names && table.isLeftAlone(text)) {

@@ -1430,6 +1430,25 @@ class SuggestTest {
         assertEquals("don't", withMark.suggestedWordInfoList[1].word)
     }
 
+    // The keyboard's own corrector learns the forms the user writes, and offered one for another (design 7.29).
+    @Test fun `a name typed with its mark is not changed into another form of the name`() {
+        typeNames()
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("Ankara'ya", 650000, turkish)))
+        val kept = typedName("Ankara'da")
+        assert(!kept.willAutoCorrect)
+        assert("Ankara'ya" in words(kept)) // still on the bar
+        // typed small, the capital is the engine's own fix and nothing else changes
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("Ankara'ya", 650000, turkish)))
+        val small = typedName("ankara'da")
+        assert(small.willAutoCorrect)
+        assertEquals("Ankara'da", small.suggestedWordInfoList[1].word)
+        // letters behind the mark that are no chain of the name are left to the corrector as before
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("Ankara'ya", 650000, turkish)))
+        val other = typedName("Ankara'yx")
+        assert(other.willAutoCorrect)
+        assertEquals("Ankara'ya", other.suggestedWordInfoList[1].word)
+    }
+
     @Test fun `a typo fix held back does not let the name through`() {
         typeNames()
         // "ana" is the name "Ana", and one key from the far more common "ama", with the tap towards that key

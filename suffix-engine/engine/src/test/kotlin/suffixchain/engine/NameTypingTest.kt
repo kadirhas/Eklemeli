@@ -616,6 +616,18 @@ class NameTypingTest {
         assertFalse(engine.keepsAsTyped("ankaraya", true, noOther, meant(FixRule.KEYBOARD.withNames())))
     }
 
+    // Design 7.29: the keyboard's own corrector learned another form of the name and wrote it over this one.
+    @Test
+    fun aNameTypedWithItsMarkIsKeptAsTyped() {
+        val engine = engine()
+        val names = meant(FixRule.KEYBOARD.withNames())
+        assertTrue(engine.keepsAsTyped("Ankara'ya", true, noOther, names))
+        assertTrue(engine.keepsAsTyped("ankara'ya", true, noOther, names)) // the capital is the engine's own fix
+        assertFalse(engine.keepsAsTyped("Ankara'yx", true, noOther, names)) // no chain of the name: left to the corrector
+        assertFalse(engine.keepsAsTyped("Zonkara'ya", true, noOther, names)) // no name of the pack
+        assertFalse(engine.keepsAsTyped("Ankara'ya", true, noOther, meant(FixRule.KEYBOARD))) // a rule without names says nothing
+    }
+
     @Test
     fun aCapitalTakenBackBehindATypedMarkIsLeftAlone() {
         val engine = engine()
