@@ -2,10 +2,12 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
-## Not released yet
+## 0.21.1
 
-In the source, and part of the next version.
+Two fixes from a test on the phone, one found by reading the code, and a list for the emulator.
 
+- **A longer form tapped for the only word in a box is written.** You tap `yapacak` on the bar and then `yapacaklar`: Eklemeli replaced the first form and its space by deleting both and writing the longer form. For a moment the box was empty, and a chat app's box that starts over when it is empty came back with nothing in it. Now the letters both forms begin with stay where they are and only the rest is replaced. Seen three times in one recording, each time with the word as the only text; behind other words the same tap always worked. The cause is read from the recording and the code; the app in question is not on the emulator.
+- **The space does not split one typed word into several.** HeliBoard's own correction wrote two or three words for a long form that Eklemeli's list does not know (`yapacakları kız` for `yapacaklarımız`). While the Turkish pack is on, such a correction is offered on the bar and not written at the space. On six recordings the space wrote one three times in 4,690 words and all three were taken back at once; tapped on the bar by hand, such a suggestion was kept seven times of nine.
 - **A list of made-up sentences that the emulator types by itself.** `suffix-engine/emulator/sweep.py` types 732 lines into a clean keyboard (the space's corrections, short words, suggestions, the sentence's language, letter marks, digits, names, plain typing) and compares every line with what the last released version wrote. A line that comes out differently is either meant or a defect, and is seen before a version goes out. All of it takes about two and a half hours on the emulator, the part for the newest rules half an hour.
 - **The mark for a word you took back is found with either `i`.** When you undo a correction of a short word or of a string that is no word (`ip`), Eklemeli marks those letters to be left alone. The mark was kept in Turkish small letters, where a capital `I` is the dotless letter, so `Ip` at a sentence start did not find it. On the phone this rarely showed, because HeliBoard also remembers a word you kept; the mark now holds by itself.
 

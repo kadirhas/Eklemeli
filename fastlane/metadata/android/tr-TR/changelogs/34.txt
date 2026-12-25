@@ -1,0 +1,5 @@
+İki hata düzeltildi.
+
+Öneri çubuğunda bir kelimeye, ardından onun daha uzun bir hâline dokunduğunuzda, kutudaki tek kelime buysa bazı uygulamalarda yazı tümüyle siliniyordu. Artık silinmiyor.
+
+Doğru yazdığınız uzun bir kelimeyi boşluk tuşu ikiye üçe bölebiliyordu (yapacaklarımız yerine yapacakları kız). Artık bölmüyor; böyle bir öneri çubukta durur, isterseniz dokunursunuz.

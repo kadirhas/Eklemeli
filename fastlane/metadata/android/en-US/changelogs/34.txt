@@ -1,0 +1,1 @@
+Two fixes. A word tapped on the bar and then a longer form of it tapped right after: when it was the only word in the box, some apps came back with an empty box. The longer form is now written. And the space no longer splits one typed word into two or three (yapacakları kız for yapacaklarımız); such a suggestion stays on the bar for you to tap.
