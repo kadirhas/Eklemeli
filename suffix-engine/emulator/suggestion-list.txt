@@ -81,3 +81,13 @@ bugün_düşünüyroum_<	Bugün düşünüyroum
 bugün_düşünüyroum_	Bugün düşünüyroum\s
 # In a sentence that is not Turkish the rule is not asked.
 today_the_week_yapamıyroum_	Today the week yapamıyroum\s
+#
+# The same rule over a word of another language with a Turkish ending (package 33), since 0.21.3.
+# `yarnı` reads as English `yarn` with `-ı` and was kept for that; with one pair turned it is a
+# very common Turkish word, and is written as that word. So is `balkı` (`balk` with `-ı`).
+bugün_yarnı_	Bugün yarın\s
+bugün_balkı_	Bugün balık\s
+# `torun` is a word of the list, but not one of the very common ones: `tornu` stays, as before.
+bugün_tornu_	Bugün tornu\s
+# A word of another language with an ending that is no turned pair away from a word stays.
+bugün_worku_	Bugün worku\s

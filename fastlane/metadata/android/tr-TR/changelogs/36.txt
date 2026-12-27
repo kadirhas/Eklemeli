@@ -1,0 +1,3 @@
+Küçük bir değişiklik.
+
+Yan yana iki harfin yerini karıştırdığınız bazı kelimeler düzelmeden kalıyordu: yazdığınız harflerin başı İngilizce ya da İsveççe bir kelimeye denk geliyorsa klavye bunu Türkçe ek almış yabancı bir kelime sanıyordu. Artık bunlar da boşlukta düzeliyor: yarnı yerine yarın. Yalnızca çok sık kullanılan bir Türkçe kelime çıkıyorsa çalışır. Düzeltmeyi istemezseniz silme tuşuna bir kez basmanız yeter. Daha önce ek getirerek yazdığınız yabancı kelimeler yazdığınız gibi kalır.
