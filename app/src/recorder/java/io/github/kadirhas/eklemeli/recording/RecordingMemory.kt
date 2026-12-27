@@ -129,8 +129,8 @@ class RecordingMemory(private val file: File) {
     }
 
     companion object {
-        /** The Google app, where Gemini lives. */
-        val BUILT_IN = setOf("com.google.android.googlequicksearchbox")
+        /** The Google app, where Gemini lives, and since 0.21.3 the language course the owner types Swedish in. */
+        val BUILT_IN = setOf("com.google.android.googlequicksearchbox", "com.duolingo")
 
         fun of(context: Context) = File(context.noBackupFilesDir, "recording/state.json")
     }

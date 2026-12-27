@@ -37,6 +37,19 @@ class RecordingMemoryTest {
         assertFalse(file.exists()) // nothing changed, nothing written
     }
 
+    @Test fun `the language course starts by itself as well, and a stop there holds`() {
+        val course = "com.duolingo"
+        assertTrue(memory().startsItself(course))
+        assertTrue(memory().isAutomatic(course))
+        // on the list from a start by hand in an older version: it is no longer counted among the apps started by hand
+        memory().startedByHand("a")
+        fileSays("""{"apps":["a","com.duolingo"],"stopped":[]}""")
+        assertEquals(setOf("a"), memory().apps)
+        memory().stoppedByHand(course)
+        assertFalse(memory().startsItself(course))
+        assertTrue(memory().startsItself(google))
+    }
+
     @Test fun `an app joins the list at a start by hand, and stays through a new memory`() {
         memory().startedByHand("a")
         val again = memory()
