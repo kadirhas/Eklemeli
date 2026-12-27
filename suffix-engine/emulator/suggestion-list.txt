@@ -84,10 +84,17 @@ today_the_week_yapamıyroum_	Today the week yapamıyroum\s
 #
 # The same rule over a word of another language with a Turkish ending (package 33), since 0.21.3.
 # `yarnı` reads as English `yarn` with `-ı` and was kept for that; with one pair turned it is a
-# very common Turkish word, and is written as that word. So is `balkı` (`balk` with `-ı`).
+# very common Turkish word, and is written as that word.
 bugün_yarnı_	Bugün yarın\s
-bugün_balkı_	Bugün balık\s
+# `balkı` (`balk` with `-ı`) is one turned pair from `balık`, but the keyboard's own Turkish list
+# has those letters: a word of a list stays.
+bugün_balkı_	Bugün balkı\s
 # `torun` is a word of the list, but not one of the very common ones: `tornu` stays, as before.
 bugün_tornu_	Bugün tornu\s
 # A word of another language with an ending that is no turned pair away from a word stays.
 bugün_worku_	Bugün worku\s
+# Two words a turned pair away (`kilit` and `kitli`): the letters stay.
+bugün_kilti_	Bugün kilti\s
+# The price: a word of another language typed with an ending for the first time, one turned pair
+# from a very common Turkish word, is written as that word.
+bugün_fromu_	Bugün formu\s

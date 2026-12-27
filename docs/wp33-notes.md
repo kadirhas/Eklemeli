@@ -59,7 +59,8 @@ The recording file starts a recording by itself in the Google app since 0.17.0. 
 ## Checked
 
 - **Tests.** Engine and bench 964 tests, none failing. The keyboard's classes: `SuggestTest` 111 (three new), `KeyboardLettersTest` 15, `RecordingMemoryTest` 13 (one new), and `SuffixChainTest`, `SuffixBarTest`, `RecordingTest`, `RecordingLinesTest`, `RecordingShareTest`, `KeyboardPagesTest` as before; `InputLogicTest` with the one known failure of HeliBoard's own (`insertLetterIntoWordHangulFails`). Each new test was seen failing first, and the test for a taught stem fails when the second question is left out.
-- **The emulator.** Four new lines at the end of `suggestion-list.txt`: `yarnı` and `balkı` are written as the word, `tornu` (the turned word is in the pack fewer than 1,000 times) and `worku` stay.
+- **The emulator** (`sweep.py`, the release build of 0.21.3, the quick lists: the rules at the space, short words, suggestions, the sentence's language): all 103 earlier lines as the baseline. Six new lines at the end of `suggestion-list.txt`, taken into the baseline: `yarnı` is written as `yarın` and `fromu` as `formu`; `tornu` (the turned word is in the pack fewer than 1,000 times), `worku` (no turned word), `kilti` (two turned words) and `balkı` stay. `balkı` had been expected to become `balık`: the keyboard's own Turkish list has those letters, and a word of a list stays; the list was wrong, not the keyboard. The other six lists were not typed for this version: the change is asked only at the space.
+- **The build.** Debug, signed release and recording files; the normal file has no recorder, the certificate is the one of every release, version code 36.
 
 ## Not built
 
