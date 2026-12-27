@@ -158,4 +158,13 @@ class SwappedLettersTest {
         assertEquals("yarın", fix("yaırn", words))
         assertEquals("yarın", fix("yaırn", words, rule = rule.copy(swappedSpellingCount = 900), facts = guessed))
     }
+
+    @Test
+    fun overAReadingBySpellingASecondTurnedWordStillMakesTheLettersStay() {
+        // two words a turned pair away, as the rule counts them where nobody reads the letters: the higher number does not pick one
+        val words = mapOf("saat" to 4_000L, "asta" to 500L)
+        assertNull(fix("sata", words))
+        assertNull(fix("sata", words, facts = SwappedLetters.Facts(bySpellingAlone = true)))
+        assertEquals("saat", fix("sata", mapOf("saat" to 4_000L, "asta" to 50L), facts = SwappedLetters.Facts(bySpellingAlone = true)))
+    }
 }

@@ -44,7 +44,7 @@ object SwappedLetters {
      * rare word of its own is still a word. Letters that end in the question word ([QUESTION_WORDS])
      * behind a word of the pack stay: the space was left out, no pair was turned.
      * Where the letters read as a word of another language with a chain ([Facts.bySpellingAlone]),
-     * the word must be there [FixRule.swappedSpellingCount] times.
+     * the one word that is found must be there [FixRule.swappedSpellingCount] times as well.
      *
      * @param count how often the pack has exactly this word, given in small letters; 0 if it has it not
      */
@@ -61,9 +61,7 @@ object SwappedLetters {
             // "can mı" written without its space is not "canım" with a pair turned.
             if (asTyped.takeLast(2) in QUESTION_WORDS && count(asTyped.dropLast(2)) > 0) return null
             // Where the pack has the letters themselves, the turned word must be far more common.
-            // Against a reading by spelling the turned word must be one of the very common ones.
-            val floor = if (facts.bySpellingAlone) maxOf(rule.swappedCount, rule.swappedSpellingCount) else rule.swappedCount
-            val needed = maxOf(floor, count(asTyped) * rule.swappedTimes)
+            val needed = maxOf(rule.swappedCount, count(asTyped) * rule.swappedTimes)
             for (index in 0 until small.size - 1) {
                 val letters = asTyped.toCharArray()
                 if (letters[index] == letters[index + 1]) continue
@@ -74,6 +72,9 @@ object SwappedLetters {
                 found = word
             }
         }
+        // Against a reading by spelling the one word must be one of the very common ones. Two words stay two
+        // words: which letters stay is decided as everywhere else, so the keyboard's first question holds here too.
+        if (found != null && facts.bySpellingAlone && count(found) < rule.swappedSpellingCount) return null
         return found
     }
 
