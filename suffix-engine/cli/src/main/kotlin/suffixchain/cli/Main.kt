@@ -91,6 +91,10 @@ internal val replaySettings: List<Setting> = run {
         Setting("swapped letters", { it.withSwappedLetters() }),
         Setting("swapped letters, count 20", { it.withSwappedLetters().copy(swappedCount = 20) }),
         Setting("swapped letters, count 1000", { it.withSwappedLetters().copy(swappedCount = 1000) }),
+        // also where the engine keeps the letters only as a word of another language's list with a chain behind it,
+        // and how often the pack must have the turned word there
+        Setting("swapped letters, over a reading by spelling", { it.withSwappedLetters().withSwapsOverSpelling() }),
+        Setting("swapped letters, over a reading by spelling, count 100", { it.withSwappedLetters().withSwapsOverSpelling().copy(swappedSpellingCount = 100) }),
     ) +
         firstSuggestionRows() +
         ownCorrectionRows() +

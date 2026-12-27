@@ -712,9 +712,10 @@ class ReplayTest {
         assertEquals(newest, Replay.ruleOf("0.13.1"))
         // a later version, and one that cannot be read, is the newest rule: since 0.14.0 with the first suggestion,
         // since 0.20.0 with the rule for the keyboard's own correction, since 0.21.0 with the rule for short words
-        // and since 0.21.2 with the rule for swapped letters
-        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters(), Replay.ruleOf("1.0.0"))
-        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters(), Replay.ruleOf("a version that cannot be read"))
+        // since 0.21.2 with the rule for swapped letters, and since 0.21.3 with that rule over a reading by spelling
+        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters().withSwapsOverSpelling(), Replay.ruleOf("1.0.0"))
+        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters().withSwapsOverSpelling(), Replay.ruleOf("a version that cannot be read"))
+        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters(), Replay.ruleOf("0.21.2-recording"))
         assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords(), Replay.ruleOf("0.21.1-recording"))
         assertEquals(newest.withFirstSuggestion().withStockRule(), Replay.ruleOf("0.20.0-recording"))
         assertEquals(FixRule.KEYBOARD.withNames(), Replay.ruleOf("0.11.1"))
@@ -1202,6 +1203,32 @@ class ReplayTest {
     fun swappedLettersYieldToTheKeyboardsOwnCorrection() {
         val replay = swapped(MadeUpReplay.TypedWord("gledi", bar = listOf("geldik" to "heliboard"), stock = true, barSentence = true))
         assertEquals("geldik", replay.outcome(replay.only(), rule0212).writes)
+    }
+
+    @Test
+    fun swappedLettersAreReadOverAReadingBySpellingAlone() {
+        // "sat" is a word of another language's list here, and "sata" reads as that word with a chain: kept as typed
+        val replay = MadeUpReplay.replayTyped(listOf(MadeUpReplay.TypedWord("sata", barSentence = true)), listCounts + ("sat" to 100))
+        val case = replay.only()
+        assertEquals("sata", replay.outcome(case, rule0212).writes)
+        val outcome = replay.outcome(case, rule0212.withSwapsOverSpelling())
+        assertEquals("saat", outcome.writes)
+        assertTrue(outcome.bySwappedLetters)
+        // against such a reading the turned word must be very common ("saat" is counted 4,000 times)
+        assertEquals("sata", replay.outcome(case, rule0212.withSwapsOverSpelling().copy(swappedSpellingCount = 5000)).writes)
+        // without the list nothing reads the letters, and the rule of 0.21.2 writes the word already
+        val unread = swapped(MadeUpReplay.TypedWord("sata", barSentence = true))
+        assertEquals("saat", unread.outcome(unread.only(), rule0212).writes)
+    }
+
+    @Test
+    fun aKeyboardFrom0213ReadsSwappedLettersOverAReadingBySpelling() {
+        assertTrue(Replay.ruleOf("0.21.3").swappedOverSpelling)
+        assertTrue(Replay.ruleOf("0.21.3-recording").swappedOverSpelling)
+        assertTrue(Replay.ruleOf("0.22.0").swappedOverSpelling)
+        assertFalse(Replay.ruleOf("0.21.2").swappedOverSpelling)
+        assertFalse(Replay.ruleOf("0.21.2-recording").swappedOverSpelling)
+        assertTrue(Replay.ruleOf("0.21.2").swappedLetters)
     }
 
     @Test

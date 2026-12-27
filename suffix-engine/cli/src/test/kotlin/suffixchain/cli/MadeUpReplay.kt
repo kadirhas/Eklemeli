@@ -35,7 +35,7 @@ object MadeUpReplay {
     /** The small pack with the words that recording is about. */
     fun engine08(): SuffixEngine {
         fun word(text: String, times: Long) = PackEntry(text, emptyList(), text, times)
-        val words = listOf(word("yapıyor", 250), word("kalın", 2000), word("kalım", 100), word("geldi", 5000), word("feldispat", 20))
+        val words = listOf(word("yapıyor", 250), word("kalın", 2000), word("kalım", 100), word("geldi", 5000), word("feldispat", 20), word("saat", 4000))
         return SuffixEngine(LanguagePack.of("tr", StemPack.entries + words, StemPack.rule), EngineOptions(slots = 6))
     }
 

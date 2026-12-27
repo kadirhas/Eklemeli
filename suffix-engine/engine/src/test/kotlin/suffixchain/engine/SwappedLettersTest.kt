@@ -133,4 +133,29 @@ class SwappedLettersTest {
         val nameAsTyped = PersonalEngine.Fix("Ankara'ya", 500, 1.0, true, changed = 0, changes = setOf(Change.NAME))
         assertTrue(SwappedLetters.engineKnows(answer(PersonalEngine.Source.CORRECTED, nameAsTyped), keepsAsTyped = false))
     }
+
+    @Test
+    fun aReadingBySpellingAloneDoesNotHoldTheRuleBack() {
+        // letters kept as typed only because they begin with a word of another language's list ("fel" in "feldi")
+        val guessed = answer(PersonalEngine.Source.GUESSED_PART)
+        assertTrue(SwappedLetters.engineKnows(guessed, keepsAsTyped = true))
+        assertFalse(SwappedLetters.engineKnows(guessed, keepsAsTyped = true, bySpellingAlone = true))
+        // an unfinished chain behind such a stem is not kept as typed, and holds as before
+        assertTrue(SwappedLetters.engineKnows(guessed, keepsAsTyped = false))
+        // nothing else of the answer yields
+        assertTrue(SwappedLetters.engineKnows(answer(PersonalEngine.Source.GUESSED_WHOLE), keepsAsTyped = true, bySpellingAlone = true))
+        assertTrue(SwappedLetters.engineKnows(answer(PersonalEngine.Source.LEARNED_STEM), keepsAsTyped = true, bySpellingAlone = true))
+        assertTrue(SwappedLetters.engineKnows(answer(PersonalEngine.Source.GUESSED_PART, startIsKnown = true), keepsAsTyped = true, bySpellingAlone = true))
+    }
+
+    @Test
+    fun overAReadingBySpellingTheTurnedWordMustBeVeryCommon() {
+        val words = mapOf("bugün" to 50_000L, "yarın" to 900L)
+        val guessed = SwappedLetters.Facts(bySpellingAlone = true)
+        assertEquals("bugün", fix("buügn", words, facts = guessed))
+        assertNull(fix("yaırn", words, facts = guessed))
+        // without such a reading the rule's own number decides
+        assertEquals("yarın", fix("yaırn", words))
+        assertEquals("yarın", fix("yaırn", words, rule = rule.copy(swappedSpellingCount = 900), facts = guessed))
+    }
 }

@@ -608,7 +608,9 @@ object SuffixChain {
      * caller's. Not asked for letters that are a word of a list of an enabled language, that the
      * engine reads as they are ([SwappedLetters.engineKnows]: a guess at a name a key away, which
      * it was not sure enough to write, does not count) or has a fix of its own for, or that were
-     * taken back before, and only where the bar goes by the pack's language.
+     * taken back before, and only where the bar goes by the pack's language. Since 0.21.3 letters
+     * the engine keeps as typed only as a word of another language's list with a chain behind it
+     * are asked about too, and there the turned word must be one of the very common ones.
      *
      * @param answer the engine's answer for the same letters
      */
@@ -621,16 +623,24 @@ object SuffixChain {
         if (SwappedLetters.fix(typed, rule, SwappedLetters.Facts(), count) == null) return null
         // Not a question for the recording: it is asked for this rule, not by the engine.
         val isOtherWord = otherWords(current, forRecording = false)
+        val keeps = keepsAsTyped(typed, points, packSentence)
+        val bySpelling = keeps && rule.swappedOverSpelling && keepsBySpellingAlone(current, typed, points, packSentence)
         val facts = SwappedLetters.Facts(
             leftAlone = current.personal.isLeftAlone(typed),
-            engineKnows = SwappedLetters.engineKnows(answer, keepsAsTyped(typed, points, packSentence)) ||
-                answer.clearFix() != null || answer.otherLanguage,
+            engineKnows = SwappedLetters.engineKnows(answer, keeps, bySpelling) || answer.clearFix() != null || answer.otherLanguage,
             wordOfAList = isWordOfDictionaries(typed, current) || isOtherWord(typed.lowercase(current.locale)) || isOtherWord(small(typed)),
-            sentenceInPackLanguage = sentenceIsInPackLanguage(current),
+            sentenceInPackLanguage = sentenceIsInPackLanguage(current), bySpellingAlone = bySpelling,
         )
         val word = SwappedLetters.fix(typed, rule, facts, count) ?: return null
         lastSuggestionFix = typed to word
         return word
+    }
+
+    /** [keepsAsTyped] is true for [typed] only as a word of another language's list with a chain behind it; asked the same way. */
+    private fun keepsBySpellingAlone(current: Loaded, typed: String, points: TouchPoints?, packSentence: Boolean): Boolean {
+        val meant = pinnedSwaps ?: (pinnedPicture ?: keyboardPicture)?.reading(points, typed)
+        // Not a question for the recording: it is asked for this rule, not by the engine.
+        return current.personal.keepsBySpellingAlone(typed, sentenceIsInPackLanguage(current), otherWords(current, forRecording = false), meant, packSentence)
     }
 
     /** [word] in small letters, letter by letter and by no language's rules, as the lists of the other languages are asked. */

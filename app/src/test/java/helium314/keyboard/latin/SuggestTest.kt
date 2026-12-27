@@ -1314,6 +1314,54 @@ class SuggestTest {
         assert(!typed("geliyroum").willAutoCorrect)
     }
 
+    /**
+     * English beside Turkish in a sentence the bar takes for Turkish; the English list has [words]. The pack with the
+     * common words. [first] is what the user wrote before: while the test's own keyboard is still around, which learns.
+     */
+    private fun typeTurkishWithEnglishWords(vararg words: String, first: () -> Unit = {}) {
+        typeWithTouchPoints()
+        SuffixChain.setEngineForTest(TestPack.engineForPlainTyping())
+        first()
+        val english = Mockito.mock(DictionaryFacilitator::class.java)
+        Mockito.`when`(english.mainLocale).thenReturn(Locale.ENGLISH)
+        Mockito.`when`(english.currentLocale).thenReturn(turkish)
+        Mockito.`when`(english.isValidWord(Mockito.anyString(), Mockito.any(Locale::class.java))).thenAnswer {
+            it.arguments[0] in words && (it.arguments[1] as Locale).language == "en"
+        }
+        Mockito.`when`(english.mainDictionaryFrequency(Mockito.anyString(), Mockito.any(Locale::class.java))).thenReturn(Dictionary.NOT_A_PROBABILITY)
+        SuffixChain.setDictionaries(english) // the next test's keyboard sets its own again
+    }
+
+    @Test fun `swapped letters are read over a word of another language with a chain behind it`() {
+        // "sata" reads as English "sat" with a Turkish ending, by spelling alone; "saat" is one of the pack's common words
+        typeTurkishWithEnglishWords("sat")
+        tapTypingSuggestions = suggestionResults(emptyList())
+        val results = typed("sata")
+        assert(results.willAutoCorrect)
+        assertEquals("saat", written(results).word)
+        assert(written(results).sourceDict === SuffixChain.SOURCE)
+    }
+
+    @Test fun `swapped letters stay where the stem of another language is one the user taught`() {
+        // the user wrote the word and a form of it: the stem is theirs now, with or without a list
+        typeTurkishWithEnglishWords("sat") {
+            SuffixChain.learn("sat", false)
+            SuffixChain.learn("satlar", false)
+        }
+        tapTypingSuggestions = suggestionResults(emptyList())
+        assert(!typed("sata").willAutoCorrect)
+    }
+
+    @Test fun `over a word of another language with a chain the turned word must be very common`() {
+        // "kitap" is counted 500 times: enough for letters nobody reads, not against a reading
+        typeTurkishWithEnglishWords("kitp")
+        tapTypingSuggestions = suggestionResults(emptyList())
+        assert(!typed("kitpa").willAutoCorrect)
+        typeTurkishWithEnglishWords()
+        tapTypingSuggestions = suggestionResults(emptyList())
+        assertEquals("kitap", written(typed("kitpa")).word)
+    }
+
     @Test fun `swapped letters taken back before stay`() {
         typeWithTouchPoints()
         tapTypingSuggestions = suggestionResults(emptyList())

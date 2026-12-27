@@ -101,6 +101,20 @@ class PersonalEngineTest {
     }
 
     @Test
+    fun aWordKeptOnlyForAStemOfAnotherLanguagesListIsKeptBySpellingAlone() {
+        val engine = personal()
+        assertTrue(engine.keepsAsTyped("branchten", true, isEnglish))
+        assertTrue(engine.keepsBySpellingAlone("branchten", true, isEnglish))
+        // not kept at all, so not kept for that reason either
+        assertFalse(engine.keepsBySpellingAlone("blanchten", true, isEnglish))
+        assertFalse(engine.keepsBySpellingAlone("branchten", false, isEnglish))
+        // a stem the user has taught is theirs: the word is kept without any list
+        engine.type("branchten")
+        assertTrue(engine.keepsAsTyped("branchte", true, isEnglish))
+        assertFalse(engine.keepsBySpellingAlone("branchte", true, isEnglish))
+    }
+
+    @Test
     fun nothingIsGuessedOutsideATurkishSentenceOrForShortOrUnknownStems() {
         val engine = personal()
         assertEquals(PersonalEngine.Source.NONE, engine.source("branch", turkishSentence = false))

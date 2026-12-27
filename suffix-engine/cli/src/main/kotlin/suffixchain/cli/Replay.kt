@@ -343,7 +343,7 @@ class Replay(
     /** What the engine said, and whether it had to ask something nobody could answer. */
     private class Said(
         val answer: PersonalEngine.Answer, val fix: String?, val keepsAsTyped: Boolean, val unknown: Boolean, val nanos: Long,
-        val byList: Boolean,
+        val byList: Boolean, val keepsBySpellingAlone: Boolean = false,
     ) {
         /** The fix is the typed letters with letters restored, and nothing else (`SuffixBar.answer`). */
         val isRestore: Boolean get() = answer.isRestore(fix)
@@ -394,7 +394,10 @@ class Replay(
         // As `Suggest.kt` asks: with the reading of the letters, so that a word the space restores is not kept and a name
         // taken back is. Until 0.10 only a keyboard that lacks letters asked so; under a rule without names nothing else changes.
         val keeps = if (meant != null && (rule.restores || rule.names)) table.keepsAsTyped(typed, barSentence, asking, meant, packSentence) else table.keepsAsTyped(typed, barSentence, asking)
-        return Said(answer, fix?.text, keeps, asking.unknown > 0, nanos, asking.fromList > 0)
+        // Kept only as a word of another language's list with a chain behind it: the rule for swapped letters reads over that.
+        val bySpelling = keeps && asked.swappedOverSpelling &&
+            if (meant != null && (rule.restores || rule.names)) table.keepsBySpellingAlone(typed, barSentence, asking, meant, packSentence) else table.keepsBySpellingAlone(typed, barSentence, asking)
+        return Said(answer, fix?.text, keeps, asking.unknown > 0, nanos, asking.fromList > 0, bySpelling)
     }
 
     /**
@@ -667,8 +670,8 @@ class Replay(
         if (!SpaceRule.mayWrite(spaceFacts, FixFor.UNKNOWN_LETTERS, packSentence = false)) return null
         val ruleFacts = SwappedLetters.Facts(
             leftAlone = personalAt(case.tableAt).isLeftAlone(typed),
-            engineKnows = SwappedLetters.engineKnows(said.answer, said.keepsAsTyped) || said.fix != null || said.answer.otherLanguage,
-            wordOfAList = listed, sentenceInPackLanguage = case.barSentence,
+            engineKnows = SwappedLetters.engineKnows(said.answer, said.keepsAsTyped, said.keepsBySpellingAlone) || said.fix != null || said.answer.otherLanguage,
+            wordOfAList = listed, sentenceInPackLanguage = case.barSentence, bySpellingAlone = said.keepsBySpellingAlone,
         )
         val word = SwappedLetters.fix(typed, asked, ruleFacts) { engine.wordCount(it) } ?: return null
         return if (typed[0].isUpperCase()) word.replaceFirstChar { it.titlecase(locale) } else word
@@ -859,7 +862,8 @@ class Replay(
          * a digit is read as a letter of a word of another language, since 0.11.0 the names of
          * the pack are read, from 0.8.0 on it is [FixRule.KEYBOARD], before that [FixRule.TAPS].
          * Since 0.21.0 two or three letters are read as a common word a key away (design 7.27), and
-         * since 0.21.2 letters that are no word as the word with two neighbours turned (design 7.29).
+         * since 0.21.2 letters that are no word as the word with two neighbours turned (design 7.29);
+         * since 0.21.3 also over a reading of the letters by spelling alone.
          * A version that cannot be read is taken as the newest.
          */
         fun ruleOf(version: String): FixRule {
@@ -868,13 +872,15 @@ class Replay(
             val first = digits.withFirstSuggestion()
             val stock = first.withStockRule()
             val short = stock.withShortWords()
-            val newest = short.withSwappedLetters()
+            val swapped = short.withSwappedLetters()
+            val newest = swapped.withSwapsOverSpelling()
             val numbers = version.takeWhile { it.isDigit() || it == '.' }.split('.').map { it.toIntOrNull() }
             val major = numbers.getOrNull(0) ?: return newest
             val minor = numbers.getOrNull(1) ?: return newest
             val patch = numbers.getOrNull(2) ?: 0
             return when {
-                major > 0 || minor > 21 || (minor == 21 && patch >= 2) -> newest
+                major > 0 || minor > 21 || (minor == 21 && patch >= 3) -> newest
+                minor == 21 && patch == 2 -> swapped
                 minor >= 21 -> short
                 minor >= 20 -> stock
                 minor >= 14 -> first

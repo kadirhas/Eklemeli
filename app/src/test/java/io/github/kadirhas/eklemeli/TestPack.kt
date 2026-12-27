@@ -103,6 +103,8 @@ object TestPack {
         entry("gel|Prog|Evid", "geliyormuş", 60),
         // "gub" begins this once its "u" is restored, and is one key away from "gun".
         entry("gübre", "gübre", 300),
+        // With its last two letters turned it reads as "sat", a word of English in some tests, with an ending.
+        entry("saat", "saat", 4_000),
     )
 
     fun engine(): SuffixEngine = SuffixEngine(LanguagePack.of("tr", entries, rule, plainLetters), EngineOptions(slots = 6))

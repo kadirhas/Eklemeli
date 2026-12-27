@@ -1429,6 +1429,16 @@ class PersonalEngine(
     }
 
     /**
+     * True if [word] is kept as typed ([keepsAsTyped], asked the same way) for one reason alone: it
+     * begins with a word of another language's list ([isOtherWord]) and a complete chain follows
+     * ("feldi": Swedish "fel" and "-di"). A reading by spelling, which nobody taught: a stem the
+     * user wrote or taught keeps the word without any list, and then this is false.
+     */
+    fun keepsBySpellingAlone(
+        word: String, guessStems: Boolean, isOtherWord: (String) -> Boolean, meant: Meant? = null, packSentence: Boolean = false,
+    ): Boolean = keepsAsTyped(word, guessStems, isOtherWord, meant, packSentence) && !keepsAsTyped(word, guessStems, { false }, meant, packSentence)
+
+    /**
      * True if [word] is what the rule writes for a name of the pack: a name's spelling alone, or a
      * name with a complete chain, with the mark where the chain takes it and without it where it
      * does not ("Ankara", "Ankara'ya", "Ahmetler", "Can'ın"). The capital of the spelling is

@@ -25,10 +25,12 @@ object SwappedLetters {
      *     or has a fix of its own, written or held back
      * @param wordOfAList they are a word of a list of an enabled language, as typed or with a capital
      * @param sentenceInPackLanguage the language the bar goes by is the pack's
+     * @param bySpellingAlone the engine keeps them as typed only as a word of another language's list
+     *     with a chain behind it; [engineKnows] is then asked without that reading
      */
     class Facts(
         val leftAlone: Boolean = false, val engineKnows: Boolean = false, val wordOfAList: Boolean = false,
-        val sentenceInPackLanguage: Boolean = true,
+        val sentenceInPackLanguage: Boolean = true, val bySpellingAlone: Boolean = false,
     )
 
     /**
@@ -41,6 +43,8 @@ object SwappedLetters {
      * [FixRule.swappedTimes] times as often: a pack is counted on text that has slips in it, and a
      * rare word of its own is still a word. Letters that end in the question word ([QUESTION_WORDS])
      * behind a word of the pack stay: the space was left out, no pair was turned.
+     * Where the letters read as a word of another language with a chain ([Facts.bySpellingAlone]),
+     * the word must be there [FixRule.swappedSpellingCount] times.
      *
      * @param count how often the pack has exactly this word, given in small letters; 0 if it has it not
      */
@@ -57,7 +61,9 @@ object SwappedLetters {
             // "can mı" written without its space is not "canım" with a pair turned.
             if (asTyped.takeLast(2) in QUESTION_WORDS && count(asTyped.dropLast(2)) > 0) return null
             // Where the pack has the letters themselves, the turned word must be far more common.
-            val needed = maxOf(rule.swappedCount, count(asTyped) * rule.swappedTimes)
+            // Against a reading by spelling the turned word must be one of the very common ones.
+            val floor = if (facts.bySpellingAlone) maxOf(rule.swappedCount, rule.swappedSpellingCount) else rule.swappedCount
+            val needed = maxOf(floor, count(asTyped) * rule.swappedTimes)
             for (index in 0 until small.size - 1) {
                 val letters = asTyped.toCharArray()
                 if (letters[index] == letters[index + 1]) continue
@@ -77,8 +83,19 @@ object SwappedLetters {
      * counts; here only a name the letters are with no letter changed. Letters typed with a
      * capital are also searched among the names a key away, and a guess the engine itself is not
      * sure enough to write must not hold back a rule that needs no changed letter at all.
+     *
+     * With [bySpellingAlone] the letters are kept as typed only as a word of another language's
+     * list with a chain behind it (`PersonalEngine.keepsBySpellingAlone`), and that reading does
+     * not count: the first letters of a Turkish word with a slip in it are often a word of English
+     * or Swedish. Everything else the engine says holds as before.
      */
-    fun engineKnows(answer: PersonalEngine.Answer, keepsAsTyped: Boolean): Boolean =
-        keepsAsTyped || (answer.source != PersonalEngine.Source.NONE && answer.source != PersonalEngine.Source.CORRECTED) ||
+    fun engineKnows(answer: PersonalEngine.Answer, keepsAsTyped: Boolean, bySpellingAlone: Boolean = false): Boolean =
+        (keepsAsTyped && !bySpellingAlone) || reads(answer.source, bySpellingAlone) ||
             answer.typedIsWord || answer.restored || answer.startIsKnown || answer.fixes.any { it.isNameReading }
+
+    private fun reads(source: PersonalEngine.Source, bySpellingAlone: Boolean): Boolean = when (source) {
+        PersonalEngine.Source.NONE, PersonalEngine.Source.CORRECTED -> false
+        PersonalEngine.Source.GUESSED_PART -> !bySpellingAlone
+        else -> true
+    }
 }

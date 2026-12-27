@@ -147,6 +147,9 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  * @param swappedCount 7.29: how often the pack must have that word
  * @param swappedTimes 7.29: where the pack has the typed letters themselves, how many times as often it must have
  *     the turned word: the pack was counted on text with slips in it, and a rare word of its own is still a word
+ * @param swappedOverSpelling 7.29: the turned word is also written where the engine keeps the typed letters only as a
+ *     word of another language's list with a suffix chain behind it (`PersonalEngine.keepsBySpellingAlone`)
+ * @param swappedSpellingCount 7.29: how often the pack must have the turned word there
  * @param respellingDropped 7.26, a row of the bench that no keyboard asks under: where neither
  *     is written, the typed letters stay
  * @param respellingBySentence 7.26, a row of the bench that no keyboard asks under: such a
@@ -204,6 +207,8 @@ data class FixRule(
     val swappedLetters: Boolean = false,
     val swappedCount: Long = 100,
     val swappedTimes: Long = 1000,
+    val swappedOverSpelling: Boolean = false,
+    val swappedSpellingCount: Long = 1000,
     val respellingDropped: Boolean = false,
     val respellingBySentence: Boolean = false,
     val overStock: Boolean = false,
@@ -247,6 +252,12 @@ data class FixRule(
      * common word with two neighbouring letters in the other order (design 7.29).
      */
     fun withSwappedLetters(): FixRule = copy(swappedLetters = true)
+
+    /**
+     * This rule as a keyboard asks under it since 0.21.3: the turned word is also written over a
+     * reading of the typed letters by spelling alone (design 7.29).
+     */
+    fun withSwapsOverSpelling(): FixRule = copy(swappedOverSpelling = true)
 
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1
