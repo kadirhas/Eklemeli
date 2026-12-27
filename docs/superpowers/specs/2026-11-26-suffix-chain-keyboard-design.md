@@ -1946,6 +1946,54 @@ Counted on the seven recordings (about 5,500 words) with the bench: the engine k
 
 **Tests.** `SwappedLettersTest`, `NameTypingTest`, `ReplayTest` (the rule on made-up words, the version it starts with), and in the keyboard `SuggestTest`, `RecordingTest` and `RecordingLinesTest`. On the emulator: lines at the end of `suggestion-list.txt`, and the `Ankara'da` line of `name-list.txt`.
 
+### 7.30 The space after every tap, whatever the word (the owner's word 2026-12-27)
+
+**Intent.** Since 7.19 a tapped word gets its space at once, but only when the tap follows the chain rule of goal 1. Every other tap is HeliBoard's own pick (`InputLogic.onPickSuggestionManually`): the word is written, and its space is owed and comes with the next letter. Those are a word from the list of another language, a fill word or a guess of another language, a several-word entry, and a word that neither the pack nor the user's table knows. The owner reported it on 2026-12-27 for a long Turkish word the pack does not have: the tap "works, but it doesn't put a space visually, but when I continue typing I get the space". Asked whether every tap should write its space at once, they answered "if you recommend yes", and on the design below "whatever you recommend based on the counts".
+
+**Counted** (the sessions recorded on 0.13.0 or later, 2,143 words, 249 taps on the bar; a script outside the repository that prints numbers only).
+
+- 120 taps followed the chain rule: 118 got the space, 2 stayed open where no space is written.
+- 129 were HeliBoard's own picks, with the space owed: more than half of the taps. By app: a search app 59, a language course 49, three chat apps 21. 8 of them were entries of several words.
+- What came after those 129: a letter of the next word (47, the space came with it); nothing, the tapped word was the last thing written in the box or in the recording (45, of them 31 in the language course); a mark (16); a backspace (8); a digit, another tap, a cursor move, the space key, Enter (13).
+
+**Approaches.**
+
+1. **HeliBoard's pick stays, and its owed space is written at once. Chosen.** The word is committed as HeliBoard commits it (with its alternatives, its learning, the recorder's lines), then the space is written and marked as the space of a tap, so everything behind it is the code of 7.19. Where the space may not be written, the pick is HeliBoard's as before, space owed.
+2. *Every tap through the chain's own path* (`onPickSuffixContinuation`). The same text on the screen, but the word loses what HeliBoard does for its own picks, and where no space is written an English word would stay open with Turkish continuations. More to go wrong for nothing seen.
+3. *Only the word nobody knows* (the reported case). Leaves the other taps, most of the 129, as they are.
+
+**The rule.** A tap on a word of the bar that is HeliBoard's own pick writes the word and a space at once, when all of these hold:
+
+- HeliBoard's switch "Autospace after picking a suggestion" is on (its default). With it off HeliBoard owes no space, and none is written.
+- The conditions of 7.19 for a tap's space: automatic spaces are on, the language has spaces, the text before the cursor does not look like a web or an e-mail address, and no space or mark already stands behind the cursor.
+- The entry is a word: not an emoji. A mark tapped from the bar is a key press as before (7.15), and an app's own completion is written by the app as before.
+- The tap does not replace a word: not with the cursor inside a word, and not for a word that was swiped.
+
+An entry of several words (`bir şey`) gets one space, behind its last word.
+
+Behind that space everything is as behind the space of a chain tap (7.19, 7.15): a comma, a dot or Enter takes it away and the mark gets its own; a space typed right after it is not doubled and counts as the first of two that make a dot; one backspace removes it and the word at the cursor is open again; a longer form tapped replaces the word and its space; a letter starts the next word. The bar behind it shows longer forms where the engine has some (a word of another language in a Turkish sentence: `meetingi`), with the guess for the next word in the third place if the word usually ends there, and the guesses alone where it has none.
+
+```
+0.21  tap  work      →  "work"        then  s  →  "work s"
+0.22  tap  work      →  "work "       then  s  →  "work s"
+      tap  bir şey   →  "bir şey "
+      tap  work  ,   →  "work, "      tap  work  ␣ ␣  →  "work. "
+```
+
+**The price,** on the 129 taps.
+
+- The 45 after which nothing more was written leave a space at the end of the box, as the taps of 7.19 do. Enter takes it away; a send or search button of the app does not. That the language course takes an answer with a space at its end is assumed, not tried: the first thing for the phone.
+- The 8 followed by a backspace cost one backspace more: the first one now removes the space, where it removed the word's last letter.
+- The 47 and the 16 write the same text as before.
+
+**Not in this package.** An emoji tapped on the bar, a tap that replaces a swiped word or the word under the cursor, an app's completions: as before. A setting. Any change to which taps follow the chain rule.
+
+**Left to the builder.** Whether a word opened again by the backspace counts as a tapped form that stayed open (7.19) also for these words; what a deleted space teaches for a word the pack does not know; where the condition is asked so that both paths share it.
+
+**Tests.** `InputLogicTest`: a word of another language, a word nobody knows and an entry of several words, each tapped and followed by nothing, a letter, a comma, two spaces, a backspace, and a longer form; a tap in an address, in front of a space, of an emoji, with the switch off, with the cursor inside a word: as before. The tests that expect HeliBoard's owed space are rewritten, not deleted. The recorder's `pick` line says `autoSpace`. On the emulator: lines for these taps in `space-list.txt`, and the whole list of 7.28 against its baseline, where only lines that end right after such a tap may differ.
+
+**Version.** 0.22.0, version code 37.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
