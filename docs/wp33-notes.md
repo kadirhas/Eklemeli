@@ -34,10 +34,10 @@ The bench replayed all seven recordings (about 5,500 words).
 
 - The engine kept 38 words by spelling alone.
 - 4 of them are one turned pair away from a word of the pack.
-- The change writes 3 of the 4. Two are the hand-fixed slips of the seventh recording. The third had stayed as typed in the fifth recording; asked about it on 2026-12-25, the owner left open which of two words was meant, one of them the turned word. The fourth is a start of a word of the pack, which the rule leaves.
+- The change writes 3 of the 4. Two are the hand-fixed slips of the seventh recording. The third had stayed as typed in the fifth recording; asked about it on 2026-12-25, the owner left open which of two words was meant, one of them the turned word. With the sentence in front of them on 2026-12-27, after the release, they named the turned word: a slip that had stayed. The fourth is a start of a word of the pack, which the rule leaves.
 - A floor of 100 in place of 1,000 writes the same 3.
 
-So: 2 right, none known to be wrong, 1 open. This is less than the five words a rule of its own was asked to show. It was built because it closes a gap in a rule that had shown them, because both words the owner corrected by hand are among the three, and because no word known to be meant is changed. The bench's own table shows `0+0` for the row: it does not see a word fixed by hand as a gain, and takes the kept word as meant.
+So: 2 right, none known to be wrong, 1 open when it was built; 3 right and none wrong with the owner's mark of the same evening. This is less than the five words a rule of its own was asked to show. It was built because it closes a gap in a rule that had shown them, because both words the owner corrected by hand are among the three, and because no word known to be meant is changed. The bench's own table shows `0+0` for the row: it does not see a word fixed by hand as a gain, and takes the kept word as meant.
 
 ## After the review
 

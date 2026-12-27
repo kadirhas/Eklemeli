@@ -8,7 +8,7 @@ The rule for two letters in the wrong order reaches one more case, and the recor
 
 - **`yarnı` for `yarın`.** Eklemeli reads a word of another of your languages with a Turkish ending behind it (`branchten`) and keeps it as typed. So letters with two neighbours in the wrong order stayed whenever their beginning happened to be an English or Swedish word and the rest an ending: `yarnı` was `yarn` with `-ı`. The rule of 0.21.2 now reads over that one reading: if turning one pair gives exactly one Turkish word that the list counts 1,000 times or more, the space writes it. One backspace takes it back, and those letters are then left alone.
 - **What it leaves.** A foreign word that you have written before, alone or with an ending, stays as typed. So does every such word that is not one turned pair away from a very common Turkish word (`worku`, `tornu`), and everything the rule of 0.21.2 left.
-- **On the seven recordings** (about 5,500 words) the engine kept 38 words for this reason alone. The change writes 3 of them: 2 had been fixed by hand to exactly that word, 1 had stayed and is a slip whose meant word is not decided. No word known to be meant is changed.
+- **On the seven recordings** (about 5,500 words) the engine kept 38 words for this reason alone. The change writes 3 of them: 2 had been fixed by hand to exactly that word, and 1 had stayed and was meant as that word too (the owner's mark, given after the release). No word that was meant is changed.
 - **In the `-recording` file:** recording now starts by itself in Duolingo as well as in the Google app. A stop there holds until the ring is tapped, as in the Google app.
 
 ## 0.21.2
