@@ -2005,7 +2005,7 @@ Behind that space everything is as behind the space of a chain tap (7.19, 7.15):
 - An apostrophe or a hyphen typed right behind the space of such a word takes the space (`hello's`), as HeliBoard never owed a space in front of it. Behind a tap of 7.19 nothing changes.
 - An Enter key that searches or sends does not take the space away; only an Enter that starts a line does. The sentence above ("Enter takes it away") holds for that one. Whether the keyboard takes the space off before an app's action is left to the owner.
 
-### 7.31 Swedish å and ä from a plain a (owner's decision, 2026-12-28)
+### 7.31 Swedish å and ä from a plain a (owner's decision, 2026-12-28; approved by the owner the same day)
 
 **Intent.** The owner writes Swedish on the Turkish layout, which has a key for `ö` and none for `å` or `ä`, and types both as a plain `a`. On 2026-12-15: "if I write ar it writes ar and does not even suggest är". On 2026-12-28, after typing the same Swedish sentences on SwiftKey and on Eklemeli: "I have a turkish layout on both, and I always written them with a. That's what I mean, swiftkey is amazing at fixing har or här based on the context, eklemeli misses that completely." In that test Eklemeli left `aker`, `pa` and `har` where `åker`, `på` and `här` were meant, in a sentence it read as Swedish; the longer words (`hjälpa`, `trädgården`, `förstår`) came out right. The wish is that the space writes the word with its letter, and that between two words that both exist (`har`, `här`) the word before decides. It was left out of 7.22 on purpose and is this package.
 
