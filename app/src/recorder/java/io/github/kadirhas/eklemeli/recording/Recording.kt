@@ -453,6 +453,8 @@ object Recording {
     @Volatile private var shortFix: String? = null
     /** The word the rule for swapped letters let the space write, by the last `engine` line (design 7.29). */
     @Volatile private var swappedFix: String? = null
+    /** The twin with a Swedish `å` or `ä` that the space may write, by the last `engine` line (design 7.31). */
+    @Volatile private var twinFix: String? = null
     /** What this session has written about "is this a word of another language": every string once, and again if its answer changes. */
     private val askedWritten = HashMap<String, Boolean>()
     /** The same for "is this, in small letters, a common word of another language", which is asked about a name of the pack. */
@@ -623,6 +625,7 @@ object Recording {
      * and whether the space will write it; null where the rule was not asked (design 7.20).
      * [respelled]: the keyboard's own correction where it only respells the typed letters (design 7.26).
      * [short] and [swapped]: the word the rule for short words (design 7.27) or for swapped letters (design 7.29) writes.
+     * [twin]: the twin with a Swedish `å` or `ä` on the bar, with [twinBy] where the space will write it (design 7.31).
      * Comes from the thread that looks up suggestions.
      */
     @JvmStatic
@@ -630,13 +633,14 @@ object Recording {
         typed: String, fix: String?, forStart: Boolean, packSentence: Boolean, mayWrite: Boolean,
         stockCorrection: Boolean, continuedPack: Boolean, continuedOther: Boolean, offer: String?, restore: Boolean,
         name: Boolean, suggestion: String? = null, suggestionSupport: Double = 0.0, suggestionCount: Int = 0, suggestionWrites: Boolean = false,
-        respelled: String? = null, short: String? = null, swapped: String? = null,
+        respelled: String? = null, short: String? = null, swapped: String? = null, twin: String? = null, twinBy: String? = null,
     ) {
         if (!live()) return
         engineFix = fix.takeIf { mayWrite }
         suggestionFix = suggestion.takeIf { suggestionWrites }
         shortFix = short
         swappedFix = swapped
+        twinFix = twin.takeIf { twinBy != null }
         // a word nobody typed here, taken up at the cursor: nothing about it is written. What was asked on its
         // behalf was not kept ([asksAbout]); what waits to be written belongs to a word that was typed.
         if (typedText.hides(typed)) return
@@ -649,7 +653,7 @@ object Recording {
             offer, answer?.fixes?.firstOrNull()?.changes.orEmpty().map { it.name }.sorted(), continuedPack, continuedOther,
             newlyAsked(SuffixChain.takeAsked(), askedWritten, small = false) + newlyAsked(SuffixChain.takeAskedSmall(), askedSmallWritten, small = true) +
                 newlyCounted(SuffixChain.takeAskedCounts()),
-            restore, name, suggestion, suggestionSupport, suggestionCount, suggestionWrites, respelled, short, swapped,
+            restore, name, suggestion, suggestionSupport, suggestionCount, suggestionWrites, respelled, short, swapped, twin, twinBy,
         ))
     }
 
@@ -723,7 +727,7 @@ object Recording {
         if (!hidden) {
             val reading = SuffixChain.readingForRecording()
             write(RecordingLines.word(
-                sinceStart(), typed, written, RecordingLines.decidedBy(typed, written, picked, engineFix, suggestionFix, shortFix, swappedFix), sep,
+                sinceStart(), typed, written, RecordingLines.decidedBy(typed, written, picked, engineFix, suggestionFix, shortFix, swappedFix, twinFix), sep,
                 reading?.first, reading?.second,
             ))
         }
@@ -731,6 +735,7 @@ object Recording {
         suggestionFix = null
         shortFix = null
         swappedFix = null
+        twinFix = null
         lastWritten = written
         lastSeparator = sep
         if (!hidden) {

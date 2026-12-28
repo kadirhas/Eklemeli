@@ -296,6 +296,33 @@ class RecordingLinesTest {
 
     // ---- since 0.20.0 (design 7.26) ----
 
+    // ---- since 0.23.0 (design 7.31) ----
+
+    @Test fun `an engine line names the twin, and says why it is written`() {
+        fun line(twin: String?, twinBy: String?) = parse(RecordingLines.engine(
+            5, "ar", null, forStart = false, fixes = emptyList(), source = "NONE",
+            inPackDicts = false, inOtherLanguage = true, packSentence = false, barSentence = false,
+            mayWrite = false, stockCorrection = false, continued = false,
+            offer = null, changes = emptyList(), continuedPack = false, continuedOther = false, asked = emptyList(),
+            restore = false, name = false, twin = twin, twinBy = twinBy,
+        ))
+        val written = line("är", "read")["twin"]!!.jsonObject
+        assertEquals(listOf("w", "by"), written.keys.toList())
+        assertEquals("är", written["w"]!!.jsonPrimitive.content)
+        assertEquals("read", written["by"]!!.jsonPrimitive.content)
+        assertEquals("before", line("är", "before")["twin"]!!.jsonObject["by"]!!.jsonPrimitive.content)
+        assertEquals("suggestion", line("är", "read").keys.last())
+        // a twin that is only offered has no "by"
+        assertEquals(listOf("w"), line("här", null)["twin"]!!.jsonObject.keys.toList())
+        // every other line is as it was before 0.23.0
+        assertFalse("twin" in line(null, null))
+        // and the word line says who decided: asked first behind a tap and the typed letters
+        assertEquals("twin", RecordingLines.decidedBy("ar", "är", false, "är", "är", "är", "är", twinFix = "är"))
+        assertEquals("typed", RecordingLines.decidedBy("ar", "ar", false, null, null, null, null, twinFix = "är"))
+        assertEquals("pick", RecordingLines.decidedBy("ar", "är", true, null, null, null, null, twinFix = "är"))
+        assertEquals("heliboard", RecordingLines.decidedBy("ar", "är", false, null, null, null, null))
+    }
+
     @Test fun `an engine line names the word the rule for swapped letters writes`() {
         fun line(swapped: String?) = parse(RecordingLines.engine(
             5, "geliyroum", null, forStart = false, fixes = emptyList(), source = "NONE",

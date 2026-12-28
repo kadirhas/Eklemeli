@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import suffixchain.engine.MarkedTwins
 import suffixchain.engine.PlainLetters
 
 /** A line of a recording that is not what the keyboard writes. [lineNumber] counts from 1. */
@@ -154,6 +155,14 @@ object RecordingFile {
                 if ((looked?.get("w") as? JsonPrimitive)?.isString != true || plain("support")?.toDoubleOrNull() == null ||
                     plain("count")?.toIntOrNull() == null || plain("writes") !in setOf("true", "false")) {
                     throw RecordingFormatException(number, "an engine line whose \"suggestion\" is not a word \"w\" with its \"support\", its \"count\" and \"writes\"")
+                }
+            }
+            if (kind == "engine" && line.has("twin")) {
+                val twin = json["twin"] as? JsonObject
+                val by = twin?.get("by")
+                if ((twin?.get("w") as? JsonPrimitive)?.isString != true ||
+                    (by != null && ((by as? JsonPrimitive)?.takeIf { it.isString }?.content !in MarkedTwins.Place.entries.map { it.recorded }))) {
+                    throw RecordingFormatException(number, "an engine line whose \"twin\" is not a word \"w\", alone or with \"by\" as \"read\" or \"before\"")
                 }
             }
             session.add(line)

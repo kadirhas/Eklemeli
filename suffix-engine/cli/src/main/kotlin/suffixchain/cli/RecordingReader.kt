@@ -18,6 +18,9 @@ class SessionSummary(
  * and this reader, are tested against the same made-up recording (`cli/src/test/resources`).
  */
 object RecordingReader {
+    /** What a `word` line says of a word that one of the keyboard's own rules wrote; `twin` since 0.23.0 (design 7.31). */
+    private val WRITTEN_BY_A_RULE = setOf("engine", "suggestion", "short", "swapped", "twin")
+
     /** One summary per session. A session runs from a `session` line to the line before the next one. */
     fun read(lines: Sequence<String>): List<SessionSummary> = RecordingFile.read(lines).map(::summary)
 
@@ -36,8 +39,8 @@ object RecordingReader {
                 "key" -> keys++
                 "word" -> {
                     words++
-                    // since 0.14.0 a word can also be written by the rule of the first suggestion (design 7.20)
-                    if (line.text("by") == "engine" || line.text("by") == "suggestion" || line.text("by") == "short" || line.text("by") == "swapped") fixesWritten++
+                    // since 0.14.0 a word can also be written by the rule of the first suggestion (design 7.20), and by the rules after it
+                    if (line.text("by") in WRITTEN_BY_A_RULE) fixesWritten++
                 }
                 "undo" -> when (line.text("what")) {
                     "fix" -> fixesTakenBack++

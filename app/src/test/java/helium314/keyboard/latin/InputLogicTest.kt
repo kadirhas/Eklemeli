@@ -2898,6 +2898,25 @@ class InputLogicTest {
         assertEquals("jag är ", text)
     }
 
+    @Test fun `a twin the space writes and one that is offered are recorded`() {
+        typeSwedishOnTurkishKeys()
+        barIsRecorded = true
+        startRecording()
+        typeWithBar("jag")
+        press(' ')
+        typeWithBar("ar")
+        press(' ')
+        assertEquals("jag är ", text)
+        val engine = recorded("engine").last()
+        assertEquals("""{"w":"är","by":"read"}""", engine["twin"].toString())
+        assertEquals("false", engine.string("mayWrite")) // the engine's own fix: it has none
+        assertEquals(listOf("ar", "är", "twin"), listOf("typed", "written", "by").map { recorded("word").last().string(it) })
+        assertEquals("1", recorded("bar").last().string("willWrite"))
+        // `jag` itself has no twin: its line has no such field
+        assert(recorded("engine").none { it.string("typed") == "jag" && "twin" in it })
+        barIsRecorded = false
+    }
+
     @Test fun `a twin taken back is written again the next time`() {
         typeSwedishOnTurkishKeys()
         typeWithBar("jag")

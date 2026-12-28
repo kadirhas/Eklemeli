@@ -9,6 +9,7 @@ import suffixchain.engine.StemPack
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -713,8 +714,13 @@ class ReplayTest {
         // a later version, and one that cannot be read, is the newest rule: since 0.14.0 with the first suggestion,
         // since 0.20.0 with the rule for the keyboard's own correction, since 0.21.0 with the rule for short words
         // since 0.21.2 with the rule for swapped letters, and since 0.21.3 with that rule over a reading by spelling
-        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters().withSwapsOverSpelling(), Replay.ruleOf("1.0.0"))
-        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters().withSwapsOverSpelling(), Replay.ruleOf("a version that cannot be read"))
+        // and since 0.23.0 with the Swedish twins of a plain a
+        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters().withSwapsOverSpelling().withMarkedTwins(), Replay.ruleOf("1.0.0"))
+        assertEquals(
+            newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters().withSwapsOverSpelling().withMarkedTwins(),
+            Replay.ruleOf("a version that cannot be read"),
+        )
+        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters().withSwapsOverSpelling(), Replay.ruleOf("0.22.0-recording"))
         assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters(), Replay.ruleOf("0.21.2-recording"))
         assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords(), Replay.ruleOf("0.21.1-recording"))
         assertEquals(newest.withFirstSuggestion().withStockRule(), Replay.ruleOf("0.20.0-recording"))
@@ -1163,6 +1169,91 @@ class ReplayTest {
         assertTrue(Replay.ruleOf("0.21.0").shortWord)
         assertTrue(Replay.ruleOf("0.21.0-recording").shortWord)
         assertFalse(Replay.ruleOf("0.20.0").shortWord)
+    }
+
+    // ---- Swedish å and ä from a plain a (design 7.31) ---------------------------------------------
+
+    private val rule023 = Replay.ruleOf("0.23.0-recording")
+
+    private fun twins(word: MadeUpReplay.TypedWord, version: String = "0.23.0-recording"): Replay =
+        MadeUpReplay.replayTyped(listOf(word), listCounts, version)
+
+    @Test
+    fun aTwinThePhoneWroteIsWrittenUnderTheRuleOfItsVersion() {
+        val replay = twins(MadeUpReplay.TypedWord("ar", bar = listOf("är" to "fix"), listed = true, twin = "är", twinBy = "read"))
+        val case = replay.only()
+        assertEquals("är", case.facts?.twin)
+        assertEquals("read", case.facts?.twinBy)
+        val outcome = replay.outcome(case, replay.recordedRule(case.session))
+        assertEquals("är", outcome.writes)
+        assertTrue(outcome.byTwin)
+        assertFalse(outcome.bySuggestion || outcome.byShortWord || outcome.bySwappedLetters)
+        // the rule of 0.22.0 leaves the letters: the phone's word is then one the bench does not write
+        val before = replay.outcome(case, Replay.ruleOf("0.22.0"))
+        assertEquals("ar", before.writes)
+        assertFalse(before.byTwin)
+    }
+
+    @Test
+    fun aTwinIsWrittenOverTheKeyboardsOwnCorrection() {
+        // the bar leads with the twin; the keyboard's own correction stood behind it
+        val replay = twins(MadeUpReplay.TypedWord("ar", bar = listOf("är" to "fix", "at" to "heliboard"), stock = true, listed = true, twin = "är", twinBy = "before"))
+        val case = replay.only()
+        assertEquals("är", replay.outcome(case, rule023).writes)
+        assertTrue(replay.outcome(case, rule023).byTwin)
+    }
+
+    @Test
+    fun aTwinThatWasOnlyOfferedWritesNothing() {
+        val replay = twins(MadeUpReplay.TypedWord("har", bar = listOf("här" to "fix"), listed = true, twin = "här"))
+        val case = replay.only()
+        assertEquals("här", case.facts?.twin)
+        assertNull(case.facts?.twinBy)
+        val outcome = replay.outcome(case, rule023)
+        assertEquals("har", outcome.writes)
+        assertFalse(outcome.byTwin)
+    }
+
+    @Test
+    fun aLineWithoutATwinReadsAsBefore() {
+        val replay = twins(MadeUpReplay.TypedWord("gledi", barSentence = true))
+        val case = replay.only()
+        assertNull(case.facts?.twin)
+        assertNull(case.facts?.twinBy)
+        val outcome = replay.outcome(case, rule023)
+        assertEquals("geldi", outcome.writes)
+        assertTrue(outcome.bySwappedLetters)
+        assertFalse(outcome.byTwin)
+    }
+
+    @Test
+    fun theRuleWithTwinsStartsWithVersion023() {
+        assertTrue(Replay.ruleOf("0.23.0").markedTwins)
+        assertTrue(Replay.ruleOf("0.23.0-recording").markedTwins)
+        assertTrue(Replay.ruleOf("1.0.0").markedTwins)
+        assertFalse(Replay.ruleOf("0.22.0").markedTwins)
+        assertFalse(Replay.ruleOf("0.22.0-recording").markedTwins)
+        assertEquals(Replay.ruleOf("0.21.3").withMarkedTwins(), Replay.ruleOf("0.23.0"))
+        assertEquals(Replay.ruleOf("0.21.3"), Replay.ruleOf("0.22.0"))
+    }
+
+    @Test
+    fun aTwinFieldThatIsNoWordIsRefused() {
+        fun read(twin: String) = RecordingFile.read(
+            MadeUpReplay.linesTyped(listOf(MadeUpReplay.TypedWord("ar", twin = "är", twinBy = "read")), "0.23.0-recording")
+                .map { it.replace(""""twin":{"w":"är","by":"read"}""", """"twin":$twin""") }.asSequence(),
+        )
+        assertEquals(1, read("""{"w":"är","by":"before"}""").size)
+        assertEquals(1, read("""{"w":"är"}""").size)
+        assertFailsWith<RecordingFormatException> { read(""""är"""") }
+        assertFailsWith<RecordingFormatException> { read("""{"by":"read"}""") }
+        assertFailsWith<RecordingFormatException> { read("""{"w":"är","by":"count"}""") }
+    }
+
+    @Test
+    fun aWordWrittenAsATwinCountsAsACorrection() {
+        val lines = MadeUpReplay.linesTyped(listOf(MadeUpReplay.TypedWord("ar", bar = listOf("är" to "fix"), twin = "är", twinBy = "read")), "0.23.0-recording")
+        assertEquals(1, RecordingReader.read(lines.asSequence()).single().fixesWritten)
     }
 
     // ---- two neighbouring letters in the wrong order (design 7.29) --------------------------------

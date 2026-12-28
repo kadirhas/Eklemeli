@@ -757,6 +757,27 @@ class RecordingTest {
         }
     }
 
+    @Test fun `a twin the space wrote is named on the engine line and called the rule's`() {
+        start()
+        touch()
+        Recording.engine("ar", null, false, false, false, false, false, false, null, false, false, twin = "är", twinBy = "before")
+        assertEquals("""{"w":"är","by":"before"}""", last("engine")["twin"].toString())
+        Recording.word("ar", "är", false, " ")
+        assertEquals("twin", last("word").text("by"))
+        // a twin that was only offered decides nothing: the keyboard's own correction wrote the same word
+        touch()
+        Recording.engine("ar", null, false, false, false, true, false, false, null, false, false, twin = "är")
+        assertEquals("""{"w":"är"}""", last("engine")["twin"].toString())
+        Recording.word("ar", "är", false, " ")
+        assertEquals("heliboard", last("word").text("by"))
+        // the word is over: the next line names no twin
+        touch()
+        Recording.engine("ar", null, false, false, false, false, false, false, null, false, false)
+        assertFalse("twin" in last("engine"))
+        Recording.word("ar", "ar", false, " ")
+        assertEquals("typed", last("word").text("by"))
+    }
+
     @Test fun `a word the rule for swapped letters wrote is named on the engine line and called the rule's`() {
         start()
         touch()

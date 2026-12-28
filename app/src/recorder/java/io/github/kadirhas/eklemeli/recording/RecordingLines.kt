@@ -147,6 +147,9 @@ object RecordingLines {
      * one behind it. The word itself: where it yielded, no other line says what it was. Since 0.21.0
      * also, only where there is one: [short], the word the rule for short words writes (design 7.27).
      * Since 0.21.2 likewise [swapped], the word the rule for swapped letters writes (design 7.29).
+     * Since 0.23.0 also, only where there is one: [twin], the twin with a Swedish `å` or `ä` that the bar
+     * shows for the typed letters (design 7.31), as `{"w": the word}`; with [twinBy] where the space will
+     * write it: `read` in a sentence read as Swedish, `before` behind a clearly Swedish word alone.
      */
     fun engine(
         t: Long, typed: String, fix: String?, forStart: Boolean, fixes: List<FixScore>, source: String,
@@ -155,7 +158,7 @@ object RecordingLines {
         offer: String?, changes: List<String>, continuedPack: Boolean, continuedOther: Boolean, asked: List<Asked>,
         restore: Boolean, name: Boolean,
         suggestion: String? = null, suggestionSupport: Double = 0.0, suggestionCount: Int = 0, suggestionWrites: Boolean = false,
-        respelled: String? = null, short: String? = null, swapped: String? = null,
+        respelled: String? = null, short: String? = null, swapped: String? = null, twin: String? = null, twinBy: String? = null,
     ) = line("engine", t) {
         put("typed", typed)
         put("fix", fix?.let { JsonPrimitive(it) } ?: JsonNull)
@@ -194,6 +197,10 @@ object RecordingLines {
         if (respelled != null) put("respelled", respelled)
         if (short != null) put("short", short)
         if (swapped != null) put("swapped", swapped)
+        if (twin != null) put("twin", buildJsonObject {
+            put("w", twin)
+            if (twinBy != null) put("by", twinBy)
+        })
         put("suggestion", if (suggestion == null) JsonNull else buildJsonObject {
             put("w", suggestion)
             put("support", suggestionSupport)
@@ -303,14 +310,17 @@ object RecordingLines {
      * word (`suggestion`; [suggestionFix] is the first suggestion of the dictionaries that the
      * last answer let the space write, design 7.20). Since 0.21.0 also the rule for short words
      * (`short`; [shortFix] is the word the last answer let the space write, design 7.27). Since
-     * 0.21.2 also the rule for swapped letters (`swapped`, [swappedFix], design 7.29).
+     * 0.21.2 also the rule for swapped letters (`swapped`, [swappedFix], design 7.29). Since
+     * 0.23.0 also the rule for a Swedish `å` or `ä` typed as a plain `a` (`twin`; [twinFix] is the
+     * twin the last answer let the space write, design 7.31): it is asked before every other rule.
      */
     fun decidedBy(
         typed: String, written: String, picked: Boolean, engineFix: String?, suggestionFix: String? = null, shortFix: String? = null,
-        swappedFix: String? = null,
+        swappedFix: String? = null, twinFix: String? = null,
     ): String = when {
         picked -> "pick"
         written == typed -> "typed"
+        written == twinFix -> "twin"
         written == suggestionFix -> "suggestion"
         written == shortFix -> "short"
         written == swappedFix -> "swapped"

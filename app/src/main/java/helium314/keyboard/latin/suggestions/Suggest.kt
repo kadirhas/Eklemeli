@@ -259,6 +259,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 continuedInPackLanguage, continuedInOtherLanguage, offer?.word, fixIsRestore, fixIsName,
                 looked?.word, looked?.support ?: 0.0, looked?.count ?: 0, suggestionFix != null,
                 if (respelled) suggestionsContainer.firstOrNull()?.word else null, shortFix?.word, swappedFix?.word,
+                (twinFix ?: twin?.offer)?.word, twin?.takeIf { twinFix != null }?.answer?.place?.recorded,
             )
             val spaceFix = twinFix ?: engineFix ?: suggestionFix ?: shortFix ?: swappedFix // Eklemeli
             // Eklemeli: with a twin on the bar its own offer takes the place of the engine's: the other marked twin, or the twin beside the typed letters

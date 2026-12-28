@@ -106,12 +106,14 @@ enum class HeldBy {
  *     looks at a suggestion holds, and neither the keyboard's own correction nor an engine's fix stands in its way
  * @param noWord the typed letters, letters or letters and digits, are no word of any list and nothing the engine knows;
  *     said only under a rule with the first suggestion
+ * @param byTwin the word written is the twin with a Swedish `å` or `ä` that the phone wrote (design 7.31)
  */
 class Outcome(
     val writes: String, val engineFix: String?, val gap: Gap?, val heldBy: HeldBy?, val nanos: Long, val byWordList: Boolean = false,
     val wordFixes: List<String> = emptyList(), val bySuggestion: Boolean = false, val couldSuggest: Boolean = false, val noWord: Boolean = false,
     val byShortWord: Boolean = false,
     val bySwappedLetters: Boolean = false,
+    val byTwin: Boolean = false,
 )
 
 /**
@@ -637,14 +639,23 @@ class Replay(
                 bySwappedLetters = true
             }
         }
+        // A twin with a Swedish `å` or `ä` that the phone wrote (design 7.31): the keyboard asks that rule before every
+        // other one, also before its own correction. The word before and the table of word pairs are not in a case, so
+        // the keyboard's recorded answer is the fact here, as its own correction is.
+        val twin = facts?.twin?.takeIf { rule.markedTwins && facts.twinBy != null && case.sort != Sort.REBUILT }
+        if (twin != null) {
+            writes = twin
+            byShortWord = false
+            bySwappedLetters = false
+        }
         if (!isReproduced(case)) gap = Gap.NOT_REPRODUCED
         val meant = case.meant
         val heldBy = if (meant == null || same(writes, meant)) null else heldBy(case, meant, said, rule, stockWord != null, continuedHeld)
         val wordFixes = if (said.answer.typedIsWord) said.answer.fixes.map { it.text } else emptyList()
         return Outcome(
             writes, said.fix, gap, heldBy, said.nanos, said.byList || suggested?.byList == true, wordFixes,
-            bySuggestion = suggested?.writes != null, couldSuggest = suggested?.could == true, noWord = suggested?.noWord == true,
-            byShortWord = byShortWord, bySwappedLetters = bySwappedLetters,
+            bySuggestion = twin == null && suggested?.writes != null, couldSuggest = suggested?.could == true, noWord = suggested?.noWord == true,
+            byShortWord = byShortWord, bySwappedLetters = bySwappedLetters, byTwin = twin != null,
         )
     }
 
@@ -863,7 +874,8 @@ class Replay(
          * the pack are read, from 0.8.0 on it is [FixRule.KEYBOARD], before that [FixRule.TAPS].
          * Since 0.21.0 two or three letters are read as a common word a key away (design 7.27), and
          * since 0.21.2 letters that are no word as the word with two neighbours turned (design 7.29);
-         * since 0.21.3 also over a reading of the letters by spelling alone.
+         * since 0.21.3 also over a reading of the letters by spelling alone. Since 0.23.0 a twin with
+         * a Swedish `å` or `ä` that the keyboard wrote for a plain `a` is written (design 7.31).
          * A version that cannot be read is taken as the newest.
          */
         fun ruleOf(version: String): FixRule {
@@ -873,13 +885,15 @@ class Replay(
             val stock = first.withStockRule()
             val short = stock.withShortWords()
             val swapped = short.withSwappedLetters()
-            val newest = swapped.withSwapsOverSpelling()
+            val spelling = swapped.withSwapsOverSpelling()
+            val newest = spelling.withMarkedTwins()
             val numbers = version.takeWhile { it.isDigit() || it == '.' }.split('.').map { it.toIntOrNull() }
             val major = numbers.getOrNull(0) ?: return newest
             val minor = numbers.getOrNull(1) ?: return newest
             val patch = numbers.getOrNull(2) ?: 0
             return when {
-                major > 0 || minor > 21 || (minor == 21 && patch >= 3) -> newest
+                major > 0 || minor >= 23 -> newest
+                minor > 21 || (minor == 21 && patch >= 3) -> spelling
                 minor == 21 && patch == 2 -> swapped
                 minor >= 21 -> short
                 minor >= 20 -> stock
