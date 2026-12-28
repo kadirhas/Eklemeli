@@ -123,8 +123,9 @@ vi_tycker_om_det._a_cat_sat_at_home_	Vi tycker om det. A cat sat at home\s
 # 7. A twin taken back with the backspace, and the same word typed again: nothing is remembered.
 vi_tycker_om_det_ar_<_det_ar_	Vi tycker om det ar det är\s
 #
-# 8. A tap on the twin that the bar offers beside the typed letters (the middle of the bar).
-vi_tycker_om_vi_harC	Vi tycker om vi här\s
+# 8. A tap on the twin that the bar offers beside the typed letters (an offer stands in the bar's
+# third place, on the right).
+vi_tycker_om_vi_harR	Vi tycker om vi här\s
 #
 # On the Swedish layout the keys for `å` and `ä` are there: the rule is not asked, and a plain `a`
 # is what the keyboard's own correction makes of it, as before 0.23.0.
