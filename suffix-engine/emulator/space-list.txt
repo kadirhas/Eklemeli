@@ -58,3 +58,19 @@ bugün_gelliyorum_	Bugün gelliyorum\s
 # digit, a suggestion, a short word) leaves the letters alone from then on.
 bugün_gelıyorum_<	Bugün gelıyorum
 bugün_gelıyorum_	Bugün geliyorum\s
+#
+# ---- a tapped word that is not Eklemeli's own gets its space at once (0.22.0): an English word in
+# an English sentence and an entry of several words, then a letter, a comma, a backspace, two
+# spaces. These taps teach the keyboard words, so the lines stand last; which word stands in the
+# tapped place follows what the taps before have taught. The third line wrote `beautiful,` in two
+# runs of a build before the last fixes of 0.22.0 and `beauty,` in two runs of 0.22.0 itself; the
+# cause was not found, so a difference in that word alone is no finding.
+this_is_a_beauL	This is a beauty\s
+this_is_a_beauLx	This is a beauty x
+this_is_a_beauL,	This is a beauty,\s
+this_is_a_beauL<	This is a beautiful
+bugün_yaptıracaklarımızdandC	Bugün yaptıracağına\s
+bugün_yaptıracaklarımızdandCa	Bugün yaptıracak karışmış dans a
+bugün_yaptıracaklarımızdandC,	Bugün yaptıracak karışmış dans,\s
+bugün_yaptıracaklarımızdandC<	Bugün yaptıracak karışmış dans
+bugün_yaptıracaklarımızdandC__	Bugün yaptıracak karışmış dans.\s
