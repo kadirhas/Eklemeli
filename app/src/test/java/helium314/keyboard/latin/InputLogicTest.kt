@@ -2547,6 +2547,133 @@ class InputLogicTest {
         assertEquals(listOf("hello", "false", "true"), listOf("w", "open", "autoSpace").map { pick.string(it) })
     }
 
+    // ------- Eklemeli: behind the space of HeliBoard's tapped word (design 7.30) ---------
+
+    private fun tapFromAnotherLanguage(word: String) {
+        latinIME.pickSuggestionManually(SuggestedWordInfo(word, "", 0, 0, LanguageOnly(Locale.ENGLISH), 0, 0))
+        handleMessages()
+        checkConnectionConsistency()
+    }
+
+    private val aGuess get() = SuggestedWords(arrayListOf(SuggestedWordInfo("ben", "", 0, SuggestedWordInfo.KIND_PREDICTION, dict, 0, 0)),
+        null, null, false, false, false, InputStyle.PREDICTION, 0)
+
+    @Test fun `a backspace behind HeliBoard's tapped word takes the space and opens the word`() {
+        typeTurkish()
+        chainInput("hel")
+        startRecording()
+        pickSuggestion("hello")
+        handleMessages()
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("hello", text)
+        assertEquals("hello", composingText)
+        val undo = recorded("undo").single()
+        assertEquals(listOf("autospace", "hello"), listOf("what", "back").map { undo.string(it) })
+        input('s')
+        assertEquals("hellos", text)
+    }
+
+    // The count of a deleted space only moves the bar behind a later tap of the same form
+    // (docs/wp34-notes.md): no word and no stem comes of it.
+    @Test fun `a deleted space behind a word nobody knows teaches no word`() {
+        typeTurkish()
+        val offered = chainSuggestions("qwrtz")
+        chainInput("qwr")
+        pickSuggestion("qwrtz")
+        val knownByTheTap = SuffixChain.knows("qwrtz")
+        functionalKeyPress(KeyCode.DELETE)
+        input('a')
+        assertEquals("qwrtza", text)
+        assertEquals(knownByTheTap, SuffixChain.knows("qwrtz"))
+        assert(!SuffixChain.knows("qwrtza"))
+        assertEquals(offered, chainSuggestions("qwrtz"))
+    }
+
+    @Test fun `letters typed onto HeliBoard's tapped word after a backspace stay as typed in an English sentence`() {
+        setText("very ")
+        typeWithTables()
+        sentenceLocale = english
+        chainInput("g")
+        tapOnTheBar("good")
+        assertEquals("very good ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("very good", text)
+        chainInput("s ")
+        assertEquals("very goods ", text)
+    }
+
+    @Test fun `a held backspace behind HeliBoard's tapped word deletes cleanly`() {
+        setText("ben ") // a new field, so before the language is set
+        typeTurkish()
+        chainInput("hel")
+        pickSuggestion("hello")
+        assertEquals("ben hello ", text)
+        repeat(4) { backspaceRepeats() }
+        assertEquals("ben he", text)
+        assertEquals("", composingText)
+        handleMessages()
+        checkConnectionConsistency()
+    }
+
+    @Test fun `backspace pressed again and again behind HeliBoard's tapped word deletes cleanly`() {
+        typeTurkish()
+        chainInput("hel")
+        pickSuggestion("hello")
+        repeat(4) { functionalKeyPress(KeyCode.DELETE) }
+        assertEquals("he", text)
+    }
+
+    @Test fun `held backspace behind HeliBoard's tapped word in a field that drops the composing region deletes cleanly`() {
+        setText("ben ")
+        typeTurkish()
+        functionalKeyPress(KeyCode.DELETE)
+        appDropsComposingRegion() // the field has shown that it takes the mark off
+        press(' ')
+        chainInput("hel")
+        pickSuggestion("hello")
+        assertEquals("ben hello ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("ben hello", text)
+        assertEquals("", composingText) // not marked again in this field
+        assertEquals(false, composer.isKeptOpenAfterTap)
+        repeat(3) { functionalKeyPress(KeyCode.DELETE) }
+        assertEquals("ben he", text)
+    }
+
+    @Test fun `behind a tapped word of another language in a Turkish sentence the bar offers its longer forms`() {
+        typeTwoLanguages("tr", "en")
+        wordsByLanguage = mapOf("en" to setOf("branch"))
+        setText("ben ")
+        chainInput("bran")
+        tapFromAnotherLanguage("branch")
+        assertEquals("ben branch ", text)
+        val bar = inputLogic.barBehindTheTapsSpace(aGuess, true).let { words -> (0 until words.size).map { words.getWord(it) } }
+        assert("brancha" in bar) { bar }
+        tapContinuation("brancha")
+        assertEquals("ben brancha ", text)
+        assertEquals("", composingText)
+    }
+
+    @Test fun `behind HeliBoard's tapped word in an English sentence the bar is the guesses`() {
+        typeTwoLanguages("tr", "en")
+        wordsByLanguage = mapOf("en" to setOf("branch", "the"))
+        sentenceLocale = english
+        setText("the ")
+        chainInput("bran")
+        tapFromAnotherLanguage("branch")
+        assertEquals("the branch ", text)
+        val guess = aGuess
+        assertEquals(guess, inputLogic.barBehindTheTapsSpace(guess, true))
+    }
+
+    @Test fun `a word of the chain tapped behind HeliBoard's tapped word is the next word`() {
+        typeTurkish()
+        chainInput("hel")
+        pickSuggestion("hello")
+        tapContinuation("geliyor")
+        assertEquals("hello geliyor ", text)
+    }
+
     private val lollipop = StringUtils.newSingleCodePointString(0x1F36D)
 
     @Test fun `the space after a guess that was only shown writes the typed letters`() {
