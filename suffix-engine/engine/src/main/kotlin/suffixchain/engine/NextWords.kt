@@ -69,6 +69,24 @@ class NextWords private constructor(
     }
 
     /**
+     * The stored weight of the pair [before] and [next], both in any capitals: how often [next]
+     * follows, ten steps for every doubling ([NextWordsWriter.weight]). 0 where the table lacks
+     * the pair or one of the words. [Sentences.START] as [before] for the start of a sentence.
+     * A word the keyboard holds back is answered like any other: nothing is offered here.
+     */
+    fun weight(before: String, next: String): Int {
+        if (next == Sentences.START) return 0
+        val id = idOf(before)
+        if (id < 0) return 0
+        val asked = idOf(next)
+        if (asked < 0) return 0
+        for (pair in pairStart(id) until pairStart(id + 1)) {
+            if (nextWord(pair) == asked) return data.getInt(pairs + 4 * pair) and 0xFF
+        }
+        return 0
+    }
+
+    /**
      * Every word the table can offer, behind whatever word, in the table's small letters. It walks
      * all pairs: for checking a table on the PC, not for a key press.
      */

@@ -150,6 +150,10 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  * @param swappedOverSpelling 7.29: the turned word is also written where the engine keeps the typed letters only as a
  *     word of another language's list with a suffix chain behind it (`PersonalEngine.keepsBySpellingAlone`)
  * @param swappedSpellingCount 7.29: how often the pack must have the turned word there
+ * @param markedTwins design 7.31: plain letters that are a word are written as their twin with a Swedish `å` or `ä`
+ *     where the word before speaks for it ([MarkedTwins])
+ * @param twinOfferWithin 7.31: where the typed letters were chosen without a pair, the twin is shown beside them if
+ *     the list counts it at most this many points under them
  * @param respellingDropped 7.26, a row of the bench that no keyboard asks under: where neither
  *     is written, the typed letters stay
  * @param respellingBySentence 7.26, a row of the bench that no keyboard asks under: such a
@@ -209,6 +213,8 @@ data class FixRule(
     val swappedTimes: Long = 1000,
     val swappedOverSpelling: Boolean = false,
     val swappedSpellingCount: Long = 1000,
+    val markedTwins: Boolean = false,
+    val twinOfferWithin: Int = 40,
     val respellingDropped: Boolean = false,
     val respellingBySentence: Boolean = false,
     val overStock: Boolean = false,
@@ -258,6 +264,12 @@ data class FixRule(
      * reading of the typed letters by spelling alone (design 7.29).
      */
     fun withSwapsOverSpelling(): FixRule = copy(swappedOverSpelling = true)
+
+    /**
+     * This rule as a keyboard asks under it since 0.23.0: a plain `a` is read as a Swedish `å` or `ä`
+     * where the letters are a word and the word before speaks for the marked one (design 7.31).
+     */
+    fun withMarkedTwins(): FixRule = copy(markedTwins = true)
 
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1

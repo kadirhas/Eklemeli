@@ -34,6 +34,22 @@ class NextWordsTest {
 
     @Test fun theLimitHolds() = assertEquals(listOf("iyi"), tr.after("çok", 1))
 
+    @Test fun aPairsWeightIsWhatTheWriterStored() {
+        assertEquals(NextWordsWriter.weight(2000), tr.weight("çok", "iyi"))
+        assertEquals(NextWordsWriter.weight(7000), tr.weight(Sentences.START, "bu"))
+        assertEquals(NextWordsWriter.weight(2000), tr.weight("ÇOK", "İYİ"))
+        assertTrue(tr.weight("çok", "iyi") > tr.weight("çok", "güzel"))
+    }
+
+    @Test fun aPairTheTableLacksWeighsNothing() {
+        assertEquals(0, tr.weight("çok", "var"))
+        assertEquals(0, tr.weight("çok", "yok"))
+        assertEquals(0, tr.weight("yok", "iyi"))
+        assertEquals(0, tr.weight("çok", Sentences.START))
+        assertEquals(0, NextWordGuesses(listOf(tr)).weight("sv", "çok", "iyi"))
+        assertEquals(NextWordsWriter.weight(2000), NextWordGuesses(listOf(tr)).weight("tr", "çok", "iyi"))
+    }
+
     /**
      * A word the keyboard holds back while "Block offensive words" is on is in the table with a
      * mark: it is a next word only for who asks for such words too, and a word before for all.

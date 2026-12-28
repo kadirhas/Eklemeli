@@ -44,6 +44,9 @@ enum class FixFor {
 
     /** They are two or three letters and no word of the sentence's language (design 7.27, [ShortWord]). */
     SHORT_WORD,
+
+    /** They are a word with a plain `a` where the word before speaks for a Swedish `å` or `ä` (design 7.31, [MarkedTwins]). */
+    TWIN,
 }
 
 /** Whether the space writes the engine's fix: one function for the keyboard and for a replay on the PC. */
@@ -79,14 +82,15 @@ object SpaceRule {
         if (!facts.correctionOn || !facts.composing || facts.reopened) return false
         if (facts.mostlyCapitals || facts.endsWithQuote) return false
         if (facts.hasDigits && !fixReplacesEveryDigit) return false
-        if (fixFor == FixFor.RESTORED || fixFor == FixFor.NAME) return true
+        // A twin is written as a restored word is: the typist had no other key (design 7.31).
+        if (fixFor == FixFor.RESTORED || fixFor == FixFor.NAME || fixFor == FixFor.TWIN) return true
         if (facts.stockCorrection && !stockYields) return false
         return when (fixFor) {
             // Every two letters begin some word: a suggestion that continues them says nothing here.
             FixFor.SHORT_WORD -> true
             FixFor.UNKNOWN_LETTERS -> !facts.continuedInPackLanguage && !facts.continuedInOtherLanguage
             FixFor.START_OF_A_WORD -> packSentence || !facts.continuedInOtherLanguage
-            FixFor.A_WORD, FixFor.RESTORED, FixFor.NAME -> false
+            FixFor.A_WORD, FixFor.RESTORED, FixFor.NAME, FixFor.TWIN -> false
         }
     }
 }

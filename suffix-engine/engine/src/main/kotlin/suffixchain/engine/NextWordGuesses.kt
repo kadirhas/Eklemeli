@@ -18,6 +18,9 @@ class NextWordGuesses(tables: List<NextWords>) {
     /** True if the table of [language] has words that follow [word]. */
     fun has(language: String, word: String): Boolean = byLanguage[language]?.has(word) == true
 
+    /** The weight of the pair [before] and [next] in the table of [language] ([NextWords.weight]); 0 for a language without a table. */
+    fun weight(language: String, before: String, next: String): Int = byLanguage[language]?.weight(before, next) ?: 0
+
     /** [words]: the guesses, best first, as the table of [language] spells them. Never empty. */
     class Answer(val language: String, val words: List<String>)
 
