@@ -1,0 +1,3 @@
+Küçük bir değişiklik.
+
+Öneri çubuğunda dokunduğunuz her kelimenin ardına boşluk artık hemen yazılıyor. Bugüne dek yalnızca Eklemeli'nin kendi Türkçe listesindeki kelimelerde böyleydi; İngilizce ya da İsveççe bir kelimede, listede olmayan bir Türkçe kelimede ya da birkaç kelimelik bir öneride boşluk ancak sonraki harfle görünüyordu. Boşluğun ardında her şey aynı: virgül boşluğun yerine geçer, silme tuşu boşluğu silip kelimeyi yeniden açar. Öneriye dokunup kutudan çıkarsanız yazı boşlukla biter.

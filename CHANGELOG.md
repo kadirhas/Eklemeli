@@ -2,6 +2,17 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.22.0
+
+One change at the bar.
+
+- **Every tapped word gets its space at once.** Since 0.13.0 a word tapped on the bar is followed by its space at once, but that held only for a word Eklemeli writes itself: a form of its Turkish list or a word you taught it. Any other tapped word was written the way HeliBoard writes a suggestion: the space is owed and comes with the next letter. That was a word of another of your languages (`hello`), a Turkish word the list does not have, and an entry of several words (`bir şey`). On the screen it looked as if the tap had forgotten its space. Now such a word gets its space at once as well, while Turkish is one of the keyboard's languages.
+- **Counted on the December recordings** (2,143 words on 0.13.1 or later, 249 taps): 120 taps were Eklemeli's own and 118 of them got their space; 129 were written HeliBoard's way and all 129 owed theirs. So more than half of all taps change. What followed the 129: a letter 47 times, nothing more in that box 45 times, a comma or a dot 16 times, a backspace 8 times.
+- **Behind the space** everything is as behind a tap since 0.13.0. A typed space is the one that is there already, and a second one makes a dot. A comma or a dot takes the space and gets its own, Enter leaves none. One backspace takes the space and opens the word again. Where the tapped word is a foreign word that Eklemeli reads with Turkish endings (`branch`), the bar offers its longer forms, and a tap on one takes the word on.
+- **The price.** A box you leave right after a tap now ends with a space: before, the owed space was never written there. And a tap that was not wanted takes one backspace more, as the first takes the space.
+- **What stays as before.** An emoji or a mark tapped on the bar, an app's own completion, a word that replaces the one under the cursor, a swiped word, a tap in an address or in front of a space or a mark. With HeliBoard's switch "Autospace after picking a suggestion" off no tap writes a space. Without Turkish among the keyboard's languages, or with "Suffix suggestions" off, a tap is HeliBoard's as it was.
+- **In the `-recording` file:** the line of such a tap now says `autoSpace` true.
+
 ## 0.21.3
 
 The rule for two letters in the wrong order reaches one more case, and the recorder starts by itself in one more app.
