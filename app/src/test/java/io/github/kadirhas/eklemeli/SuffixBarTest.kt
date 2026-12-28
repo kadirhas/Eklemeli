@@ -579,4 +579,55 @@ class SuffixBarTest {
         assertTrue(SuffixBar.continuesTyped("Kısaca", "kısa", plainKeyboard = false))
         assertFalse(SuffixBar.continuesTyped("kısa", "kisa", plainKeyboard = true)) // longer than the typed letters
     }
+
+    // ---- Swedish å and ä from a plain a (design 7.31) ------------------------------------------
+
+    private fun withTwins() {
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        SuffixChain.setNextWordsForTest(listOf(TwinFacts.table()))
+        SuffixChain.setDictionaries(TwinFacts.dictionaries(TwinFacts.swedish))
+    }
+
+    @Test
+    fun aTwinTheSpaceWritesIsTheFixAndASecondOneTheOffer() {
+        withTwins()
+        val entries = SuffixBar.twin("ar", CapsMode.OFF, "två", spaceMayWrite = true)!!
+        assertEquals("år", entries.fix?.word)
+        assertEquals("är", entries.offer?.word)
+        assertSame(SuffixChain.SOURCE, entries.fix?.sourceDict)
+        assertSame(SuffixChain.SOURCE, entries.offer?.sourceDict)
+        assertEquals(SuggestedWordInfo.KIND_CORRECTION, entries.fix?.kind)
+        assertEquals("år", entries.answer.writes)
+        val alone = SuffixBar.twin("ar", CapsMode.OFF, "jag", spaceMayWrite = true)!!
+        assertEquals("är", alone.fix?.word)
+        assertEquals(null, alone.offer)
+    }
+
+    @Test
+    fun whereTheSpaceMayNotWriteTheChosenTwinIsTheOffer() {
+        withTwins()
+        val entries = SuffixBar.twin("ar", CapsMode.OFF, "två", spaceMayWrite = false)!!
+        assertEquals(null, entries.fix)
+        assertEquals("år", entries.offer?.word)
+        assertEquals("år", entries.answer.writes) // what the rule chose, for the recording
+    }
+
+    @Test
+    fun whereTheTypedLettersAreChosenTheTwinIsTheOffer() {
+        withTwins()
+        val entries = SuffixBar.twin("har", CapsMode.OFF, "jag", spaceMayWrite = true)!!
+        assertEquals(null, entries.fix)
+        assertEquals("här", entries.offer?.word)
+        assertEquals(null, SuffixBar.twin("sak", CapsMode.OFF, "jag", spaceMayWrite = true))
+        assertEquals(null, SuffixBar.twin("saker", CapsMode.OFF, "jag", spaceMayWrite = true))
+    }
+
+    @Test
+    fun aTwinGetsTheTypedCapitalByNoLanguagesRules() {
+        withTwins()
+        assertEquals("Är", SuffixBar.twin("Ar", CapsMode.MANUAL, "jag", spaceMayWrite = true)?.fix?.word)
+        assertEquals("Åsa", SuffixBar.twin("Asa", CapsMode.MANUAL, "jag", spaceMayWrite = true)?.fix?.word)
+        // the Turkish layout's capital of `i` is `İ`: the twin of `Ica` would not get it
+        assertEquals("Här", SuffixBar.twin("Har", CapsMode.MANUAL, "det", spaceMayWrite = true)?.fix?.word)
+    }
 }

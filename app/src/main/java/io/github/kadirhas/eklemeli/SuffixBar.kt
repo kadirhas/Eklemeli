@@ -8,6 +8,7 @@ import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import helium314.keyboard.latin.suggestions.SuggestedWords
 import suffixchain.engine.Capitals
 import suffixchain.engine.NextWordBar
+import suffixchain.engine.MarkedTwins
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.Suggestion
 import java.util.Locale
@@ -308,6 +309,34 @@ object SuffixBar {
         val answer = lastEngineAnswer ?: return null
         val word = SuffixChain.swappedFix(typed, points, packSentence, answer) ?: return null
         return entry(word, capsMode, SuffixChain.locale ?: Locale.ROOT, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION)
+    }
+
+    /**
+     * The entries of [twin] for the bar.
+     *
+     * @param fix the twin the space writes; null where it writes none
+     * @param offer a twin to show and never write: the other marked twin behind [fix], or without
+     *     a fix the twin beside the typed letters
+     * @param answer the rule's own answer, for the recording
+     */
+    class TwinEntries(val fix: SuggestedWordInfo?, val offer: SuggestedWordInfo?, val answer: MarkedTwins.Answer)
+
+    /**
+     * Swedish `å` and `ä` typed as a plain `a` (design 7.31, [SuffixChain.markedTwin]): what the
+     * bar shows for [typed] behind the word [before]; null where the rule has nothing to show.
+     * The twin the rule chose is the fix; with [spaceMayWrite] false (correction is off, the word
+     * was reopened) it is shown as the offer and the space leaves the typed letters. A twin gets
+     * the typed capital by no language's rules: the pack's would write `İ` for an `i`.
+     */
+    fun twin(typed: String, capsMode: CapsMode, before: String?, spaceMayWrite: Boolean): TwinEntries? {
+        val answer = SuffixChain.markedTwin(typed, before) ?: return null
+        fun shown(word: String) = entry(word, capsMode, Locale.ROOT, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION)
+        val written = answer.writes
+        return when {
+            written != null && spaceMayWrite -> TwinEntries(shown(written), answer.second?.let(::shown), answer)
+            written != null -> TwinEntries(null, shown(written), answer)
+            else -> answer.offer?.let { TwinEntries(null, shown(it), answer) }
+        }
     }
 
     private fun entry(word: String, capsMode: CapsMode, locale: Locale, score: Int, kind: Int) = SuggestedWordInfo(

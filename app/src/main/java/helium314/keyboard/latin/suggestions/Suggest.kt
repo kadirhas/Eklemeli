@@ -219,7 +219,14 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             // yields to the engine's fix and to the next suggestion, where their own rules let them be written (design 7.26).
             val respelled = hasAutoCorrection &&
                 StockRule.respelling(typedWordString, suggestionsContainer.firstOrNull()?.word ?: "") != null
+            // Eklemeli: Swedish å and ä typed as a plain a on a keyboard without keys for them (design 7.31). The word before
+            // chooses between the typed letters and their twin, before the engine's fix and every rule below is asked; the
+            // twin is written under the space's conditions for a restored word, also over a correction of the keyboard's own.
+            // Where those conditions do not hold, or the typed letters were chosen, the twin is shown and not written.
+            val twin = SuffixBar.twin(typedWordString, capsMode, wordBeforeOnce.value, SpaceRule.mayWrite(spaceFacts, FixFor.TWIN, packSentence))
+            val twinFix = twin?.fix
             val engineFix = fix?.takeIf {
+                twinFix == null && // Eklemeli
                 SpaceRule.mayWrite(spaceFacts, fixFor, packSentence, fixReplacesEveryDigit = it.word.none(Char::isDigit),
                     stockYields = respelled) // Eklemeli
             }
@@ -228,21 +235,21 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             // conditions for unknown letters. A word with a digit is read only as a word without one (design 7.20).
             // Eklemeli: behind a respelling the rule looks at the suggestions that follow it (design 7.26).
             val behind = if (respelled) 1 else 0
-            val suggestionFix = if (fix == null && (!hasAutoCorrection || respelled) && // Eklemeli
+            val suggestionFix = if (twinFix == null && fix == null && (!hasAutoCorrection || respelled) && // Eklemeli
                 SpaceRule.mayWrite(spaceFacts, FixFor.UNKNOWN_LETTERS, packSentence = false, fixReplacesEveryDigit = true, stockYields = respelled)) {
                 SuffixBar.suggestionFix(typedWordString, capsMode, suggestionsContainer.getOrNull(behind), suggestionsContainer.getOrNull(behind + 1),
                     touchPointsOnce.value, packSentence, behindRespelling = respelled)
             } else null
             // Eklemeli: two or three letters that are no word of the sentence's language and that nothing above
             // corrects: the common word one neighbouring key away, where the touch leans towards that key (design 7.27).
-            val shortFix = if (fix == null && suggestionFix == null && (!hasAutoCorrection || respelled) &&
+            val shortFix = if (twinFix == null && fix == null && suggestionFix == null && (!hasAutoCorrection || respelled) &&
                 SpaceRule.mayWrite(spaceFacts, FixFor.SHORT_WORD, packSentence = false, stockYields = respelled)) {
                 SuffixBar.shortWordFix(typedWordString, capsMode, touchPointsOnce.value, packSentence)
             } else null
             // Eklemeli: letters that are no word and that nothing above corrects: the common word of the pack with two
             // neighbouring letters in the other order, under the space's conditions for unknown letters (design 7.29).
             // Not behind a correction of the keyboard's own, also one that only respells the letters: that one stands.
-            val swappedFix = if (fix == null && suggestionFix == null && shortFix == null && !hasAutoCorrection &&
+            val swappedFix = if (twinFix == null && fix == null && suggestionFix == null && shortFix == null && !hasAutoCorrection &&
                 SpaceRule.mayWrite(spaceFacts, FixFor.UNKNOWN_LETTERS, packSentence = false)) {
                 SuffixBar.swappedFix(typedWordString, capsMode, touchPointsOnce.value, packSentence)
             } else null
@@ -253,7 +260,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 looked?.word, looked?.support ?: 0.0, looked?.count ?: 0, suggestionFix != null,
                 if (respelled) suggestionsContainer.firstOrNull()?.word else null, shortFix?.word, swappedFix?.word,
             )
-            val spaceFix = engineFix ?: suggestionFix ?: shortFix ?: swappedFix // Eklemeli
+            val spaceFix = twinFix ?: engineFix ?: suggestionFix ?: shortFix ?: swappedFix // Eklemeli
+            // Eklemeli: with a twin on the bar its own offer takes the place of the engine's: the other marked twin, or the twin beside the typed letters
+            val barOffer = if (twin != null) twin.offer else offer
             if (spaceFix != null) hasAutoCorrection = true
             // Eklemeli: one guess from the word before and the typed letters, where next-word suggestions are on (design 7.21).
             // A pair HeliBoard has for this word before, learned or its own, comes before the table's word.
@@ -265,9 +274,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             } else null
             val merged = SuffixBar.merge(typedWordString, suggestionsContainer, continuations, hasAutoCorrection && spaceFix == null,
                 packLanguagePreferred, spaceFix, source == PersonalEngine.Source.CORRECTED,
-                offer, // for a word as typed: the word it may have been meant as; shown, never written
+                barOffer, // for a word as typed: the word it may have been meant as; shown, never written
                 guess, if (typedWordTakesASlot(hasAutoCorrection)) SuffixBar.SLOTS - 1 else SuffixBar.SLOTS) // Eklemeli: shown, never written
-            offeredWord = offer?.word
+            offeredWord = barOffer?.word
             if (merged !== suggestionsContainer) {
                 val copy = ArrayList(merged)
                 suggestionsContainer.clear()

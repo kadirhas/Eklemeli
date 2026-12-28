@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import io.github.kadirhas.eklemeli.KeyboardLetters
 import io.github.kadirhas.eklemeli.SuffixBar
 import io.github.kadirhas.eklemeli.SuffixChain
 import io.github.kadirhas.eklemeli.TestPack
 import io.github.kadirhas.eklemeli.TouchPoints
 import io.github.kadirhas.eklemeli.TurkishKeys
+import io.github.kadirhas.eklemeli.TwinFacts
 import io.github.kadirhas.eklemeli.UsKeys
 import androidx.core.content.edit
 import helium314.keyboard.ShadowBinaryDictionaryUtils
@@ -1527,6 +1529,132 @@ class SuggestTest {
         val results = typedName("ankaraya")
         assert(!results.willAutoCorrect) { words(results) }
         assert("ankara ya" in words(results)) { words(results) } // still on the bar
+    }
+
+    // ------- Eklemeli: Swedish å and ä from a plain a (design 7.31; the lists and the table of TwinFacts) ---------
+
+    /** The Turkish keys, Swedish with Turkish added, in a sentence read as [sentence]. */
+    private fun typeSwedishOnTurkishKeys(sentence: Locale = TwinFacts.swedish) {
+        typeWithTouchPoints()
+        SuffixChain.setNextWordsForTest(listOf(TwinFacts.table()))
+        SuffixChain.setDictionaries(TwinFacts.dictionaries(sentence)) // the next test's keyboard sets its own again
+        tapTypingSuggestions = suggestionResults(emptyList())
+    }
+
+    private fun marked(results: SuggestedWords) = words(results).filter { word -> word.any { it in "åäÅÄ" } }
+
+    @Test fun `in a Swedish sentence the space writes the twin the word before speaks for`() {
+        typeSwedishOnTurkishKeys()
+        val results = typed("har", before = "det")
+        assert(results.willAutoCorrect) { words(results) }
+        assertEquals("här", written(results).word)
+        assert(written(results).sourceDict === SuffixChain.SOURCE)
+        assertEquals("har", results.suggestedWordInfoList[2].word) // the typed letters, to keep them
+        assertEquals(SuggestedWordInfo.KIND_CORRECTION, written(results).kind)
+    }
+
+    @Test fun `the twin is written before HeliBoard's own correction`() {
+        typeSwedishOnTurkishKeys()
+        // the keyboard's own corrector would write another word
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("hat", Int.MAX_VALUE, TwinFacts.swedish)))
+        val results = typed("har", before = "det")
+        assert(results.willAutoCorrect)
+        assertEquals("här", written(results).word)
+        assertEquals(1, words(results).count { it == "här" })
+        // on keys with both letters that correction is written, as before
+        SuffixChain.setPictureForTest(KeyboardLetters.pictureOf(TwinFacts.keysWith("åä"), turkish))
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("hat", Int.MAX_VALUE, TwinFacts.swedish)))
+        assertEquals("hat", written(typed("har", before = "det")).word)
+    }
+
+    @Test fun `where the rule chose the typed letters the twin is offered and not written`() {
+        typeSwedishOnTurkishKeys()
+        val results = typed("har", before = "jag")
+        assert(!results.willAutoCorrect) { words(results) }
+        assert("här" in words(results).drop(1).take(3)) { words(results) } // on the strip
+        assertEquals(listOf("här"), marked(results))
+    }
+
+    @Test fun `a second marked twin with a pair takes the third place`() {
+        typeSwedishOnTurkishKeys()
+        val results = typed("ar", before = "två")
+        assert(results.willAutoCorrect)
+        // the typed letters, the twin the space writes, the typed letters to keep them, the other twin
+        assertEquals(listOf("ar", "år", "ar", "är"), words(results).take(4))
+        // behind `jag` the table has `är` alone: no second twin
+        assertEquals(listOf("är"), marked(typed("ar", before = "jag")))
+    }
+
+    @Test fun `a Turkish sentence keeps da and var and shows no twin at any key of sana`() {
+        typeSwedishOnTurkishKeys(turkish)
+        for (word in listOf("da", "var", "sana")) {
+            for (length in 1..word.length) {
+                val results = typed(word.take(length), before = "bugün")
+                assertEquals(emptyList(), marked(results), word.take(length))
+                if (length == word.length) assert(!results.willAutoCorrect) { "$word: ${words(results)}" }
+            }
+        }
+        // also behind a word that Swedish and Turkish both have
+        assertEquals(emptyList(), marked(typed("da", before = "han")))
+        assert(!typed("var", before = "han").willAutoCorrect)
+    }
+
+    @Test fun `the second word of a first Swedish sentence is written behind a clearly Swedish word`() {
+        typeSwedishOnTurkishKeys(turkish) // the reading has not turned yet
+        val results = typed("ar", before = "jag")
+        assert(results.willAutoCorrect) { words(results) }
+        assertEquals("är", written(results).word)
+        // a first word has no word before it: it stays, and no twin is shown
+        val first = typed("Ar")
+        assert(!first.willAutoCorrect) { words(first) }
+        assertEquals(emptyList(), marked(first))
+        // behind a clearly Swedish word a count alone shows nothing either
+        assertEquals(emptyList(), marked(typed("ar", before = "det")))
+    }
+
+    @Test fun `letters on the way to a longer word show the twin and lose it again`() {
+        typeSwedishOnTurkishKeys()
+        val short = typed("sa", before = "vi")
+        assert(short.willAutoCorrect)
+        assertEquals("så", written(short).word)
+        val longer = typed("sak", before = "vi")
+        assertEquals(emptyList(), marked(longer))
+        assert(!longer.willAutoCorrect) { words(longer) }
+        val whole = typed("saker", before = "vi")
+        assertEquals(emptyList(), marked(whole))
+        assert(!whole.willAutoCorrect) { words(whole) }
+    }
+
+    @Test fun `with correction off or a reopened word the twin is only offered`() {
+        typeSwedishOnTurkishKeys()
+        // the word was reopened by the cursor
+        val reopened = typed("ar", before = "jag", resumed = true)
+        assert(!reopened.willAutoCorrect) { words(reopened) }
+        assert("är" in words(reopened).drop(1).take(3)) { words(reopened) }
+        // correction is switched off
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTO_CORRECTION, false) }
+        val off = typed("ar", before = "jag")
+        assert(!off.willAutoCorrect) { words(off) }
+        assert("är" in words(off).drop(1).take(3)) { words(off) }
+    }
+
+    @Test fun `a first capital stays on the twin`() {
+        typeSwedishOnTurkishKeys()
+        val results = typed("Ar", before = "jag")
+        assert(results.willAutoCorrect) { words(results) }
+        assertEquals("Är", written(results).word)
+        // a name the list has with its capital only
+        assertEquals("Åsa", written(typed("Asa", before = "jag")).word)
+        // letters all in capitals are left as they are
+        assertEquals(emptyList(), marked(typed("AR", before = "jag", caps = CapsMode.MANUAL_LOCKED)))
+    }
+
+    @Test fun `the Swedish layout is never asked`() {
+        typeSwedishOnTurkishKeys()
+        SuffixChain.setPictureForTest(KeyboardLetters.pictureOf(TwinFacts.keysWith("åä"), turkish))
+        val results = typed("ar", before = "jag")
+        assert(!results.willAutoCorrect) { words(results) }
+        assertEquals(emptyList(), marked(results))
     }
 
     private fun getSuggestedWords(gesture: Boolean, typedWord: String, capsMode: CapsMode, resumed: Boolean = false,

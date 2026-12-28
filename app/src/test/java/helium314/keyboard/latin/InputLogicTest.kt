@@ -9,6 +9,7 @@ import io.github.kadirhas.eklemeli.SuffixChain
 import io.github.kadirhas.eklemeli.KeyboardPicture
 import io.github.kadirhas.eklemeli.TestKeys
 import io.github.kadirhas.eklemeli.TurkishKeys
+import io.github.kadirhas.eklemeli.TwinFacts
 import io.github.kadirhas.eklemeli.WideTurkishKeys
 import io.github.kadirhas.eklemeli.UsKeys
 import suffixchain.engine.EngineOptions
@@ -2869,6 +2870,62 @@ class InputLogicTest {
         assertEquals("next", recorded("pick").single().string("kind"))
     }
 
+    // ------- Eklemeli: Swedish å and ä from a plain a (design 7.31) ---------
+
+    /** The Turkish layout with Swedish added through the settings, as its owner has it; the sentence is read as Swedish. */
+    private fun typeSwedishOnTurkishKeys() {
+        typeTwoLanguages("tr", "sv")
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        SuffixChain.setNextWordsForTest(listOf(TwinFacts.table()))
+        wordsByLanguage = mapOf("sv" to setOf("jag", "ar", "är", "år"), "tr" to emptySet())
+        frequenciesByLanguage = mapOf("sv" to mapOf("jag" to 200, "ar" to 105, "är" to 205, "år" to 182))
+        sentenceLocale = Locale.forLanguageTag("sv")
+    }
+
+    /** Types [word] and shows the bar as the keyboard builds it from the text in the field. */
+    private fun typeWithBar(word: String) {
+        chainInput(word)
+        barFromTheField()
+    }
+
+    @Test fun `the space writes the twin behind the word before`() {
+        typeSwedishOnTurkishKeys()
+        typeWithBar("jag")
+        press(' ')
+        typeWithBar("ar")
+        press(' ')
+        assertEquals("jag är ", text)
+    }
+
+    @Test fun `a twin taken back is written again the next time`() {
+        typeSwedishOnTurkishKeys()
+        typeWithBar("jag")
+        press(' ')
+        typeWithBar("ar")
+        press(' ')
+        assertEquals("jag är ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("jag ar", text)
+        assert(!SuffixChain.keepsAsTyped("ar", null, false)) // nothing is left alone
+        press(' ')
+        typeWithBar("jag")
+        press(' ')
+        typeWithBar("ar")
+        press(' ')
+        assertEquals("jag ar jag är ", text)
+    }
+
+    @Test fun `a tap on the typed letters keeps them`() {
+        typeSwedishOnTurkishKeys()
+        typeWithBar("jag")
+        press(' ')
+        chainInput("ar")
+        assertEquals(listOf("är", "ar"), shownFromTheField().take(2))
+        tapOnTheBar("ar")
+        assertEquals("jag ar ", text)
+    }
+
     // ------- Eklemeli: an automatic capital I or İ follows the word's language ---------
 
     private val english = Locale.forLanguageTag("en-US")
@@ -4513,6 +4570,15 @@ class ShadowFacilitator2 {
             ClassParameter.from(String::class.java, word), ClassParameter.from(Locale::class.java, locale))
         frequenciesByLanguage?.get(locale.language)?.get(word)?.let { return it }
         return if (words[locale.language]?.contains(word) == true) 150 else Dictionary.NOT_A_PROBABILITY
+    }
+    // Eklemeli: the reading's count of a word in one language (design 7.22): the list's, and the pack's for its own language
+    @Implementation
+    fun languageCount(word: String, locale: Locale): Int {
+        if (wordsByLanguage == null) return Shadow.directlyOn<Int, DictionaryFacilitatorImpl>(
+            real, DictionaryFacilitatorImpl::class.java, "languageCount",
+            ClassParameter.from(String::class.java, word), ClassParameter.from(Locale::class.java, locale))
+        val listed = mainDictionaryFrequency(word, locale)
+        return SuffixChain.languageCount(word, locale, listed >= 0) ?: listed
     }
     // Eklemeli: where a word is common (design 7.22), by the same lists: each language is asked for the
     // word's spellings as the facilitator asks, the count is mainDictionaryFrequency's above, and the pack
