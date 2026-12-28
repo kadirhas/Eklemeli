@@ -157,7 +157,10 @@ object SuffixBar {
     @JvmStatic
     @JvmOverloads
     fun barAfterAutomaticSpace(form: String, predictions: SuggestedWords, usuallyEnds: Boolean, nextWordGuesses: Boolean = true): SuggestedWords {
-        val continuations = continuations(form, capsModeOf(form))
+        val answer = answer(form, capsModeOf(form))
+        // An answer for other letters than the tapped ones (a wrong key put right, letters restored) holds no longer form of them.
+        if (answer.source == PersonalEngine.Source.CORRECTED || answer.source == PersonalEngine.Source.RESTORED) return predictions
+        val continuations = answer.entries
         if (continuations.isEmpty()) return predictions
         // The one place for a guess takes the table's best word behind the form, and HeliBoard's first where it has none (design 7.21).
         val table = if (nextWordGuesses) nextWords(form, CapsMode.OFF, limit = 1) else emptyList()

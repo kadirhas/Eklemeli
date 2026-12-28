@@ -152,6 +152,9 @@ public final class InputLogic {
     // Eklemeli: whether the word usually ended at that form, asked before the tap itself was
     // counted as one more use that ended there. It decides what the bar shows behind the space.
     private boolean mChainFormUsuallyEnds = false;
+    // Eklemeli: true if that form was written by HeliBoard's own pick (design 7.30): any tapped
+    // text, not a word the chain rule vouches for. Set wherever the form is.
+    private boolean mChainSpaceIsHeliBoards = false;
 
     // Eklemeli: true once the app has taken the composing mark off a word in this text field
     // (search bars that rewrite their own text do this). Marking a word again in such a field
@@ -226,7 +229,32 @@ public final class InputLogic {
      */
     public SuggestedWords barBehindTheTapsSpace(final SuggestedWords predictions, final boolean nextWordGuesses) {
         final String form = mChainFormBeforeSpace; // read once
-        return form == null ? predictions : SuffixBar.barAfterAutomaticSpace(form, predictions, mChainFormUsuallyEnds, nextWordGuesses);
+        if (form == null || !longerFormsFollowTheTap(form)) return predictions;
+        return SuffixBar.barAfterAutomaticSpace(form, predictions, mChainFormUsuallyEnds, nextWordGuesses);
+    }
+
+    /**
+     * Eklemeli: false behind a word HeliBoard's pick wrote, in a sentence of another language or
+     * with a capital inside the word. The engine answers for any letters. In a sentence of
+     * another language its answer is Turkish words that happen to begin like the tapped word
+     * ({@code iste} behind {@code is}); and it writes its forms in small letters, so a capital
+     * inside a word would be lost. There the bar keeps HeliBoard's guesses, and a tap is the
+     * next word.
+     */
+    private boolean longerFormsFollowTheTap(final String form) {
+        return !mChainSpaceIsHeliBoards || (SuffixChain.sentenceIsInPackLanguage() && !hasCapitalInside(form));
+    }
+
+    /** Eklemeli: true for a word with a capital behind its first letter that is not written in capitals throughout. */
+    static boolean hasCapitalInside(final String word) {
+        boolean capitalInside = false;
+        boolean smallLetter = false;
+        for (int at = 0; at < word.length(); at += Character.charCount(word.codePointAt(at))) {
+            final int letter = word.codePointAt(at);
+            if (Character.isLowerCase(letter)) smallLetter = true;
+            else if (at > 0 && Character.isUpperCase(letter)) capitalInside = true;
+        }
+        return capitalInside && smallLetter;
     }
 
     /**
@@ -283,7 +311,7 @@ public final class InputLogic {
         int keptLetters = 0; // of a shorter form this tap goes on with: they stand in the text already
         // Only a longer form of the word before the automatic space goes on with that word; any
         // other tapped word, such as one of the fill words, is the next word.
-        if (isRightAfterAutomaticChainSpace() && SuffixChain.continues(mChainFormBeforeSpace, form)) {
+        if (isRightAfterAutomaticChainSpace() && longerFormsFollowTheTap(mChainFormBeforeSpace) && SuffixChain.continues(mChainFormBeforeSpace, form)) {
             // The word did not end at the shorter form: what was learned from it is taken back.
             unlearnWord(mChainFormBeforeSpace, settingsValues, DictionaryFacilitator.UnlearnEvent.BACKSPACE);
             // The letters both forms begin with stay where they are and only the rest is replaced:
@@ -316,6 +344,7 @@ public final class InputLogic {
             mConnection.commitCodePoint(Constants.CODE_SPACE);
             mSpaceState = SpaceState.WEAK;
             mChainFormBeforeSpace = form;
+            mChainSpaceIsHeliBoards = false;
             mChainCursorAfterSpace = mConnection.getExpectedSelectionStart();
         } else {
             // The word stays open as a whole, so the kept letters go too.
@@ -564,16 +593,17 @@ public final class InputLogic {
             return inputTransaction;
         }
 
-        // Eklemeli: asked now, learning the tapped word below counts it as one more use that ended here.
-        final boolean usuallyEnds = spaceAtOnce && SuffixChain.usuallyEndsAfter(suggestion);
         commitChosenWord(settingsValues, suggestion, suggestionInfo, LastComposedWord.COMMIT_TYPE_MANUAL_PICK, LastComposedWord.NOT_A_SEPARATOR);
         if (spaceAtOnce) {
             // The same marks as behind a word of the chain: a typed space, a comma, a backspace
             // and the bar find this space as the tap's own.
             mConnection.commitCodePoint(Constants.CODE_SPACE);
             mChainFormBeforeSpace = suggestion;
+            mChainSpaceIsHeliBoards = true;
             mChainCursorAfterSpace = mConnection.getExpectedSelectionStart();
-            mChainFormUsuallyEnds = usuallyEnds;
+            // A word tapped whole is a word that ended: beside the endings the engine reads
+            // onto it, a guess for the next word stays in sight.
+            mChainFormUsuallyEnds = true;
         }
         mConnection.endBatchEdit();
         // Don't allow cancellation of manual pick
@@ -1283,6 +1313,14 @@ public final class InputLogic {
         }
         // TODO: remove isWordConnector() and use isUsuallyFollowedBySpace() instead.
         // See onStartBatchInput() to see how to do it.
+        // Eklemeli: HeliBoard writes the space it owes a tapped word only now, and not in front of
+        // a mark that joins words (hello's). The space of such a tap is written at once (design
+        // 7.30), so in front of that mark it is taken away again.
+        if (mChainSpaceIsHeliBoards && settingsValues.isWordConnector(codePoint) && isRightAfterAutomaticChainSpace()) {
+            mConnection.removeTrailingSpace();
+            mChainFormBeforeSpace = null;
+            mSpaceState = SpaceState.NONE;
+        }
         if (SpaceState.PHANTOM == inputTransaction.getSpaceState()
                 && !settingsValues.isWordConnector(codePoint)
                 && !settingsValues.isUsuallyFollowedBySpace(codePoint) // only relevant in rare cases

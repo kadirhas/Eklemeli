@@ -2481,32 +2481,36 @@ class InputLogicTest {
     // HeliBoard deletes the longer text in the box itself and does not count the letters it took:
     // behind such an entry the keyboard does not know where the cursor is, so the space stays owed.
     @Test fun `an entry that replaces more than the typed letters owes its space as before`() {
+        setText("ben qw ") // a new field, so before the language is set
         typeTurkish()
-        setText("ben gel ")
-        chainInput("iyor")
-        latinIME.pickSuggestionManually(SuggestedWordInfo("geliyor", "", 0, 0, dict, 0, 0).apply { wordToReplace = "gel iyor" })
-        assertEquals("ben geliyor", text)
+        chainInput("rtz")
+        assert(turkishIsTyped())
+        latinIME.pickSuggestionManually(SuggestedWordInfo("qwrtz", "", 0, 0, dict, 0, 0).apply { wordToReplace = "qw rtz" })
+        assertEquals("ben qwrtz", text)
     }
 
     @Test fun `in an address HeliBoard's tapped word gets no space`() {
-        typeTurkish()
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         setText("example.com/")
+        typeTurkish()
         chainInput("hel")
+        assert(turkishIsTyped())
         pickSuggestion("hello")
         assertEquals("example.com/hello", text)
     }
 
     @Test fun `in front of a space HeliBoard's tapped word gets no second one`() {
-        typeTurkish()
         setText("hel yarın")
+        typeTurkish()
         setCursorPosition(3)
+        assert(turkishIsTyped())
         pickSuggestion("hello")
         assertEquals("hello yarın", text)
     }
 
     @Test fun `an emoji tapped on the bar owes its space as before`() {
         typeTurkish()
+        assert(turkishIsTyped())
         pickSuggestion(lollipop)
         assertEquals(lollipop, text)
         input('b')
@@ -2516,6 +2520,7 @@ class InputLogicTest {
     @Test fun `with HeliBoard's switch for the space after a suggestion off a tapped word gets none`() {
         typeTurkish()
         latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_SUGGESTION, false) }
+        assert(turkishIsTyped())
         pickSuggestion("hello")
         assertEquals("hello", text)
         input('b')
@@ -2523,9 +2528,10 @@ class InputLogicTest {
     }
 
     @Test fun `a tap with the cursor inside a word replaces the word and writes no space`() {
-        typeTurkish()
         setText("helo yarın")
+        typeTurkish()
         setCursorPosition(2)
+        assert(turkishIsTyped())
         pickSuggestion("hello")
         assertEquals("hello yarın", text)
     }
@@ -2554,6 +2560,12 @@ class InputLogicTest {
         handleMessages()
         checkConnectionConsistency()
     }
+
+    private val facilitatorReader = InputLogic::class.java.getDeclaredField("mDictionaryFacilitator").apply { isAccessible = true }
+
+    /** What the keyboard asks before it writes a tap's space at once: a test that sets a new text afterwards loses the language. */
+    private fun turkishIsTyped() = SuffixChain.isActiveFor((facilitatorReader.get(inputLogic) as DictionaryFacilitator).mainLocale,
+        settingsValues.mSecondaryLocales, settingsValues.mSuffixSuggestionsEnabled)
 
     private val aGuess get() = SuggestedWords(arrayListOf(SuggestedWordInfo("ben", "", 0, SuggestedWordInfo.KIND_PREDICTION, dict, 0, 0)),
         null, null, false, false, false, InputStyle.PREDICTION, 0)
@@ -2664,6 +2676,112 @@ class InputLogicTest {
         assertEquals("the branch ", text)
         val guess = aGuess
         assertEquals(guess, inputLogic.barBehindTheTapsSpace(guess, true))
+    }
+
+    // The engine answers for any letters: for an English word that also begins Turkish words
+    // (`is`: `iste`), and for letters that are no word with its corrections. Neither is a longer
+    // form of what was tapped (the review of package 34).
+    @Test fun `behind HeliBoard's tapped word in an English sentence the bar holds no Turkish look-alike`() {
+        setText("the ")
+        typeTwoLanguages("tr", "en")
+        wordsByLanguage = mapOf("en" to setOf("is", "the"))
+        sentenceLocale = english
+        chainInput("i")
+        tapFromAnotherLanguage("is")
+        assertEquals("the is ", text)
+        val guess = aGuess
+        assertEquals(guess, inputLogic.barBehindTheTapsSpace(guess, true))
+        tapContinuation("iste") // however it got on the bar: it is the next word there
+        assertEquals("the is iste ", text)
+    }
+
+    private fun barBehindTheTap() = inputLogic.barBehindTheTapsSpace(aGuess, true).let { words -> (0 until words.size).map { words.getWord(it) } }
+
+    // With a wrong key the engine can put right, its answer for the tapped letters is the correction's forms.
+    @Test fun `behind a tapped word nobody knows the bar holds no correction of it`() {
+        typeTurkishWithWrongLetters()
+        chainInput("yaoacak")
+        assert(turkishIsTyped())
+        pickSuggestion("yaoacak")
+        assertEquals("yaoacak ", text)
+        val bar = barBehindTheTap()
+        assert(bar.none { it.startsWith("yap") }) { bar }
+    }
+
+    @Test fun `in incognito mode the bar behind a tapped word nobody knows holds no correction of it`() {
+        typeTurkishWithWrongLetters()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }
+        chainInput("yaoacak")
+        assert(turkishIsTyped())
+        pickSuggestion("yaoacak")
+        assertEquals("yaoacak ", text)
+        val bar = barBehindTheTap()
+        assert(bar.none { it.startsWith("yap") }) { bar }
+    }
+
+    // A word tapped whole is a word that ended: a guess for the next word stays in sight beside
+    // the endings the engine reads onto its letters.
+    @Test fun `behind a tapped word nobody knows a guess for the next word stays in sight`() {
+        typeTurkish()
+        chainInput("yaoacak")
+        pickSuggestion("yaoacak")
+        assertEquals("yaoacak ", text)
+        val bar = barBehindTheTap()
+        assert(bar.indexOf("ben") in 0 until SuffixBar.SLOTS) { bar }
+        assert(bar.all { it == "ben" || it.startsWith("yaoacak") }) { bar }
+    }
+
+    // HeliBoard owed no space in front of a mark that joins words; a space written at once must not stand there either.
+    @Test fun `an apostrophe typed behind HeliBoard's tapped word joins the word`() {
+        typeTurkish()
+        chainInput("hel")
+        pickSuggestion("hello")
+        chainInput("'s")
+        assertEquals("hello's", text)
+    }
+
+    @Test fun `a hyphen typed behind HeliBoard's tapped word joins the word`() {
+        typeTurkish()
+        chainInput("hel")
+        pickSuggestion("hello")
+        chainInput("-you")
+        assertEquals("hello-you", text)
+    }
+
+    @Test fun `an apostrophe typed behind a typed space is not moved`() {
+        typeTurkish()
+        chainInput("hel")
+        pickSuggestion("hello")
+        chainInput(" 's")
+        assertEquals("hello 's", text)
+    }
+
+    @Test fun `a tapped entry of several words is followed like one word`() {
+        typeTurkish()
+        pickSuggestion("bir şey")
+        chainInput(",")
+        assertEquals("bir şey, ", text)
+        setText("")
+        typeTurkish()
+        pickSuggestion("bir şey")
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("bir şey", text)
+        chainInput("i ")
+        assertEquals("bir şeyi ", text)
+    }
+
+    // The engine writes its forms in small letters, with the first capital or all capitals of what
+    // was typed: a capital inside a word (a brand's name) would be lost in a longer form.
+    @Test fun `behind a tapped word with a capital inside the bar is the guesses`() {
+        setText("ben ")
+        typeTwoLanguages("tr", "en")
+        wordsByLanguage = mapOf("en" to setOf("branch"))
+        chainInput("bRa")
+        tapFromAnotherLanguage("bRanch")
+        assertEquals("ben bRanch ", text)
+        assertEquals(listOf("ben"), barBehindTheTap())
+        tapContinuation("brancha") // however it got on the bar: it is the next word there
+        assertEquals("ben bRanch brancha ", text)
     }
 
     @Test fun `a word of the chain tapped behind HeliBoard's tapped word is the next word`() {

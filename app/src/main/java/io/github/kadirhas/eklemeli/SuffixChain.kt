@@ -1025,6 +1025,7 @@ object SuffixChain {
     }
 
     /** True if the language the bar goes by, the reading of the sentence (design 7.22), is the pack's. */
+    @JvmStatic
     fun sentenceIsInPackLanguage(): Boolean = loaded?.let(::sentenceIsInPackLanguage) ?: false
 
     private fun sentenceIsInPackLanguage(current: Loaded): Boolean {
