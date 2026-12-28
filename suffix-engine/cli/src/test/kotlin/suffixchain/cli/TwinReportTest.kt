@@ -13,6 +13,7 @@ class TwinReportTest {
     private val swedish = mapOf(
         "har" to 194, "här" to 158, "ar" to 105, "är" to 205, "år" to 182, "jag" to 200, "det" to 210, "hjälpa" to 150,
         "måla" to 100, "mäla" to 80, "bil" to 120, "han" to 180, "var" to 220, "da" to 60, "då" to 190,
+        "a" to 150, "å" to 137,
     )
     private val turkish = mapOf("han" to 150, "var" to 200, "da" to 180, "ben" to 200, "sana" to 170)
     private val english = mapOf("the" to 220)
@@ -71,6 +72,17 @@ class TwinReportTest {
         assertEquals(1, rows.choices)
         assertEquals(1, rows.toCorrector)
         assertEquals(0, rows.today + rows.missed + rows.changed + rows.wrongTwin)
+    }
+
+    @Test fun `a marked word the rule is not asked about stays plain and is a wrong word`() {
+        // a lone letter is never asked about: "å" typed as "a" stays, and no corrector touches a list word
+        val rows = swedishRows(listOf("jag", "å"), listOf("jag", "a"))
+        assertEquals(2, rows.choices)
+        assertEquals(1, rows.today)
+        assertEquals(1, rows.missed)
+        assertEquals(1, rows.wrong)
+        assertEquals(0, rows.toCorrector)
+        assertEquals(longArrayOf(2, 1, 1).toList(), rows.spellings.getValue("a").toList())
     }
 
     @Test fun `the narrow place writes the second word behind a clearly Swedish first one`() {

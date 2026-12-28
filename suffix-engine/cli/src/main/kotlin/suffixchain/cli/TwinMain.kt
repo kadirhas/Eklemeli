@@ -174,8 +174,8 @@ private fun printSwedish(rows: TwinReport.SwedishRows, name: String, skipped: Lo
             TwinReport.met(share(rows.today) in TwinProof.TODAY_FROM..TwinProof.TODAY_TO),
     )
     println("proof 4, Swedish text: an offer at a complete word ${per(rows.offersAtWord)} (at most ${TwinProof.OFFERS}): ${TwinReport.met(share(rows.offersAtWord) <= TwinProof.OFFERS)}")
-    println("the 25 most common plain spellings with a choice: per 1,000 words of text how often | wrong today | wrong under the rule")
-    for ((spelling, counted) in rows.spellings.entries.sortedByDescending { it.value[0] }.take(25)) {
+    println("the 50 most common plain spellings with a choice: per 1,000 words of text how often | wrong today | wrong under the rule")
+    for ((spelling, counted) in rows.spellings.entries.sortedByDescending { it.value[0] }.take(50)) {
         println("  $spelling | ${per(counted[0])} | ${per(counted[1])} | ${per(counted[2])}")
     }
 }

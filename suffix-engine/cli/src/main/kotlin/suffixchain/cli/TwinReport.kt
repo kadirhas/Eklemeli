@@ -73,7 +73,7 @@ object TwinReport {
      *
      * @param choices words with a choice to make: a word of the list whose plain spelling has two or more spellings in the list
      * @param today of them, marked words whose plain spelling is itself a list word: left plain by a keyboard without the rule
-     * @param missed a marked word the rule leaves plain; [changed] a right plain word it writes as a twin; [wrongTwin] a marked word written as another twin
+     * @param missed a marked word the rule leaves plain, or is not asked about while its plain spelling is a list word; [changed] a right plain word it writes as a twin; [wrongTwin] a marked word written as another twin
      * @param unlistedChanged a plain word the Swedish list lacks that the rule writes as a twin
      * @param toCorrector of [choices], plain letters that are a word of no enabled language: the keyboard's own corrector decides
      * @param narrowRight of [choices], written right with the reading taken as not Swedish (behind a clearly Swedish word alone); [narrowWrong] written wrong there
@@ -128,7 +128,14 @@ object TwinReport {
                         counted[1]++
                     }
                     if (answer == null) {
-                        toCorrector++
+                        // The rule was not asked or has no twin (a lone letter, a twin the list has with a capital only).
+                        // Plain letters that are a list word stay as they are: a marked word is then left plain.
+                        if (isMarked && plainListed) {
+                            missed++
+                            counted[2]++
+                        } else if (isMarked) {
+                            toCorrector++
+                        }
                     } else {
                         val result = answer.writes ?: plain
                         if (result != word) {
