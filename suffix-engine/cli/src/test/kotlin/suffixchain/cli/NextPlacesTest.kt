@@ -145,6 +145,43 @@ class NextPlacesTest {
         assertFalse(read.kept[2].behindTap)
     }
 
+    // Since 0.22.0 a word tapped as HeliBoard's own suggestion gets its space at once too. The keyboard
+    // writes a `pick` line that is not open, and a `word` line without a separator: the space is the tap's.
+    private fun stockTap(form: String) = """{"e":"pick","t":1,"slot":0,"w":"$form","kind":"heliboard","open":false,"autoSpace":true}"""
+    private fun tappedWord(typed: String, written: String) = """{"e":"word","t":1,"typed":"$typed","written":"$written","by":"pick","sep":""}"""
+
+    @Test
+    fun aStockWordTappedWithItsSpaceIsTheWordBeforeTheNext() {
+        val lines = head + typed("bir") + word("bir") + key("h") + key("e") + stockTap("hello") + tappedWord("he", "hello") +
+            typed("var") + word("var")
+        val read = places(lines)
+        assertEquals(listOf("bir", "hello", "var"), read.kept.map { it.word })
+        assertEquals("hello", read.kept[2].before)
+        assertTrue(read.kept[2].behindTap)
+    }
+
+    @Test
+    fun aStockWordTypedOnAfterItsSpaceWasDeletedCountsOnce() {
+        val lines = head + typed("bir") + word("bir") + key("h") + key("e") + stockTap("hello") + tappedWord("he", "hello") +
+            backspace(" ") + """{"e":"undo","t":1,"what":"autospace","back":"hello"}""" + key("s") + key(" ") + word("hellos") +
+            typed("var") + word("var")
+        val read = places(lines)
+        assertEquals(listOf("bir", "hellos", "var"), read.kept.map { it.word })
+        assertEquals("bir", read.kept[1].before)
+        assertEquals("hellos", read.kept[2].before)
+    }
+
+    // The whole tapped word deleted with its space: the word before it is still the word before the next.
+    @Test
+    fun aStockWordDeletedWithItsSpaceLeavesTheWordBefore() {
+        val lines = head + typed("bir") + word("bir") + key("h") + key("e") + stockTap("hello") + tappedWord("he", "hello") +
+            backspace(" ") + """{"e":"undo","t":1,"what":"autospace","back":"hello"}""" + (1..5).map { backspace("x") } +
+            typed("var") + word("var")
+        val read = places(lines)
+        assertEquals(listOf("bir", "var"), read.kept.map { it.word })
+        assertEquals("bir", read.kept[1].before)
+    }
+
     // Behind a tapped form the bar holds its longer forms: a tap on one replaces the word.
     @Test
     fun aLongerFormTappedBehindATappedFormReplacesIt() {

@@ -178,7 +178,10 @@ object NextPlaces {
             draft.typed = typed
             draft.language = language
             draft.written = written
-            draft.tap = byTap
+            // Since 0.22.0 a word tapped as HeliBoard's own suggestion has its space too: its `word`
+            // line names no separator, the space is the tap's.
+            val spaceOfTap = tapWithSpace && separator.isEmpty()
+            draft.tap = byTap || spaceOfTap
             draft.starts = context.last() === START || (moved && context.size == 1 && context.last() === UNKNOWN)
             draft.ownSentence = firstEngine
             moved = false
@@ -202,7 +205,7 @@ object NextPlaces {
             drafts.add(draft)
             context.add(if (isWord) drafts.size - 1 else UNKNOWN)
             opened = 0
-            tail = separator
+            tail = if (spaceOfTap) " " else separator
             lastBar = null; before = null; tapped = false; inherit = null
             clean = false; after = HashMap(); firstEngine = null; offer = null
             behindTap = byTap || tapWithSpace
