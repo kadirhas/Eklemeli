@@ -7,7 +7,7 @@
 
 The lists hold made-up words and sentences, each with a group of rules behind it (the comma and
 the dot, digits, names, slips in English words, the sentence's language, plain typing, the rules
-at the space, short words). `baseline/<run>.tsv` holds, line by line, what the last released
+at the space, short words, Swedish `å` and `ä` from a plain `a`). `baseline/<run>.tsv` holds, line by line, what the last released
 version wrote for them. `run` installs the APK ("-" keeps the installed one), and for each run
 gives the keyboard a clean start (its data cleared, the settings of the run written, started
 three times: the first start after its data was cleared can read half a word list), types the
@@ -50,6 +50,7 @@ SUBTYPES = {
     ("tr", "tr"): "tr§KeyboardLayoutSet=MAIN:turkish,SecondaryLocales=en-US:sv,SupportTouchPositionCorrection",
     ("us", "tr"): "tr§KeyboardLayoutSet=MAIN:qwerty,SecondaryLocales=en-US,SupportTouchPositionCorrection",
     ("us", "en"): "en-US§KeyboardLayoutSet=MAIN:qwerty,SecondaryLocales=tr,SupportTouchPositionCorrection",
+    ("sv", "sv"): "sv§KeyboardLayoutSet=MAIN:qwerty+,SecondaryLocales=tr:en-US,SupportTouchPositionCorrection",
 }
 
 
@@ -68,6 +69,8 @@ RUNS = [
     Run("short-words", "short-list.txt", "marks", "tr", quick=True),
     Run("suggestions", "suggestion-list.txt", "marks", "tr", quick=True),
     Run("languages", "language-list.txt", "marks", "tr", quick=True),
+    Run("twins", "twin-list.txt", "marks", "tr", quick=True),
+    Run("twins-swedish-keys", "twin-list.txt", "marks", "sv", first="sv"),
     Run("marks", "mark-list.txt", "marks", "tr"),
     Run("digits", "digit-list.txt", "marks", "tr"),
     Run("names", "name-list.txt", "marks", "tr"),

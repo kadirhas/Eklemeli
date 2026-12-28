@@ -41,6 +41,21 @@ class SweepTest(unittest.TestCase):
         self.assertIn("tr§KeyboardLayoutSet=MAIN:qwerty,SecondaryLocales=en-US", plain)
         self.assertNotIn("MAIN:turkish", plain)
         self.assertTrue(turkish.startswith("<?xml") and turkish.rstrip().endswith("</map>"))
+        swedish = sweep.settings(sweep.Run("x", "twin-list.txt", "marks", "sv", first="sv"))
+        self.assertIn("sv§KeyboardLayoutSet=MAIN:qwerty+,SecondaryLocales=tr:en-US", swedish)
+        self.assertNotIn("MAIN:turkish", swedish)
+
+    def test_the_twins_are_typed_without_the_swedish_keys_and_with_them(self):
+        runs = {run.name: run for run in sweep.RUNS if run.list == "twin-list.txt"}
+        self.assertEqual(["twins", "twins-swedish-keys"], sorted(runs))
+        self.assertEqual(("tr", "tr", True), (runs["twins"].layout, runs["twins"].first, runs["twins"].quick))
+        self.assertEqual(("sv", "sv", False), tuple(getattr(runs["twins-swedish-keys"], name) for name in ("layout", "first", "quick")))
+        without, with_keys = sweep.lines_of(runs["twins"]), sweep.lines_of(runs["twins-swedish-keys"])
+        self.assertTrue(len(without) > 80 and 3 <= len(with_keys) < 20)
+        # the plain a is typed in both; a marked letter only where the keys have it
+        self.assertTrue(any("_ar_" in line for line in without) and any("_ar_" in line for line in with_keys))
+        self.assertFalse(any("å" in line or "ä" in line for line in without))
+        self.assertTrue(any("ä" in line for line in with_keys))
 
     def test_lines_that_differ_from_the_baseline_are_found(self):
         before = [("gel_", "Gel "), ("git_", "Git "), ("al_", "Al ")]

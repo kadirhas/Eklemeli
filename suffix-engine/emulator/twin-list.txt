@@ -1,0 +1,139 @@
+# Swedish `å` and `ä` from a plain `a`, on the emulator (package 36, design 7.31): the keys of a
+# line, a tab, and what the field should hold, in a message field that starts a sentence with a
+# capital and on a keyboard that has learned nothing yet (app data cleared, and the keyboard
+# started three times before the run). `type_marks.py` types each line into an empty field: the
+# first part on the Turkish layout with English and Swedish added (no key for `å` or `ä`), the
+# part under `#layout sv` on the Swedish layout with Turkish and English added (both keys there).
+# The text is made up. \s is a space.
+# The order matters: the keyboard keeps its reading of the language from line to line, per app.
+# What stands behind the tab is the meant text; what a version really writes is in
+# `baseline/twins.tsv` and `baseline/twins-swedish-keys.tsv` (`docs/wp36-notes.md` reads the
+# lines on which the two differ).
+#
+# 1. The five Swedish sentences of the side-by-side test of 2026-12-28, typed with a plain a.
+jag_skulle_vilja_ha_en_kopp_kaffe,_tack._	Jag skulle vilja ha en kopp kaffe, tack.\s
+vi_aker_till_göteborg_pa_lördag._	Vi åker till Göteborg på lördag.\s
+kan_du_hjalpa_mig_med_det_har?_	Kan du hjälpa mig med det här?\s
+barnen_leker_ute_i_tradgarden._	Barnen leker ute i trädgården.\s
+jag_förstar_inte_vad_du_menar._	Jag förstår inte vad du menar.\s
+#
+# 2. The 50 most common plain spellings with a choice (the bench's report, `twins.sh`), most common
+# first, each in a sentence read as Swedish (`vi tycker om`, no word of it has an a). The word
+# before is one that, in Swedish text, stands mostly before the form behind the tab: a word that
+# speaks for the marked form, and where there is one, a word that speaks for the plain form or
+# for a second marked one. The sentences mean nothing.
+vi_tycker_om_det_ar_	Vi tycker om det är\s
+vi_tycker_om_ett_ar_	Vi tycker om ett år\s
+vi_tycker_om_vi_har_	Vi tycker om vi har\s
+vi_tycker_om_den_har_	Vi tycker om den här\s
+vi_tycker_om_för_att_	Vi tycker om för att\s
+vi_tycker_om_inte_pa_	Vi tycker om inte på\s
+vi_tycker_om_om_han_	Vi tycker om om han\s
+vi_tycker_om_inte_vad_	Vi tycker om inte vad\s
+vi_tycker_om_det_var_	Vi tycker om det var\s
+vi_tycker_om_för_var_	Vi tycker om för vår\s
+vi_tycker_om_inte_sa_	Vi tycker om inte så\s
+vi_tycker_om_hon_sa_	Vi tycker om hon sa\s
+vi_tycker_om_det_dar_	Vi tycker om det där\s
+vi_tycker_om_tre_dar_	Vi tycker om tre dar\s
+vi_tycker_om_inte_bara_	Vi tycker om inte bara\s
+vi_tycker_om_du_far_	Vi tycker om du får\s
+vi_tycker_om_min_far_	Vi tycker om min far\s
+vi_tycker_om_hej_da_	Vi tycker om hej då\s
+vi_tycker_om_en_man_	Vi tycker om en man\s
+vi_tycker_om_inte_vara_	Vi tycker om inte vara\s
+vi_tycker_om_för_vara_	Vi tycker om för våra\s
+vi_tycker_om_och_nar_	Vi tycker om och när\s
+vi_tycker_om_vill_ha_	Vi tycker om vill ha\s
+vi_tycker_om_inte_ta_	Vi tycker om inte ta\s
+vi_tycker_om_kommer_fran_	Vi tycker om kommer från\s
+vi_tycker_om_inte_ga_	Vi tycker om inte gå\s
+vi_tycker_om_du_nat_	Vi tycker om du nåt\s
+vi_tycker_om_du_fa_	Vi tycker om du få\s
+vi_tycker_om_nej_tack_	Vi tycker om nej tack\s
+vi_tycker_om_du_aldrig_	Vi tycker om du aldrig\s
+vi_tycker_om_du_val_	Vi tycker om du väl\s
+vi_tycker_om_inget_val_	Vi tycker om inget val\s
+vi_tycker_om_mer_an_	Vi tycker om mer än\s
+vi_tycker_om_kom_an_	Vi tycker om kom an\s
+vi_tycker_om_du_sag_	Vi tycker om du såg\s
+vi_tycker_om_men_sag_	Vi tycker om men säg\s
+vi_tycker_om_vi_tar_	Vi tycker om vi tar\s
+vi_tycker_om_det_at_	Vi tycker om det åt\s
+vi_tycker_om_för_fan_	Vi tycker om för fan\s
+vi_tycker_om_de_andra_	Vi tycker om de andra\s
+vi_tycker_om_vill_andra_	Vi tycker om vill ändra\s
+vi_tycker_om_men_lat_	Vi tycker om men låt\s
+vi_tycker_om_det_lat_	Vi tycker om det lät\s
+vi_tycker_om_inte_saga_	Vi tycker om inte säga\s
+vi_tycker_om_en_saga_	Vi tycker om en saga\s
+vi_tycker_om_inte_ratt_	Vi tycker om inte rätt\s
+vi_tycker_om_du_vart_	Vi tycker om du vart\s
+vi_tycker_om_till_vart_	Vi tycker om till vårt\s
+vi_tycker_om_ett_satt_	Vi tycker om ett sätt\s
+vi_tycker_om_du_satt_	Vi tycker om du satt\s
+vi_tycker_om_och_hall_	Vi tycker om och håll\s
+vi_tycker_om_de_saker_	Vi tycker om de saker\s
+vi_tycker_om_du_saker_	Vi tycker om du säker\s
+vi_tycker_om_inte_sant_	Vi tycker om inte sant\s
+vi_tycker_om_ett_sant_	Vi tycker om ett sånt\s
+vi_tycker_om_men_halla_	Vi tycker om men hallå\s
+vi_tycker_om_inte_halla_	Vi tycker om inte hålla\s
+vi_tycker_om_finns_inga_	Vi tycker om finns inga\s
+vi_tycker_om_en_gang_	Vi tycker om en gång\s
+vi_tycker_om_ett_gang_	Vi tycker om ett gäng\s
+vi_tycker_om_du_tanker_	Vi tycker om du tänker\s
+vi_tycker_om_den_första_	Vi tycker om den första\s
+vi_tycker_om_skulle_första_	Vi tycker om skulle förstå\s
+vi_tycker_om_hur_manga_	Vi tycker om hur många\s
+vi_tycker_om_det_star_	Vi tycker om det står\s
+vi_tycker_om_och_förlat_	Vi tycker om och förlåt\s
+vi_tycker_om_hur_lange_	Vi tycker om hur länge\s
+vi_tycker_om_min_van_	Vi tycker om min vän\s
+vi_tycker_om_du_haller_	Vi tycker om du håller\s
+vi_tycker_om_din_vag_	Vi tycker om din väg\s
+#
+# 3. Turkish and English sentences right behind the Swedish ones (the field is left in Swedish):
+# `da`, `var`, `han`, `sana`, `para`, `a` and `at` are words there and stay.
+evde_para_var_mı_	Evde para var mı\s
+ben_sana_da_söyledim_	Ben sana da söyledim\s
+han_bugün_kapalı_	Han bugün kapalı\s
+beyaz_at_çok_hızlı_koştu_	Beyaz at çok hızlı koştu\s
+i_saw_a_cat_at_home_	I saw a cat at home\s
+that_man_had_a_bad_day_	That man had a bad day\s
+han_was_at_a_bar_	Han was at a bar\s
+#
+# 4. The sentence is not read as Swedish (three Turkish words first): the twin is written only
+# behind a clearly Swedish word, and only where the table of word pairs chooses it.
+bugün_hava_güzel_jag_ar_	Bugün hava güzel jag är\s
+bugün_hava_güzel_inte_pa_	Bugün hava güzel inte på\s
+bugün_hava_güzel_jag_har_	Bugün hava güzel jag har\s
+bugün_hava_güzel_han_var_	Bugün hava güzel han var\s
+#
+# 5. A Swedish sentence as the first thing in a field left in Turkish, then in one left in English:
+# the first word has nothing before it and stays plain (not built), the second is written.
+merhaba_nasılsın_iyiyim_	Merhaba nasılsın iyiyim\s
+har_ar_jag_	Har är jag\s
+the_meeting_is_on_monday_	The meeting is on Monday\s
+har_ar_jag_	Har är jag\s
+#
+# 6. An English sentence that begins with `A` right behind a Swedish one.
+vi_tycker_om_det._a_cat_sat_at_home_	Vi tycker om det. A cat sat at home\s
+#
+# 7. A twin taken back with the backspace, and the same word typed again: nothing is remembered.
+vi_tycker_om_det_ar_<_det_ar_	Vi tycker om det ar det är\s
+#
+# 8. A tap on the twin that the bar offers beside the typed letters (the middle of the bar).
+vi_tycker_om_vi_harC	Vi tycker om vi här\s
+#
+# On the Swedish layout the keys for `å` and `ä` are there: the rule is not asked, and a plain `a`
+# is what the keyboard's own correction makes of it, as before 0.23.0.
+#layout sv
+jag_ar_har_	Jag ar har\s
+vi_tycker_om_det_ar_	Vi tycker om det ar\s
+vi_tycker_om_inte_pa_	Vi tycker om inte pa\s
+vi_tycker_om_den_har_	Vi tycker om den har\s
+ben_eve_geldim_jag_ar_	Ben eve geldim jag ar\s
+jag_är_här_	Jag är här\s
+vi_åker_till_göteborg_på_lördag._	Vi åker till Göteborg på lördag.\s
+vi_tycker_om_det_ar_<_det_ar_	Vi tycker om det ar det ar\s

@@ -87,6 +87,23 @@ class TypeMarksTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 type_marks.read_list(path, layout="us")
 
+    def test_the_swedish_layout_has_keys_for_its_own_letters(self):
+        # eleven keys in each of the first two rows: q to å, a to ä
+        self.assertEqual([(49, 1770), (1031, 1770)], type_marks.taps("qå", layout="sv"))
+        self.assertEqual([(49, 1906), (933, 1906), (1031, 1906)], type_marks.taps("aöä", layout="sv"))
+        self.assertEqual([(245, 2046), (834, 2046)], type_marks.taps("zm", layout="sv"))
+        self.assertEqual(type_marks.taps("5,.<^LCR_S"), type_marks.taps("5,.<^LCR_S", layout="sv"))
+        # it has no key for the Turkish letters, and the Turkish layout none for å and ä
+        for keys, layout in (("ılık", "sv"), ("şu", "sv"), ("är", "tr"), ("på", "us")):
+            with self.assertRaises(ValueError):
+                type_marks.taps(keys, layout=layout)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "list.txt")
+            with open(path, "w", encoding="utf-8") as out:
+                out.write("jag_ar_\tJag är\\s\n#layout sv\njag_är_\tJag är\\s\n")
+            self.assertEqual([("jag_ar_", "Jag är ")], type_marks.read_list(path))
+            self.assertEqual([("jag_är_", "Jag är ")], type_marks.read_list(path, layout="sv"))
+
     def test_a_list_has_a_part_for_each_layout(self):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "list.txt")

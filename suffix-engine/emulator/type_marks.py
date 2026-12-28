@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Types lines with marks on the emulator's keyboard, key by key, and says what the field holds.
 
-    type_marks.py run <list> <label> [--package P] [--out DIR] [--pause S] [--layout tr|us]
+    type_marks.py run <list> <label> [--package P] [--out DIR] [--pause S] [--layout tr|us|sv]
     type_marks.py compare <a.tsv> <b.tsv>
 
 A line of the list is `<keys><TAB><what the field should hold>`. In `<keys>` a letter is its key
@@ -12,11 +12,12 @@ width, on its left half, on its right half), and `↡` just above the letter key
 the two letters under it, in place of the middle of its key; behind a letter, `←` `→` touch it
 near the border to its neighbour and `‹` `›` a little towards it (20 pixels from the middle of a
 key 90 wide). With `--layout us` a letter is its key on the US layout
-(Turkish typed on a keyboard without the Turkish keys), which has no key for `ç ğ ı ö ş ü`. A comma, a full stop and a digit are keys of the letters; any
+(Turkish typed on a keyboard without the Turkish keys), which has no key for `ç ğ ı ö ş ü`; with
+`--layout sv` it is its key on the Swedish layout, which has `å ä ö` and none of `ç ğ ı ş ü`. A comma, a full stop and a digit are keys of the letters; any
 other mark is typed from the symbols page: the script changes the page, taps the mark and changes
 the page back. In what the field should hold, `\\s` is a space and `\\n` a new line (a space at
 the end of a line of a file is easily lost). Lines starting with # are comments, but for a line
-`#layout us` or `#layout tr`: the lines under it are typed only in a run with that layout.
+`#layout us`, `#layout sv` or `#layout tr`: the lines under it are typed only in a run with that layout.
 
 `run` empties the field before each line, types it, reads the field and writes `<label>.tsv`:
 keys, expected, got, one line of the list a row. `compare` prints for each of the two files how
@@ -50,7 +51,17 @@ LETTERS["S"] = (66, 2046)  # shift
 # The US layout with the number row shown: its letters as `type_list.py` has them, the rest where the Turkish layout has it.
 US_LETTERS = {key: at for key, at in LETTERS.items() if not key.isalpha() or key == "S"}
 US_LETTERS.update(type_list.KEYS)
-LAYOUTS = {"tr": LETTERS, "us": US_LETTERS}
+
+# The Swedish layout with the number row shown, read off a screenshot of it: eleven keys in each of
+# the first two rows (`å` behind `p`, `ö` and `ä` behind `l`), the rest where the Turkish layout has it.
+SV_LETTERS = {key: at for key, at in LETTERS.items() if not key.isalpha() or key == "S"}
+for _n, _c in enumerate("qwertyuiopå"):
+    SV_LETTERS[_c] = (round(49 + 98.2 * _n), 1770)
+for _n, _c in enumerate("asdfghjklöä"):
+    SV_LETTERS[_c] = (round(49 + 98.2 * _n), 1906)
+for _n, _c in enumerate("zxcvbnm"):
+    SV_LETTERS[_c] = (round(245 + 98.2 * _n), 2046)
+LAYOUTS = {"tr": LETTERS, "us": US_LETTERS, "sv": SV_LETTERS}
 
 # The symbols page, read off a screenshot of it. The key that changes the page is the same on both.
 PAGE_KEY = (80, 2190)
@@ -83,7 +94,7 @@ PART = "#layout "
 def taps(keys, layout="tr"):
     """Where to tap for a line's keys, in order, on the Turkish layout or (`us`) the US one."""
     if layout not in LAYOUTS:
-        raise ValueError("no layout %r: tr or us" % layout)
+        raise ValueError("no layout %r: tr, us or sv" % layout)
     letters = LAYOUTS[layout]
     out = []
     for at, c in enumerate(keys):
@@ -114,7 +125,8 @@ def taps(keys, layout="tr"):
 
 def read_list(path, layout="tr"):
     """[(keys, what the field should hold)] of the list's part for [layout]: the lines up to the first
-    `#layout` line are for the Turkish layout, those under a line `#layout us` for the US one."""
+    `#layout` line are for the Turkish layout, those under a line `#layout us` for the US one and those
+    under `#layout sv` for the Swedish one."""
     entries = []
     part = "tr"
     with open(path, encoding="utf-8") as lines:
@@ -123,7 +135,7 @@ def read_list(path, layout="tr"):
             if line.startswith(PART):
                 part = line[len(PART):].strip()
                 if part not in LAYOUTS:
-                    raise ValueError("a part for the layout %r: tr or us" % part)
+                    raise ValueError("a part for the layout %r: tr, us or sv" % part)
                 continue
             if not line.strip() or line.startswith("#") or part != layout:
                 continue
