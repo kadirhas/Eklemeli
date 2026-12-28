@@ -71,6 +71,11 @@ One independent reader went through the whole branch with the design and the pla
 - **Two sentences of the changelog** that the code did not bear out (HeliBoard's switch, Enter).
 - **The bench.** `NextPlaces` took the space of a tap only from a `pick` line that says `open`. A HeliBoard pick writes `open` false and a `word` line without a separator; with a backspace behind it the word before was counted as taken back. Now the space of such a tap is read (`cli` tests: 339).
 
-**Left as it is, for the owner to decide.** An Enter key that searches or sends hands the text over with the tap's space at its end; only an Enter that starts a line takes it. The same has held for taps of the chain since 0.13.0. Taking the space off before the app's action would remove most of the price (45 of the 129 taps ended a box), and is a change in every app.
+**Left as it is, at the owner's word (2026-12-28).** Two points were put to the owner with a count on the same recordings (247 taps with a space written or owed):
+
+- An Enter key that searches or sends hands the text over with the tap's space at its end; only an Enter that starts a line takes it. The same has held for taps of the chain since 0.13.0. Counted: the Enter key was pressed 5 times in all, 3 of them for a new line, and never an Enter with an action right after a tap. 54 taps were the last thing before the box changed, each time through the app's own button, where the keyboard is not asked before the app takes the text. Taking the space off before the Enter's action would have changed none of the 247.
+- An apostrophe typed behind a tap of the chain stands behind the space (`Ankara 'da`). Counted: an apostrophe was typed 9 times, 7 of them inside a word being typed and none right after a tap or after a tap and a backspace; no hyphen was typed.
+
+Both stay as built. They are worth a second look with the first recording made on 0.22.0.
 
 **Smaller points, not changed:** with "Autospace after punctuation" off a comma behind these taps gets no space; a word opened again by the backspace shows the alternatives stored at the tap; "Shift removes autospace" does not act behind these taps; the two news texts do not say "while Turkish is one of the keyboard's languages"; no test for a tap that replaces a swiped word. Older than this version: an entry that replaces more than the typed letters and whose word the pack knows leaves the text in front.
