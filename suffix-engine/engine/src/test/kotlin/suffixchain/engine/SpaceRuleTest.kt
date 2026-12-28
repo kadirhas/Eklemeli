@@ -42,10 +42,19 @@ class SpaceRuleTest {
             "a quote mark at the end" to facts(endsWithQuote = true),
         )
         for ((what, facts) in held) for (fixFor in FixFor.values()) for (packSentence in listOf(false, true)) {
-            // A restore and a name are the fixes that HeliBoard's own correction does not hold back (below).
-            if ((fixFor == FixFor.RESTORED || fixFor == FixFor.NAME) && facts.stockCorrection) continue
+            // A restore, a name and a twin are the fixes that HeliBoard's own correction does not hold back (below).
+            if ((fixFor == FixFor.RESTORED || fixFor == FixFor.NAME || fixFor == FixFor.TWIN) && facts.stockCorrection) continue
             assertFalse(SpaceRule.mayWrite(facts, fixFor, packSentence, fixReplacesEveryDigit = true), "$what, $fixFor")
         }
+    }
+
+    /** Design 7.31: a twin is written as a restored word is, over the keyboard's own correction and over a continuation. */
+    @Test
+    fun aTwinIsHeldBackByNeitherACorrectionNorAContinuation() {
+        assertTrue(SpaceRule.mayWrite(ok, FixFor.TWIN, false))
+        assertTrue(SpaceRule.mayWrite(facts(stockCorrection = true), FixFor.TWIN, false))
+        assertTrue(SpaceRule.mayWrite(ok.with(pack = true, other = true), FixFor.TWIN, false))
+        assertFalse(SpaceRule.mayWrite(facts(digits = true), FixFor.TWIN, false))
     }
 
     @Test
