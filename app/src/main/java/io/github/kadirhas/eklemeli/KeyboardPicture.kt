@@ -4,6 +4,7 @@ package io.github.kadirhas.eklemeli
 import helium314.keyboard.latin.WordComposer
 import suffixchain.engine.FixRule
 import suffixchain.engine.KeyGrid
+import suffixchain.engine.MarkedTwins
 import suffixchain.engine.Meant
 
 /**
@@ -56,13 +57,22 @@ class KeyboardPicture internal constructor(private val grid: KeyGrid, internal v
      * Since 0.21.0 two or three letters are read as a common word one key away ([FixRule.withShortWords],
      * design 7.27), and since 0.21.2 letters that are no word as the common word with two neighbouring
      * letters in the other order ([FixRule.withSwappedLetters], design 7.29); since 0.21.3 also over a
-     * reading of the letters by spelling alone ([FixRule.withSwapsOverSpelling]).
+     * reading of the letters by spelling alone ([FixRule.withSwapsOverSpelling]). Since 0.23.0 plain
+     * letters that are a word may be written as their twin with a Swedish `å` or `ä`
+     * ([FixRule.withMarkedTwins], design 7.31); a keyboard without Swedish, or with keys for both
+     * letters ([twinLetters]), answers as before.
      */
     val rule: FixRule = when {
         grid.lacking.isEmpty() -> FixRule.KEYBOARD
         ownLanguage -> FixRule.PLAIN
         else -> FixRule.PLAIN.copy(restoreOtherFrom = Long.MAX_VALUE)
-    }.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling()
+    }.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling().withMarkedTwins()
+
+    /**
+     * Of the Swedish letters `å` and `ä` those this keyboard has no key for, while it has a key
+     * for `a` (design 7.31); empty on a Swedish layout, and on a page without letters.
+     */
+    val twinLetters: String = MarkedTwins.lacking(grid.letters)
 
     /**
      * What the letters of [typed] may have been meant as, from where each was touched, under

@@ -31,6 +31,9 @@ class KeyGrid private constructor(
 ) {
     private val around: LetterSwaps = LetterSwaps.fromKeyCentres(centres)
 
+    /** The letters this keyboard has a key for, in small letters. */
+    val letters: Set<Char> get() = centres.keys
+
     /**
      * What the letters of [typed] may have been meant as, from where each was touched.
      *

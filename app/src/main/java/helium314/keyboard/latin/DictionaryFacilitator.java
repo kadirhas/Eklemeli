@@ -175,6 +175,15 @@ public interface DictionaryFacilitator {
         return Dictionary.NOT_A_PROBABILITY;
     }
 
+    /**
+     * Eklemeli: how common the word, spelled exactly so, is in this one enabled language, as the
+     * reading of the sentence's language counts it (design 7.22): 0 to 255, for the pack's
+     * language the pack's own count. Below 0 if the language does not have the word.
+     */
+    default int languageCount(final String word, final Locale locale) {
+        return Dictionary.NOT_A_PROBABILITY;
+    }
+
     void clearUserHistoryDictionary(final Context context);
 
     @NonNull List<DictionaryStats> getDictionaryStats(final Context context);

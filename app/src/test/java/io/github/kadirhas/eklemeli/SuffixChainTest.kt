@@ -10,6 +10,7 @@ import org.mockito.Mockito
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import suffixchain.engine.LetterSwaps
+import suffixchain.engine.MarkedTwins
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.SentenceLanguage
 import suffixchain.engine.Sentences
@@ -1229,5 +1230,102 @@ class SuffixChainTest {
         assertEquals("tr", SuffixChain.barLanguage())
         SuffixChain.setEngineForTest(null)
         assertEquals("", SuffixChain.barLanguage())
+    }
+    // ---- Swedish å and ä from a plain a (design 7.31) ------------------------------------------
+
+    /** Turkish keys, Swedish with Turkish added, the Swedish table, in a sentence read as [sentence]. */
+    private fun withTwins(sentence: Locale, main: Locale = TwinFacts.swedish) {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setPictureForTest(TurkishKeys.picture)
+        SuffixChain.setNextWordsForTest(listOf(TwinFacts.table()))
+        SuffixChain.setDictionaries(TwinFacts.dictionaries(sentence, main))
+    }
+
+    @Test
+    fun inASwedishSentenceTheWordBeforeChoosesTheTwin() {
+        withTwins(TwinFacts.swedish)
+        val answer = SuffixChain.markedTwin("ar", "jag")
+        assertEquals("är", answer?.writes)
+        assertEquals(MarkedTwins.Step.PAIR, answer?.step)
+        assertEquals(MarkedTwins.Place.READ, answer?.place)
+        assertEquals("år", SuffixChain.markedTwin("ar", "två")?.writes)
+        assertEquals("är", SuffixChain.markedTwin("ar", "två")?.second)
+        // the typed letters are what the table has most: the twin is offered
+        val typed = SuffixChain.markedTwin("har", "jag")
+        assertNull(typed?.writes)
+        assertEquals("här", typed?.offer)
+        // without a pair the list's count decides, also where no word before can be told
+        assertEquals("är", SuffixChain.markedTwin("ar", null)?.writes)
+        assertEquals(MarkedTwins.Step.COUNT, SuffixChain.markedTwin("ar", null)?.step)
+    }
+
+    @Test
+    fun inAnotherSentenceOnlyAClearlySwedishWordBeforeLetsATwinBeWritten() {
+        withTwins(turkish)
+        val answer = SuffixChain.markedTwin("ar", "jag")
+        assertEquals("är", answer?.writes)
+        assertEquals(MarkedTwins.Place.BEFORE, answer?.place)
+        // `han` is a common word of Turkish too, and the start of a sentence says nothing
+        assertNull(SuffixChain.markedTwin("ar", "han"))
+        assertNull(SuffixChain.markedTwin("ar", Sentences.START))
+        assertNull(SuffixChain.markedTwin("ar", null))
+        // behind a clearly Swedish word a count alone writes nothing
+        assertNull(SuffixChain.markedTwin("ar", "det"))
+    }
+
+    @Test
+    fun typedLettersThatAreAWordOfAnotherLanguageStandWithItsCount() {
+        withTwins(TwinFacts.swedish)
+        // `dar` is a Turkish word of the list (100) and no Swedish one; `där` counts 170
+        assertEquals("där", SuffixChain.markedTwin("dar", "jag")?.writes)
+        // `da` counts 220 in Turkish, `då` 190 in Swedish: it stays and the twin is offered
+        val stays = SuffixChain.markedTwin("da", "jag")
+        assertNull(stays?.writes)
+        assertEquals("då", stays?.offer)
+        // letters that are a word nowhere are the corrector's
+        assertNull(SuffixChain.markedTwin("fran", "jag"))
+    }
+
+    @Test
+    fun aFirstCapitalIsAskedAsTheSmallWordAndAsTheName() {
+        withTwins(TwinFacts.swedish)
+        assertEquals("är", SuffixChain.markedTwin("Ar", "jag")?.writes)
+        assertEquals("åsa", SuffixChain.markedTwin("Asa", "jag")?.writes)
+        assertNull(SuffixChain.markedTwin("asa", "jag"))
+        assertNull(SuffixChain.markedTwin("AR", "jag"))
+    }
+
+    @Test
+    fun withoutATableSwedishOrMissingKeysNoTwinIsAsked() {
+        withTwins(TwinFacts.swedish)
+        SuffixChain.setNextWordsForTest(emptyList())
+        assertNull(SuffixChain.markedTwin("ar", "jag"))
+        SuffixChain.setNextWordsForTest(listOf(TestPack.turkishNextWords()))
+        assertNull(SuffixChain.markedTwin("ar", "jag"))
+        // Swedish is not one of the keyboard's languages
+        withTwins(TwinFacts.swedish, main = Locale.ENGLISH)
+        assertNull(SuffixChain.markedTwin("ar", "jag"))
+        // a keyboard with keys for both letters, and one with a key for `ä` alone
+        withTwins(TwinFacts.swedish)
+        SuffixChain.setPictureForTest(KeyboardLetters.pictureOf(TwinFacts.keysWith("åä"), turkish))
+        assertNull(SuffixChain.markedTwin("ar", "jag"))
+        SuffixChain.setPictureForTest(KeyboardLetters.pictureOf(TwinFacts.keysWith("ä"), turkish))
+        // `är` has a key and is never read from an `a`: behind `jag` only the count of `år` is left to speak
+        assertEquals("år", SuffixChain.markedTwin("ar", "jag")?.writes)
+        assertEquals(MarkedTwins.Step.COUNT, SuffixChain.markedTwin("ar", "jag")?.step)
+        assertNull(SuffixChain.markedTwin("ar", "två")?.second)
+        // no dictionaries, no pack
+        SuffixChain.setDictionaries(null)
+        assertNull(SuffixChain.markedTwin("ar", "två"))
+        SuffixChain.setEngineForTest(null)
+        assertNull(SuffixChain.markedTwin("ar", "två"))
+    }
+
+    @Test
+    fun aTwinMarksNothingAsLeftAlone() {
+        withTwins(TwinFacts.swedish)
+        SuffixChain.fixTakenBack("ar", "är")
+        assertEquals("är", SuffixChain.markedTwin("ar", "jag")?.writes)
+        assertFalse(SuffixChain.keepsAsTyped("ar", null, false))
     }
 }

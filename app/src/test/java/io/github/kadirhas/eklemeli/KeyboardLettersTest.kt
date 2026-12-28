@@ -50,33 +50,33 @@ class KeyboardLettersTest {
     @Test fun `the Turkish layout in pixels gives the terminal's picture`() = assertTerminalPicture(TurkishKeys.picture)
 
     @Test fun aKeyboardWithoutTheLettersRestoresThem() {
-        assertEquals(FixRule.PLAIN.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling(), UsKeys.picture.rule)
+        assertEquals(FixRule.PLAIN.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling().withMarkedTwins(), UsKeys.picture.rule)
         assertEquals(TestPack.plainLetters, UsKeys.picture.lacking)
         val reading = UsKeys.picture.reading(null, "yaptim")
         assertEquals("ı", reading.restoresOf('i'))
         assertEquals("", reading.restoresOf('y'))
-        assertEquals(FixRule.PLAIN.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling(), reading.rule)
+        assertEquals(FixRule.PLAIN.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling().withMarkedTwins(), reading.rule)
     }
 
     @Test fun aKeyboardWithEveryLetterAsksAsBefore() {
         // The pack's pairs are handed over, and a Turkish layout has a key for each of their letters.
         val picture = KeyboardLetters.pictureOf(TurkishKeys.keys, turkish, TestPack.plainLetters)
-        assertEquals(FixRule.KEYBOARD.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling(), picture.rule)
+        assertEquals(FixRule.KEYBOARD.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling().withMarkedTwins(), picture.rule)
         assertEquals(emptyMap(), picture.lacking)
         val reading = picture.reading(null, "yaptim")
-        assertEquals(FixRule.KEYBOARD.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling(), reading.rule)
+        assertEquals(FixRule.KEYBOARD.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling().withMarkedTwins(), reading.rule)
         assertEquals("", reading.restoresOf('i'))
         // And a keyboard that was told of no pairs, as with a pack built before them.
-        assertEquals(FixRule.KEYBOARD.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling(), KeyboardLetters.pictureOf(UsKeys.keys, turkish).rule)
+        assertEquals(FixRule.KEYBOARD.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling().withMarkedTwins(), KeyboardLetters.pictureOf(UsKeys.keys, turkish).rule)
     }
 
     @Test fun aKeyboardOfAnotherLanguageKeepsThatLanguagesWords() {
         val rule = UsKeys.pictureOfAnotherLanguage.rule
         assertEquals(Long.MAX_VALUE, rule.restoreOtherFrom)
         assertEquals(3.0, rule.restoreMargin)
-        assertEquals(FixRule.PLAIN.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling(), rule.copy(restoreOtherFrom = FixRule.PLAIN.restoreOtherFrom))
+        assertEquals(FixRule.PLAIN.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling().withMarkedTwins(), rule.copy(restoreOtherFrom = FixRule.PLAIN.restoreOtherFrom))
         // With every key it is the old rule, whatever the keyboard's language.
-        assertEquals(FixRule.KEYBOARD.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling(), KeyboardLetters.pictureOf(TurkishKeys.keys, turkish, TestPack.plainLetters, ownLanguage = false).rule)
+        assertEquals(FixRule.KEYBOARD.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling().withMarkedTwins(), KeyboardLetters.pictureOf(TurkishKeys.keys, turkish, TestPack.plainLetters, ownLanguage = false).rule)
     }
 
     @Test fun `capital keys give the picture of their small letters`() =
@@ -147,6 +147,29 @@ class KeyboardLettersTest {
         assertTrue(middle.isNotEmpty() && middle.all { it.support < 0.01 }, "supports ${middle.map { it.support }}")
         // a keyboard without a number row: a digit has no key in the picture and says nothing
         assertTrue(TurkishKeys.picture.reading(low, "geli5or").at(4, '5').isEmpty())
+    }
+
+    // ------- Swedish å and ä from a plain a (design 7.31) ---------
+
+    @Test fun `keys without the Swedish letters lack both, and keys with one of them the other`() {
+        assertEquals("åä", TurkishKeys.picture.twinLetters)
+        assertTrue(TurkishKeys.picture.rule.markedTwins)
+        assertEquals("åä", UsKeys.picture.twinLetters)
+        assertEquals("å", KeyboardLetters.pictureOf(TwinFacts.keysWith("ä"), turkish).twinLetters)
+        assertEquals("ä", KeyboardLetters.pictureOf(TwinFacts.keysWith("å"), turkish).twinLetters)
+        assertEquals("", KeyboardLetters.pictureOf(TwinFacts.keysWith("åä"), turkish).twinLetters)
+    }
+
+    @Test fun `capital keys count as their small letters`() {
+        val shifted = TurkishKeys.keys.map { LetterKey(String(Character.toChars(it.code)).uppercase(turkish).codePointAt(0), it.centreX, it.centreY) }
+        assertEquals("åä", KeyboardLetters.pictureOf(shifted, turkish).twinLetters)
+        val swedish = TwinFacts.keysWith("ÅÄ").map { if (it.code == 'a'.code) LetterKey('A'.code, it.centreX, it.centreY) else it }
+        assertEquals("", KeyboardLetters.pictureOf(swedish, turkish).twinLetters)
+    }
+
+    @Test fun `keys without an a lack neither letter`() {
+        assertEquals("", KeyboardLetters.pictureOf(TurkishKeys.numberRow, turkish).twinLetters)
+        assertEquals("", KeyboardLetters.pictureOf(TurkishKeys.keys.filter { it.code != 'a'.code }, turkish).twinLetters)
     }
 
     @Test fun `the distances of the touch points are given without the letters`() {

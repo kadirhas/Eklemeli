@@ -19,6 +19,7 @@ import suffixchain.engine.CompiledPack
 import suffixchain.engine.EngineOptions
 import suffixchain.engine.FirstSuggestion
 import suffixchain.engine.LetterSwaps
+import suffixchain.engine.MarkedTwins
 import suffixchain.engine.Names
 import suffixchain.engine.NextWordGuesses
 import suffixchain.engine.NextWords
@@ -111,6 +112,10 @@ object SuffixChain {
     /** The letter keys on screen as fingers hit them; null until a keyboard is shown. */
     @Volatile
     private var keyboardPicture: KeyboardPicture? = null
+
+    /** Of the Swedish `å` and `ä` the letters the last page with letters had no key for (design 7.31). */
+    @Volatile
+    private var twinLetters: String = ""
 
     /**
      * For the recording mode: the strings the engine asked "is this a word of another enabled
@@ -289,15 +294,19 @@ object SuffixChain {
      * pack's language leaves that keyboard's picture in place: a word that ends with a space
      * pressed on that page was typed on the letters, and so was a restore taken back there.
      * Over a keyboard with every letter such a page takes the picture's place, as before
-     * letters were restored.
+     * letters were restored. Which of the Swedish letters have no key ([markedTwin]) is always
+     * what the last page with letters said.
      */
     @JvmStatic
     fun useKeyboard(keyboard: Keyboard) {
         if (pinnedPicture != null) return
         val current = loaded ?: return
-        if (!keyboard.mId.element.isAlphabet && keyboardPicture?.rule?.restores == true) return
+        val letters = keyboard.mId.element.isAlphabet
+        if (!letters && keyboardPicture?.rule?.restores == true) return
         // The pack names the letters a keyboard may lack; the picture keeps those this one has no key for.
-        keyboardPicture = KeyboardLetters.pictureOf(keyboard, current.locale, current.engine.plainLetters)
+        val picture = KeyboardLetters.pictureOf(keyboard, current.locale, current.engine.plainLetters)
+        keyboardPicture = picture
+        if (letters) twinLetters = picture.twinLetters
     }
 
     /**
@@ -640,6 +649,40 @@ object SuffixChain {
         val word = SwappedLetters.fix(typed, rule, facts, count) ?: return null
         lastSuggestionFix = typed to word
         return word
+    }
+
+    /**
+     * Swedish `å` and `ä` typed as a plain `a` (design 7.31): what the space makes of [typed]
+     * behind the word [before], every word in small letters; null where the rule is not asked.
+     * It is asked where Swedish is one of the keyboard's languages with a table of word pairs,
+     * and the keyboard on screen has a key for `a` and none for at least one of the two letters.
+     * The sentence is Swedish where the reading of 7.22 says so; the word before is clearly
+     * Swedish where Swedish is the only language it is common in. The conditions of the space
+     * itself are the caller's. Nothing is remembered and nothing left alone: both spellings are
+     * words their writer needs, so a twin that was taken back is written again the next time.
+     * None of its questions is kept for the recording.
+     *
+     * @param before the word before as [wordBefore] gives it; null where none can be told
+     */
+    fun markedTwin(typed: String, before: String?): MarkedTwins.Answer? {
+        val current = loaded ?: return null
+        val facilitator = dictionaries ?: return null
+        val tables = nextTables?.takeIf { MarkedTwins.LANGUAGE in it.languages } ?: return null
+        val pinned = pinnedPicture
+        val lacking = pinned?.twinLetters ?: twinLetters
+        val rule = (pinned ?: keyboardPicture)?.rule ?: return null
+        if (lacking.isEmpty() || !rule.markedTwins || typed.length < MarkedTwins.SHORTEST || typed.none { it == MarkedTwins.PLAIN || it == 'A' }) return null
+        val enabled = (listOf(facilitator.mainLocale) + (Settings.getValues()?.mSecondaryLocales ?: emptyList()) + current.locale).distinctBy { it.language }
+        val swedish = enabled.firstOrNull { it.language == MarkedTwins.LANGUAGE } ?: return null
+        val others = enabled.filter { it !== swedish }
+        val facts = MarkedTwins.Facts(
+            lacking = lacking, before = before, sentenceIsSwedish = facilitator.currentLocale.language == MarkedTwins.LANGUAGE,
+            count = { word -> facilitator.mainDictionaryFrequency(word, swedish) },
+            weight = { word, next -> tables.weight(MarkedTwins.LANGUAGE, word, next) },
+            otherCount = { word -> others.maxOfOrNull { locale -> LanguageReading.spellings(word, locale).maxOf { facilitator.languageCount(it, locale) } } ?: -1 },
+            clearlySwedish = { word -> facilitator.languagesWhereCommon(word).let { it.size == 1 && it.first().language == MarkedTwins.LANGUAGE } },
+        )
+        return MarkedTwins.ask(typed, rule, facts)
     }
 
     /** [keepsAsTyped] is true for [typed] only as a word of another language's list with a chain behind it; asked the same way. */
@@ -1045,6 +1088,7 @@ object SuffixChain {
     fun setEngineForTest(engine: SuffixEngine?, language: String = "tr", personalFile: File? = null) {
         started.set(true)
         keyboardPicture = null
+        twinLetters = ""
         pinnedPicture = null
         pinnedSwaps = null
         nextTables = null

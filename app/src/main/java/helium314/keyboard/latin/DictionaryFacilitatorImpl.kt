@@ -222,7 +222,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
      * without a main dictionary counts a word that its other dictionaries have, the typing
      * history aside, as [KNOWN_WITHOUT_MAIN_DICTIONARY].
      */
-    private fun languageCount(word: String, locale: Locale): Int {
+    override fun languageCount(word: String, locale: Locale): Int {
         val group = dictionaryGroups.firstOrNull { it.locale == locale } ?: return Dictionary.NOT_A_PROBABILITY
         if (word.isEmpty() || group.isBlacklisted(word)) return Dictionary.NOT_A_PROBABILITY
         val main = group.getDict(Dictionary.TYPE_MAIN)?.takeIf { it.isInitialized }

@@ -85,6 +85,26 @@ class KeyboardPagesTest {
     }
 
     @Test
+    fun aPageOfSymbolsKeepsTheLettersPageForTheSwedishLetters() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        SuffixChain.setNextWordsForTest(listOf(TwinFacts.table()))
+        SuffixChain.setDictionaries(TwinFacts.dictionaries(TwinFacts.swedish))
+        SuffixChain.useKeyboard(keyboard("tr", "turkish", letters))
+        assertEquals("är", SuffixChain.markedTwin("ar", "jag")?.writes)
+        // the space was pressed on a page of symbols: the word was typed on the letters
+        for (page in symbols) {
+            SuffixChain.useKeyboard(keyboard("tr", "turkish", page))
+            assertEquals("är", SuffixChain.markedTwin("ar", "jag")?.writes, "$page")
+        }
+        // a Swedish layout has the keys, also behind its own symbols
+        SuffixChain.useKeyboard(keyboard("sv", "qwerty+", letters))
+        assertNull(SuffixChain.markedTwin("ar", "jag"))
+        SuffixChain.useKeyboard(keyboard("sv", "qwerty+", symbols[0]))
+        assertNull(SuffixChain.markedTwin("ar", "jag"))
+        SuffixChain.setDictionaries(null)
+    }
+
+    @Test
     fun aRestoreTakenBackOnAPageOfSymbolsIsLeftAlone() {
         for (page in symbols) {
             SuffixChain.setEngineForTest(TestPack.engine())
