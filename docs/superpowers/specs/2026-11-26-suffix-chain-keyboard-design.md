@@ -1994,6 +1994,17 @@ Behind that space everything is as behind the space of a chain tap (7.19, 7.15):
 
 **Version.** 0.22.0, version code 37.
 
+**Set in the build** (2026-12-28; results in `docs/wp34-notes.md`).
+
+- The space at once is written only while the pack's language is among the keyboard's languages and "Suffix suggestions" is on (`SuffixChain.isActiveFor`), as the rule of 7.19 is. A keyboard without Turkish stays HeliBoard here, with the owed space.
+- An entry that replaces more than the typed letters (HeliBoard's entry for a word with a digit in it) keeps the owed space: HeliBoard deletes that text in the box without counting it, and the place behind a space written there would not be known.
+- A word opened again by the backspace counts as a tapped form that stayed open, as in 7.19.
+- A deleted space is counted for these words as for a form of the chain. The count only arranges the bar behind a later tap of the same word; no word and no stem is learned from it.
+- The condition for the space is one function for both kinds of tap (`InputLogic.tapGetsItsSpace`), asked before the word is written.
+- The bar behind these words: in a Turkish sentence two endings the engine reads onto the word and a guess for the next word; in a sentence of another language, behind a word with a capital inside, and where the engine's answer is for other letters than the tapped ones (a correction), HeliBoard's guesses. A tap on an ending goes on with the word only where the bar shows endings.
+- An apostrophe or a hyphen typed right behind the space of such a word takes the space (`hello's`), as HeliBoard never owed a space in front of it. Behind a tap of 7.19 nothing changes.
+- An Enter key that searches or sends does not take the space away; only an Enter that starts a line does. The sentence above ("Enter takes it away") holds for that one. Whether the keyboard takes the space off before an app's action is left to the owner.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -2094,6 +2105,9 @@ Each is a stopping point. The detailed plan is written separately.
 | 31 | Two fixes from a test on the phone (`docs/wp31-notes.md`; the owner's word, 2026-12-25). A longer form tapped for the only word of a box keeps the letters both forms share; the space writes no correction that splits the typed word | Tests with a box that starts over when emptied; the emulator's lists come out as the baseline. The app in which it was seen is not on the emulator | 0.21.1 |
 | 32 | Two neighbouring letters in the wrong order, and a name typed with its mark (7.29; the owner's word, 2026-12-25; `docs/wp32-notes.md`). Letters that are no word are written as the common word of the pack they are with one pair turned; a name typed with its apostrophe keeps the suffix that was typed | On the six recordings the rule writes 5 words: 3 the owner had fixed by hand to that word, 1 marked as a slip, 1 open. The emulator's lists: all 732 earlier lines as the baseline, the `Ankara'da` line now as hoped, and 9 new lines | 0.21.2 |
 | 33 | Swapped letters over a word of another language with an ending, and the recorder starts by itself in Duolingo (7.29 and 7.23; the owner's word, 2026-12-27; `docs/wp33-notes.md`). Counted on the seventh recording first | On the seven recordings the change writes 3 words: 2 the owner had fixed by hand to that word, 1 a slip that had stayed and was meant as that word (the owner's mark, 2026-12-27). The emulator's quick lists: all 103 earlier lines as the baseline, and 6 new lines | 0.21.3 |
+| 34 | A space after every tap, whatever the word (7.30; the owner's word, 2026-12-27; `docs/wp34-notes.md`). A tapped word that is not Eklemeli's own went through HeliBoard's pick, which only owes the space; now it is written at once and marked like the space behind a tap of the chain | On the recordings made on 0.13.0 or later: 249 taps in 2,143 words, 129 of them with the space only owed. The emulator's lists: all 747 earlier lines as the baseline, and 9 new lines | 0.22.0 |
+
+**State on 2026-12-28:** package 34 (7.30) is built as version 0.22.0 (`docs/wp34-notes.md`): every word tapped on the bar gets its space at once while Turkish is one of the keyboard's languages, and what follows that space (a letter, a comma, a typed space, a backspace) behaves as behind a tap of the chain. An independent review found no lost or double space; its points about the bar and about an apostrophe behind such a tap were fixed. It is not merged and not released: each waits for the owner's word. Open for the owner: whether the space of a tap is taken off before an Enter that searches or sends, whether an apostrophe behind a tap of the chain joins the word as well, and the phone test.
 
 **State on 2026-12-27:** a seventh recording (770 new words, everyday typing, most of it on 0.21.2) is the first independent look at 0.20.0 to 0.21.2: hand fixes after the space fell to 4.7% of words (7.8% in the fifth recording) and corrections taken back to 10.9% (16.7%). It showed two turned pairs the rule of 0.21.2 had not written; version 0.21.3 (7.29, `docs/wp33-notes.md`) closes that gap and adds Duolingo to the apps where the recorder starts by itself (7.23).
 
