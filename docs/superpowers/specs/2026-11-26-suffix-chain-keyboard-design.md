@@ -2005,6 +2005,117 @@ Behind that space everything is as behind the space of a chain tap (7.19, 7.15):
 - An apostrophe or a hyphen typed right behind the space of such a word takes the space (`hello's`), as HeliBoard never owed a space in front of it. Behind a tap of 7.19 nothing changes.
 - An Enter key that searches or sends does not take the space away; only an Enter that starts a line does. The sentence above ("Enter takes it away") holds for that one. Whether the keyboard takes the space off before an app's action is left to the owner.
 
+### 7.31 Swedish å and ä from a plain a (owner's decision, 2026-12-28)
+
+**Intent.** The owner writes Swedish on the Turkish layout, which has a key for `ö` and none for `å` or `ä`, and types both as a plain `a`. On 2026-12-15: "if I write ar it writes ar and does not even suggest är". On 2026-12-28, after typing the same Swedish sentences on SwiftKey and on Eklemeli: "I have a turkish layout on both, and I always written them with a. That's what I mean, swiftkey is amazing at fixing har or här based on the context, eklemeli misses that completely." In that test Eklemeli left `aker`, `pa` and `har` where `åker`, `på` and `här` were meant, in a sentence it read as Swedish; the longer words (`hjälpa`, `trädgården`, `förstår`) came out right. The wish is that the space writes the word with its letter, and that between two words that both exist (`har`, `här`) the word before decides. It was left out of 7.22 on purpose and is this package.
+
+**What 0.22.0 does today.** HeliBoard's corrector looks letters up without their marks, so for letters that are no word it finds the marked word and writes it (`hjalpa`). Where the plain letters are themselves a word of the Swedish list, nothing is corrected: `ar`, `pa`, `har`, `sa`, `dar`, `da`, `far` are all entries of that list (`pa` is counted 83 of 255 and `på` 202, `har` 194 and `här` 158). The bar showed `åker` second for `aker` and nothing for `pa` and `har`. Nothing in the keyboard looks at the word before when it corrects. 7.14 restores letters for the pack's language only.
+
+**How often.** Counted on 2026-12-27 and 2026-12-28 by scripts outside the repository, on the Swedish text collection of 7.21; nothing of the owner's. The pairs were counted on its first 150 million words and the rule was tried on words behind them (29 million for the first count, 22.6 million for the others). Unit: a word of the tried text; "wrong" = the text has another word than the rule would have written for its plain spelling. The Swedish list is HeliBoard's (196,738 words).
+
+- 18.7 of 100 words have `å` or `ä`. For 10.5 of 100 the plain spelling is itself a word of the list, so it stays as typed today. For 7.75 of 100 it is no word and the corrector has to write it. 9.9 of 100 are plain words that have a marked twin and must stay (`har`, `att`, `var`, `han`, `vad`).
+- It is concentrated: `ar` alone is 3.3 of 100 words; the 20 most common plain spellings hold 81% of today's wrong words, 200 hold 98%.
+
+| Wrong words per 1,000 words of text | Marked word left plain | Right plain word changed | Wrong one of several marked | Together |
+|---|---|---|---|---|
+| Today | 105 | 0 | 1 | 106 |
+| The more common of the twins, always | 14.0 | 4.3 | 1.3 | 19.6 |
+| The word before, counts of every pair | 4.2 | 2.9 | 0.4 | 7.5 |
+| The word before, the table of 7.21 as shipped, else the list's count | 7.2 | 4.0 | 1.0 | 12.2 |
+| The same without the table's cut of 100 next words per word | 4.9 | 3.2 | 0.5 | 8.5 |
+| Two words before, counts of every sequence | 3.2 | 2.5 | 0.4 | 6.0 |
+
+- **A margin does not pay.** Asking that the marked word be 10 times ahead of the plain one behind that word, with the shipped table: 15.6 marked words left plain and 3.0 right plain words changed, 19.6 together in place of 12.2.
+- **Where in the sentence.** Of the 105 words left plain today, 12 are the first word of their sentence, 28 the second, 16 the third and 49 a later one.
+- **The language has to be looked at.** The same rule run over Turkish and English text of the same collection (12 and 17.5 million words), with no look at the sentence's language, changes 7 of 1,000 Turkish words and 22 of 1,000 English words (`sana` as `såna`, `a` as `å`).
+- **Behind a clearly Swedish word it is safe without the reading.** A narrow form of the rule, which writes only behind a word that is clearly Swedish (the Swedish list counts it 30 points higher than the Turkish and the English list do, or they lack it) and only where the shipped table has the marked word behind that word: it changes 0.012 of 1,000 Turkish words and 0.003 of 1,000 English words. On the Swedish text it writes 24.8 of the 29.6 marked words per 1,000 that stand second in their sentence, and 0.7 wrongly. The lists stood in for the reading's own comparison (7.22), which takes Turkish counts from the pack.
+- **An offer on the bar outside Swedish sentences is rare.** An offer of the most common marked twin, shown where the Swedish list counts it 30 points higher than the Turkish and English lists count the typed letters, would show for 0.76 of 1,000 Turkish words and 0.61 of 1,000 English words, and would name the meant word for 8.2 of the 12.9 marked first words per 1,000 words of Swedish text.
+
+All of it is counted on film subtitles and tried on film subtitles. The owner's Swedish is about 6 of 100 of the words they type (48 of 770 in the seventh recording), nearly all in one app.
+
+**Goals.**
+
+1. In a sentence read as Swedish, a plain spelling that is a word and has a marked twin is written as the word the word before speaks for: at most 15 wrong words per 1,000 words of Swedish text on the bench, where today has about 106.
+2. The second word of a Swedish sentence is reached although the sentence is not yet read as Swedish (`Jag ar`).
+3. The other twin is on the bar, so that one tap corrects the rule.
+4. Turkish and English typing is written as in 0.22.0.
+
+**Non-goals.**
+
+- `ö` typed as `o` (an English layout). Not counted; the owner's layout has the key.
+- A keyboard without Turkish among its languages. The tables of 7.21 and every rule of Eklemeli's at the space are asked only while the pack's language is one of the keyboard's languages; this rule sits with them.
+- Letters that are a word of no enabled language (`hjalpa`). HeliBoard's corrector writes those today and keeps them. The build counts on the emulator how many of the common ones it leaves, and reports them.
+- A table of its own for these words (approach B below), two words before, learning from what the owner takes back.
+- The marks of other languages (German, French).
+
+**Anti-goals.** A Turkish or an English word written as a Swedish one in a Turkish or English sentence. A Swedish offer on the bar in most Turkish sentences (`da`, `var`, `han`, `sana` are plain spellings with a twin). A right `har` that cannot be kept.
+
+**Approaches** (2026-12-28).
+
+- **A. A rule at the space that asks the Swedish table of 7.21 as it ships, and the list's count where the table says nothing. Chosen by the owner.** No new data, the APK does not grow. About 12 wrong words per 1,000 words of Swedish text.
+- *B. A plus a small table of its own:* the pairs whose second word is one of the 3,603 twin words, without the cut of 100 next words per word (57,886 pairs seen 20 times, of which the shipped table holds 40,000; about a quarter of a megabyte). About 8 wrong per 1,000. For the owner the difference is about 1 word in 4,000 they type. Left for later, if misses show on the phone.
+- *The more common twin, always.* 19.6 wrong per 1,000, and it can never write `här`, the owner's own example, because `har` is the more common word.
+- *Two words before.* 6.0 against 7.5 on counts of everything, for a table several times the size.
+- *HeliBoard's corrector with other weights.* It does not correct letters that are a word, and it does not look at the word before.
+
+**The rule.**
+
+*Which keyboards.* Swedish is one of the keyboard's languages, the pack's language is too, and the keyboard on screen has no key for `å` and none for `ä`, read from the keyboard as 7.14 reads the pack's letters (`KeyboardLetters`). A letter the keyboard has a key for is never read as another: on a layout with `ä` and without `å` only `å` is tried. On the Swedish layout the rule is never asked.
+
+*Which letters.* The letters typed for one word, at the space or the mark that ends it: letters only (no digit, no apostrophe), with at least one `a`, no capital behind the first letter. A first capital is kept on what is written (`Ar` as `Är`).
+
+*The twins.* Every spelling that the typed letters give when one or more of their `a` are read as `å` or as `ä`, and that the Swedish main dictionary counts above 0, as written or in small letters. A dictionary count of 0 is no word here, as in 7.21. Letters with more `a` than the builder's bound (so many that the spellings cannot all be asked within a key's time) have no twins.
+
+*When it is asked.* The typed letters have a twin, and they are themselves a word: of the Swedish list, or of the list of another enabled language, or of the pack. Letters that are a word nowhere stay with HeliBoard's corrector (non-goal). So `nar`, which the Swedish list lacks and the Turkish has, is asked; its Swedish count is 0.
+
+*The choice.* The candidates are the typed letters and their twins.
+
+1. The word before is taken as 7.21 takes it (`SuffixChain.wordBefore`: in the same sentence, also across a comma; the start of a sentence is a word before of its own; none where it cannot be told). The Swedish table is asked how often each candidate follows it. To be added to `NextWords`: the stored weight of one pair, 0 where the table does not have the pair.
+2. If the table has at least one of them behind that word, the candidate with the highest weight is chosen. Equal weights: the higher count in the Swedish list. Still equal: the typed letters.
+3. If the table has none of them behind that word, or no word before can be told, the candidate with the highest count in the Swedish list is chosen; the typed letters where they are equal.
+4. There is no margin (counted above).
+
+*Where it may write.* The chosen candidate is written, if it is a twin, in one of two places:
+
+- **The sentence is read as Swedish:** the reading of 7.22, at the moment the word is typed, as the bar goes by it (`SuffixChain.barLanguage`).
+- **Or the word before is clearly Swedish** and step 2 chose the twin, whatever the reading says: Swedish is the only enabled language in which that word is common (`LanguageReading.commonIn`, the 30 points of 7.22). Step 3 never writes here, and neither does the start of a sentence.
+
+Elsewhere the typed letters stay, and only the bar may show a twin (below).
+
+*The space's conditions* are those of a restored word in 7.14: correction is on, a word is being typed and was not reopened, it has no digit and is not mostly capitals. A suggestion that continues the typed letters does not hold the rule back, and neither does a correction of HeliBoard's own for the same letters. The rule is asked before Eklemeli's other rules at the space; where it writes, they are not asked, and where it writes nothing, everything is as in 0.22.0, also when it chose the typed letters.
+
+*What does not hold it back.* That the owner has written the plain spelling before: their table has `ar` and `pa` from every Swedish sentence typed so far, and the rule would never run. A mark "leave alone" on the plain spelling (7.14, 7.20) is not asked, and the rule sets none.
+
+*Taking back.* One backspace right after the space restores the typed letters, as for every correction. Nothing is remembered: the next `har` is decided again by its own word before. Both twins are words the owner needs, so one that is "left alone from then on", the rule of 7.14, would switch the rule off for the most common words within a week. Proposed to the owner on 2026-12-28 with the other five points; they answered with the choice of approach and corrected none.
+
+*What is learned.* The word that stands in the text is learned and counted by the reading of 7.22 as any written word is: `är` then counts for Swedish alone, where `ar` counted for Turkish and Swedish alike.
+
+**The bar.** While the typed letters have a twin (the same conditions as "when it is asked", every key):
+
+- Where the space will write a twin, it stands in the middle as every correction does, with the typed letters beside it; a tap on them keeps them.
+- Where the rule may write and chose the typed letters (`har` behind `jag`), the best twin is offered, shown and never written, as 7.13 offers a word for a typo that is a word. Only if the table has that twin behind the word before, or the Swedish list counts it at most 40 points under the typed letters: `här` (158 against 194) is offered, `ätt` for `att` is not. The 40 is to be checked on the bench: an offer for no more than 1 word in 10 of Swedish text.
+- Where the rule may not write (the sentence is read as another language and the word before is not clearly Swedish; the first word of a box that was left in Turkish), the most common twin is offered if the Swedish list counts it 30 points or more above what the typed letters count in every other enabled language (the pack's count for the pack's language, on the scale of 7.22). `Ar` gets `Är`; `var`, `da`, `sana` and the English `a` get nothing.
+- A twin that HeliBoard's own suggestions already show is not shown twice. An offer takes the place an offer takes today (7.17).
+
+**The recording.** The keyboard's line for a word names the chosen twin in a field of its own, with what let it be written (`read` for the reading, `before` for the word before, nothing where it was only offered), and the word's own line says `by` with the rule's name. The reader on the PC takes files with and without the field. The bench asks the rule for a keyboard of 0.23.0 or later (`Replay.ruleOf`).
+
+**In the code** (names are the builder's). The rule is a class of the engine module without Android code, like `ShortWord` and `SwappedLetters`: it takes the typed letters, the letters the keyboard lacks, the word before, and three questions as functions (a word's count in the Swedish list, a pair's weight in the table, whether a word is clearly Swedish), and answers with the chosen word and whether it was step 2 or step 3. The keyboard and the bench hand in the same facts. In the keyboard it is asked in `Suggest.kt` beside the other rules, through `SuffixBar` and `SuffixChain`, which ask HeliBoard's Swedish dictionary and the table.
+
+**Proof, before the keyboard is touched.** The rule and a bench report for it are built first (`suffix-engine/`, in the style of `next.sh`; the Swedish, Turkish and English text is read from a folder outside the repository, named on the command line, and the report prints counts only). The build stops and the owner hears the numbers if one of these is not reached:
+
+1. Swedish text, the words behind the first 150 million, with the sentence taken as read as Swedish: at most 15 wrong words per 1,000 words of text among the words with a choice to make, and at most 5 of them right plain words that were changed. The report also has the row for today (it must lie between 95 and 115, or the bench measures something else than this section), the rule with the reading taken as not Swedish (the narrow place alone), and the 25 most common plain spellings.
+2. Turkish and English text, with the sentence taken as not read as Swedish and the real pack and lists behind "clearly Swedish": at most 0.05 changed words per 1,000 words of each.
+3. The recordings, with the reading as recorded (files since 0.16.0 have it with every word; in older files a sentence recorded as Turkish is not Swedish and the rest is taken by the bench's hindsight of 7.22): no kept word of a sentence that hindsight takes as Turkish or English is changed. A changed word in a Swedish sentence is followed to what stood there in the end, as in 7.26: at least 3 that become that word for each kept word that is changed. The Swedish words of the recordings are few (about 250), so this row is reported whatever it says, and only "more broken than fixed" stops the build.
+4. The offers: per 1,000 words of each of the three texts, how many words would show one. At most 1 per 1,000 in Turkish and in English text.
+
+**Tests and the emulator.** Engine tests of the rule with made-up counts: `det har` and `jag har`, `ar` behind a word the table has and behind one it lacks, two marked twins (`ar`: `är`, `år`), a word of another language's list (`nar`), letters that are no word, a capital, a keyboard with one of the two letters, the narrow place with and without a pair, the start of a sentence in both places. In the keyboard `SuggestTest` (the rule writes before HeliBoard's correction; a Turkish sentence keeps `da` and `var`; the offer), `RecordingLinesTest`, `ReplayTest`. A new list for the emulator's sweep (7.28), Turkish with English and Swedish on the Turkish layout, typed with 0.22.0 first as the baseline: the owner's five test sentences of 2026-12-28 typed plain; the 50 most common plain spellings, each behind a word that speaks for the marked word and behind one that speaks for the plain one; a Swedish sentence as the first thing in a box left in Turkish and in one left in English; Turkish and English sentences with `da`, `var`, `han`, `sana`, `a`, `at`; a twin taken back with backspace, and the same word typed again; a tap on the offer; the Swedish layout (nothing may change). The baseline also answers the non-goal's question: which common plain spellings that are no word 0.22.0 leaves.
+
+**Version.** Package 36, version 0.23.0 (version code 38): the rule and the bench first, the proof, then the keyboard, the full sweep (the change is in HeliBoard's shared code at the space), one independent review of the whole branch. A changelog section, a news file for the version, a paragraph in the README; its Turkish section goes to the owner before it is public. Merge, push and release each wait for the owner's word.
+
+**The builder's calls in this section** (the owner agreed to the six proposals of 2026-12-28 as a whole; these go beyond them or fill them in): plain letters that are a word of another enabled language and not of the Swedish list (`nar`) are asked too; the rule is asked before Eklemeli's other rules and before HeliBoard's correction; no "leave alone" mark is asked or set; equal weights go to the list's count and then to the typed letters; the two bounds of the offer (40 points inside a Swedish sentence, 30 outside); the proof's four lines and their numbers; the rule needs Turkish among the keyboard's languages.
+
+**Left to the builder.** The names. The bound on the number of `a`. How the keyboard's missing letters are read for Swedish beside the pack's (`KeyboardLetters.pictureOf` takes the letters to look for). The form of the field in the recording. Where exactly in `Suggest.kt` the rule is asked, as long as its word is written before any other. Whether the bench's Swedish report reads the text itself or a file of counts made from it once.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -2165,6 +2276,7 @@ Each is a stopping point. The detailed plan is written separately.
 - Designed as package 12 (7.16): proper nouns with an apostrophe before the suffix (`Ankara'ya`), from a built-in list. Left for later there: names the list lacks, abbreviations and numbers before a suffix (`TBMM'de`, `5'te`).
 - Built as package 14 (7.21, version 0.15.0): the next word from the word before, from a table of word pairs. Left for later there: a neural model on the phone (measured on the PC as a ceiling), more than one word before, a Turkish stem guessed without its suffixes, tables for other languages.
 - Proposed as package 15 (owner's wish, 2026-12-15; not designed): suffix suggestions that fit the sentence. Today a word's continuations are ranked by the word alone (7.3), so after `ben bunu yap` the bar may show `yaparsın` beside `yaparım`. It starts with a count on the recordings of how often the words before say which person is meant. Counted on 2026-12-24 on the four recordings: 105 verbs in the first or second person in 2,531 Turkish words, 81 of them with no pronoun before; behind a pronoun the wanted form was already on the bar for 22 of 24, and a rule would show it earlier for 2 words and later for 3. Shelved by the owner the same day, to be looked at again if many suggestions in the wrong person are seen.
+- Designed as package 36 (7.31, 2026-12-28): Swedish `å` and `ä` from a plain `a`, chosen by the word before. Left for later there: a small table of its own for these words, `ö` from `o`, a keyboard without Turkish, plain letters that are no word.
 - Designed as package 16 (7.22, 2026-12-23): the sentence's language. Left for later there: a rule that writes `I'll` for `ill` by the word before, and Swedish letters from plain typing. As it was proposed on 2026-12-15: The owner sees a Swedish sentence treated as Turkish after its first word (`jag`), `ar` left as it is with no `är` on the bar, and in English `i` and `ill` sometimes left where they should become `I` and `I'll`. Read from the code: the language comes from HeliBoard's counter per language (`DictionaryFacilitatorImpl.adjustConfidences`), which after Turkish text needs two words of another language to leave Turkish, gives a tie to the keyboard's first language, and counts a Swedish word typed with `a` for `ä` or `å` as the Turkish word it also is; and no letter of Swedish is restored from plain typing as Turkish letters are (7.14). In the three recordings: 30 times `i` alone, 4 left small, each without `I` on the bar; 12 of `ill`, `im`, `ive`, `id`, 7 corrected, 3 tapped, 2 left; about 40 words in a Swedish sentence, too few to judge. It starts with a replay of that counter over the recordings with the app's word lists.
 - Learning the user's own tapping habits for fixing wrong letters, possibly with a heat map of where keys are really hit (7.10). It was planned as package 8, on the numbers per key of 7.11, until the first recording showed it would break about twice as many words as it fixes; package 8 was re-aimed at the corrections the keyboard missed (7.13).
 - Missing, extra or swapped letters, and a missed space bar (left out of 7.11).
