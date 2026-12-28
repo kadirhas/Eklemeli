@@ -101,17 +101,19 @@ object NextPlaces {
      *     bar's language; for a word without one, what the typing it continues said; else null
      * @param language the `lang` of the word's line (since 0.16.0, a keyboard with several
      *     languages): the tag of the language the sentence was read as while the word was typed
+     * @param before the word before as [Sentences.wordBefore] would give it: [Sentences.START], or
+     *     null behind a moved cursor, a word that is not letters or a deleted stretch
      */
     class Written(
         val session: Int, val typed: String, val written: String, val kept: Boolean, val startsSentence: Boolean, val barSentence: Boolean?,
-        val language: String? = null,
+        val language: String? = null, val before: String? = null,
     )
 
     /** Every `word` line of [sessions] in its order, the ones taken back too. */
     fun written(sessions: List<RecSession>, firstSession: Int = 0): List<Written> {
         val drafts = ArrayList<Draft>()
         sessions.forEachIndexed { index, session -> read(session, firstSession + index, drafts) }
-        return drafts.filterNot { it.tap }.map { Written(it.session, it.typed, it.written, it.word != null && !it.gone, it.starts, it.ownSentence ?: it.packSentence, it.language) }
+        return drafts.filterNot { it.tap }.map { Written(it.session, it.typed, it.written, it.word != null && !it.gone, it.starts, it.ownSentence ?: it.packSentence, it.language, it.before) }
     }
 
     /** @param firstSession the number of the first of [sessions] */

@@ -41,6 +41,10 @@ private const val USAGE = """usage:
                                  per known miss, without its letters; --dicts: the folder of the keyboard's
                                  dictionaries, asked about strings the recording has no answer for; --names: also
                                  count what the space would write differently with the names of the pack read
+  $TWINS_USAGE
+                                 Swedish å and ä from a plain a (design 7.31): what the rule would write on public
+                                 text (--as sv: typed with a plain a; --as other: Turkish or English text as it is)
+                                 and on recordings; --tables: the folder with the Swedish table of word pairs
 """
 
 /**
@@ -246,6 +250,7 @@ private fun run(args: Array<String>) {
         }
         args.isNotEmpty() && args[0] == "next" -> nextReport(args.drop(1))
         args.isNotEmpty() && args[0] == "language" -> languageReport(args.drop(1))
+        args.isNotEmpty() && args[0] == "twins" -> twinReport(args.drop(1))
         args.isNotEmpty() && args[0] == "held-back" -> heldBack(args.drop(1))
         args.size in 4..5 && args[0] == "taps" && args.last() == "--us" -> {
             val engine = SuffixEngine(Eval.openPack(File(args[1])), EngineOptions(slots = Replay.SLOTS))

@@ -51,6 +51,15 @@ class LanguageReportTest {
     }
 
     @Test
+    fun everyWordKnowsTheWordBeforeIt() {
+        val all = words({
+            session("one"); field(); word("jag"); word("ar", sep = ". "); word("det"); word("har", sep = ", "); word("du")
+            cursor(); word("the")
+        })
+        assertEquals(listOf(suffixchain.engine.Sentences.START, "jag", suffixchain.engine.Sentences.START, "det", "har", null), all.map { it.before })
+    }
+
+    @Test
     fun aSentenceStartsInANewBoxBehindAMovedCursorAndBehindAMarkThatEndsOne() {
         val all = words({
             session("one"); field(); word("geldim"); word("var", sep = ". "); word("ben"); word("de", sep = ", "); word("var")

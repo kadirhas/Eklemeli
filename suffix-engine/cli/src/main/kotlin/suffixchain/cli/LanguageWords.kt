@@ -17,10 +17,12 @@ import java.util.Locale
  * @param recordedLanguage the language the keyboard read the sentence as while the word was
  *     typed, of all its languages (the `lang` of the word's line, since 0.16.0), as a language
  *     code; null for a file without the field and for a keyboard with one language
+ * @param before the word before it in its sentence, also across a comma, as the keyboard asks the
+ *     tables of word pairs with it: `Sentences.START` at the start of a sentence, null where none can be told
  */
 class WrittenWord(
     val stay: Int, val app: String, val written: String, val startsSentence: Boolean, val kept: Boolean, val readAsPack: Boolean?,
-    val typed: String = written, val recordedLanguage: String? = null,
+    val typed: String = written, val recordedLanguage: String? = null, val before: String? = null,
 )
 
 /** Every written word of a recording, the ones taken back too: the reading counts each of them. */
@@ -31,7 +33,7 @@ object LanguageWords {
         return NextPlaces.written(sessions, firstStay).map { word ->
             WrittenWord(
                 word.session, apps[word.session - firstStay], word.written, word.startsSentence, word.kept, word.barSentence, word.typed,
-                word.language?.let { Locale.forLanguageTag(it).language }?.takeIf { it.isNotEmpty() },
+                word.language?.let { Locale.forLanguageTag(it).language }?.takeIf { it.isNotEmpty() }, word.before,
             )
         }
     }
