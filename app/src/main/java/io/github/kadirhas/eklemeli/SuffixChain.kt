@@ -259,11 +259,17 @@ object SuffixChain {
         return enabledBySetting && locales.any { it.language == language }
     }
 
+    /** [isActiveFor] for the keyboard's main language and its added ones. */
+    @JvmStatic
+    fun isActiveFor(mainLocale: Locale, secondaryLocales: Collection<Locale>, enabledBySetting: Boolean): Boolean =
+        isActiveFor(secondaryLocales + mainLocale, enabledBySetting)
+
     /**
      * True when a tap on [info] follows the chain rule (stay open, or end the word with a space).
      * That holds for the engine's own continuations, and for any other suggested word the pack
      * or the user's table knows, such as HeliBoard's spelling corrections and next-word guesses,
-     * unless it comes from another language's dictionary.
+     * unless it comes from another language's dictionary. Any other tapped word is written by
+     * HeliBoard's own pick, and gets its space at once there as well (design 7.30).
      */
     @JvmStatic
     fun handles(info: SuggestedWordInfo, mainLocale: Locale, secondaryLocales: Collection<Locale>, enabledBySetting: Boolean): Boolean {

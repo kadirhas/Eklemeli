@@ -229,6 +229,26 @@ public final class InputLogic {
         return form == null ? predictions : SuffixBar.barAfterAutomaticSpace(form, predictions, mChainFormUsuallyEnds, nextWordGuesses);
     }
 
+    /**
+     * Eklemeli: true where a tapped word gets its space at once (designs 7.19 and 7.30). Asked
+     * before the word is written, with the typed letters still open.
+     * Where HeliBoard adds no automatic space (the setting is off, or the text looks like a URL
+     * or an e-mail address), neither do we: the same conditions as
+     * insertAutomaticSpaceIfOptionsAndTextAllow. And none in front of a space or a mark that
+     * already stands behind the cursor: a word tapped in the middle of a text has its own.
+     */
+    private boolean tapGetsItsSpace(final SettingsValues settingsValues) {
+        final CharSequence behindCursor = mConnection.getTextAfterCursor(1, 0);
+        final boolean separatorBehindCursor = !TextUtils.isEmpty(behindCursor)
+                && (Character.isWhitespace(behindCursor.charAt(0)) || settingsValues.isWordSeparator(behindCursor.charAt(0)));
+        return settingsValues.shouldInsertSpacesAutomatically()
+                && settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
+                && !separatorBehindCursor
+                && !textBeforeCursorMayBeUrlOrSimilar(settingsValues, true)
+                && !mConnection.textBeforeCursorLooksLikeURL()
+                && !(mConnection.getCodePointBeforeCursor() == Constants.CODE_PERIOD && mConnection.wordBeforeCursorMayBeEmail());
+    }
+
     /** Eklemeli: true while the cursor sits right behind a form and its automatic space. */
     private boolean isRightAfterAutomaticChainSpace() {
         if (mChainFormBeforeSpace == null || mWordComposer.isComposingWord()) return false;
@@ -278,19 +298,7 @@ public final class InputLogic {
         mChainFormBeforeSpace = null;
         noteContinuationAfterDeletedChainSpace();
         mJustRevertedACommit = false;
-        // Where HeliBoard adds no automatic space (the setting is off, or the text looks like a
-        // URL or an e-mail address), neither do we. Same conditions as
-        // insertAutomaticSpaceIfOptionsAndTextAllow. And none in front of a space or a mark that
-        // already stands behind the cursor: a word tapped in the middle of a text has its own.
-        final CharSequence behindCursor = mConnection.getTextAfterCursor(1, 0);
-        final boolean separatorBehindCursor = !TextUtils.isEmpty(behindCursor)
-                && (Character.isWhitespace(behindCursor.charAt(0)) || settingsValues.isWordSeparator(behindCursor.charAt(0)));
-        final boolean spaceFollows = settingsValues.shouldInsertSpacesAutomatically()
-                && settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
-                && !separatorBehindCursor
-                && !textBeforeCursorMayBeUrlOrSimilar(settingsValues, true)
-                && !mConnection.textBeforeCursorLooksLikeURL()
-                && !(mConnection.getCodePointBeforeCursor() == Constants.CODE_PERIOD && mConnection.wordBeforeCursorMayBeEmail());
+        final boolean spaceFollows = tapGetsItsSpace(settingsValues);
         Recording.pick(mSuggestedWords, suggestionInfo, true, spaceFollows); // the recording mode (design 7.12)
         if (spaceFollows) {
             // Asked now: learning the tapped form below counts it as one more use that ended here.
@@ -497,7 +505,6 @@ public final class InputLogic {
             Event event = Event.createPunctuationSuggestionPickedEvent(suggestionInfo);
             return onCodeInput(settingsValues, event, keyboardCapsMode, handler);
         }
-        Recording.pick(mSuggestedWords, suggestionInfo, false, false); // Eklemeli
         if (GestureDataGatheringKt.useBackgroundGathering) {
             if (mWordComposer.isBatchMode())
                 // should only happen selecting different suggestion for gesture typed word
@@ -528,6 +535,21 @@ public final class InputLogic {
         }
         mJustRevertedACommit = false;
 
+        // Eklemeli: a tapped word of any origin gets its space at once, like a word of the chain
+        // (design 7.30), while the pack's language is typed. Not an emoji, not an app's own
+        // completion, not a word swiped or replaced under the cursor: those keep HeliBoard's
+        // owed space. Nor an entry that replaces more than the typed letters: HeliBoard deletes
+        // those in the box without counting them, so the place behind the space is not known.
+        final boolean spaceAtOnce = settingsValues.mAutospaceAfterSuggestion
+                && !cursorInsideWord && !mWordComposer.isBatchMode()
+                && suggestion.length() > 0 && !suggestionInfo.isEmoji()
+                && !suggestionInfo.isKindOf(SuggestedWordInfo.KIND_APP_DEFINED)
+                && suggestionInfo.getWordToReplace() == null
+                && SuffixChain.isActiveFor(mDictionaryFacilitator.getMainLocale(), settingsValues.mSecondaryLocales,
+                        settingsValues.mSuffixSuggestionsEnabled)
+                && tapGetsItsSpace(settingsValues);
+        Recording.pick(mSuggestedWords, suggestionInfo, false, spaceAtOnce); // the recording mode (design 7.12)
+
         // TODO: We should not need the following branch. We should be able to take the same
         // code path as for other kinds, use commitChosenWord, and do everything normally. We will
         // however need to reset the suggestion strip right away, because we know we can't take
@@ -542,7 +564,17 @@ public final class InputLogic {
             return inputTransaction;
         }
 
+        // Eklemeli: asked now, learning the tapped word below counts it as one more use that ended here.
+        final boolean usuallyEnds = spaceAtOnce && SuffixChain.usuallyEndsAfter(suggestion);
         commitChosenWord(settingsValues, suggestion, suggestionInfo, LastComposedWord.COMMIT_TYPE_MANUAL_PICK, LastComposedWord.NOT_A_SEPARATOR);
+        if (spaceAtOnce) {
+            // The same marks as behind a word of the chain: a typed space, a comma, a backspace
+            // and the bar find this space as the tap's own.
+            mConnection.commitCodePoint(Constants.CODE_SPACE);
+            mChainFormBeforeSpace = suggestion;
+            mChainCursorAfterSpace = mConnection.getExpectedSelectionStart();
+            mChainFormUsuallyEnds = usuallyEnds;
+        }
         mConnection.endBatchEdit();
         // Don't allow cancellation of manual pick
         mLastComposedWord.deactivate();
@@ -552,7 +584,9 @@ public final class InputLogic {
         }
 
         // Space state must be updated before calling updateShiftState
-        if (settingsValues.mAutospaceAfterSuggestion)
+        if (spaceAtOnce)
+            mSpaceState = SpaceState.WEAK;
+        else if (settingsValues.mAutospaceAfterSuggestion)
             mSpaceState = SpaceState.PHANTOM;
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
         setInlineEmojiSearchAction(false);

@@ -304,6 +304,8 @@ class ShadowInputMethodService {
             } else if (selectionEnd <= composingEnd) {
                 composingEnd -= afterLength
             }
+            // Eklemeli: a deletion that reaches in front of the composing text leaves an empty span where it ended
+            if (composingStart > composingEnd) composingStart = composingEnd
             // update selection
             selectionStart -= beforeLength
             selectionEnd -= beforeLength

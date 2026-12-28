@@ -1009,20 +1009,20 @@ class InputLogicTest {
         assertEquals("", composingText)
     }
 
-    @Test fun `suggestion from another language keeps HeliBoard's behaviour`() {
+    @Test fun `suggestion from another language is written by HeliBoard's pick and gets its space`() {
         typeTurkish()
         chainInput("yapscak")
         latinIME.pickSuggestionManually(SuggestedWordInfo("yapacak", "", 0, 0, LanguageOnly(Locale.ENGLISH), 0, 0))
         checkConnectionConsistency()
-        assertEquals("yapacak", text) // HeliBoard's own pick: the space comes with the next letter
+        assertEquals("yapacak ", text) // HeliBoard's own pick, and the space at once (design 7.30)
         assertEquals("", composingText)
     }
 
-    @Test fun `word the engine does not know keeps HeliBoard's behaviour`() {
+    @Test fun `word the engine does not know is written by HeliBoard's pick and gets its space`() {
         typeTurkish()
         chainInput("merhsba")
         pickSuggestion("merhaba")
-        assertEquals("merhaba", text)
+        assertEquals("merhaba ", text)
         assertEquals("", composingText)
     }
 
@@ -2365,11 +2365,11 @@ class InputLogicTest {
         assertEquals("", composingText)
     }
 
-    @Test fun `a tapped guess that only a list has is written as HeliBoard writes its own`() {
+    @Test fun `a tapped guess that only a list has gets its space as well`() { // HeliBoard's own pick, with its space at once (design 7.30)
         setText("çok ")
         typeWithTables()
         tapOnTheBar("güzel")
-        assertEquals("çok güzel", text)
+        assertEquals("çok güzel ", text)
         assertEquals("", composingText)
         input('b')
         assertEquals("çok güzel b", text)
@@ -2391,7 +2391,7 @@ class InputLogicTest {
         chainInput("g")
         assertEquals("güzel", shownFromTheField().first()) // before the chain's own entries for "g"
         tapOnTheBar("güzel")
-        assertEquals("çok güzel", text)
+        assertEquals("çok güzel ", text)
         assertEquals("", composingText)
     }
 
@@ -2403,10 +2403,151 @@ class InputLogicTest {
         chainInput("g")
         assert("good" in shownFromTheField()) { shownFromTheField() }
         tapOnTheBar("good")
-        assertEquals("very good", text)
+        assertEquals("very good ", text)
         input('b')
         assertEquals("very good b", text)
     }
+
+    // ------- Eklemeli: the space after every tap, whatever the word (design 7.30) ---------
+
+    @Test fun `a tapped word of another language gets its space at once`() {
+        typeTurkish()
+        pickSuggestion("hello")
+        assertEquals("hello ", text)
+        assertEquals("", composingText)
+        input('b')
+        assertEquals("hello b", text)
+    }
+
+    @Test fun `a tapped word nobody knows gets its space at once`() {
+        typeTurkish()
+        chainInput("qwrtz")
+        pickSuggestion("qwrtz")
+        assertEquals("qwrtz ", text)
+        assertEquals("", composingText)
+    }
+
+    @Test fun `a tapped entry of several words gets one space`() {
+        typeTurkish()
+        chainInput("birşey")
+        pickSuggestion("bir şey")
+        assertEquals("bir şey ", text)
+        assertEquals("", composingText)
+    }
+
+    @Test fun `a tap behind another tap's space leaves one space`() {
+        typeTurkish()
+        chainInput("gel")
+        tapContinuation("geliyor")
+        pickSuggestion("hello")
+        assertEquals("geliyor hello ", text)
+        pickSuggestion("you")
+        assertEquals("geliyor hello you ", text)
+    }
+
+    @Test fun `a space still owed is written once before a tap`() {
+        typeTurkish()
+        pickSuggestion(lollipop) // an emoji from the bar owes its space, as before
+        assertEquals(lollipop, text)
+        pickSuggestion("hello")
+        assertEquals("$lollipop hello ", text)
+    }
+
+    @Test fun `a comma behind HeliBoard's tapped word takes the tap's space and gets its own`() {
+        typeTurkish()
+        pickSuggestion("hello")
+        chainInput(",you")
+        assertEquals("hello, you", text)
+    }
+
+    @Test fun `a space typed twice behind HeliBoard's tapped word makes a dot`() {
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(10)) // see `a space typed twice after a tap makes a dot`
+        typeTurkish()
+        pickSuggestion("hello")
+        press(' ')
+        assertEquals("hello ", text)
+        press(' ')
+        assertEquals("hello. ", text)
+    }
+
+    @Test fun `enter behind HeliBoard's tapped word leaves no space`() {
+        ShadowInputMethodService.currentImeOptions = EditorInfo.IME_FLAG_NO_ENTER_ACTION // Enter writes a line break
+        typeTurkish()
+        pickSuggestion("hello")
+        press('\n')
+        assertEquals("hello\n", text)
+    }
+
+    // HeliBoard deletes the longer text in the box itself and does not count the letters it took:
+    // behind such an entry the keyboard does not know where the cursor is, so the space stays owed.
+    @Test fun `an entry that replaces more than the typed letters owes its space as before`() {
+        typeTurkish()
+        setText("ben gel ")
+        chainInput("iyor")
+        latinIME.pickSuggestionManually(SuggestedWordInfo("geliyor", "", 0, 0, dict, 0, 0).apply { wordToReplace = "gel iyor" })
+        assertEquals("ben geliyor", text)
+    }
+
+    @Test fun `in an address HeliBoard's tapped word gets no space`() {
+        typeTurkish()
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        setText("example.com/")
+        chainInput("hel")
+        pickSuggestion("hello")
+        assertEquals("example.com/hello", text)
+    }
+
+    @Test fun `in front of a space HeliBoard's tapped word gets no second one`() {
+        typeTurkish()
+        setText("hel yarın")
+        setCursorPosition(3)
+        pickSuggestion("hello")
+        assertEquals("hello yarın", text)
+    }
+
+    @Test fun `an emoji tapped on the bar owes its space as before`() {
+        typeTurkish()
+        pickSuggestion(lollipop)
+        assertEquals(lollipop, text)
+        input('b')
+        assertEquals("$lollipop b", text)
+    }
+
+    @Test fun `with HeliBoard's switch for the space after a suggestion off a tapped word gets none`() {
+        typeTurkish()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_SUGGESTION, false) }
+        pickSuggestion("hello")
+        assertEquals("hello", text)
+        input('b')
+        assertEquals("hellob", text)
+    }
+
+    @Test fun `a tap with the cursor inside a word replaces the word and writes no space`() {
+        typeTurkish()
+        setText("helo yarın")
+        setCursorPosition(2)
+        pickSuggestion("hello")
+        assertEquals("hello yarın", text)
+    }
+
+    @Test fun `without the pack's language HeliBoard's tapped word owes its space as before`() {
+        pickSuggestion("hello") // the layout of the tests is English, and no language of the pack is added
+        assertEquals("hello", text)
+        input('b')
+        assertEquals("hello b", text)
+    }
+
+    @Test fun `HeliBoard's tapped word is recorded with its space`() {
+        typeTurkish()
+        chainInput("hel")
+        startRecording()
+        pickSuggestion("hello")
+        handleMessages()
+        val pick = recorded("pick").single()
+        assertEquals(listOf("hello", "false", "true"), listOf("w", "open", "autoSpace").map { pick.string(it) })
+    }
+
+    private val lollipop = StringUtils.newSingleCodePointString(0x1F36D)
 
     @Test fun `the space after a guess that was only shown writes the typed letters`() {
         setText("çok ")
