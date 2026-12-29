@@ -64,7 +64,7 @@ The box held the same text both ways. The first build, in an earlier emulator se
 
 **The settings screen** in Turkish shows the switch behind "Ek önerileri"; a tap stores `bar_without_wait` false, a second tap true (looked at with the first build; the screen is unchanged since).
 
-**The lists.** (written after the sweep)
+**The lists.** The whole safety net on the final signed release build (`sweep.py run`, twelve lists, 857 made-up lines): every line came out as its baseline. It was typed in two parts on the same day and the same installed build. After the eighth list (299 lines) the run stopped with "the keyboard does not show after a clean start"; a second emulator of another session had started twenty minutes before and the machine was heavily loaded, the keyboard's log held no crash, and by hand the keyboard came up at once. The remaining four lists (558 lines) were then typed with `--only` and compared with `sweep.py compare` over the whole folder. An earlier sweep on the first build was stopped after about 60 lines when the mechanism had to change; it is no result.
 
 ## The review
 
