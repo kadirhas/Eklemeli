@@ -87,6 +87,7 @@ fun TextCorrectionScreen(
         Settings.PREF_KEY_USE_PERSONALIZED_DICTS,
         Settings.PREF_BIGRAM_PREDICTIONS,
         if (suggestionsEnabled) Settings.PREF_SUFFIX_SUGGESTIONS else null, // Eklemeli
+        if (suggestionsEnabled) Settings.PREF_BAR_WITHOUT_WAIT else null, // Eklemeli
         Settings.PREF_SUGGEST_PUNCTUATION,
         if (prefs.getBoolean(Settings.PREF_SUGGEST_PUNCTUATION, Defaults.PREF_SUGGEST_PUNCTUATION))
             Settings.PREF_PUNCTUATION_SUGGESTIONS else null,
@@ -229,6 +230,11 @@ fun createCorrectionSettings(context: Context) = listOf(
         R.string.suffix_suggestions, R.string.suffix_suggestions_summary
     ) {
         SwitchPreference(it, Defaults.PREF_SUFFIX_SUGGESTIONS)
+    },
+    Setting(context, Settings.PREF_BAR_WITHOUT_WAIT, // Eklemeli
+        R.string.bar_without_wait, R.string.bar_without_wait_summary
+    ) {
+        SwitchPreference(it, Defaults.PREF_BAR_WITHOUT_WAIT)
     },
     Setting(context, Settings.PREF_SUGGEST_PUNCTUATION, R.string.suggest_punctuation, R.string.suggest_punctuation_summary
     ) {

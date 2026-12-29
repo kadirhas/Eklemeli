@@ -3,6 +3,8 @@
 <resources>
     <string name="suffix_suggestions">Ek önerileri</string>
     <string name="suffix_suggestions_summary">Türkçe için: dokunulan önerinin ardından sonraki ekler önerilir</string>
+    <string name="bar_without_wait">Önerileri beklemeden göster</string>
+    <string name="bar_without_wait_summary">Öneri çubuğu her tuştan hemen sonra yenilenir. Kapalıyken 0.23.1 öncesindeki gibi 100 ms bekler</string>
     <string name="first_languages_title">Hangi dillerde yazıyorsunuz?</string>
     <string name="first_languages_hint">Hepsi tek klavyede: dil değiştirmeden yazarsınız.</string>
     <string name="first_continue">Devam</string>

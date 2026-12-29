@@ -3,6 +3,8 @@
 <resources>
     <string name="suffix_suggestions">Suffixförslag</string>
     <string name="suffix_suggestions_summary">För turkiska: efter ett valt förslag föreslås nästa suffix</string>
+    <string name="bar_without_wait">Förslag utan väntan</string>
+    <string name="bar_without_wait_summary">Förslagsraden uppdateras direkt efter varje tangent. Av: 100 ms senare, som före version 0.23.1</string>
     <string name="first_languages_title">Vilka språk skriver du på?</string>
     <string name="first_languages_hint">Alla i ett tangentbord: du skriver utan att byta.</string>
     <string name="first_continue">Fortsätt</string>

@@ -4,6 +4,9 @@
     <!-- Setting that switches Eklemeli's suffix-chain suggestions on or off -->
     <string name="suffix_suggestions">Suffix suggestions</string>
     <string name="suffix_suggestions_summary">For Turkish: after a tapped suggestion the next suffixes are offered</string>
+    <!-- Setting: the suggestion bar is refreshed right after a key instead of 100 ms later -->
+    <string name="bar_without_wait">Suggestions without a wait</string>
+    <string name="bar_without_wait_summary">The bar is refreshed right after each key. Off: 100 ms later, as before version 0.23.1</string>
     <!-- Name of the toolbar key that switches the recording mode on and off (the key exists only in the -recording APK) -->
     <string name="record" tools:keep="@string/record">Record typing</string>
     <!-- The two pages shown once after the keyboard was switched on (design 7.25); the second also opens from the settings -->
