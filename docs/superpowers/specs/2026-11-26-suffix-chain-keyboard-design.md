@@ -2132,6 +2132,51 @@ Elsewhere the typed letters stay, and only the bar may show a twin (below).
 - The emulator's list is typed in two runs, one on the Turkish layout and one on the Swedish one; the bar at each key of `sana` was looked at in pictures, as a list line holds only what the field holds.
 - On the emulator: 86 of the list's 93 lines come out as meant (47 with 0.22.0). The price was seen twice (`en saga` became `en säga`, `du satt` became `du sätt`). The seven Turkish and English sentences behind Swedish ones did not change. The older lists came out as their baselines but for the two Swedish lines that changed as meant.
 
+### 7.32 The bar without the wait (owner's decision, 2026-12-29)
+
+**Intent.** The owner on 2026-12-29, asking why they use the bar less than on the keyboard they used before: "either the keyboard is working much better or the bar is not working for me in one way somehow. maybe this is the reason. the problem of measuring things in recordings is that it does not show what would have happen if something would be different for some cases." The reason they mean: HeliBoard refreshes the bar 100 ms after a touch. Counted on everyday typing (2026-12-28): the bar comes a median of 118 ms after the space, the owner touches a key every 153 ms, and of 97 right guesses in the middle place before a word 38 stood under 100 ms before the next touch. A recording cannot say whether they would look at a bar that stands longer. So this version lets them try it: the bar comes at once, and a switch brings the wait back.
+
+**What 0.23.0 does.** Every refresh of the bar is asked for through one timer (`LatinIME.UIHandler.postUpdateSuggestionStrip`), which fires 100 ms later (`config_delay_in_milliseconds_to_update_suggestions`). A refresh that is still waiting when the space is pressed is done at once, so that the space writes by the newest bar (`InputLogic.commitCurrentAutoCorrection`); the wait therefore never changed what is written. The same number also times a second thing: taking a word under the cursor up again (`postResumeSuggestions`), on which the fixes for a held backspace lean (0.3.1, 0.4.1, 0.14.1).
+
+**Goals.**
+
+1. **The bar is refreshed right after a letter, a space, a mark and a tap on the bar.**
+2. **One switch brings back the wait of 0.23.0,** so that the owner can type some days each way and a recording shows the same person on both.
+3. **What the keyboard writes does not change:** the emulator's lists come out as their baselines.
+
+**Non-goals.**
+
+- Making the work for a bar faster. It takes what it takes (a median near 120 ms on the owner's phone for the whole way from key to bar, of which 100 ms is the wait).
+- A slider or a number to set. Two states are what the comparison needs.
+- Two words before (package 37).
+
+**Anti-goals.**
+
+- A held backspace deletes more slowly, or a word is written again behind it (the reports of 0.3.0, 0.4.0 and 0.14.0).
+- A key is felt later than in 0.23.0.
+
+**Approaches.**
+
+| | Approach | Trade-off |
+|---|---|---|
+| A | **Chosen.** No wait for the refresh of the bar; the wait stays for a key that repeats while held, and for taking a word up again. A switch brings the old wait back | One small change at one place. A bar is worked out for every key; at the owner's speed that already happens for most keys, because 100 ms is shorter than the time between two keys |
+| B | No wait only before a word (behind a space or a tap), the old wait while a word is typed | Less work per key, but the bar while typing is where most right guesses stand (64% of words with a letter to go) |
+| C | Change the number for everything | Also moves the timing that the held-backspace fixes lean on |
+
+**The design.**
+
+- **The timer.** A refresh asked for by a key that is not a repeat, by a tap on the bar or by a written text is posted without delay; it runs when the key's own work is done. A key that repeats while held (backspace) keeps the wait of 100 ms, so that a long delete does not work out a bar for each deleted letter. `postResumeSuggestions` keeps its wait.
+- **The switch.** Settings → Text correction, in the suggestions group, shown where suggestions are on: "Suggestions without a wait" (Turkish "Önerileri beklemeden göster"), on by default. Off is 0.23.0's timing in every case. It does not depend on the suffix bar's own switch.
+- **The recording** needs no new field: the time from a key to the bar's new words is in every bar line (`ms`), and it shows which way a session was typed.
+
+**Proof before the phone.** On the emulator with the signed APKs, in one emulator session: the same text typed with the switch on and off, and the recording's time from key to bar for both (the wait should be gone from it, about 100 ms less); a held backspace over a long text with the switch on deletes as with it off; the emulator's lists (`sweep.py`) come out as their baselines with the switch on.
+
+**Tests.** The choice of the delay as a plain function with a test (no wait; repeat; switch off). The setting's default.
+
+**Version.** Package 38, version 0.23.1 (version code 39), built in one piece with one independent review. Merge, push and release each wait for the owner's word.
+
+**The builder's calls in this section** (the owner agreed to "the bar without the wait, with a switch back", not to these one by one): the wait stays for a held key; the switch's place, name and default; no field in the recording; the switch is independent of the suffix bar's.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
