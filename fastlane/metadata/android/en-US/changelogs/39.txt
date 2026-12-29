@@ -1,0 +1,1 @@
+The suggestion bar comes at once. Until now it was refreshed a tenth of a second after each key; now it follows the key directly, so a suggested word stands longer before your next touch. Nothing changes in what the keyboard writes. If you prefer the old timing: Settings → Text correction → Suggestions without a wait.
