@@ -95,6 +95,8 @@ class NextWordGuessesTest {
         assertTrue(guesses.has("en", "Very"))
         assertFalse(guesses.has("tr", "very"))
         assertFalse(guesses.has("de", "very"))
+        assertEquals("en", guesses.table("en")!!.language)
+        assertNull(guesses.table("de"))
     }
 
     @Test fun noWordBeforeNoAnswer() = assertNull(guesses.after("tr", listOf("en"), null, known = known))

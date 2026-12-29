@@ -36,11 +36,14 @@ class BarSeen(val words: List<String>, val kinds: List<String>, val typed: Strin
  * @param barAfter the bar after one and after two letters, for a word typed straight through
  * @param packSentence what the word's first `engine` line says of the bar's language; null for a word without one
  * @param tapped the word was tapped from the bar before its first letter
+ * @param twoBack the word before [before] in the same sentence, as [Sentences.before] would give
+ *     it (design 7.33): the `before` of the place that [before] names; null where [before] is
+ *     null or the start of a sentence, or is not the word of a place
  */
 class Place(
     val session: Int, val languages: List<String>, val word: String, val before: String?, val wordsBefore: List<String>,
     val barBefore: BarSeen?, val stockBefore: List<String>, val fillBefore: List<String>, val behindTap: Boolean,
-    val barAfter: Map<Int, BarSeen>, val packSentence: Boolean?, val tapped: Boolean,
+    val barAfter: Map<Int, BarSeen>, val packSentence: Boolean?, val tapped: Boolean, val twoBack: String? = null,
 ) {
     val lang: String? get() = barBefore?.lang
 }
@@ -62,9 +65,87 @@ class Place(
  *   the next one.
  */
 object NextPlaces {
-    class Places(val kept: List<Place>, val wordLines: Int, val takenBack: Int, val notLetters: Int, val sessions: Int) {
-        operator fun plus(other: Places) =
-            Places(kept + other.kept, wordLines + other.wordLines, takenBack + other.takenBack, notLetters + other.notLetters, sessions + other.sessions)
+    /** @param repeated sessions left out because an earlier file already held them */
+    class Places(val kept: List<Place>, val wordLines: Int, val takenBack: Int, val notLetters: Int, val sessions: Int, val repeated: Int = 0) {
+        operator fun plus(other: Places) = Places(
+            kept + other.kept, wordLines + other.wordLines, takenBack + other.takenBack, notLetters + other.notLetters, sessions + other.sessions,
+            repeated + other.repeated,
+        )
+    }
+
+    /** Sessions of one file, as the command line names them: `<file name>:all`, `<file name>:n` or `<file name>:a-b`, counted from 0 in that file. */
+    class Chosen(val file: String, val sessions: IntRange?) {
+        fun holds(file: String, index: Int) = file == this.file && (sessions == null || index in sessions)
+
+        companion object {
+            fun parse(text: String): Chosen {
+                val at = text.lastIndexOf(':')
+                val file = if (at > 0) text.substring(0, at) else ""
+                val which = if (at > 0) text.substring(at + 1) else ""
+                val range = when {
+                    which == "all" -> null
+                    which.toIntOrNull() != null -> which.toInt().let { it..it }
+                    else -> which.split('-').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 && which.count { c -> c == '-' } == 1 }?.let { it[0]..it[1] }
+                        ?: IntRange.EMPTY
+                }
+                require(file.isNotEmpty() && (range == null || (!range.isEmpty() && range.first >= 0))) {
+                    "\"$text\" names no sessions: <file name>:all, <file name>:n or <file name>:a-b"
+                }
+                return Chosen(file, range)
+            }
+        }
+    }
+
+    /**
+     * The places of several recordings (design 7.33).
+     *
+     * @param all the places that are counted; with a half asked for, that half of them
+     * @param halves the same places as two halves: every other remaining session of each file
+     * @param apart the places of the sessions set apart, which are in no other count
+     * @param skipped the sessions left out by name, and those that repeat one of them
+     */
+    class Files(val all: Places, val halves: List<Places>, val apart: Places, val skipped: Int)
+
+    /**
+     * Reads the recordings in their order. A session that an earlier file already held (the same
+     * `at` on its session line) is read once and counted in [Places.repeated]. The sessions of
+     * [skip], and any session that repeats one of them, are in no count; those of [apart] are
+     * counted on their own. [half]: only the remaining sessions with an even (0) or odd (1)
+     * number among each file's remaining ones.
+     *
+     * @param files a file's name (its path's last part is compared) and its sessions
+     */
+    fun ofFiles(files: List<Pair<String, List<RecSession>>>, skip: List<Chosen> = emptyList(), apart: List<Chosen> = emptyList(), half: Int? = null): Files {
+        fun name(path: String) = path.substringAfterLast('/').substringAfterLast('\\')
+        fun at(session: RecSession) = session.lines.firstOrNull { it.kind == "session" }?.text("at")
+        val skippedAt = HashSet<String>()
+        for ((path, sessions) in files) sessions.forEachIndexed { index, session ->
+            if (skip.any { it.holds(name(path), index) }) at(session)?.let(skippedAt::add)
+        }
+        val seen = HashSet<String>()
+        var skipped = 0
+        var repeated = 0
+        val setApart = ArrayList<RecSession>()
+        val halves = listOf(ArrayList<RecSession>(), ArrayList<RecSession>())
+        val main = ArrayList<RecSession>()
+        for ((path, sessions) in files) {
+            var remaining = 0
+            sessions.forEachIndexed { index, session ->
+                val key = at(session)
+                when {
+                    skip.any { it.holds(name(path), index) } || (key != null && key in skippedAt) -> skipped++
+                    key != null && !seen.add(key) -> repeated++
+                    apart.any { it.holds(name(path), index) } -> setApart.add(session)
+                    else -> {
+                        val number = remaining++ % 2
+                        halves[number].add(session)
+                        if (half == null || half == number) main.add(session)
+                    }
+                }
+            }
+        }
+        val all = of(main).let { Places(it.kept, it.wordLines, it.takenBack, it.notLetters, it.sessions, repeated) }
+        return Files(all, halves.map { of(it) }, of(setApart), skipped)
     }
 
     private val WORD = Regex("""\p{L}+(?:'\p{L}+)*""")
@@ -73,7 +154,7 @@ object NextPlaces {
     private val UNKNOWN = Any()
     private val NUMBER = Any() // a number stands before the cursor: no word before, as UNKNOWN
 
-    private class Draft(val session: Int, val languages: List<String>, val word: String?, val before: String?) {
+    private class Draft(val session: Int, val languages: List<String>, val word: String?, val before: String?, val twoBack: String?) {
         var typed = ""
         var written = ""
         var starts = false
@@ -130,7 +211,7 @@ object NextPlaces {
             kept.add(
                 Place(
                     draft.session, draft.languages, draft.word, draft.before, recent.takeLast(4), draft.barBefore, draft.stock, draft.fill,
-                    draft.behindTap, draft.barAfter, draft.packSentence, draft.tapped,
+                    draft.behindTap, draft.barAfter, draft.packSentence, draft.tapped, draft.twoBack,
                 ),
             )
             recent.add(draft.word)
@@ -176,6 +257,8 @@ object NextPlaces {
                     is String -> last.takeIf { WORD.matches(it) }
                     else -> drafts[last as Int].word
                 },
+                // the second word back is the word before of the word before, where that is a word of its own
+                (context.last() as? Int)?.let { drafts[it] }?.takeIf { it.word != null }?.before,
             )
             draft.typed = typed
             draft.language = language

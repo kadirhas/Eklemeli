@@ -15,6 +15,9 @@ class NextWordGuesses(tables: List<NextWords>) {
     /** The languages that have a table. */
     val languages: Set<String> get() = byLanguage.keys
 
+    /** The table of [language], null where it has none. For the reports on the PC. */
+    fun table(language: String): NextWords? = byLanguage[language]
+
     /** True if the table of [language] has words that follow [word]. */
     fun has(language: String, word: String): Boolean = byLanguage[language]?.has(word) == true
 

@@ -248,4 +248,98 @@ class NextPlacesTest {
         assertEquals(1, read.takenBack)
         assertEquals("yaoacak", read.kept.single { it.word == "var" }.before)
     }
+
+    // ---- the second word back (design 7.33) ----
+
+    @Test
+    fun aPlaceKnowsTheSecondWordBack() {
+        val lines = head + typed("have") + word("have") + typed("a") + word("a") + typed("nice") + word("nice") + typed("day") + word("day")
+        val read = places(lines).kept
+        assertEquals(listOf("have", "a", "nice", "day"), read.map { it.word })
+        assertEquals("nice", read[3].before)
+        assertEquals("a", read[3].twoBack)
+        assertEquals(Sentences.START, read[1].twoBack) // a sentence's second word
+        assertNull(read[0].twoBack) // its first: the word before is the start itself
+        // in the made-up file: across the comma, behind a tapped word, behind a line break
+        assertNull(place("bugün").twoBack)
+        assertEquals(Sentences.START, place("çok").twoBack)
+        assertEquals("bugün", place("güzel").twoBack)
+        assertEquals("çok", place("geldi").twoBack)
+        assertNull(place("very").twoBack)
+        assertEquals(Sentences.START, place("good").twoBack)
+    }
+
+    @Test
+    fun theSecondWordBackIsUnknownBehindANumberOrAMovedCursor() {
+        val number = head + typed("in") + word("in") + key("2") + key("0") + key(" ") + typed("we") + word("we") + typed("go") + word("go") + typed("on") + word("on")
+        val read = places(number).kept
+        assertNull(read.single { it.word == "we" }.before)
+        assertEquals("we", read.single { it.word == "go" }.before)
+        assertNull(read.single { it.word == "go" }.twoBack) // a number stands before `we`
+        assertEquals("we", read.single { it.word == "on" }.twoBack)
+        val cursor = """{"e":"cursor","t":1,"from":3,"to":0,"selEnd":0,"before":"","after":""}"""
+        val moved = places(head + typed("bir") + word("bir") + cursor + typed("gün") + word("gün") + typed("var") + word("var")).kept
+        assertNull(moved.single { it.word == "gün" }.before)
+        assertNull(moved.single { it.word == "var" }.twoBack)
+        // behind a word that is not letters, and behind the typed letters of a fix that was taken back
+        assertNull(place("var").twoBack)
+        val undone = head + typed("bir") + word("bir") + typed("yaoacak") + word("yaoacak", "yapacak", "engine") + backspace("yapacak ", "word") +
+            """{"e":"undo","t":1,"what":"fix","back":"yaoacak"}""" + typed("var") + word("var") + typed("mı") + word("mı")
+        val after = places(undone).kept
+        assertEquals("yaoacak", after.single { it.word == "var" }.before)
+        assertNull(after.single { it.word == "var" }.twoBack)
+        assertEquals("yaoacak", after.single { it.word == "mı" }.twoBack)
+    }
+
+    // ---- which sessions of which files are read (design 7.33) ----
+
+    private fun session(at: String) = RecordingFile.read(lines().map { it.replace("2026-08-01T10:00:00", at) }.asSequence())
+
+    @Test
+    fun aSessionOfAnEarlierFileIsReadOnce() {
+        val first = session("2026-08-01T10:00:00")
+        val second = session("2026-08-02T10:00:00")
+        val read = NextPlaces.ofFiles(listOf("a.txt" to first, "b.txt" to first + second))
+        assertEquals(2, read.all.sessions)
+        assertEquals(1, read.all.repeated)
+        assertEquals(18, read.all.kept.size)
+        assertEquals(listOf(0, 1), read.all.kept.map { it.session }.distinct())
+        assertEquals(0, read.skipped)
+        assertEquals(0, read.apart.sessions)
+    }
+
+    @Test
+    fun sessionsAreSkippedOrSetApartByFileAndNumber() {
+        val sessions = session("2026-08-01T10:00:00") + session("2026-08-02T10:00:00") + session("2026-08-03T10:00:00") + session("2026-08-04T10:00:00")
+        val read = NextPlaces.ofFiles(
+            listOf("/somewhere/a.txt" to sessions, "b.txt" to session("2026-08-01T10:00:00") + session("2026-08-05T10:00:00")),
+            skip = listOf(NextPlaces.Chosen.parse("a.txt:0")), apart = listOf(NextPlaces.Chosen.parse("a.txt:2-3")),
+        )
+        assertEquals(2, read.skipped) // the session of a.txt and its copy in b.txt
+        assertEquals(2, read.apart.sessions)
+        assertEquals(2, read.all.sessions) // a.txt's second, b.txt's second
+        assertEquals(0, read.all.repeated)
+        // the halves are every other remaining session of each file: each file has one left, its first
+        assertEquals(listOf(2, 0), read.halves.map { it.sessions })
+        val whole = NextPlaces.ofFiles(listOf("a.txt" to sessions), skip = listOf(NextPlaces.Chosen.parse("a.txt:all")))
+        assertEquals(0, whole.all.sessions)
+        assertEquals(4, whole.skipped)
+        val halves = NextPlaces.ofFiles(listOf("a.txt" to sessions), apart = listOf(NextPlaces.Chosen.parse("a.txt:1")))
+        assertEquals(listOf(2, 1), halves.halves.map { it.sessions }) // of the three that remain: the first and third, the second
+        assertEquals(1, NextPlaces.ofFiles(listOf("a.txt" to sessions), apart = listOf(NextPlaces.Chosen.parse("a.txt:1")), half = 1).all.sessions)
+        assertEquals(1, NextPlaces.ofFiles(listOf("a.txt" to sessions), apart = listOf(NextPlaces.Chosen.parse("a.txt:1")), half = 1).apart.sessions)
+    }
+
+    @Test
+    fun aChoiceOfSessionsIsAFileNameAndNumbers() {
+        assertTrue(NextPlaces.Chosen.parse("a.txt:all").holds("a.txt", 7))
+        assertFalse(NextPlaces.Chosen.parse("a.txt:all").holds("b.txt", 7))
+        assertTrue(NextPlaces.Chosen.parse("a.txt:9-14").holds("a.txt", 9) && NextPlaces.Chosen.parse("a.txt:9-14").holds("a.txt", 14))
+        assertFalse(NextPlaces.Chosen.parse("a.txt:9-14").holds("a.txt", 15))
+        assertTrue(NextPlaces.Chosen.parse("a.txt:3").holds("a.txt", 3))
+        assertFalse(NextPlaces.Chosen.parse("a.txt:3").holds("a.txt", 4))
+        for (bad in listOf("a.txt", "a.txt:", "a.txt:x", "a.txt:5-2", ":3", "a.txt:-1")) {
+            kotlin.test.assertFailsWith<IllegalArgumentException>(bad) { NextPlaces.Chosen.parse(bad) }
+        }
+    }
 }
