@@ -48,4 +48,37 @@ class SentencesTest {
 
     @Test
     fun theWordKeepsItsCapitals() = assertEquals("IŞIK", Sentences.wordBefore("Bu IŞIK "))
+
+    /** The second word back (design 7.33), read by the rules of the first. */
+    @Test
+    fun theSecondWordBack() {
+        assertEquals("soon", Sentences.before("as soon as ")!!.twoBack)
+        assertEquals("as", Sentences.before("as soon as ")!!.word)
+        assertEquals("nice", Sentences.before("have a nice, day ")!!.twoBack) // across a comma
+        assertEquals(Sentences.START, Sentences.before("Done. Thank ")!!.twoBack) // the sentence's first word
+        assertEquals(Sentences.START, Sentences.before("thank ")!!.twoBack) // the text's start
+        assertNull(Sentences.before("in 2024 we ")!!.twoBack) // a number between
+        assertEquals("we", Sentences.before("in 2024 we ")!!.word)
+        assertNull(Sentences.before("0nd then ")!!.twoBack) // a word that touches a digit
+        assertNull(Sentences.before("a@b then ")!!.twoBack)
+        assertNull(Sentences.before("yol/ then ")!!.twoBack)
+        assertNull(Sentences.before("Done. ")!!.twoBack) // word is START
+        assertEquals(Sentences.START, Sentences.before("Done. ")!!.word)
+        assertNull(Sentences.before("win10 ")) // as wordBefore
+    }
+
+    @Test
+    fun theSecondWordBackKeepsItsCapitalsAndItsApostrophe() {
+        assertEquals("Thank", Sentences.before("Thank you")!!.twoBack)
+        assertEquals("don't", Sentences.before("I don’t know ")!!.twoBack)
+        assertEquals("Ankara'ya", Sentences.before("(Ankara'ya) gittim ")!!.twoBack)
+        assertEquals(Sentences.START, Sentences.before("Geldim!\n'evet' ")!!.twoBack)
+    }
+
+    @Test
+    fun theWordBeforeIsTheFirstOfTheTwo() {
+        for (t in listOf("", "çok, ", "saat 5 ", "abc123 ", "Geldim. ", "I don’t ", "Bu IŞIK ", "a_b ", "in 2024 we ")) {
+            assertEquals(Sentences.before(t)?.word, Sentences.wordBefore(t), t)
+        }
+    }
 }
