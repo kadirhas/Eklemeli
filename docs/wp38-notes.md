@@ -30,7 +30,27 @@ The owner asked why they use the bar less than on the keyboard they used before,
 
 ## On the emulator
 
-(written after the runs)
+Signed APKs of 0.23.1 on a clean package (Turkish with English and Swedish, number row), all in one emulator session; the typed lines are made up. Times are the `ms` of the recording's bar lines: from the key to the bar's new words.
+
+| Three lines typed slowly (a tap every half second), 137 keys | Setting on | Setting off |
+|---|---|---|
+| After a letter (117 bars), median | 70 ms | 138 ms |
+| After a space (20 bars), median | 111 ms | 134 ms |
+| All bars, nine in ten under | 162 ms | 158 ms |
+
+The box held the same text both ways.
+
+**The space gains less than a letter, and why.** A build with temporary timing lines (never committed; numbers only) split a refresh into its steps. The search for the words takes a median of 5 ms before a word and 15 to 20 ms while typing. The step before it, `RichInputConnection.getTextAtCursor`, asks the app twice for the text around the cursor, and right behind a space the app answers after a median of 56 ms (32 ms behind a word's first letter, 15 ms later in the word): it is still busy with the word the space just wrote. The old wait covered that. This is HeliBoard's own way of learning the box's true text and is not changed here; how long an app takes on the phone is not known from the emulator.
+
+**At the owner's speed** (the same lines by one script, a key about every 190 ms on this emulator): the keys came as fast with the setting on as off (186 against 190 ms between keys), and the text was the same. With the setting on 95 of 117 letters had their bar before the next key, with it off 72. The emulator is too slow for more than that: under this load a bar took about 160 ms either way and stood a median of 11 to 14 ms. The phone's recording has to show how long a bar stands there.
+
+**A held backspace.** In the SMS box, a line of 77 characters and a hold of 2.5 seconds, the setting switched off and on in turn: 64, 62, 62, 61, 61, 53, 51 characters left with it off and 62, 61, 61, 53, 51 with it on; the pairs move together from run to run, so the setting makes no difference. A longer hold empties the box both ways. In Firefox's address bar with the setting on the hold deletes from the end and writes no word again.
+
+**Keys without a pause.** A ten-letter word and a space five times, 55 taps by one script with 120, 60 and 25 ms between taps, setting on: every letter, in order, each time.
+
+**The settings screen** in Turkish shows the switch behind "Ek önerileri"; a tap stores `bar_without_wait` false, a second tap true.
+
+**The lists.** (written after the sweep)
 
 ## The review
 
