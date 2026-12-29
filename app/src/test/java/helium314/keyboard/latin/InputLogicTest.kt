@@ -3232,27 +3232,87 @@ class InputLogicTest {
 
     // ------- Eklemeli: the bar without the wait (design 7.32) ---------
 
-    @Test fun `after a key the bar is refreshed without a wait`() {
+    // The field reports the cursor where its text has it now.
+    private fun theFieldReports(cursorBefore: Int = selectionStart - 1) =
+        latinIME.onUpdateSelection(cursorBefore, cursorBefore, selectionStart, selectionEnd, composingStart, composingEnd)
+
+    // A refresh of the bar that runs as soon as the keyboard is free, not after the wait.
+    private fun theBarIsDueAtOnce() = messages.any { it.what == theBarIsUpdated }
+
+    @Test fun `the bar is refreshed as soon as the field has reported the key`() {
         reset()
         lastBarWait = null
         chainInput("ya")
-        assertEquals(0L, lastBarWait)
+        assertEquals(100L, lastBarWait) // the latest moment, as before 0.23.1
+        assertEquals(false, theBarIsDueAtOnce())
+        theFieldReports()
+        assertEquals(true, theBarIsDueAtOnce())
+        handleImmediateMessages()
+        theFieldReports() // a second report of the same key brings no second bar
+        assertEquals(false, theBarIsDueAtOnce())
     }
 
-    @Test fun `a held backspace keeps the bar's wait`() {
+    @Test fun `a report that is behind the keys does not bring the bar`() {
+        reset()
+        chainInput("ya")
+        latinIME.onUpdateSelection(0, 0, 1, 1, 0, 1) // the first letter's report, after the second letter
+        assertEquals(false, theBarIsDueAtOnce())
+    }
+
+    @Test fun `a held backspace keeps the wait of the bar`() {
         reset()
         chainInput("yapacak")
-        lastBarWait = null
         backspaceRepeats()
-        assertEquals(100L, lastBarWait)
+        theFieldReports(cursorBefore = 7)
+        assertEquals(false, theBarIsDueAtOnce())
+    }
+
+    @Test fun `a single backspace keeps the wait of the bar`() {
+        reset()
+        chainInput("yapacak")
+        functionalKeyPress(KeyCode.DELETE)
+        theFieldReports(cursorBefore = 7)
+        assertEquals(false, theBarIsDueAtOnce())
     }
 
     @Test fun `with the setting off the bar waits as before`() {
         reset()
         latinIME.prefs().edit { putBoolean(Settings.PREF_BAR_WITHOUT_WAIT, false) }
-        lastBarWait = null
         chainInput("ya")
-        assertEquals(100L, lastBarWait)
+        theFieldReports()
+        assertEquals(false, theBarIsDueAtOnce())
+    }
+
+    // The field's report of a lost mark closes the word (0.3.1). The bar is refreshed after that
+    // report, never before it: a refresh that still saw the word open could write it again into
+    // a field that holds no mark.
+    @Test fun `in a field that takes the mark off the bar is refreshed after the word is closed`() {
+        reset()
+        chainInput("mur")
+        appDropsComposingRegion()
+        assertEquals(true, theBarIsDueAtOnce())
+        assertEquals(false, composer.isComposingWord)
+        handleImmediateMessages()
+        press('a')
+        press('t')
+        assertEquals("murat", text)
+    }
+
+    // Firefox's address bar answers with the text from before a deletion for a moment. A single
+    // backspace in a typed word asks the field nothing; the bar's refresh does, so it waits.
+    @Test fun `after a single backspace in a field that answers late the bar waits until the field has caught up`() {
+        reset()
+        chainInput("geliyor")
+        ShadowInputMethodService.answersLate = true
+        latinIME.onEvent(Event.createSoftwareKeypressEvent(Event.NOT_A_CODE_POINT, KeyCode.DELETE, 0,
+            Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false))
+        handleImmediateMessages()
+        theFieldReports(cursorBefore = 7) // it reports the deletion while it still answers with the old text
+        assertEquals(false, theBarIsDueAtOnce())
+        ShadowInputMethodService.catchUp()
+        delayedStepComesDue(theBarIsUpdated)
+        press('r')
+        assertEquals("geliyor", text)
     }
 
     // Firefox's address bar on the emulator, in the order of its log: the keyboard deleted a

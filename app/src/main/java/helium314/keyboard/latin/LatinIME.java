@@ -160,6 +160,9 @@ public class LatinIME extends InputMethodService implements
         private static final int ARG1_TRUE = 1;
 
         private int mDelayInMillisecondsToUpdateSuggestions;
+        // Eklemeli: a refresh of the bar is waiting that may run as soon as the field has reported the key, and its input style
+        private boolean mBarComesWithTheReport;
+        private int mBarStyle;
         private int mDelayInMillisecondsToUpdateShiftState;
 
         public UIHandler(@NonNull final LatinIME ownerInstance) {
@@ -242,17 +245,26 @@ public class LatinIME extends InputMethodService implements
         }
 
         public void postUpdateSuggestionStrip(InputStyle inputStyle) {
-            postUpdateSuggestionStrip(inputStyle, false);
+            postUpdateSuggestionStrip(inputStyle, false, false);
         }
 
-        // Eklemeli: without the wait unless the setting, a held key or a word taken up again asks for it (design 7.32)
-        public void postUpdateSuggestionStrip(InputStyle inputStyle, boolean heldKey) {
+        // Eklemeli: the refresh still comes after the wait at the latest; for most keys it comes as soon as
+        // the field has reported the key (design 7.32)
+        public void postUpdateSuggestionStrip(InputStyle inputStyle, boolean heldKey, boolean backspace) {
             final LatinIME latinIme = getOwnerInstance();
-            final int delay = latinIme == null ? mDelayInMillisecondsToUpdateSuggestions
-                    : io.github.kadirhas.eklemeli.BarRefresh.delayMs(latinIme.mSettings.getCurrent().mBarWithoutWait,
-                            heldKey, inputStyle == InputStyle.RECORRECTION, mDelayInMillisecondsToUpdateSuggestions);
+            mBarComesWithTheReport = latinIme != null && io.github.kadirhas.eklemeli.BarRefresh.comesWithTheReport(
+                    latinIme.mSettings.getCurrent().mBarWithoutWait, heldKey, backspace, inputStyle == InputStyle.RECORRECTION);
+            mBarStyle = inputStyle.ordinal();
             sendMessageDelayed(obtainMessage(MSG_UPDATE_SUGGESTION_STRIP, inputStyle.ordinal(),
-                    0 /* ignored */), delay);
+                    0 /* ignored */), mDelayInMillisecondsToUpdateSuggestions);
+        }
+
+        // Eklemeli: the field has reported the cursor where the keyboard expects it, so it has taken in every
+        // key so far. A refresh of the bar that waits for this runs now, behind whatever is already queued.
+        public void theFieldHasCaughtUp() {
+            if (!mBarComesWithTheReport) return;
+            cancelUpdateSuggestionStrip();
+            sendMessage(obtainMessage(MSG_UPDATE_SUGGESTION_STRIP, mBarStyle, 0 /* ignored */));
         }
 
         public void postReopenDictionaries() {
@@ -297,6 +309,7 @@ public class LatinIME extends InputMethodService implements
         }
 
         public void cancelUpdateSuggestionStrip() {
+            mBarComesWithTheReport = false; // Eklemeli
             removeMessages(MSG_UPDATE_SUGGESTION_STRIP);
         }
 
@@ -1011,6 +1024,11 @@ public class LatinIME extends InputMethodService implements
     public void onUpdateSelection(int oldSelStart, int oldSelEnd, int newSelStart, int newSelEnd,
                                   int composingSpanStart, int composingSpanEnd) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, composingSpanStart, composingSpanEnd);
+        // Eklemeli: asked before the report is taken in, which makes the reported cursor the expected one.
+        // The refresh is only queued here; it runs after the report has done its work below (design 7.32).
+        if (newSelStart == mInputLogic.mConnection.getExpectedSelectionStart()
+                && newSelEnd == mInputLogic.mConnection.getExpectedSelectionEnd())
+            mHandler.theFieldHasCaughtUp();
         if (DebugFlags.DEBUG_ENABLED) {
             Log.i(TAG, "onUpdateSelection: oss=" + oldSelStart + ", ose=" + oldSelEnd
                     + ", nss=" + newSelStart + ", nse=" + newSelEnd
@@ -1520,7 +1538,8 @@ public class LatinIME extends InputMethodService implements
             } else {
                 inputStyle = InputStyle.TYPING;
             }
-            mHandler.postUpdateSuggestionStrip(inputStyle, inputTransaction.getEvent().isKeyRepeat());
+            mHandler.postUpdateSuggestionStrip(inputStyle, inputTransaction.getEvent().isKeyRepeat(),
+                    inputTransaction.getEvent().getKeyCode() == KeyCode.DELETE);
         }
         if (inputTransaction.didAffectContents()) {
             mSubtypeState.setCurrentSubtypeHasBeenUsed();
