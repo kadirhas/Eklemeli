@@ -2,6 +2,20 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.23.0
+
+Swedish on a keyboard without Swedish keys.
+
+- **`jag ar har` becomes `jag är här`.** On a keyboard without a key for `å` or `ä` (the Turkish layout, the plain English one) a Swedish word typed with a plain `a` stayed plain wherever the plain spelling is a word too: `ar`, `pa`, `har`, `sa`, `dar`. Now the space looks at the word before and writes the spelling that most often follows it, through the table of Swedish word pairs that guesses the next word since 0.15.0: `jag ar` becomes `jag är`, `ett ar` becomes `ett år`, `det har` becomes `det här`, and `jag har` stays. Where the word before says nothing, the more common spelling is written (`pa` is always `på`). One backspace takes a change back.
+- **Where it writes.** In a sentence the keyboard reads as Swedish (0.16.0). And behind one clearly Swedish word, if the table has that pair, so that the second word of a Swedish sentence in a Turkish chat is written too. Nowhere else: `da`, `var`, `han`, `sana` and `para` in a Turkish sentence and `a`, `at` and `man` in an English one stay as typed.
+- **When it is asked at all.** Swedish and Turkish are both among the keyboard's languages, and the keyboard on screen has an `a` and lacks `å` or `ä`. On a Swedish layout nothing changes. On a layout with one of the two letters only the other is written.
+- **Counted on Swedish text** (39 million words of film subtitles that the table was not counted on, typed with a plain `a`, the sentence read as Swedish): of every 1,000 words 105 came out wrong before and about 12 come out wrong now.
+- **The price.** About 4 of those 12 are right plain words that the rule changes; `har` against `här` is the pair the word before decides least well. One backspace takes the word back. Nothing is remembered: the same word behind the same word is changed again.
+- **The bar.** A twin that the space will write leads the bar, as every correction does. Where the typed letters stay and the other spelling is close, the bar offers it, and a tap writes it.
+- **On the December recordings** (nine files, about 6,200 words): of 4,959 words kept in Turkish and English sentences the rule would change none. In the Swedish sentences it would write 29 words, 24 of them the word that stood there in the end.
+- **Not built.** The first word of a box has no word before it and stays plain until the sentence is read as Swedish. `ö` typed as `o` is not touched (the Turkish layout has an `ö`). Plain letters that are no word at all (`hjalpa`) are left to the keyboard's own correction, as before. Without Turkish among the keyboard's languages the rule is not asked.
+- **In the `-recording` file:** the keyboard's line names the twin on the bar (`twin`, with `by` where the space writes it: `read` for the sentence's reading, `before` for the word before alone), and the word's line says `by: twin`.
+
 ## 0.22.0
 
 One change at the bar.

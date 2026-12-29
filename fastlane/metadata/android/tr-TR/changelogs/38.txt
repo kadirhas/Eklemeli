@@ -1,0 +1,3 @@
+İsveççe yazanlar için.
+
+Klavyenizde å ve ä tuşu yoksa (örneğin Türkçe düzende) ve dilleriniz arasında İsveççe varsa bu harfleri düz a ile yazın: İsveççe cümlede boşluğa basınca jag ar har, jag är här olur. Doğru yazımı bir önceki kelime belirler: jag har kalır, det har ise det här olur. İstemediğiniz düzeltmeyi silme tuşuna bir kez basarak geri alırsınız. Türkçe da, var ve İngilizce at olduğu gibi kalır; kutunun ilk kelimesi düzeltilmez.
