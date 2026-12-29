@@ -399,7 +399,7 @@ object SuffixBar {
      */
     fun beforeWord(stock: List<SuggestedWordInfo>, capsMode: CapsMode, before: String?): List<SuggestedWordInfo> {
         val table = nextWords(before, capsMode)
-        return if (table.isEmpty()) stock else NextWordBar.beforeWord(stock, table) { it.word }
+        return if (table.isEmpty()) stock else NextWordBar.beforeWord(stock, table, { it.word })
     }
 
     /**

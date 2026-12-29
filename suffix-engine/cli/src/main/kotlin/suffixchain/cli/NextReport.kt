@@ -103,7 +103,7 @@ object NextReport {
                         val best = NextWordBar.behindForm(guessed, place.stockBefore) { it }.firstOrNull()
                         if (at < 0 || best == null) recorded.words else recorded.words.toMutableList().also { it[at] = best }
                     }
-                    else -> (NextWordBar.beforeWord(place.stockBefore, guessed) { it } + place.fillBefore).take(NextWordBar.SLOTS)
+                    else -> (NextWordBar.beforeWord(place.stockBefore, guessed, { it }) + place.fillBefore).take(NextWordBar.SLOTS)
                 }
                 count(BEFORE, today, right(built))
                 if (recorded != null) count(BEFORE_WITH_BAR, today, right(built))
