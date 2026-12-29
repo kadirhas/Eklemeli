@@ -1248,7 +1248,7 @@ class InputLogicTest {
         tapContinuation("yap")
         assertEquals("yap yap ", text)
         assert(SuffixChain.usuallyEndsAfter("yap")) // the tap is the second such use: 4.4 of 8
-        val bar = inputLogic.barBehindTheTapsSpace(guess, true).let { words -> (0 until words.size).map { words.getWord(it) } }
+        val bar = inputLogic.barBehindTheTapsSpace(guess, true, null).let { words -> (0 until words.size).map { words.getWord(it) } }
         assertEquals(3, bar.indexOf("ben"), "three longer forms, then the guess: $bar")
     }
 
@@ -1262,7 +1262,7 @@ class InputLogicTest {
         tapContinuation("geliyor")
         press(',')
         assert(text.startsWith("geliyor,")) { text }
-        assertEquals(guess, inputLogic.barBehindTheTapsSpace(guess, true))
+        assertEquals(guess, inputLogic.barBehindTheTapsSpace(guess, true, null))
     }
 
     // After a tap the first typed space is the one that is there already. It still counts as the
@@ -2660,7 +2660,7 @@ class InputLogicTest {
         chainInput("bran")
         tapFromAnotherLanguage("branch")
         assertEquals("ben branch ", text)
-        val bar = inputLogic.barBehindTheTapsSpace(aGuess, true).let { words -> (0 until words.size).map { words.getWord(it) } }
+        val bar = inputLogic.barBehindTheTapsSpace(aGuess, true, null).let { words -> (0 until words.size).map { words.getWord(it) } }
         assert("brancha" in bar) { bar }
         tapContinuation("brancha")
         assertEquals("ben brancha ", text)
@@ -2676,7 +2676,7 @@ class InputLogicTest {
         tapFromAnotherLanguage("branch")
         assertEquals("the branch ", text)
         val guess = aGuess
-        assertEquals(guess, inputLogic.barBehindTheTapsSpace(guess, true))
+        assertEquals(guess, inputLogic.barBehindTheTapsSpace(guess, true, null))
     }
 
     // The engine answers for any letters: for an English word that also begins Turkish words
@@ -2691,12 +2691,12 @@ class InputLogicTest {
         tapFromAnotherLanguage("is")
         assertEquals("the is ", text)
         val guess = aGuess
-        assertEquals(guess, inputLogic.barBehindTheTapsSpace(guess, true))
+        assertEquals(guess, inputLogic.barBehindTheTapsSpace(guess, true, null))
         tapContinuation("iste") // however it got on the bar: it is the next word there
         assertEquals("the is iste ", text)
     }
 
-    private fun barBehindTheTap() = inputLogic.barBehindTheTapsSpace(aGuess, true).let { words -> (0 until words.size).map { words.getWord(it) } }
+    private fun barBehindTheTap() = inputLogic.barBehindTheTapsSpace(aGuess, true, null).let { words -> (0 until words.size).map { words.getWord(it) } }
 
     // With a wrong key the engine can put right, its answer for the tapped letters is the correction's forms.
     @Test fun `behind a tapped word nobody knows the bar holds no correction of it`() {
@@ -2827,7 +2827,7 @@ class InputLogicTest {
         setText("")
         typeWithTables()
         latinIME.prefs().edit { putBoolean(Settings.PREF_BIGRAM_PREDICTIONS, false) }
-        val bar = inputLogic.barBehindTheTapsSpace(SuggestedWords.emptyInstance, settingsValues.mBigramPredictionEnabled)
+        val bar = inputLogic.barBehindTheTapsSpace(SuggestedWords.emptyInstance, settingsValues.mBigramPredictionEnabled, null)
         assert(bar.suggestedWordInfoList.none { SuffixChain.isFromTable(it) })
     }
 
@@ -2836,11 +2836,62 @@ class InputLogicTest {
         chainInput("yap")
         tapContinuation("yapacak")
         assertEquals("yapacak ", text)
-        val bar = inputLogic.barBehindTheTapsSpace(SuggestedWords.emptyInstance, true).suggestedWordInfoList
+        val bar = inputLogic.barBehindTheTapsSpace(SuggestedWords.emptyInstance, true, null).suggestedWordInfoList
         assertEquals(listOf("yapacağım", "yapacaklar", "kitap"), bar.take(3).map { it.word })
         assert(SuffixChain.isFromTable(bar[2]))
-        val without = inputLogic.barBehindTheTapsSpace(SuggestedWords.emptyInstance, false).suggestedWordInfoList
+        val without = inputLogic.barBehindTheTapsSpace(SuggestedWords.emptyInstance, false, null).suggestedWordInfoList
         assert(without.none { SuffixChain.isFromTable(it) })
+    }
+
+    // ------- Eklemeli: the bar looks two words back (design 7.33; the second level of TestPack's tables) ---------
+
+    /** [typeWithTables] in an English sentence; the lists also know the words of the tables' second level. */
+    private fun typeEnglishWithTables() {
+        typeWithTables()
+        wordsByLanguage = mapOf(
+            "tr" to setOf("güzel", "geldim", "bu", "çok"),
+            "en" to setOf("good", "I", "in", "the", "very", "when", "day", "guy", "one", "between", "is", "people", "possible", "have", "a", "nice", "as", "soon"),
+        )
+        sentenceLocale = english
+    }
+
+    @Test fun `a tapped strong guess is written with its space and nothing else changes`() {
+        setText("have a nice ")
+        typeEnglishWithTables()
+        val bar = barFromTheField()
+        assertEquals("day", bar.first().word)
+        assert(SuffixChain.tookTheMiddle(bar.first()))
+        tapOnTheBar("day")
+        assertEquals("have a nice day ", text)
+        assertEquals("", composingText)
+        input('b')
+        assertEquals("have a nice day b", text)
+    }
+
+    @Test fun `the space behind a shown guess writes the typed letters`() {
+        setText("have a nice ")
+        typeEnglishWithTables()
+        assertEquals("day", shownFromTheField().first())
+        chainInput("d")
+        assert("day" in shownFromTheField()) { shownFromTheField() }
+        press(' ')
+        assertEquals("have a nice d ", text)
+    }
+
+    @Test fun `a tapped Turkish form gets its guess from the word before it too`() {
+        setText("çok ")
+        typeWithTables()
+        chainInput("yap")
+        tapContinuation("yapacak")
+        assertEquals("çok yapacak ", text)
+        val bar = inputLogic.barBehindTheTapsSpace(SuggestedWords.emptyInstance, true, textBeforeCursor).suggestedWordInfoList
+        assertEquals(listOf("yapacağım", "yapacaklar", "iyi"), bar.take(3).map { it.word })
+        assert(SuffixChain.isFromTwoWords(bar[2]) && !SuffixChain.tookTheMiddle(bar[2]))
+        // without the text, or with a text that does not end with the form, the pair answers
+        assertEquals("kitap", inputLogic.barBehindTheTapsSpace(SuggestedWords.emptyInstance, true, null).suggestedWordInfoList[2].word)
+        assertEquals("kitap", inputLogic.barBehindTheTapsSpace(SuggestedWords.emptyInstance, true, "çok başka ").suggestedWordInfoList[2].word)
+        // with next-word suggestions off no table is asked
+        assert(inputLogic.barBehindTheTapsSpace(SuggestedWords.emptyInstance, false, textBeforeCursor).suggestedWordInfoList.none { SuffixChain.isFromTable(it) })
     }
 
     @Test fun `in incognito mode the table still answers`() {

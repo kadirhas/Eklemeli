@@ -214,20 +214,38 @@ object TestPack {
             NextWordsWriter.write(language, pairs.groupBy({ it.first }, { it.second to it.third }), shown, out, heldBack, twoWords)
         }.toByteArray()
 
-    /** The Turkish table of the tests: `iyi` and `kitap` are words of the made-up pack, `güzel`, `geldim` and `bu` are not, `zzzq` is no word. */
+    /**
+     * The Turkish table of the tests: `iyi` and `kitap` are words of the made-up pack, `güzel`, `geldim` and `bu` are not, `zzzq` is no word.
+     * Its second level (design 7.33): behind `çok yapacak` comes `iyi`, 91 times of 100.
+     */
     fun turkishNextWords(): NextWords = nextWords(
         "tr",
         Triple("çok", "güzel", 90L), Triple("çok", "iyi", 80L), Triple("çok", "zzzq", 70L),
         Triple("ben", "geldim", 50L), Triple("yapacak", "kitap", 40L),
         Triple("", "bu", 60L), Triple("", "iyi", 30L),
+        twoWords = listOf(TwoWords("çok", "yapacak", 100, listOf("iyi" to 91L))),
     )
 
-    /** The English table of the tests; `I` is shown with its capital. */
+    /**
+     * The English table of the tests; `I` is shown with its capital. Its second level (design
+     * 7.33): behind `a nice` comes `day` 60 times of 100 and `guy` 20, behind `the difference`
+     * `between` 34 of 100 (under the share of a strong guess), behind `soon as` `i` 40 and
+     * `possible` 30. The pairs behind `nice`, `difference` and `as` name other words.
+     */
     fun englishNextWords(): NextWords = nextWords(
         "en",
         Triple("very", "good", 90L), Triple("when", "i", 80L), Triple("", "in", 70L), Triple("", "the", 60L),
+        Triple("nice", "one", 40L), Triple("nice", "day", 10L), Triple("difference", "is", 30L), Triple("as", "people", 50L),
         shown = mapOf("i" to "I"),
+        twoWords = listOf(
+            TwoWords("a", "nice", 100, listOf("day" to 60L, "guy" to 20L)),
+            TwoWords("the", "difference", 100, listOf("between" to 34L)),
+            TwoWords("soon", "as", 100, listOf("i" to 40L, "possible" to 30L)),
+        ),
     )
+
+    /** The words of the second level of [englishNextWords] and of its new pairs, as a list of English would count them. */
+    val phraseWords = mapOf("en day" to 100, "en guy" to 60, "en one" to 150, "en between" to 90, "en is" to 240, "en people" to 130, "en possible" to 110)
 
     private fun entry(key: String, surface: String, count: Long): PackEntry {
         val parts = key.split('|')

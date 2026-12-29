@@ -429,7 +429,8 @@ class SuffixBarTest {
 
     /** Turkish with English added, the two made-up tables, and lists that count their words. */
     private fun withTables(sentence: Locale = Locale.forLanguageTag("tr")) {
-        val counts = mapOf("tr güzel" to 120, "tr geldim" to 90, "tr bu" to 200, "en good" to 150, "en I" to 220, "en in" to 210, "en the" to 250)
+        val counts = mapOf("tr güzel" to 120, "tr geldim" to 90, "tr bu" to 200, "en good" to 150, "en I" to 220, "en in" to 210, "en the" to 250) +
+            TestPack.phraseWords
         val mock = Mockito.mock(DictionaryFacilitator::class.java)
         Mockito.`when`(mock.mainLocale).thenReturn(Locale.ENGLISH)
         Mockito.`when`(mock.currentLocale).thenReturn(sentence)
@@ -445,23 +446,26 @@ class SuffixBarTest {
 
     private fun stock(vararg words: String) = words.map { info(it, turkish) }
 
+    /** One word before, the second not told. */
+    private fun one(word: String?) = word?.let { Sentences.Before(it, null) }
+
     @Test
     fun beforeAWordTheTablesBestStandsThird() {
         withTables()
-        assertEquals(listOf("a", "b", "güzel", "c", "iyi"), words(SuffixBar.beforeWord(stock("a", "b", "c"), CapsMode.OFF, "çok")))
-        assertEquals(listOf("a", "güzel", "iyi"), words(SuffixBar.beforeWord(stock("a"), CapsMode.OFF, "çok")))
-        assertEquals(listOf("güzel", "iyi"), words(SuffixBar.beforeWord(emptyList(), CapsMode.OFF, "çok")))
+        assertEquals(listOf("a", "b", "güzel", "c", "iyi"), words(SuffixBar.beforeWord(stock("a", "b", "c"), CapsMode.OFF, one("çok"))))
+        assertEquals(listOf("a", "güzel", "iyi"), words(SuffixBar.beforeWord(stock("a"), CapsMode.OFF, one("çok"))))
+        assertEquals(listOf("güzel", "iyi"), words(SuffixBar.beforeWord(emptyList(), CapsMode.OFF, one("çok"))))
         // a guess the keyboard has itself is not shown twice, and the table's next one takes the place
-        assertEquals(listOf("Güzel", "b", "iyi", "c"), words(SuffixBar.beforeWord(stock("Güzel", "b", "c"), CapsMode.OFF, "çok")))
-        assertTrue(SuffixBar.beforeWord(emptyList(), CapsMode.OFF, "çok").all { it.isKindOf(SuggestedWordInfo.KIND_PREDICTION) })
+        assertEquals(listOf("Güzel", "b", "iyi", "c"), words(SuffixBar.beforeWord(stock("Güzel", "b", "c"), CapsMode.OFF, one("çok"))))
+        assertTrue(SuffixBar.beforeWord(emptyList(), CapsMode.OFF, one("çok")).all { it.isKindOf(SuggestedWordInfo.KIND_PREDICTION) })
     }
 
     @Test
     fun withoutATableTheBarBeforeAWordIsAsItWas() {
         val own = stock("a", "b", "c")
-        assertSame(own, SuffixBar.beforeWord(own, CapsMode.OFF, "çok"))
+        assertSame(own, SuffixBar.beforeWord(own, CapsMode.OFF, one("çok")))
         withTables()
-        assertSame(own, SuffixBar.beforeWord(own, CapsMode.OFF, "kalem")) // no table has the word before
+        assertSame(own, SuffixBar.beforeWord(own, CapsMode.OFF, one("kalem"))) // no table has the word before
         assertSame(own, SuffixBar.beforeWord(own, CapsMode.OFF, null))
     }
 
@@ -542,11 +546,109 @@ class SuffixBarTest {
     fun aLearnedPairComesBeforeTheTablesWord() {
         withTables()
         val learned = listOf(info("ben", turkish), info("Gelir", turkish))
-        assertSame(learned[1], SuffixBar.guessWhileTyping("g", CapsMode.OFF, "çok", learned))
-        assertEquals("güzel", SuffixBar.guessWhileTyping("g", CapsMode.OFF, "çok", listOf(info("ben", turkish)))?.word)
-        assertEquals("Güzel", SuffixBar.guessWhileTyping("G", CapsMode.MANUAL, "çok", emptyList())?.word)
-        assertEquals(null, SuffixBar.guessWhileTyping("x", CapsMode.OFF, "çok", emptyList()))
-        assertEquals(null, SuffixBar.guessWhileTyping("güzel", CapsMode.OFF, "çok", emptyList())) // the word itself is no guess
+        assertSame(learned[1], SuffixBar.guessWhileTyping("g", CapsMode.OFF, one("çok"), learned))
+        assertEquals("güzel", SuffixBar.guessWhileTyping("g", CapsMode.OFF, one("çok"), listOf(info("ben", turkish)))?.word)
+        assertEquals("Güzel", SuffixBar.guessWhileTyping("G", CapsMode.MANUAL, one("çok"), emptyList())?.word)
+        assertEquals(null, SuffixBar.guessWhileTyping("x", CapsMode.OFF, one("çok"), emptyList()))
+        assertEquals(null, SuffixBar.guessWhileTyping("güzel", CapsMode.OFF, one("çok"), emptyList())) // the word itself is no guess
+    }
+
+    // ---- two words before (design 7.33; the second level of TestPack's tables) -------------------
+
+    private fun two(word: String, twoBack: String?) = Sentences.Before(word, twoBack)
+    private fun own(vararg words: String) = words.map { info(it, english) }
+
+    @Test
+    fun aStrongGuessTakesTheMiddleBeforeHeliBoardsGuesses() {
+        withTables(Locale.ENGLISH)
+        val bar = SuffixBar.beforeWord(own("to", "and", "of"), CapsMode.OFF, two("nice", "a"))
+        assertEquals(listOf("day", "to", "and", "of", "guy", "one"), words(bar))
+        assertEquals(SuffixBar.STRONG_SCORE, bar[0].score)
+        assertTrue(SuffixChain.tookTheMiddle(bar[0]))
+        assertTrue(bar.drop(1).none { SuffixChain.tookTheMiddle(it) })
+        assertTrue(bar[0].isKindOf(SuggestedWordInfo.KIND_PREDICTION))
+        // with the capital its place asks for
+        assertEquals("Day", SuffixBar.beforeWord(own("to", "and", "of"), CapsMode.MANUAL, two("nice", "a")).first().word)
+    }
+
+    @Test
+    fun aStrongGuessThatHeliBoardHasSecondMovesFirstAndStandsOnce() {
+        withTables(Locale.ENGLISH)
+        val bar = SuffixBar.beforeWord(own("to", "day", "of"), CapsMode.OFF, two("nice", "a"))
+        assertEquals(listOf("day", "to", "guy", "of", "one"), words(bar))
+        assertTrue(SuffixChain.tookTheMiddle(bar[0]))
+        // HeliBoard's first already: the order stays
+        assertEquals(listOf("day", "to", "guy", "of", "one"), words(SuffixBar.beforeWord(own("day", "to", "of"), CapsMode.OFF, two("nice", "a"))))
+    }
+
+    @Test
+    fun aGuessUnderTheShareKeepsTheThirdPlace() {
+        withTables(Locale.ENGLISH)
+        val bar = SuffixBar.beforeWord(own("to", "and", "of"), CapsMode.OFF, two("difference", "the"))
+        assertEquals(listOf("to", "and", "between", "of", "is"), words(bar))
+        assertTrue(SuffixChain.isFromTwoWords(bar[2]))
+        assertTrue(bar.none { SuffixChain.tookTheMiddle(it) })
+        assertTrue(bar.all { it.score < SuffixBar.STRONG_SCORE })
+    }
+
+    @Test
+    fun withoutHeliBoardsGuessesTheGuessIsFirstAndFillWordsFollow() {
+        withTables(Locale.ENGLISH)
+        val strong = SuffixBar.beforeWord(emptyList(), CapsMode.OFF, two("nice", "a"))
+        assertEquals(listOf("day", "guy", "one"), words(strong))
+        val weak = SuffixBar.beforeWord(emptyList(), CapsMode.OFF, two("difference", "the"))
+        assertEquals(listOf("between", "is"), words(weak))
+        // the fill words come behind them, as behind any bar that leaves a place free
+        withTables()
+        val turkishBar = SuffixBar.beforeWord(emptyList(), CapsMode.OFF, two("yapacak", "çok"))
+        assertEquals(listOf("iyi", "kitap"), words(turkishBar))
+        val filled = turkishBar + SuffixBar.fill(turkishBar, CapsMode.OFF, "yapacak")
+        assertEquals(listOf("iyi", "kitap"), words(filled).take(2))
+        assertEquals(SuffixBar.SLOTS, filled.size)
+    }
+
+    @Test
+    fun withoutASecondWordBackTheBarIsThePairs() {
+        withTables(Locale.ENGLISH)
+        val pairs = SuffixBar.beforeWord(own("to", "and", "of"), CapsMode.OFF, two("nice", null))
+        assertEquals(listOf("to", "and", "one", "of", "day"), words(pairs))
+        assertTrue(pairs.none { SuffixChain.isFromTwoWords(it) })
+        // two words the table has no entry for: the same bar
+        assertEquals(words(pairs), words(SuffixBar.beforeWord(own("to", "and", "of"), CapsMode.OFF, two("nice", "very"))))
+        assertEquals(words(pairs), words(SuffixBar.beforeWord(own("to", "and", "of"), CapsMode.OFF, two("nice", Sentences.START))))
+    }
+
+    @Test
+    fun whileTypingALearnedPairComesBeforeTheTwoWordsGuess() {
+        withTables(Locale.ENGLISH)
+        val learned = listOf(info("people", english))
+        assertSame(learned[0], SuffixBar.guessWhileTyping("p", CapsMode.OFF, two("as", "soon"), learned))
+    }
+
+    @Test
+    fun whileTypingTheTwoWordsGuessComesBeforeThePairs() {
+        withTables(Locale.ENGLISH)
+        val guess = SuffixBar.guessWhileTyping("p", CapsMode.OFF, two("as", "soon"), emptyList())!!
+        assertEquals("possible", guess.word)
+        assertTrue(SuffixChain.isFromTwoWords(guess))
+        assertFalse(SuffixChain.tookTheMiddle(guess))
+        assertTrue(guess.isKindOf(SuggestedWordInfo.KIND_COMPLETION))
+        assertEquals("people", SuffixBar.guessWhileTyping("p", CapsMode.OFF, two("as", null), emptyList())?.word)
+        assertEquals("people", SuffixBar.guessWhileTyping("pe", CapsMode.OFF, two("as", "soon"), emptyList())?.word) // the pairs follow
+    }
+
+    @Test
+    fun behindATappedFormTheGuessLooksTwoWordsBackAndKeepsItsPlace() {
+        withTables()
+        fun bar(beforeForm: String?) = SuffixBar.barAfterAutomaticSpace(
+            "yapacak", SuggestedWords(ArrayList(listOf(info("ama", turkish))), null, null, false, false, false, InputStyle.PREDICTION, 0), usuallyEnds = true,
+            beforeForm = beforeForm,
+        ).suggestedWordInfoList
+        assertEquals(listOf("yapacağım", "yapacaklar", "iyi", "ama"), words(bar("çok")))
+        assertTrue(SuffixChain.isFromTwoWords(bar("çok")[2]))
+        assertTrue(bar("çok").none { SuffixChain.tookTheMiddle(it) }) // 91 times of 100, and still at the side
+        assertEquals(listOf("yapacağım", "yapacaklar", "kitap", "ama"), words(bar(null)))
+        assertEquals(listOf("yapacağım", "yapacaklar", "kitap", "ama"), words(bar("ben")))
     }
 
     @Test

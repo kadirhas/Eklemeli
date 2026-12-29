@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.kadirhas.eklemeli
 
+import helium314.keyboard.latin.CapsMode
 import helium314.keyboard.latin.DictionaryFacilitator
 import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.dictionary.Dictionary
@@ -23,6 +24,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -1220,6 +1222,101 @@ class SuffixChainTest {
         assertTrue(SuffixChain.isFromTable(guess(SuffixChain.NEXT_SOURCE)))
         assertTrue(SuffixChain.isFromTable(guess(SuffixChain.NEXT_OTHER_SOURCE)))
         assertFalse(SuffixChain.isFromTable(guess(SuffixChain.SOURCE)))
+    }
+
+    // ---- two words before (design 7.33) ---------------------------------------------------------
+
+    private fun two(text: CharSequence?, typed: String, context: NgramContext = NgramContext.EMPTY_PREV_WORDS_INFO) =
+        SuffixChain.wordsBefore(text, typed, context)?.let { it.word to it.twoBack }
+
+    @Test
+    fun theTwoWordsBeforeAreReadFromTheText() {
+        assertEquals("nice" to "a", two("have a nice ", ""))
+        assertEquals("nice" to "a", two("have a nice d", "d"))
+        assertEquals("nice" to "a", two("have a, nice ", "")) // across a comma
+        assertEquals("Have" to Sentences.START, two("Have ", ""))
+        assertEquals("Have" to Sentences.START, two("Done. Have ", ""))
+        assertEquals(Sentences.START to null, two("", ""))
+        assertEquals("çok" to null, two("saat 5 çok ", "")) // a number before the word before
+        assertNull(two("saat 5 g", "g"))
+        assertEquals("nice", SuffixChain.wordBefore("have a nice ", "", NgramContext.EMPTY_PREV_WORDS_INFO))
+    }
+
+    @Test
+    fun aSecondWordBackCutByTheTextTheKeyboardGetsIsNotTold() {
+        val long = "b".repeat(16)
+        val cut = "a".repeat(30) + " " + long + " " // as long as the keyboard asks for: it may begin inside the second word back
+        assertEquals(48, cut.length)
+        assertEquals(long to null, two(cut, ""))
+        assertEquals(long, SuffixChain.wordBefore(cut, "", NgramContext.EMPTY_PREV_WORDS_INFO)) // the word before as today
+        // a shorter text is whole, and so is a second word back behind a space
+        assertEquals(long to "a".repeat(29), two(cut.drop(1), ""))
+        assertEquals(long to "a".repeat(29), two(" " + cut.drop(1), ""))
+    }
+
+    @Test
+    fun withoutTextTheTwoWordsComeFromTheNgramContext() {
+        fun context(vararg words: String?) =
+            NgramContext(*words.map { if (it == null) NgramContext.WordInfo.BEGINNING_OF_SENTENCE_WORD_INFO else NgramContext.WordInfo(it) }.toTypedArray())
+        assertEquals("nice" to "a", two(null, "", context("nice", "a")))
+        assertEquals("Have" to Sentences.START, two(null, "", context("Have", null)))
+        assertEquals("nice" to null, two(null, "", context("nice")))
+        assertEquals("nice" to null, two(null, "", context("nice", "")))
+        assertEquals(Sentences.START to null, two(null, "g", NgramContext.BEGINNING_OF_SENTENCE))
+        assertNull(two(null, "", NgramContext.EMPTY_PREV_WORDS_INFO))
+        // a text that does not end with the typed letters is out of step with the typing: it is not read
+        assertEquals("nice" to "a", two("another text", "g", context("nice", "a")))
+    }
+
+    @Test
+    fun aGuessFromTwoWordsBeforeHasItsOwnSource() {
+        withTables(Locale.ENGLISH, *TestPack.phraseWords.toList().toTypedArray())
+        val guesses = SuffixBar.nextWords("nice", CapsMode.OFF, twoBack = "a")
+        assertEquals(listOf("day", "guy", "one"), guesses.map { it.word })
+        assertTrue(SuffixChain.isFromTwoWords(guesses[0]) && SuffixChain.isFromTwoWords(guesses[1]))
+        assertFalse(SuffixChain.isFromTwoWords(guesses[2])) // a pair's guess
+        assertTrue(guesses.all { SuffixChain.isFromTable(it) })
+        assertSame(SuffixChain.NEXT_TWO_OTHER_SOURCE, guesses[0].sourceDict)
+        assertSame(SuffixChain.NEXT_OTHER_SOURCE, guesses[2].sourceDict)
+        assertFalse(SuffixChain.handles(guesses[0], turkish, emptyList(), enabledBySetting = true)) // tapped like a guess of HeliBoard's
+        val answer = SuffixChain.nextWords("nice", twoBack = "a")!!
+        assertEquals(2, answer.fromTwo)
+        assertEquals(120, answer.share) // 60 of 100, of 200
+        assertEquals(0, SuffixChain.nextWords("nice")!!.fromTwo)
+        // a word of the pack follows the chain rule when tapped, as a pair's guess of the pack does
+        withTables(turkish)
+        val ofPack = SuffixBar.nextWords("yapacak", CapsMode.OFF, twoBack = "çok").first()
+        assertEquals("iyi", ofPack.word)
+        assertSame(SuffixChain.NEXT_TWO_SOURCE, ofPack.sourceDict)
+        assertTrue(SuffixChain.handles(ofPack, turkish, emptyList(), enabledBySetting = true))
+        assertTrue(SuffixChain.isFromTable(ofPack) && SuffixChain.isFromTwoWords(ofPack))
+        // the mark of a guess that took the first place is its score, and only on a guess from two words
+        assertFalse(SuffixChain.tookTheMiddle(ofPack))
+        assertTrue(SuffixChain.tookTheMiddle(SuffixBar.beforeWord(emptyList(), CapsMode.OFF, Sentences.Before("yapacak", "çok")).first()))
+        assertFalse(SuffixChain.tookTheMiddle(info("iyi", SuffixChain.NEXT_SOURCE, SuggestedWordInfo.KIND_PREDICTION)))
+    }
+
+    @Test
+    fun theWordBeforeATappedFormIsReadWhereTheTextEndsWithTheForm() {
+        assertEquals("çok", SuffixChain.wordBeforeForm("yapacak", "çok yapacak "))
+        assertEquals("çok", SuffixChain.wordBeforeForm("yapacak", "çok, Yapacak ")) // capitals aside, across a comma
+        assertEquals(Sentences.START, SuffixChain.wordBeforeForm("yapacak", "Yapacak "))
+        assertNull(SuffixChain.wordBeforeForm("yapacak", null))
+        assertNull(SuffixChain.wordBeforeForm("yapacak", "çok başka ")) // the text has moved on
+        assertNull(SuffixChain.wordBeforeForm("yapacak", "5 yapacak "))
+        val cut = "a".repeat(39) + " yapacak " // as long as the keyboard asks for: the word before may be cut
+        assertEquals(48, cut.length)
+        assertNull(SuffixChain.wordBeforeForm("yapacak", cut))
+        assertEquals("a".repeat(38), SuffixChain.wordBeforeForm("yapacak", cut.drop(1)))
+    }
+
+    @Test
+    fun aTableOfVersionTwoIsLeftOutAndThePackStillLoads() {
+        val old = TestPack.nextWordsBytes("en", Triple("very", "good", 90L)).also { it[4] = 2 } // the version of 0.23.1's files
+        val good = TestPack.nextWordsBytes("tr", Triple("çok", "iyi", 90L))
+        val opened = SuffixChain.openTables(listOf("en.next", "tr.next")) { name -> ByteBuffer.wrap(if (name == "en.next") old else good) }
+        assertEquals(listOf("tr"), opened.map { it.language })
+        assertTrue(SuffixChain.openTables(listOf("en.next")) { ByteBuffer.wrap(old) }.isEmpty())
     }
 
     @Test

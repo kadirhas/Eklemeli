@@ -226,11 +226,16 @@ public final class InputLogic {
      * {@code predictions}, HeliBoard's guesses for the next word (design 7.19).
      * The guesses come back on another thread, and after 200 ms the keyboard goes on without
      * them: by then the next key can have taken the space. Then the guesses are all there is.
+     * The one guess from the tables looks two words back (design 7.33): {@code textBeforeCursor},
+     * read when the bar was asked for, tells the word before the tapped form where it still ends
+     * with that form; null where the text is not known.
      */
-    public SuggestedWords barBehindTheTapsSpace(final SuggestedWords predictions, final boolean nextWordGuesses) {
+    public SuggestedWords barBehindTheTapsSpace(final SuggestedWords predictions, final boolean nextWordGuesses,
+            @Nullable final CharSequence textBeforeCursor) {
         final String form = mChainFormBeforeSpace; // read once
         if (form == null || !longerFormsFollowTheTap(form)) return predictions;
-        return SuffixBar.barAfterAutomaticSpace(form, predictions, mChainFormUsuallyEnds, nextWordGuesses);
+        return SuffixBar.barAfterAutomaticSpace(form, predictions, mChainFormUsuallyEnds, nextWordGuesses,
+                SuffixChain.wordBeforeForm(form, textBeforeCursor));
     }
 
     /**
@@ -2215,7 +2220,7 @@ public final class InputLogic {
                 ? mChainFormBeforeSpace : null;
         if (!mWordComposer.isComposingWord() && !settingsValues.mBigramPredictionEnabled) {
             if (chainForm != null) {
-                final SuggestedWords continuations = barBehindTheTapsSpace(SuggestedWords.getEmptyInstance(), false);
+                final SuggestedWords continuations = barBehindTheTapsSpace(SuggestedWords.getEmptyInstance(), false, null);
                 if (!continuations.isEmpty()) {
                     mSuggestionStripViewAccessor.setSuggestions(continuations);
                     return;
@@ -2239,7 +2244,8 @@ public final class InputLogic {
                 // suggestions with the new typed word. Exception: if the length of the
                 // typed word is <= 1 (after a deletion typically) we clear old suggestions.
                 if (chainForm != null) { // Eklemeli
-                    holder.set(barBehindTheTapsSpace(suggestedWords, settingsValues.mBigramPredictionEnabled));
+                    holder.set(barBehindTheTapsSpace(suggestedWords, settingsValues.mBigramPredictionEnabled,
+                            textAtCursor == null ? null : textAtCursor.getText().subSequence(0, textAtCursor.getCursorPosition())));
                 } else if (suggestedWords.size() > 1 || typedWordString.length() <= 1) {
                     holder.set(suggestedWords);
                 } else {

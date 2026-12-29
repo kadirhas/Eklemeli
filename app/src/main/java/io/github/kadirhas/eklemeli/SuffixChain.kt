@@ -15,6 +15,7 @@ import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.Log
 import io.github.kadirhas.eklemeli.recording.Recording
+import suffixchain.engine.Capitals
 import suffixchain.engine.CompiledPack
 import suffixchain.engine.EngineOptions
 import suffixchain.engine.FirstSuggestion
@@ -74,6 +75,17 @@ object SuffixChain {
     /** Marks any other guess from a table of word pairs: tapped, it is picked like one of HeliBoard's own guesses. */
     @JvmField
     val NEXT_OTHER_SOURCE: Dictionary = Dictionary.PhonyDictionary("suffix_chain_next_other")
+
+    /**
+     * Marks a guess from the two words before (design 7.33) that is a word of the pack: the twin
+     * of [NEXT_SOURCE], tapped like it. The recording tells the two apart.
+     */
+    @JvmField
+    val NEXT_TWO_SOURCE: Dictionary = Dictionary.PhonyDictionary("suffix_chain_next_two")
+
+    /** Marks any other guess from the two words before: the twin of [NEXT_OTHER_SOURCE]. */
+    @JvmField
+    val NEXT_TWO_OTHER_SOURCE: Dictionary = Dictionary.PhonyDictionary("suffix_chain_next_two_other")
 
     private const val TAG = "SuffixChain"
     private const val ASSET_DIRECTORY = "suffixchain"
@@ -278,9 +290,9 @@ object SuffixChain {
      */
     @JvmStatic
     fun handles(info: SuggestedWordInfo, mainLocale: Locale, secondaryLocales: Collection<Locale>, enabledBySetting: Boolean): Boolean {
-        if (info.sourceDict === SOURCE || info.sourceDict === NEXT_SOURCE) return true
+        if (info.sourceDict === SOURCE || info.sourceDict === NEXT_SOURCE || info.sourceDict === NEXT_TWO_SOURCE) return true
         val current = loaded ?: return false
-        if (info.sourceDict === FILL_SOURCE || info.sourceDict === NEXT_OTHER_SOURCE) return false
+        if (info.sourceDict === FILL_SOURCE || info.sourceDict === NEXT_OTHER_SOURCE || info.sourceDict === NEXT_TWO_OTHER_SOURCE) return false
         if (!isActiveFor(secondaryLocales + mainLocale, enabledBySetting)) return false
         if (info.isKindOf(SuggestedWordInfo.KIND_APP_DEFINED)) return false
         val sourceLanguage = info.sourceDict.mLocale?.language
@@ -731,9 +743,22 @@ object SuffixChain {
 
     // ---- the next word from the word before (design 7.21) -------------------------------------
 
-    /** True if [info] is a guess from a table of word pairs. */
+    /** True if [info] is a guess from a table of word pairs, from the word before or from the two words before. */
     @JvmStatic
-    fun isFromTable(info: SuggestedWordInfo): Boolean = info.sourceDict === NEXT_SOURCE || info.sourceDict === NEXT_OTHER_SOURCE
+    fun isFromTable(info: SuggestedWordInfo): Boolean =
+        info.sourceDict === NEXT_SOURCE || info.sourceDict === NEXT_OTHER_SOURCE || isFromTwoWords(info)
+
+    /** True if [info] is a guess from the two words before (design 7.33). */
+    @JvmStatic
+    fun isFromTwoWords(info: SuggestedWordInfo): Boolean = info.sourceDict === NEXT_TWO_SOURCE || info.sourceDict === NEXT_TWO_OTHER_SOURCE
+
+    /**
+     * True if [info] is a guess from the two words before that took the first place before a word
+     * because it follows them often enough ([SuffixBar.beforeWord]). Its score says so; no other
+     * entry of the table has that score.
+     */
+    @JvmStatic
+    fun tookTheMiddle(info: SuggestedWordInfo): Boolean = isFromTwoWords(info) && info.score == SuffixBar.STRONG_SCORE
 
     /**
      * The words that may follow [before], best first, with the language of the table that named
@@ -753,13 +778,19 @@ object SuffixChain {
      * the shipped tables against the shipped dictionaries). With "Block offensive words" on, a
      * marked word is no guess; with it off it is a guess like any other.
      *
-     * @param before the word before as [wordBefore] gives it; null where none can be told
+     * Since design 7.33 the table that [before] chose is first asked for the words that follow
+     * [twoBack] and [before] in a row; the words that follow [before] alone fill the list behind
+     * them. The answer says how many of its words come from the two, and how often its first word
+     * follows them.
+     *
+     * @param before the word before as [wordsBefore] gives it; null where none can be told
      * @param letters the letters typed so far: a guess starts with them and is longer
+     * @param twoBack the second word back as [wordsBefore] gives it; null where it cannot be told
      * @return null without a pack, tables or dictionaries, and where no table has an answer
      */
     @JvmStatic
     @JvmOverloads
-    fun nextWords(before: String?, letters: String = "", limit: Int = SuffixBar.SLOTS): NextWordGuesses.Answer? {
+    fun nextWords(before: String?, letters: String = "", limit: Int = SuffixBar.SLOTS, twoBack: String? = null): NextWordGuesses.Answer? {
         if (before == null) return null
         val current = loaded ?: return null
         val tables = nextTables ?: return null
@@ -769,7 +800,7 @@ object SuffixChain {
         val sentence = if (sentenceIsInPackLanguage(current)) packLanguage else facilitator.currentLocale.language
         val others = enabled.map { it.language }.filter { it != sentence }
         val block = pinnedBlockOffensive ?: Settings.getValues()?.mBlockPotentiallyOffensive ?: true
-        return tables.after(sentence, others, before, letters, limit, heldBack = !block) { word, language ->
+        return tables.after(sentence, others, before, letters, limit, heldBack = !block, twoBack = twoBack) { word, language ->
             val locale = enabled.firstOrNull { it.language == language } ?: return@after false
             val asWritten = facilitator.mainDictionaryFrequency(word, locale)
             val withCapital = facilitator.mainDictionaryFrequency(StringUtils.capitalizeFirstCodePoint(word, locale), locale)
@@ -782,24 +813,50 @@ object SuffixChain {
     }
 
     /**
-     * The word in front of the cursor, for [nextWords]: read from [textBeforeCursor] without the
-     * [typed] letters at its end, in the same sentence and also across a comma
-     * ([Sentences.wordBefore]); [Sentences.START] where a sentence starts. HeliBoard's own word
-     * before stops at every such mark, so it is asked only where there is no text, or where the
-     * text does not end with the typed letters and so is out of step with the typing.
+     * The two words in front of the cursor, for [nextWords]: read from [textBeforeCursor] without
+     * the [typed] letters at its end, in the same sentence and also across a comma
+     * ([Sentences.before]); the word is [Sentences.START] where a sentence starts, and so is the
+     * second word back at a sentence's second word. HeliBoard's own words before stop at every
+     * such mark, so they are asked only where there is no text, or where the text does not end
+     * with the typed letters and so is out of step with the typing.
+     *
+     * @return null where no word before can be told; the second word back is null where it cannot
+     *     be told: behind a number, or where the text the keyboard gets is cut before or in it
      */
     @JvmStatic
-    fun wordBefore(textBeforeCursor: CharSequence?, typed: String, ngramContext: NgramContext): String? {
+    fun wordsBefore(textBeforeCursor: CharSequence?, typed: String, ngramContext: NgramContext): Sentences.Before? {
         if (textBeforeCursor == null || !textBeforeCursor.endsWith(typed)) {
-            if (ngramContext.isBeginningOfSentenceContext) return Sentences.START
-            return ngramContext.getNthPrevWord(1)?.toString()?.takeIf { it.isNotEmpty() }
+            if (ngramContext.isBeginningOfSentenceContext) return Sentences.Before(Sentences.START, null)
+            val word = ngramContext.getNthPrevWord(1)?.toString()?.takeIf { it.isNotEmpty() } ?: return null
+            val twoBack = if (ngramContext.isNthPrevWordBeginningOfSentence(2)) Sentences.START
+                else ngramContext.getNthPrevWord(2)?.toString()?.takeIf { it.isNotEmpty() }
+            return Sentences.Before(word, twoBack)
         }
         val text = textBeforeCursor.subSequence(0, textBeforeCursor.length - typed.length)
         // A text as long as the keyboard asks for may begin inside a word or a sentence. With a
         // digit in front of it nothing that touches its start is taken for a word, and a text
-        // without a word is not taken for the start of a sentence.
-        return Sentences.wordBefore(if (textBeforeCursor.length >= TEXT_BEFORE_CURSOR) "0$text" else text)
+        // without a word is not taken for the start of a sentence. The same holds for the second
+        // word back: one that the text's start cuts is not told.
+        return Sentences.before(if (textBeforeCursor.length >= TEXT_BEFORE_CURSOR) "0$text" else text)
     }
+
+    /**
+     * For the bar behind the space of a tapped form (design 7.33): the word before [form] in its
+     * sentence, read from [textBeforeCursor], [Sentences.START] where the form begins its
+     * sentence. Null where it cannot be told: without a text, where the text does not end with
+     * the form (capitals aside), behind a number, and where the text's start may cut the word.
+     */
+    @JvmStatic
+    fun wordBeforeForm(form: String, textBeforeCursor: CharSequence?): String? {
+        if (textBeforeCursor == null) return null
+        val before = Sentences.before(if (textBeforeCursor.length >= TEXT_BEFORE_CURSOR) "0$textBeforeCursor" else textBeforeCursor) ?: return null
+        return before.twoBack?.takeIf { Capitals.same(before.word, form) }
+    }
+
+    /** The word in front of the cursor: the first of [wordsBefore]. */
+    @JvmStatic
+    fun wordBefore(textBeforeCursor: CharSequence?, typed: String, ngramContext: NgramContext): String? =
+        wordsBefore(textBeforeCursor, typed, ngramContext)?.word
 
     /**
      * For the recording (design 7.22): the language the sentence is read as, as a language tag,

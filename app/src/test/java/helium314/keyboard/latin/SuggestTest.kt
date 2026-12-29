@@ -2,6 +2,7 @@
 package helium314.keyboard.latin
 
 import io.github.kadirhas.eklemeli.KeyboardLetters
+import io.github.kadirhas.eklemeli.PhraseFacts
 import io.github.kadirhas.eklemeli.SuffixBar
 import io.github.kadirhas.eklemeli.SuffixChain
 import io.github.kadirhas.eklemeli.TestPack
@@ -32,6 +33,7 @@ import helium314.keyboard.latin.suggestions.SuggestedWordInfo.Companion.KIND_FLA
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo.Companion.KIND_SHORTCUT
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo.Companion.KIND_WHITELIST
 import helium314.keyboard.latin.suggestions.SuggestionResults
+import helium314.keyboard.latin.utils.TextAtCursor
 import helium314.keyboard.latin.utils.prefs
 import org.junit.runner.RunWith
 import org.mockito.Mockito
@@ -1531,6 +1533,68 @@ class SuggestTest {
         assert("ankara ya" in words(results)) { words(results) } // still on the bar
     }
 
+    // ------- Eklemeli: the bar looks two words back (design 7.33; the second level of TestPack's tables) ---------
+
+    /** The Turkish keys in an English sentence, the made-up tables, lists that count their words, and three guesses of HeliBoard's. */
+    private fun typeEnglishWithTables() {
+        SuffixChain.setEngineForTest(TestPack.engine())
+        currentTypingLocale = turkish
+        SuffixChain.setNextWordsForTest(listOf(TestPack.turkishNextWords(), TestPack.englishNextWords()))
+        SuffixChain.setDictionaries(PhraseFacts.dictionaries(Locale.ENGLISH)) // the next test's keyboard sets its own again
+        nextWordSuggestions = suggestionResults(
+            listOf(suggestion("to", 1000, Locale.ENGLISH), suggestion("and", 900, Locale.ENGLISH), suggestion("of", 800, Locale.ENGLISH)),
+        )
+    }
+
+    private fun beforeAWord(text: String) = getSuggestedWords(false, "", CapsMode.OFF, text = text)
+
+    @Test fun `before a word the bar looks two words back`() {
+        typeEnglishWithTables()
+        val bar = beforeAWord("have a nice ")
+        assertEquals(listOf("day", "to", "and"), words(bar).take(3))
+        assert(SuffixChain.tookTheMiddle(bar.suggestedWordInfoList[0]))
+        assert(!bar.willAutoCorrect)
+        // a guess under the share keeps the table's place
+        val weak = beforeAWord("what is the difference ")
+        assertEquals(listOf("to", "and", "between"), words(weak).take(3))
+        assert(weak.suggestedWordInfoList.none { SuffixChain.tookTheMiddle(it) })
+        // at a sentence's first word, and where the two words have no entry, the pairs answer
+        assertEquals(listOf("to", "and", "one"), words(beforeAWord("Nice ")).take(3))
+        assertEquals(listOf("to", "and", "one"), words(beforeAWord("very nice ")).take(3))
+        SuffixChain.setNextWordsForTest(emptyList())
+    }
+
+    @Test fun `while a word is typed the guess is the word that follows the two words before`() {
+        typeEnglishWithTables()
+        val typing = getSuggestedWords(false, "p", CapsMode.OFF, text = "as soon as p")
+        assert("possible" in words(typing).drop(1).take(3)) { words(typing) }
+        assert(!typing.willAutoCorrect)
+        assert(typing.suggestedWordInfoList.none { SuffixChain.tookTheMiddle(it) })
+        // behind one word the pair's word
+        val pair = getSuggestedWords(false, "p", CapsMode.OFF, text = "As p")
+        assert("people" in words(pair).drop(1).take(3)) { words(pair) }
+        SuffixChain.setNextWordsForTest(emptyList())
+    }
+
+    @Test fun `with next-word suggestions off no table guess is shown`() {
+        typeEnglishWithTables()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_BIGRAM_PREDICTIONS, false) }
+        val bar = beforeAWord("have a nice ")
+        assert(bar.suggestedWordInfoList.none { SuffixChain.isFromTable(it) }) { words(bar) }
+        val typing = getSuggestedWords(false, "p", CapsMode.OFF, text = "as soon as p")
+        assert(typing.suggestedWordInfoList.none { SuffixChain.isFromTable(it) }) { words(typing) }
+        SuffixChain.setNextWordsForTest(emptyList())
+    }
+
+    @Test fun `with the suffix bar off the bar is HeliBoard's`() {
+        typeEnglishWithTables()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_SUFFIX_SUGGESTIONS, false) }
+        assertEquals(listOf("to", "and", "of"), words(beforeAWord("have a nice ")))
+        val typing = getSuggestedWords(false, "p", CapsMode.OFF, text = "as soon as p")
+        assert(typing.suggestedWordInfoList.none { SuffixChain.isFromTable(it) }) { words(typing) }
+        SuffixChain.setNextWordsForTest(emptyList())
+    }
+
     // ------- Eklemeli: Swedish å and ä from a plain a (design 7.31; the lists and the table of TwinFacts) ---------
 
     /** The Turkish keys, Swedish with Turkish added, in a sentence read as [sentence]. */
@@ -1660,7 +1724,8 @@ class SuggestTest {
     private fun getSuggestedWords(gesture: Boolean, typedWord: String, capsMode: CapsMode, resumed: Boolean = false,
                                   points: TouchPoints? = null, // Eklemeli: where the letters were touched
                                   ngramContext: NgramContext = NgramContext.EMPTY_PREV_WORDS_INFO, // Eklemeli: the words before
-                                  style: InputStyle = InputStyle.NONE): SuggestedWords { // Eklemeli: TYPING is the style while a word is typed
+                                  style: InputStyle = InputStyle.NONE, // Eklemeli: TYPING is the style while a word is typed
+                                  text: String? = null): SuggestedWords { // Eklemeli: the text before the cursor, the typed letters at its end
         val wc = WordComposer()
         if (gesture) wc.setBatchInputPointers(InputPointers(1))
         if (resumed) { // Eklemeli: as when the cursor is moved into a word
@@ -1693,7 +1758,7 @@ class SuggestTest {
 
         suggest.clearNextWordSuggestionsCache()
         return suggest.getSuggestedWords(
-            wc, null, ngramContext, Keyboard(params), Settings.getValues().mSettingsValuesForSuggestion,
+            wc, text?.let { TextAtCursor(it, "") }, ngramContext, Keyboard(params), Settings.getValues().mSettingsValuesForSuggestion, // Eklemeli: the text
             Settings.getValues().mAutoCorrectEnabled, style, 0
         )
     }

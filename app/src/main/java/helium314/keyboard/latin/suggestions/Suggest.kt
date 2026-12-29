@@ -161,9 +161,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 SuffixChain.dropsMark(typedWordString, suggestionsContainer.firstOrNull()?.word ?: "") || // Eklemeli
                 SuffixChain.splitsWord(typedWordString, suggestionsContainer.firstOrNull()?.word ?: ""))) // Eklemeli
         var offeredWord: String? = null // Eklemeli: the word offered for the word as typed, to keep it on the strip below
-        // Eklemeli: the word in front of the cursor in its sentence, also across a comma, for the tables of word pairs (design 7.21)
-        val wordBeforeOnce = lazy(LazyThreadSafetyMode.NONE) {
-            SuffixChain.wordBefore(textAtCursor?.let { it.text.subSequence(0, it.cursorPosition) }, typedWordString, ngramContext)
+        // Eklemeli: the two words in front of the cursor in their sentence, also across a comma, for the tables of word pairs (design 7.21, 7.33)
+        val wordsBeforeOnce = lazy(LazyThreadSafetyMode.NONE) {
+            SuffixChain.wordsBefore(textAtCursor?.let { it.text.subSequence(0, it.cursorPosition) }, typedWordString, ngramContext)
         }
         // Eklemeli: whether the strip will show the typed word among its three: the conditions under which it is added a second time below
         val typedWordWasCapitalized = capitalizedTypedWord != typedWordString
@@ -223,7 +223,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             // chooses between the typed letters and their twin, before the engine's fix and every rule below is asked; the
             // twin is written under the space's conditions for a restored word, also over a correction of the keyboard's own.
             // Where those conditions do not hold, or the typed letters were chosen, the twin is shown and not written.
-            val twin = SuffixBar.twin(typedWordString, capsMode, wordBeforeOnce.value, SpaceRule.mayWrite(spaceFacts, FixFor.TWIN, packSentence))
+            val twin = SuffixBar.twin(typedWordString, capsMode, wordsBeforeOnce.value?.word, SpaceRule.mayWrite(spaceFacts, FixFor.TWIN, packSentence))
             val twinFix = twin?.fix
             val engineFix = fix?.takeIf {
                 twinFix == null && // Eklemeli
@@ -271,7 +271,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 val learned = ArrayList(getNextWordSuggestions(ngramContext, keyboard, inputStyleIfNotPrediction, settingsValuesForSuggestion)
                     .filter { SuffixBar.continuesTyped(it.word, typedWordString) }.take(1))
                 capitalizeAndAddTrailingSingleQuotes(learned, capsMode, trailingSingleQuotesCount, mDictionaryFacilitator.mainLocale)
-                SuffixBar.guessWhileTyping(typedWordString, capsMode, wordBeforeOnce.value, learned)
+                SuffixBar.guessWhileTyping(typedWordString, capsMode, wordsBeforeOnce.value, learned)
             } else null
             val merged = SuffixBar.merge(typedWordString, suggestionsContainer, continuations, hasAutoCorrection && spaceFix == null,
                 packLanguagePreferred, spaceFix, source == PersonalEngine.Source.CORRECTED,
@@ -285,9 +285,10 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             }
         } else if (chainActive && typedWordString.isEmpty()) {
             // Eklemeli: the word that most often follows the word before takes the third place, behind
-            // HeliBoard's first two guesses (design 7.21), where next-word suggestions are on.
+            // HeliBoard's first two guesses (design 7.21), where next-word suggestions are on. One that
+            // follows the two words before often enough takes the first place (design 7.33).
             if (settingsValues.mBigramPredictionEnabled) {
-                val withTable = SuffixBar.beforeWord(suggestionsContainer, capsMode, wordBeforeOnce.value)
+                val withTable = SuffixBar.beforeWord(suggestionsContainer, capsMode, wordsBeforeOnce.value)
                 if (withTable !== suggestionsContainer) {
                     val copy = ArrayList(withTable)
                     suggestionsContainer.clear()
