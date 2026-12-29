@@ -2140,7 +2140,7 @@ Elsewhere the typed letters stay, and only the bar may show a twin (below).
 
 **Goals.**
 
-1. **The bar is refreshed right after a letter, a space, a mark and a tap on the bar.**
+1. **The bar is refreshed right after a letter, a space, a mark and a tap on the bar:** as soon as the text box has taken the key in.
 2. **One switch brings back the wait of 0.23.0,** so that the owner can type some days each way and a recording shows the same person on both.
 3. **What the keyboard writes does not change:** the emulator's lists come out as their baselines.
 
@@ -2159,23 +2159,24 @@ Elsewhere the typed letters stay, and only the bar may show a twin (below).
 
 | | Approach | Trade-off |
 |---|---|---|
-| A | **Chosen.** No wait for the refresh of the bar; the wait stays for a key that repeats while held, and for taking a word up again. A switch brings the old wait back | One small change at one place. A bar is worked out for every key; at the owner's speed that already happens for most keys, because 100 ms is shorter than the time between two keys |
+| A | Built first, replaced after the review (see D). No wait for the refresh of the bar; the wait stays for a key that repeats while held, and for taking a word up again. A switch brings the old wait back | One small change at one place. But the refresh then runs before the field has reported the key, and that report can change what the keyboard believes: a field that took the mark off the word closes it (0.3.1), and a field that answers late is asked too early (0.14.1) |
 | B | No wait only before a word (behind a space or a tap), the old wait while a word is typed | Less work per key, but the bar while typing is where most right guesses stand (64% of words with a letter to go) |
 | C | Change the number for everything | Also moves the timing that the held-backspace fixes lean on |
+| D | **Chosen (2026-12-29, after the review of A).** The refresh keeps its place behind the field's report of the key, as in 0.23.0, but no longer waits out the 100 ms: it runs when the field reports the cursor where the keyboard expects it, and after 100 ms at the latest. A backspace keeps the wait, like a held key. A switch brings the old wait back | The order of events stays that of 0.23.0. Where a field reports late, or not at all, the bar gains nothing |
 
 **The design.**
 
-- **The timer.** A refresh asked for by a key that is not a repeat, by a tap on the bar or by a written text is posted without delay; it runs when the key's own work is done. A key that repeats while held (backspace) keeps the wait of 100 ms, so that a long delete does not work out a bar for each deleted letter. `postResumeSuggestions` keeps its wait.
+- **The timer.** Every refresh is still posted with HeliBoard's 100 ms; that is the latest moment. A refresh asked for by a letter, a space, a mark, a tap on the bar or a written text is also marked as one that may come with the field's report. When the field reports a cursor (`LatinIME.onUpdateSelection`) that is where the keyboard expects it, the field has taken in every key so far: the waiting refresh is taken off the timer and queued at once. It runs after the report has done its own work (closing a word whose mark the field took off, for one). A report that is behind the keys brings nothing. A backspace, single or held, keeps the wait: a long delete should not work out a bar for each deleted letter, and Firefox's address bar was seen to answer with the text from before a deletion for a moment (0.14.1). The refresh that ends a look for the word at the cursor (`RECORRECTION`) and `postResumeSuggestions` keep their wait.
 - **The switch.** Settings → Text correction, in the suggestions group, shown where suggestions are on: "Suggestions without a wait" (Turkish "Önerileri beklemeden göster"), on by default. Off is 0.23.0's timing in every case. It does not depend on the suffix bar's own switch.
 - **The recording** needs no new field: the time from a key to the bar's new words is in every bar line (`ms`), and it shows which way a session was typed.
 
 **Proof before the phone.** On the emulator with the signed APKs, in one emulator session: the same text typed with the switch on and off, and the recording's time from key to bar for both (the wait should be gone from it, about 100 ms less); a held backspace over a long text with the switch on deletes as with it off; the emulator's lists (`sweep.py`) come out as their baselines with the switch on.
 
-**Tests.** The choice of the delay as a plain function with a test (no wait; repeat; switch off). The setting's default.
+**Tests.** The rule as a plain function with a test (a key; a held key; a backspace; the look at the cursor; switch off). The setting's default. In `InputLogicTest`, with the test's field reporting by hand: the refresh is queued at the report and not before; a report behind the keys brings nothing; a backspace and the switch off keep the wait; in a field that takes the mark off, the word is closed before the refresh runs.
 
 **Version.** Package 38, version 0.23.1 (version code 39), built in one piece with one independent review. Merge, push and release each wait for the owner's word.
 
-**The builder's calls in this section** (the owner agreed to "the bar without the wait, with a switch back", not to these one by one): the wait stays for a held key; the switch's place, name and default; no field in the recording; the switch is independent of the suffix bar's.
+**The builder's calls in this section** (the owner agreed to "the bar without the wait, with a switch back", not to these one by one): the wait stays for a held key and for every backspace; the refresh comes with the field's report instead of with no wait at all (approach D, after the review); the switch's place, name and default; no field in the recording; the switch is independent of the suffix bar's.
 
 ## 8. How it plugs into HeliBoard
 

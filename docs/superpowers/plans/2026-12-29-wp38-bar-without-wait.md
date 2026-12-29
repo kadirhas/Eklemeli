@@ -29,6 +29,8 @@
 4. The setting switched off: every refresh waits 100 ms again, the recording's `ms` shows it. Unit test Task 1, emulator Task 4.
 5. A box without suggestions (password): no bar is worked out, with or without the wait. Covered by `performUpdateSuggestionStripSync`'s first check, unchanged; the sweep's field list, Task 4.
 
+**After the review (2026-12-29):** Task 1's mechanism was replaced. The refresh is not posted with 0 ms; it keeps HeliBoard's wait as the latest moment and runs when the field reports the key (`BarRefresh.comesWithTheReport`, `LatinIME.UIHandler.theFieldHasCaughtUp`). The reasons and the results are in `docs/wp38-notes.md` and design 7.32, approach D. The tasks below are left as they were executed.
+
 ---
 
 ### Task 1: The delay rule and the setting behind it

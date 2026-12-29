@@ -6,9 +6,10 @@ Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://git
 
 The bar comes at once.
 
-- **No wait before the bar.** Until now the bar was refreshed 100 ms after a key: HeliBoard's own timer, the same after a letter, a space and a tap. Now it is refreshed as soon as the key's own work is done. Counted on everyday typing in the recordings: the bar came a median of 118 ms after the space and the next key a median of 153 ms after the last one, so a right guess often stood for a moment only.
+- **No wait before the bar.** Until now the bar was refreshed 100 ms after a key: HeliBoard's own timer, the same after a letter, a space and a tap. Now it is refreshed as soon as the text box has taken the key in (it reports its cursor to the keyboard after every key), and after the 100 ms at the latest. Counted on everyday typing in the recordings: the bar came a median of 118 ms after the space and the next key a median of 153 ms after the last one, so a right guess often stood for a moment only.
 - **A switch brings the wait back.** Settings → Text correction → "Suggestions without a wait", on by default. Off is the timing of 0.23.0 in every case. It is there so that the two ways can be compared on one's own thumbs: a count on a recording cannot say whether a bar that stands longer is looked at.
-- **What keeps the wait.** A key that repeats while it is held, so that a long delete does not work out a bar for every deleted letter. And a word under the cursor that is taken up again.
+- **What keeps the wait.** A backspace, single or held: a long delete should not work out a bar for every deleted letter, and some boxes answer with the text from before a deletion for a moment. And the refresh that follows a move of the cursor.
+- **Why not simply at once.** The first build refreshed the bar with no wait at all, before the text box had reported the key. The review found that this report can change what the keyboard believes (a box that took the mark off the word closes it), so the refresh now comes behind it, in the order of 0.23.0.
 - **What does not change.** What the keyboard writes. The space already took the newest bar before it corrected, whatever the timer said.
 - **In the `-recording` file** nothing is new: the `ms` of a bar line, from the key to the bar's new words, shows which way a session was typed.
 
