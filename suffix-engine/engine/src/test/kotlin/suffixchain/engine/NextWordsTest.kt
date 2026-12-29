@@ -74,6 +74,20 @@ class NextWordsTest {
         assertEquals(setOf("i", "i'm", "it", "am"), en.followers())
     }
 
+    /** For the PC: every pair of the file with its weight, so that a table built anew can be compared with the one that shipped. */
+    @Test
+    fun everyPairIsWalked() {
+        val small = table("tr", Triple("çok", "iyi", 2000L), Triple("çok", "geç", 400L), Triple("ışık", "var", 50L), Triple(Sentences.START, "bu", 7000L))
+        assertEquals(
+            setOf(
+                Triple("çok", "iyi", NextWordsWriter.weight(2000)), Triple("çok", "geç", NextWordsWriter.weight(400)),
+                Triple("ışık", "var", NextWordsWriter.weight(50)), Triple(Sentences.START, "bu", NextWordsWriter.weight(7000)),
+            ),
+            small.pairs().toSet(),
+        )
+        assertEquals(4, small.pairs().count())
+    }
+
     @Test fun typedLettersNarrowTheWords() = assertEquals(listOf("güzel", "geç", "gü"), tr.after("çok", 5, "g"))
 
     @Test fun aWordIsLongerThanTheTypedLetters() = assertEquals(listOf("güzel"), tr.after("çok", 5, "gü"))

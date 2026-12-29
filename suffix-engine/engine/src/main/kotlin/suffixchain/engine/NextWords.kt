@@ -96,6 +96,20 @@ class NextWords private constructor(
         return ids.mapTo(HashSet()) { word(it) }
     }
 
+    /**
+     * Every pair of the table as (word before, next word, weight), the words in the table's small
+     * letters and [Sentences.START] for the start of a sentence, in the file's order. For
+     * comparing two tables on the PC, not for a key press.
+     */
+    fun pairs(): Sequence<Triple<String, String, Int>> = sequence {
+        for (id in 0..wordCount) {
+            val before = if (id == wordCount) Sentences.START else word(id)
+            for (pair in pairStart(id) until pairStart(id + 1)) {
+                yield(Triple(before, word(nextWord(pair)), data.getInt(pairs + 4 * pair) and 0xFF))
+            }
+        }
+    }
+
     /** The words of the table that carry the mark "held back", in the table's small letters. For checking a table on the PC. */
     fun heldBackWords(): Set<String> = heldBack.stream().toArray().mapTo(HashSet()) { word(it) }
 
