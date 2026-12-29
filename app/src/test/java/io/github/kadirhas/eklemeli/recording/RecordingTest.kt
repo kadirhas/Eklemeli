@@ -458,6 +458,33 @@ class RecordingTest {
         }
     }
 
+    // ---- since 0.24.0 (design 7.33) ----
+
+    @Test fun `a guess from two words before has a kind of its own, and another where it took the first place`() {
+        start()
+        SuffixChain.setEngineForTest(TestPack.engine())
+        try {
+            fun guess(word: String, source: Dictionary, score: Int) = SuggestedWordInfo(
+                word, "", score, SuggestedWordInfo.KIND_PREDICTION, source, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE,
+            )
+            val strong = guess("day", SuffixChain.NEXT_TWO_OTHER_SOURCE, SuffixBar.STRONG_SCORE)
+            val weak = guess("iyi", SuffixChain.NEXT_TWO_SOURCE, 199)
+            val pair = guess("one", SuffixChain.NEXT_OTHER_SOURCE, 198)
+            // a pair's guess is never the moved one, whatever its score
+            val pairWithTheScore = guess("to", SuffixChain.NEXT_SOURCE, SuffixBar.STRONG_SCORE)
+            val bar = SuggestedWords(arrayListOf(strong, weak, pair, pairWithTheScore), null, null, false, false, false, InputStyle.PREDICTION, 0)
+            Recording.bar(bar)
+            assertEquals(listOf("next2-first", "next2", "next", "next"), last("bar")["words"]!!.jsonArray.map { it.jsonObject.text("kind") })
+            Recording.pick(bar, strong, true, true)
+            assertEquals("next2-first", last("pick").text("kind"))
+            assertEquals("0", last("pick").text("slot"))
+            Recording.pick(bar, weak, true, true)
+            assertEquals("next2", last("pick").text("kind"))
+        } finally {
+            SuffixChain.setEngineForTest(null)
+        }
+    }
+
     @Test fun `without a pack the bar line's language is empty`() {
         start()
         touch()

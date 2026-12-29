@@ -692,6 +692,9 @@ object Recording {
     private fun kindOf(info: SuggestedWordInfo): String = when {
         info.isKindOf(SuggestedWordInfo.KIND_TYPED) -> "typed"
         info.sourceDict === SuffixChain.FILL_SOURCE -> "fill"
+        // since 0.24.0: a guess from the two words before, and one that took the first place by its share (design 7.33)
+        SuffixChain.tookTheMiddle(info) -> "next2-first"
+        SuffixChain.isFromTwoWords(info) -> "next2"
         SuffixChain.isFromTable(info) -> "next" // since 0.15.0: a guess from a table of word pairs (design 7.21)
         info.sourceDict !== SuffixChain.SOURCE -> "heliboard"
         info.isKindOf(SuggestedWordInfo.KIND_CORRECTION) -> "fix"

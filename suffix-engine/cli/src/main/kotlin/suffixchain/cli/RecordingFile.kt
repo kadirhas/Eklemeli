@@ -69,7 +69,10 @@ class RecSession(val lines: List<RecLine>, val autoCorrection: Boolean, val vers
  * word `w`, the `support` of the touches for it, its `count` and whether the space `writes` it;
  * null where the rule was not asked), and a `word` line may say `suggestion` for who decided. Since
  * 0.15.0 a word of a `bar` line and a `pick` line may be of kind `next` (a guess from the table of
- * word pairs), and a `bar` line names the language the bar went by (`lang`). A real
+ * word pairs), and a `bar` line names the language the bar went by (`lang`). Since 0.24.0 such a
+ * word may be of kind `next2` (a guess from the two words before) or `next2-first` (one that took
+ * the first place because it follows them often enough); like `next` it is the table's, not a
+ * guess of HeliBoard's, and the reports read it so. A real
  * recording is the owner's private text: it is read where the owner keeps it, never copied into
  * the repository.
  */

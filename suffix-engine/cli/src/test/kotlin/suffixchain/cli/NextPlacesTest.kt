@@ -251,6 +251,23 @@ class NextPlacesTest {
 
     // ---- the second word back (design 7.33) ----
 
+    // Since 0.24.0 a guess from two words before is of kind `next2`, and `next2-first` where it took
+    // the first place: like `next` it is the table's, neither a guess of HeliBoard's nor a fill word.
+    @Test
+    fun aGuessFromTwoWordsBeforeIsReadAsTheTablesLikeAPairsGuess() {
+        fun read(first: String, second: String) = places(
+            head + typed("bir") + word("bir") +
+                bar("gün" to first, "ama" to "heliboard", "şey" to second, "ve" to "heliboard", "yap" to "fill") + typed("gün") + word("gün"),
+        ).kept.single { it.word == "gün" }
+        val pairs = read("next", "next")
+        val two = read("next2-first", "next2")
+        assertEquals(listOf("ama", "ve"), pairs.stockBefore)
+        assertEquals(pairs.stockBefore, two.stockBefore)
+        assertEquals(pairs.fillBefore, two.fillBefore)
+        assertEquals(pairs.barBefore!!.words, two.barBefore!!.words)
+        assertEquals(listOf("next2-first", "heliboard", "next2"), two.barBefore!!.kinds.take(3))
+    }
+
     @Test
     fun aPlaceKnowsTheSecondWordBack() {
         val lines = head + typed("have") + word("have") + typed("a") + word("a") + typed("nice") + word("nice") + typed("day") + word("day")
