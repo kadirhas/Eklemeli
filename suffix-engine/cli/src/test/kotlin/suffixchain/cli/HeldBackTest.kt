@@ -52,7 +52,7 @@ class HeldBackTest {
         val assets = File("../../app/src/main/assets")
         val pack = Eval.openPack(File(assets, "suffixchain/tr.pack"))
         for ((language, dictionaries) in mapOf("tr" to listOf("tr"), "en" to listOf("en-US", "en-GB"), "sv" to listOf("sv"))) {
-            val file = File(assets, "suffixchain/$language.next")
+            val file = File(ShippedTables.folder(), "$language.next")
             assertTrue(file.isFile, "the shipped table is at ${file.absolutePath}")
             val table = NextWords.open(ByteBuffer.wrap(file.readBytes()))
             val bytes = dictionaries.map { File(assets, "dicts/main_$it.dict").readBytes() }

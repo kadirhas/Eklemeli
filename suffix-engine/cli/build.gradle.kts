@@ -17,4 +17,6 @@ application {
 
 tasks.test {
     useJUnitPlatform()
+    // ShippedTablesTest and HeldBackTest read the tables of this folder where it is set
+    inputs.property("nextTables", System.getenv("NEXT_TABLES") ?: "")
 }

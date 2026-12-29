@@ -1,21 +1,30 @@
 #!/bin/sh
 # Builds the tables of word pairs that ship in the app (design 7.21): one per language, from a
 # text of one sentence or several a line.
-# usage: ./build-next-words.sh <folder with tr.txt.gz, en.txt.gz and sv.txt.gz> [seen at least] [at most per word] [out folder]
+# usage: ./build-next-words.sh <folder with tr.txt.gz, en.txt.gz and sv.txt.gz> [seen at least] [at most per word] [out folder] [a triple seen at least]
 # The text is read once per language (about 150 million words, a few minutes each); what was
 # counted is kept in data/next/, so that a table with other limits is made in seconds.
 # Without an out folder the tables go into the app's assets.
+# The table's second level (design 7.33), the words that follow two words in a row, is counted in
+# the same reading as the pairs: every triple seen 50 times or more is kept in
+# data/next/<language>.triples.tsv, and the fifth argument says how often a triple must be seen
+# to go into the table. Where the pairs are kept and the triples are not, the text is read once
+# more, and the pairs and names of that reading must be the kept ones.
 # A word that the keyboard's own dictionary holds back as offensive gets a mark in the table, and
 # so does a form the pack builds on such a word: the keyboard guesses a marked word only where
 # "Block offensive words" is off. The list of them is made from the app's dictionaries.
 set -e
-[ $# -ge 1 ] || { echo "usage: $0 <text folder> [seen at least] [at most per word] [out folder]" >&2; exit 2; }
+[ $# -ge 1 ] || { echo "usage: $0 <text folder> [seen at least] [at most per word] [out folder] [a triple seen at least]" >&2; exit 2; }
 TEXT=$(cd "$1" && pwd)
 MIN=${2:-20}
 MOST=${3:-100}
 cd "$(dirname "$0")"
 . ./env.sh
 OUT=${4:-../app/src/main/assets/suffixchain}
+TRIPLES=${5:-50}
+# three words in a row of 150 million are counted in memory
+JAVA_OPTS=${JAVA_OPTS:--Xmx6g}
+export JAVA_OPTS
 mkdir -p data/next "$OUT"
 ./gradlew -q :model-builder:installDist :cli:installDist
 TOOL=model-builder/build/install/model-builder/bin/model-builder
@@ -24,8 +33,27 @@ ASSETS=../app/src/main/assets
 for LANGUAGE in tr en sv; do
     if [ ! -f "data/next/$LANGUAGE.pairs.tsv" ]; then
         "$TOOL" next-count --text "$TEXT/$LANGUAGE.txt.gz" --language "$LANGUAGE" --words 150000000 --min-count 20 \
-            --pairs-out "data/next/$LANGUAGE.pairs.tsv.part" --names-out "data/next/$LANGUAGE.names.txt"
+            --pairs-out "data/next/$LANGUAGE.pairs.tsv.part" --names-out "data/next/$LANGUAGE.names.txt" \
+            --triples-out "data/next/$LANGUAGE.triples.tsv.part" --min-triples 50
+        mv "data/next/$LANGUAGE.triples.tsv.part" "data/next/$LANGUAGE.triples.tsv"
         mv "data/next/$LANGUAGE.pairs.tsv.part" "data/next/$LANGUAGE.pairs.tsv"
+    elif [ ! -f "data/next/$LANGUAGE.triples.tsv" ]; then
+        # the pairs are kept from an earlier reading: the triples must come from the same text
+        "$TOOL" next-count --text "$TEXT/$LANGUAGE.txt.gz" --language "$LANGUAGE" --words 150000000 --min-count 20 \
+            --pairs-out "data/next/$LANGUAGE.pairs.tsv.again" --names-out "data/next/$LANGUAGE.names.txt.again" \
+            --triples-out "data/next/$LANGUAGE.triples.tsv.part" --min-triples 50
+        SAME=yes
+        LC_ALL=C sort "data/next/$LANGUAGE.pairs.tsv" > "data/next/$LANGUAGE.pairs.tsv.kept"
+        LC_ALL=C sort "data/next/$LANGUAGE.pairs.tsv.again" | cmp -s - "data/next/$LANGUAGE.pairs.tsv.kept" || SAME=no
+        LC_ALL=C sort "data/next/$LANGUAGE.names.txt" > "data/next/$LANGUAGE.names.txt.kept"
+        LC_ALL=C sort "data/next/$LANGUAGE.names.txt.again" | cmp -s - "data/next/$LANGUAGE.names.txt.kept" || SAME=no
+        rm -f "data/next/$LANGUAGE.pairs.tsv.again" "data/next/$LANGUAGE.names.txt.again" "data/next/$LANGUAGE.pairs.tsv.kept" "data/next/$LANGUAGE.names.txt.kept"
+        if [ "$SAME" != yes ]; then
+            rm -f "data/next/$LANGUAGE.triples.tsv.part"
+            echo "$LANGUAGE: the text gives other pairs or names than the kept ones in data/next/: it is not the text they were counted in" >&2
+            exit 1
+        fi
+        mv "data/next/$LANGUAGE.triples.tsv.part" "data/next/$LANGUAGE.triples.tsv"
     fi
     case $LANGUAGE in
         tr) DICTS="--dict $ASSETS/dicts/main_tr.dict --pack $ASSETS/suffixchain/tr.pack" ;;
@@ -35,5 +63,6 @@ for LANGUAGE in tr en sv; do
     "$BENCH" held-back --language "$LANGUAGE" $DICTS --pairs "data/next/$LANGUAGE.pairs.tsv" --out "data/next/$LANGUAGE.held-back.txt"
     "$TOOL" next-pack --pairs "data/next/$LANGUAGE.pairs.tsv" --names "data/next/$LANGUAGE.names.txt" --language "$LANGUAGE" \
         --held-back "data/next/$LANGUAGE.held-back.txt" \
+        --triples "data/next/$LANGUAGE.triples.tsv" --min-triples "$TRIPLES" \
         --out "$OUT/$LANGUAGE.next" --min-count "$MIN" --max-per-word "$MOST" ${KEEP_NAMES:+--keep-names true}
 done

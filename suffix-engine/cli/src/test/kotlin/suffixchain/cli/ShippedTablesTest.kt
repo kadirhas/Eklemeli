@@ -22,9 +22,17 @@ class ShippedTablesTest {
     @Test
     fun thePairsOfTheShippedTablesAreThoseOf0231() {
         for ((language, expected) in pairsOf0231) {
-            val file = File("../../app/src/main/assets/suffixchain/$language.next")
+            val file = File(ShippedTables.folder(), "$language.next")
             assertTrue(file.isFile, "the shipped table is at ${file.absolutePath}")
             assertEquals(expected, NextDump.sha256(NextWords.open(ByteBuffer.wrap(file.readBytes()))), "$language: the pairs and their weights")
         }
     }
+}
+
+/**
+ * Where the tables under test lie: the app's assets, or the folder that `NEXT_TABLES` names, so
+ * that tables built with other limits are checked before they go into the app.
+ */
+object ShippedTables {
+    fun folder(): File = System.getenv("NEXT_TABLES")?.takeIf { it.isNotEmpty() }?.let(::File) ?: File("../../app/src/main/assets/suffixchain")
 }
