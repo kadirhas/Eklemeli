@@ -8,7 +8,7 @@
 # The table's second level (design 7.33), the words that follow two words in a row, is counted in
 # the same reading as the pairs: every triple seen 50 times or more is kept in
 # data/next/<language>.triples.tsv, and the fifth argument says how often a triple must be seen
-# to go into the table. Where the pairs are kept and the triples are not, the text is read once
+# to go into the table (100 without it: the tables that ship, docs/wp37-notes.md). Where the pairs are kept and the triples are not, the text is read once
 # more, and the pairs and names of that reading must be the kept ones.
 # A word that the keyboard's own dictionary holds back as offensive gets a mark in the table, and
 # so does a form the pack builds on such a word: the keyboard guesses a marked word only where
@@ -21,7 +21,7 @@ MOST=${3:-100}
 cd "$(dirname "$0")"
 . ./env.sh
 OUT=${4:-../app/src/main/assets/suffixchain}
-TRIPLES=${5:-50}
+TRIPLES=${5:-100}
 # three words in a row of 150 million are counted in memory
 JAVA_OPTS=${JAVA_OPTS:--Xmx6g}
 export JAVA_OPTS

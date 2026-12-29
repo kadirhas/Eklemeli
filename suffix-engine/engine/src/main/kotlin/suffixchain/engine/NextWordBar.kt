@@ -23,9 +23,10 @@ object NextWordBar {
     /**
      * From this share ([NextWords.SHARE_FULL] is every time) a guess from the two words before
      * takes the first place before a word (design 7.33). Set on the bench by the rule of 7.33,
-     * and never under 30%.
+     * and never under 30%: 40%, the lowest share at which the moved guesses were right at least
+     * three times as often as the entries that lost the place (`docs/wp37-notes.md`).
      */
-    const val STRONG_SHARE = 100
+    const val STRONG_SHARE = 80
 
     /**
      * True if the table's first guess takes the first place before a word: it comes from the two

@@ -27,6 +27,26 @@ class ShippedTablesTest {
             assertEquals(expected, NextDump.sha256(NextWords.open(ByteBuffer.wrap(file.readBytes()))), "$language: the pairs and their weights")
         }
     }
+
+    /** Design 7.33: every language's table has its second level, and the three together are at most 4,000,000 bytes larger than 0.23.1's 5,250,559. */
+    @Test
+    fun theShippedTablesHaveASecondLevelWithinTheSizeTheDesignAllows() {
+        var bytes = 0L
+        for (language in pairsOf0231.keys) {
+            val file = File(ShippedTables.folder(), "$language.next")
+            val table = NextWords.open(ByteBuffer.wrap(file.readBytes()))
+            assertTrue(table.twoCount > 0, "$language: two words in a row have followers")
+            assertTrue(table.tripleCount >= table.twoCount, "$language: each of them at least one")
+            bytes += file.length()
+        }
+        assertTrue(bytes <= 5_250_559L + 4_000_000L, "the three tables are $bytes bytes")
+    }
+
+    /** The share the proof of package 37 chose on the recordings: 40% of the times the two words stood in a row. */
+    @Test
+    fun theShareOfAStrongGuessIsTheOneTheProofChose() {
+        assertEquals(80, suffixchain.engine.NextWordBar.STRONG_SHARE)
+    }
 }
 
 /**

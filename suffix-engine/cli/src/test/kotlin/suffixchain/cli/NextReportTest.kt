@@ -201,6 +201,21 @@ class NextReportTest {
         assertEquals(0, phraseRows(places, NextSetting("half", strongShare = 100)).of("half", NextReport.BEFORE, "sv").places)
     }
 
+    /** The count of design 7.33 was made on the bars of 0.15.0 and later, whose line names the bar's language: they are a group of their own. */
+    @Test
+    fun thePlacesWhoseBarLineNamesItsLanguageAreAGroup() {
+        val named = rows().of(main, NextReport.BEFORE, NextReport.NAMED)
+        assertEquals(places.kept.count { it.lang != null }, named.places)
+        assertEquals(9, named.places)
+        assertEquals(rows().of(main, NextReport.BEFORE).right, named.right)
+        val older = NextPlacesTest.places(NextPlacesTest.lines().map { it.replace(Regex(""","lang":"[a-z]+\""""), "") })
+        val olderRows = NextReport.rows(older.kept, listOf("made-up" to tables), lists, { false }, "tr", NextReport.SETTINGS)
+        assertEquals(0, olderRows.of(main, NextReport.BEFORE, NextReport.NAMED).places)
+        // the recorded bar's own first place is counted beside the rebuilt bar's
+        val all = rows().of(main, NextReport.BEFORE)
+        assertEquals(places.kept.count { p -> p.barBefore?.words?.firstOrNull()?.let { it.equals(p.word, ignoreCase = true) } == true }, all.todayFirst)
+    }
+
     @Test
     fun aPairsGuessIsMovedOnlyWhereTheRowAsksForIt() {
         // `nice` is followed by `to` in about a third of its stored followers' times

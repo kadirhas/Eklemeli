@@ -75,7 +75,14 @@ object NextReport {
     const val ONE_PLACE = "one place only, before the first letter"
     private val MOMENTS = listOf(BEFORE, BEFORE_WITH_BAR, AFTER_ONE, AFTER_TWO, ONE_PLACE)
     /** All places, those in a sentence of the pack's language and the others, and the places by their sentence's language. */
-    private val GROUPS = listOf("all", "pack", "other", "tr", "en", "sv")
+    private val GROUPS = listOf("all", "pack", "other", "tr", "en", "sv", "named")
+
+    /**
+     * The group of places whose bar line before the first letter names the bar's language: the
+     * bars recorded on 0.15.0 or later, which already had a guess from the table of pairs. The
+     * count design 7.33 was written on is this group.
+     */
+    const val NAMED = "named"
 
     /** The gate of design 7.21. */
     const val GATE_BEFORE = 0.13
@@ -108,11 +115,12 @@ object NextReport {
      * @param moved how often a guess took the first place by its share, from another entry
      * @param movedRight how often that guess was the written word
      * @param lostRight how often the entry that stood first without the move was the written word
+     * @param todayFirst before the first letter: how often it stood in the recorded bar's first place
      */
     class Row(
         val table: String, val setting: String, val moment: String, val group: String,
         val places: Int, val today: Int, val right: Int, val newlyRight: Int, val newlyWrong: Int,
-        val first: Int = 0, val moved: Int = 0, val movedRight: Int = 0, val lostRight: Int = 0,
+        val first: Int = 0, val moved: Int = 0, val movedRight: Int = 0, val lostRight: Int = 0, val todayFirst: Int = 0,
     )
 
     /** How a place's language was read: from its bar line, its engine line, or the word before; [tie]: the other languages could not be told apart. */
@@ -120,8 +128,9 @@ object NextReport {
 
     private class Counter {
         var places = 0; var today = 0; var right = 0; var newlyRight = 0; var newlyWrong = 0
-        var first = 0; var moved = 0; var movedRight = 0; var lostRight = 0
-        fun add(wasRight: Boolean, isRight: Boolean, isFirst: Boolean = false, wasMoved: Boolean = false, lost: Boolean = false) {
+        var first = 0; var moved = 0; var movedRight = 0; var lostRight = 0; var todayFirst = 0
+        fun add(wasRight: Boolean, isRight: Boolean, isFirst: Boolean = false, wasMoved: Boolean = false, lost: Boolean = false, wasFirst: Boolean = false) {
+            if (wasFirst) todayFirst++
             places++
             if (wasRight) today++
             if (isRight) right++
@@ -152,9 +161,12 @@ object NextReport {
                 val language = languages[index].language
                 val pack = language == packLanguage
                 val others = place.languages.filter { it != language }
-                fun count(moment: String, wasRight: Boolean, isRight: Boolean, isFirst: Boolean = false, wasMoved: Boolean = false, lost: Boolean = false) {
-                    for (group in listOf("all", if (pack) "pack" else "other", language)) {
-                        counters.getValue(moment)[group]?.add(wasRight, isRight, isFirst, wasMoved, lost)
+                fun count(
+                    moment: String, wasRight: Boolean, isRight: Boolean, isFirst: Boolean = false, wasMoved: Boolean = false, lost: Boolean = false,
+                    wasFirst: Boolean = false,
+                ) {
+                    for (group in listOfNotNull("all", if (pack) "pack" else "other", language, NAMED.takeIf { place.lang != null })) {
+                        counters.getValue(moment)[group]?.add(wasRight, isRight, isFirst, wasMoved, lost, wasFirst)
                     }
                 }
                 fun right(bar: List<String>) = bar.any { fold(it, pack) == fold(place.word, pack) }
@@ -167,6 +179,7 @@ object NextReport {
                 val guessed = answer?.words ?: emptyList()
                 val recorded = place.barBefore
                 val today = recorded != null && right(recorded.words)
+                val todayFirst = recorded != null && right(recorded.words.take(1))
                 var moved = false
                 var lost = false
                 val built = when {
@@ -192,8 +205,8 @@ object NextReport {
                         }
                     }
                 }
-                count(BEFORE, today, right(built), right(built.take(1)), moved, lost)
-                if (recorded != null) count(BEFORE_WITH_BAR, today, right(built), right(built.take(1)), moved, lost)
+                count(BEFORE, today, right(built), right(built.take(1)), moved, lost, todayFirst)
+                if (recorded != null) count(BEFORE_WITH_BAR, today, right(built), right(built.take(1)), moved, lost, todayFirst)
                 count(ONE_PLACE, right(place.stockBefore.take(1)), right(NextWordBar.behindForm(guessed, place.stockBefore) { it }.take(1)))
 
                 // while the word is typed
@@ -212,7 +225,7 @@ object NextReport {
             MOMENTS.flatMap { moment ->
                 GROUPS.map { group ->
                     val c = counters.getValue(moment).getValue(group)
-                    Row(tableName, setting.name, moment, group, c.places, c.today, c.right, c.newlyRight, c.newlyWrong, c.first, c.moved, c.movedRight, c.lostRight)
+                    Row(tableName, setting.name, moment, group, c.places, c.today, c.right, c.newlyRight, c.newlyWrong, c.first, c.moved, c.movedRight, c.lostRight, c.todayFirst)
                 }
             }
         }
@@ -265,7 +278,7 @@ object NextReport {
                     out.appendLine("  $moment")
                     for (group in GROUPS) {
                         val row = rows.single { it.table == table && it.setting == setting.name && it.moment == moment && it.group == group }
-                        if (row.places == 0 && group !in listOf("all", "pack", "other")) continue
+                        if (group == NAMED || (row.places == 0 && group !in listOf("all", "pack", "other"))) continue
                         out.append(
                             "    %-6s places %5d | today %5d (%s) | with the tables %5d (%s) | newly right %4d | newly wrong %4d".format(
                                 Locale.ROOT, group, row.places, row.today, share(row.today, row.places), row.right, share(row.right, row.places), row.newlyRight, row.newlyWrong,
@@ -329,6 +342,20 @@ object NextReport {
         }
         out.appendLine()
         out.appendLine("==== the proof of design 7.33")
+        out.appendLine(
+            "the count the design was written on (design 7.33: 1,389 bars of 0.15.0 or later, the word among the recorded three 235, first 99; with two words " +
+                "236 and 98; moved from 50% first 103, from 30% 107), here on the places whose bar line names its language:",
+        )
+        for ((table, _) in tables) {
+            fun named(setting: String) = rows.single { it.table == table && it.setting == setting && it.moment == BEFORE && it.group == NAMED }
+            val recorded = named(PAIRS_ALONE)
+            out.appendLine(
+                "  %-12s bars %d | recorded: among the three %d, first %d | rebuilt with the pairs alone: %d, %d | two words, never moved: %d, %d | first, moved from %s".format(
+                    Locale.ROOT, table, recorded.places, recorded.today, recorded.todayFirst, recorded.right, recorded.first, named(NEVER_MOVED).right, named(NEVER_MOVED).first,
+                    NextProof.SHARES.joinToString(", ") { "${it * 100 / NextWords.SHARE_FULL}%: ${named(movedFrom(it)).first}" },
+                ),
+            )
+        }
         out.appendLine("candidates (a guess from two words before moved to the first place, before the first letter): moved, right, the entry that lost the place right")
         fun text(m: NextProof.Moved) = "%3d, %3d, %3d".format(Locale.ROOT, m.moved, m.right, m.lostRight)
         for (c in candidates) {
