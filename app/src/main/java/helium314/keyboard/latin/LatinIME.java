@@ -242,8 +242,17 @@ public class LatinIME extends InputMethodService implements
         }
 
         public void postUpdateSuggestionStrip(InputStyle inputStyle) {
+            postUpdateSuggestionStrip(inputStyle, false);
+        }
+
+        // Eklemeli: without the wait unless the setting, a held key or a word taken up again asks for it (design 7.32)
+        public void postUpdateSuggestionStrip(InputStyle inputStyle, boolean heldKey) {
+            final LatinIME latinIme = getOwnerInstance();
+            final int delay = latinIme == null ? mDelayInMillisecondsToUpdateSuggestions
+                    : io.github.kadirhas.eklemeli.BarRefresh.delayMs(latinIme.mSettings.getCurrent().mBarWithoutWait,
+                            heldKey, inputStyle == InputStyle.RECORRECTION, mDelayInMillisecondsToUpdateSuggestions);
             sendMessageDelayed(obtainMessage(MSG_UPDATE_SUGGESTION_STRIP, inputStyle.ordinal(),
-                    0 /* ignored */), mDelayInMillisecondsToUpdateSuggestions);
+                    0 /* ignored */), delay);
         }
 
         public void postReopenDictionaries() {
@@ -1511,7 +1520,7 @@ public class LatinIME extends InputMethodService implements
             } else {
                 inputStyle = InputStyle.TYPING;
             }
-            mHandler.postUpdateSuggestionStrip(inputStyle);
+            mHandler.postUpdateSuggestionStrip(inputStyle, inputTransaction.getEvent().isKeyRepeat());
         }
         if (inputTransaction.didAffectContents()) {
             mSubtypeState.setCurrentSubtypeHasBeenUsed();

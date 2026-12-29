@@ -105,6 +105,7 @@ public class SettingsValues {
     public final List<String> mPopupKeyHintOrder;
     public final List<Locale> mSecondaryLocales;
     public final boolean mSuffixSuggestionsEnabled; // Eklemeli: suffix-chain continuations in the suggestion bar
+    public final boolean mBarWithoutWait; // Eklemeli: the bar is refreshed right after a key, not 100 ms later
     public final boolean mBigramPredictionEnabled;// Use bigrams to predict the next word when there is no input for it yet
     public final boolean mSuggestPunctuation;
     public final boolean mCenterSuggestionTextToEnter;
@@ -238,6 +239,7 @@ public class SettingsValues {
         mBackspaceRevertsAutocorrect = prefs.getBoolean(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT, Defaults.PREF_BACKSPACE_REVERTS_AUTOCORRECT);
         mBigramPredictionEnabled = prefs.getBoolean(Settings.PREF_BIGRAM_PREDICTIONS, Defaults.PREF_BIGRAM_PREDICTIONS);
         mSuffixSuggestionsEnabled = prefs.getBoolean(Settings.PREF_SUFFIX_SUGGESTIONS, Defaults.PREF_SUFFIX_SUGGESTIONS);
+        mBarWithoutWait = prefs.getBoolean(Settings.PREF_BAR_WITHOUT_WAIT, Defaults.PREF_BAR_WITHOUT_WAIT);
         mSuggestPunctuation = prefs.getBoolean(Settings.PREF_SUGGEST_PUNCTUATION, Defaults.PREF_SUGGEST_PUNCTUATION);
         mSuggestClipboardContent = prefs.getBoolean(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT, Defaults.PREF_SUGGEST_CLIPBOARD_CONTENT);
         mDoubleSpacePeriodTimeout = 1100; // ms

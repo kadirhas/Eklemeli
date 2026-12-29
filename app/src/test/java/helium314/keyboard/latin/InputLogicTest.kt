@@ -3230,6 +3230,31 @@ class InputLogicTest {
     private val theBarIsUpdated = 2 // MSG_UPDATE_SUGGESTION_STRIP
     private val theWordAtTheCursorIsMarked = 4 // MSG_RESUME_SUGGESTIONS
 
+    // ------- Eklemeli: the bar without the wait (design 7.32) ---------
+
+    @Test fun `after a key the bar is refreshed without a wait`() {
+        reset()
+        lastBarWait = null
+        chainInput("ya")
+        assertEquals(0L, lastBarWait)
+    }
+
+    @Test fun `a held backspace keeps the bar's wait`() {
+        reset()
+        chainInput("yapacak")
+        lastBarWait = null
+        backspaceRepeats()
+        assertEquals(100L, lastBarWait)
+    }
+
+    @Test fun `with the setting off the bar waits as before`() {
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_BAR_WITHOUT_WAIT, false) }
+        lastBarWait = null
+        chainInput("ya")
+        assertEquals(100L, lastBarWait)
+    }
+
     // Firefox's address bar on the emulator, in the order of its log: the keyboard deleted a
     // letter, asked for the word at the cursor, got the one from before the deletion and marked
     // that; the bar's update then read the right text and emptied the keyboard's copy of the
@@ -4527,6 +4552,7 @@ private class StockList(locale: Locale) : Dictionary(TYPE_MAIN, locale) {
 }
 private val messages = mutableListOf<Message>() // for latinIME / ShadowInputMethodService
 private val delayedMessages = mutableListOf<Message>() // for latinIME / ShadowInputMethodService
+private var lastBarWait: Long? = null // Eklemeli: the wait of the last refresh of the bar that was asked for
 
 // Shadows are handled by Robolectric. @Implementation overrides built-in functionality.
 // This is used for avoiding crashes (LocaleManagerCompat, InputMethodManager, KeyboardSwitcher)
@@ -4543,6 +4569,7 @@ class ShadowHandler {
     @Implementation
     fun sendMessageDelayed(message: Message, delay: Long) {
         delayedMessages.add(message)
+        if (message.what == 2) lastBarWait = delay // Eklemeli: MSG_UPDATE_SUGGESTION_STRIP
     }
 }
 

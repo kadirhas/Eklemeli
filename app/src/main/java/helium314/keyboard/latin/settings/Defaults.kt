@@ -116,6 +116,7 @@ object Defaults {
     const val PREF_ALWAYS_INCOGNITO_MODE = false
     const val PREF_BIGRAM_PREDICTIONS = true
     const val PREF_SUFFIX_SUGGESTIONS = true // Eklemeli
+    const val PREF_BAR_WITHOUT_WAIT = true // Eklemeli
     const val PREF_SUGGEST_PUNCTUATION = false
     const val PREF_SUGGEST_CLIPBOARD_CONTENT = true
     const val PREF_GESTURE_INPUT = true
