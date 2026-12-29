@@ -21,8 +21,13 @@ class NextWordGuesses(tables: List<NextWords>) {
     /** The weight of the pair [before] and [next] in the table of [language] ([NextWords.weight]); 0 for a language without a table. */
     fun weight(language: String, before: String, next: String): Int = byLanguage[language]?.weight(before, next) ?: 0
 
-    /** [words]: the guesses, best first, as the table of [language] spells them. Never empty. */
-    class Answer(val language: String, val words: List<String>)
+    /**
+     * [words]: the guesses, best first, as the table of [language] spells them. Never empty.
+     * [fromTwo]: how many of them, at the front, come from the two words before (design 7.33).
+     * [share]: of the times the two words before stood in a row, the share in which `words[0]`
+     * followed, 0 to [NextWords.SHARE_FULL], where it is one of those; else 0.
+     */
+    class Answer(val language: String, val words: List<String>, val fromTwo: Int = 0, val share: Int = 0)
 
     /**
      * The words that may follow [before], best first, at most [limit].
@@ -34,6 +39,10 @@ class NextWordGuesses(tables: List<NextWords>) {
      * @param otherTables false: only the table of [language] is asked
      * @param heldBack true where "Block offensive words" is off: the words the tables mark as
      *     held back are guesses too
+     * @param twoBack the word before [before] in the same sentence, as [Sentences.before] gives
+     *     it ([Sentences.START] where [before] is the sentence's first word); null where it cannot
+     *     be told. The table is chosen by [before] alone; in it the words that follow the two
+     *     words come first and the words that follow [before] fill up behind them.
      * @param known whether the keyboard has a word in the language of the table that names it,
      *     and does not hold it back; a word it denies is no guess
      * @return null if [language] has no table, no table has [before] or nothing is left of its
@@ -41,7 +50,7 @@ class NextWordGuesses(tables: List<NextWords>) {
      */
     fun after(
         language: String, others: List<String>, before: String?, letters: String = "", limit: Int = 3, otherTables: Boolean = true,
-        heldBack: Boolean = false, known: (word: String, language: String) -> Boolean,
+        heldBack: Boolean = false, twoBack: String? = null, known: (word: String, language: String) -> Boolean,
     ): Answer? {
         if (before == null) return null
         // A sentence in a language without a table gets no guess: the words of another language do not belong in it.
@@ -51,10 +60,22 @@ class NextWordGuesses(tables: List<NextWords>) {
             ?: return null
         val locale = Locale.forLanguageTag(table.language)
         val small = before.lowercase(locale)
-        val words = table.after(before, ASKED, letters, heldBack).asSequence()
-            .filter { it.lowercase(locale) != small && known(it, table.language) }
-            .take(limit).toList()
-        return if (words.isEmpty()) null else Answer(table.language, words)
+        val two = if (twoBack != null && before != Sentences.START) table.afterTwo(twoBack, before, ASKED, letters, heldBack) else emptyList()
+        val words = ArrayList<String>(minOf(limit, ASKED).coerceAtLeast(0))
+        val taken = HashSet<String>()
+        var fromTwo = 0
+        for (list in listOf(two, table.after(before, ASKED, letters, heldBack))) {
+            for (word in list) {
+                if (words.size >= limit) break
+                val lowered = word.lowercase(locale)
+                if (lowered == small || lowered in taken || !known(word, table.language)) continue
+                taken.add(lowered)
+                words.add(word)
+                if (list === two) fromTwo++
+            }
+        }
+        if (words.isEmpty()) return null
+        return Answer(table.language, words, fromTwo, if (fromTwo > 0) table.share(twoBack!!, before, words[0]) else 0)
     }
 
     companion object {

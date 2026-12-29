@@ -21,13 +21,29 @@ object NextWordBar {
     fun guessFirst(typedLetters: Int): Boolean = typedLetters >= GUESS_FIRST_FROM
 
     /**
+     * From this share ([NextWords.SHARE_FULL] is every time) a guess from the two words before
+     * takes the first place before a word (design 7.33). Set on the bench by the rule of 7.33,
+     * and never under 30%.
+     */
+    const val STRONG_SHARE = 100
+
+    /**
+     * True if the table's first guess takes the first place before a word: it comes from the two
+     * words before ([fromTwo] of the answer's words do, at its front) and follows them in at
+     * least [least] of [NextWords.SHARE_FULL] of the times they stood in a row ([share]).
+     */
+    fun strong(fromTwo: Int, share: Int, least: Int = STRONG_SHARE): Boolean = fromTwo > 0 && share >= least
+
+    /**
      * The bar before a word: the first [KEPT_STOCK] of [stock], the keyboard's own guesses, then
      * the first of [table] that is not among them, then what is left of both. No word twice.
+     * With [strong] the first of [table] stands first, and that bar follows behind it.
      */
-    fun <T> beforeWord(stock: List<T>, table: List<T>, word: (T) -> String): List<T> {
+    fun <T> beforeWord(stock: List<T>, table: List<T>, word: (T) -> String, strong: Boolean = false): List<T> {
         val head = stock.take(KEPT_STOCK)
         val best = table.firstOrNull { guess -> head.none { same(word(it), word(guess)) } }
-        return distinct(head + listOfNotNull(best) + stock.drop(KEPT_STOCK) + table, word)
+        val bar = head + listOfNotNull(best) + stock.drop(KEPT_STOCK) + table
+        return distinct(if (strong) table.take(1) + bar else bar, word)
     }
 
     /** The guesses behind a tapped form, where one is shown: the table's first, then the keyboard's own. */

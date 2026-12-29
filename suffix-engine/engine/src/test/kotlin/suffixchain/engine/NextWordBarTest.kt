@@ -107,4 +107,39 @@ class NextWordBarTest {
         assertEquals("ısındı", NextWordBar.guess("i", listOf("ısındı"), listOf("iyi"), word, loose))
         assertEquals("iyi", NextWordBar.guess("i", listOf("ısındı"), listOf("iyi"), word))
     }
+
+    // ---- a strong guess from two words before takes the first place (design 7.33) ----
+
+    @Test
+    fun aStrongGuessStandsFirstBeforeTwoStockGuesses() =
+        assertEquals(listOf("x", "a", "b", "c", "y"), NextWordBar.beforeWord(listOf("a", "b", "c"), listOf("x", "y"), word, strong = true))
+
+    @Test
+    fun aStrongGuessThatIsTheSecondStockGuessMovesFirst() {
+        assertEquals(listOf("x", "a", "y", "c"), NextWordBar.beforeWord(listOf("a", "x", "c"), listOf("x", "y"), word, strong = true))
+        assertEquals(listOf("X", "a", "y", "c"), NextWordBar.beforeWord(listOf("a", "x", "c"), listOf("X", "y"), word, strong = true))
+        assertEquals(listOf("x", "b", "y"), NextWordBar.beforeWord(listOf("x", "b"), listOf("x", "y"), word, strong = true))
+    }
+
+    @Test
+    fun aStrongGuessWithoutStockIsFirstAsBefore() {
+        assertEquals(listOf("x", "y", "z"), NextWordBar.beforeWord(emptyList(), listOf("x", "y", "z"), word, strong = true))
+        assertEquals(listOf("a", "b"), NextWordBar.beforeWord(listOf("a", "b"), emptyList(), word, strong = true))
+    }
+
+    @Test
+    fun aGuessThatIsNotStrongKeepsTheThirdPlace() {
+        assertEquals(listOf("a", "b", "x", "c", "y"), NextWordBar.beforeWord(listOf("a", "b", "c"), listOf("x", "y"), word, strong = false))
+        assertEquals(NextWordBar.beforeWord(listOf("a", "x", "c"), listOf("x", "y"), word), NextWordBar.beforeWord(listOf("a", "x", "c"), listOf("x", "y"), word, strong = false))
+    }
+
+    @Test
+    fun strongNeedsAGuessOfTheSecondLevelAndTheShare() {
+        assertFalse(NextWordBar.strong(0, 200))
+        assertFalse(NextWordBar.strong(1, NextWordBar.STRONG_SHARE - 1))
+        assertTrue(NextWordBar.strong(1, NextWordBar.STRONG_SHARE))
+        assertTrue(NextWordBar.strong(1, 60, least = 60))
+        assertFalse(NextWordBar.strong(1, 59, least = 60))
+        assertTrue(NextWordBar.STRONG_SHARE >= 60, "the share is not under 30%")
+    }
 }
