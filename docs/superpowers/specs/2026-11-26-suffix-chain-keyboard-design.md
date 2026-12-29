@@ -2178,6 +2178,123 @@ Elsewhere the typed letters stay, and only the bar may show a twin (below).
 
 **The builder's calls in this section** (the owner agreed to "the bar without the wait, with a switch back", not to these one by one): the wait stays for a held key and for every backspace; the refresh comes with the field's report instead of with no wait at all (approach D, after the review); the switch's place, name and default; no field in the recording; the switch is independent of the suffix bar's.
 
+### 7.33 The bar looks two words back (owner's decision, 2026-12-29)
+
+**Intent.** The owner on 2026-12-28, after typing the same 45 sentences on the keyboard they used before and on Eklemeli: it "was just better at suggesting the next words, sometimes in pair even so with less taps I could type the sentence. Especially around very noticable patterns such as 'as soon as possible' 'the difference between'. I found myself that I can just trust it more because it is rewarding". On 2026-12-29: "that's some of the reason why I know I can depend on" it. They look at the middle place of the bar first. Eklemeli's tables look one word back (7.21, which left more than one word out at "about one point"): behind `as soon as` they know only `as`. On 2026-12-29 the owner chose two words before; an entry of two words in one tap was counted the same day and is not built (their decision); and of the ways to build it they chose the one in which a guess that follows the two words often takes the middle place (approach B below).
+
+**What 0.23.1 does.**
+
+- **The table** (7.21) holds, for every word and for the start of a sentence, the words that most often follow it: pairs seen at least 20 times in the first 150 million words of each language's text, at most 100 per word (`tr.next` 2.8 MB, `en.next` 1.4 MB, `sv.next` 1.1 MB; `NextWords`).
+- **Before a word** (`SuffixBar.beforeWord`, `NextWordBar.beforeWord`): HeliBoard's first two guesses, then the table's best word that is not among them, then the rest. On the owner's phone the commonest bar is two guesses of HeliBoard's and the table's word in the third place (997 of 2,491 recorded bars). Where HeliBoard has no guess the table's word is first, which is the middle place.
+- **While a word is typed** (`SuffixBar.guessWhileTyping`): one place for a guess from the word before and the typed letters, a pair HeliBoard has for this word before first, else the table's word.
+- **Behind a tapped form** one guess from the table behind that form (`SuffixBar.barAfterAutomaticSpace`).
+- The Swedish letters of 7.31 ask the same table how strongly two words belong together (`NextWords.weight`).
+
+**What the counts say.** Counted on 2026-12-29 by scripts outside the repository; counts only. Unit: a place where a word begins and the word stood in the end. Everyday typing: 4,773 such words in all recordings from 2026-12-06 on (2,270 in Turkish sentences, 2,224 English, 279 Swedish); the test of 2026-12-28 (sentences written for it, full of stock phrases) is counted apart: 103 words. Triples (two words and the word behind them) were counted in the same text as the pairs.
+
+*Against the bar the phone really showed* (versions 0.15.0 and later, which have the table's guess; before the first letter):
+
+| | Places | The word among the three, today | With the two-word guess where the table's guess stands | The word in the middle, today | With it |
+|---|---|---|---|---|---|
+| Everyday typing | 1,389 | 235 (16.9%) | 236 | 99 (7.1%) | 98 |
+| The test of 2026-12-28 | 85 | 32 (37.6%) | 36 | 22 (25.9%) | 25 |
+
+*The same, with the guess moved to the middle where it follows the two words often* (everyday typing; the share here is of everything that followed the two words in the text):
+
+| Moved from a share of | Triples seen 50 times: moved | right | the entry that lost the middle was right | Triples seen 100 times: moved | right | the entry that lost the middle was right |
+|---|---|---|---|---|---|---|
+| 70% | 4 | 3 | 0 | 4 | 3 | 0 |
+| 50% | 17 | 6 | 1 | 14 | 6 | 0 |
+| 30% | 48 | 14 | 5 | 39 | 13 | 1 |
+| 20% | 102 | 21 | 9 | 87 | 19 | 5 |
+| always | 349 | 30 | 25 | 316 | 28 | 19 |
+
+The entry that loses the middle stays on the bar, one place to the side; the count of words among the three does not change with the share.
+
+*Stock phrases.* 70 common phrases made up for this check (30 English, 20 Swedish, 20 Turkish; not from the recordings): is the phrase's last word the table's first guess behind the words before it?
+
+| | Phrases | One word before (today) | Two words before | Of those, the last word follows the two words at least half the time | at least 30% of the time |
+|---|---|---|---|---|---|
+| English | 30 | 14 | 23 | 9 | 16 |
+| Swedish | 20 | 10 | 17 | 12 | 15 |
+| Turkish | 20 | 8 | 13 | 5 | 9 |
+
+(The share in this table is of all the times the two words stood in a row, a sentence that ends behind them counted; it is the share the table will hold, and a little lower than the one in the table above for the same three words.) The result is the same for triples seen 20, 50 or 100 times. Examples of what the table alone would show: `have a nice` → `day · guy · little` (today `to · and · of`); `thank you so` → `much · long · sure` (today `i · you · much`); `her şey` → `yolunda · yoluna · için` (today `yok · var · değil`). The owner's own example is a weak one: behind `as soon as` the order is `i · possible · you`, so `possible` comes with the letter `p`. `sooner or` → `later` follows every time; `the difference` → `between` 34% of the time, `thank you so` → `much` 37%, `have a nice` → `day` 9%.
+
+- **Everyday typing gains little.** Before the first letter nothing in the table's own place, and four to eleven more right words in the middle of 1,389 with the move. After one letter, of 765 words typed straight through with a bar: about 12 words would newly be on the bar and 4 are at risk (the pair's guess was the right one); after two letters 4 and 0. These two are bounds, not a replay. In Turkish sentences nothing is gained in everyday typing at any moment.
+- **The gain is on phrases,** in all three languages, and in the test sentences (among the three 32 → 36 of 85).
+- **Size.** 4 bytes a triple and about 10 for each two words that have any: triples seen at least 20 times 12.0 MB for the three languages together, at least 50 times 3.7 MB (English 1.6, Swedish 1.2, Turkish 0.9), at least 100 times 1.7 MB (0.7, 0.6, 0.4).
+- **Three words before** would put `possible` first behind `as soon as`. Of the 13 phrases of four words or more, 12 already have their last word first with two words.
+- **An entry of two words in one tap:** right in both words for 18 of 4,033 places, and where its first word was right the second was wrong about four times as often as right.
+- A recording cannot say whether the owner would look at a better bar (their own point, 7.32). This package is judged by them on the phone, on the phrases they know.
+
+**Goals.**
+
+1. **Behind two words that begin a common phrase the bar shows the phrase's next word:** `have a nice` → `day`, `çok teşekkür` → `ederim`, `tack så` → `mycket`.
+2. **A word that follows the two words before often enough stands in the middle place,** where the owner looks first, also where HeliBoard has guesses of its own.
+3. **While a word is typed the one guess from the words before uses two of them:** behind `as soon as`, the letter `p` shows `possible`.
+4. **Where the two words say nothing the bar is today's:** the pairs answer as they do now.
+5. **The bench says before the keyboard is touched** what the new bar would have shown in the recordings and on the list of phrases, with the real tables and the real rule.
+
+**Non-goals.**
+
+- An entry of two words in one tap (counted above; the owner's decision of 2026-12-29).
+- Three words before.
+- A pair's guess (one word before) moved to the middle. It keeps the third place of 7.21; the bench reports what the same rule would do for it, for a later decision.
+- Phrases learned from the owner's typing into Eklemeli's tables. HeliBoard's history keeps learning what it learns today.
+- The Swedish letters of 7.31: that rule keeps asking the pairs.
+- A switch for the new guesses. They follow "Next-word suggestions" as the table's guesses do.
+- Everything 7.21 left out: a neural model, a Turkish stem without its suffixes, other languages, typed letters with a mistake.
+
+**Anti-goals.**
+
+- Those of 7.21 hold: a guess is only shown, the space never writes it; no correction, fix or offer loses its place to it; a question to the table costs less than a millisecond per key; no name and no word HeliBoard holds back is a guess; with the suffix bar switched off the bar is stock HeliBoard's.
+- A pair of today's tables is lost or gets another weight: 7.31 and the bench's numbers for 7.21 would move.
+- The app grows by more than 4 MB.
+- The middle place often holds a wrong word where a right one stood before. The bench's rule for the share (below) bounds it.
+
+**Approaches.**
+
+| | Approach | Trade-off |
+|---|---|---|
+| A | A second level in each language's table: for two words in a row, the words that follow. Its guess stands where the table's guess stands today: third before a word, behind HeliBoard's first two | The smallest change, and the rule of 7.21 that the user's own pairs stand first is kept. But on the owner's phone `day` behind `have a nice` then stands at the side, where they look last, and the count shows no gain there |
+| B | **Chosen.** A, and a guess that follows the two words often enough takes the first place, the middle of the bar | The phrase's word is where the owner looks. The price: at that place the table's word stands before a pair HeliBoard learned from the user, against 7.21's rule; the entry that loses the middle moves one place to the side |
+| C | Three words before | `possible` first behind `as soon as`. The table is several times larger and 12 of the 13 longer phrases gain nothing |
+
+The owner chose B on 2026-12-29, told "at least about half the time" for the share and the price above.
+
+**The design.**
+
+- **The table.** Each language's file gets a second level beside its pairs: for two words in a row, and for the first word of a sentence together with the sentence's start, the words that most often follow, most frequent first, each with how often, and with the share of the times it follows (so that the keyboard can tell a strong guess). Triples seen at least a set number of times in the same 150 million words: 50 or 100, set on the bench; the count shows no difference between them on the phrases, and 100 moves a little more cleanly to the middle. One file per language as today, with a new version number; the pairs in it are those of 0.23.1's file with the same weights, built from the counts that are kept (`suffix-engine/data/next/`), and a test compares the two.
+- **Counting.** The builder tool counts the triples in the text it counts the pairs in, with the same rules for words, small letters, sentences and marks between words (`Sentences`), and keeps what it counted beside the pairs, so that a table with other limits is made without reading the text again.
+- **What is never a guess** is 7.21's list, unchanged and for both levels: a name, a word HeliBoard holds back (by its switch), a word the keyboard does not know, the word before itself. A name or a held-back word may be one of the two words before: the user typed it.
+- **The two words before** are read as the word before is today: the last two words in front of the cursor in the same sentence, also across a comma. For the second word of a sentence they are the sentence's start and its first word. Where the second word back cannot be told (a number or a sign like `@` stands there, or the text the keyboard gets is too short), the pairs answer alone.
+- **Which table** is chosen as today, by the sentence's language and the word before (7.21). In that table the two words are asked first; the pairs' words follow behind them, so that the list is never shorter than today's.
+- **Before a word.** As today (HeliBoard's first two, then the table's best that is not among them, then the rest), with the table's list as above. One new step: where the table's first word comes from the two words before and its share is at least a set value, it takes the first place, and the bar that would otherwise have stood follows behind it. The share is set on the bench by the rule below, between 30% and 50%.
+- **While a word is typed.** The one guess is, in this order: a pair of HeliBoard's for the word before that starts with the typed letters (as today), the table's best word behind the two words before that starts with them, the pairs' best such word. It takes the place it takes today.
+- **Behind a tapped form** the one guess is asked with the word before the form and the form.
+- **The start of a sentence** is answered by the pairs as today.
+- **Learning and settings.** Unchanged. No new switch.
+- **The recording** gives a guess from two words before a kind of its own, and marks one that took the first place by the rule, so that a recording on this version can count how often such a guess is right and how often it is tapped.
+- **The bench.** The report of 7.21 (`next.sh`) reads the second word back from the recording and gets rows for: today's tables; the new tables with the guess in the table's place; with the move to the first place at shares of 30%, 40%, 50% and 70%; triples seen 50 and 100 times; the same move for a pair's guess (for later). For each row with a move: how often a guess was moved, how often it was right, and how often the entry that lost the first place was right. A second, small report takes a file of phrases kept in the repository (the 70 above; made up, so they may be shown) and prints for each what the real tables and rule put on the bar behind the words before its last word, with no guesses of HeliBoard's and with two guesses of HeliBoard's that are other words.
+
+**Proof, before the keyboard is touched.** Both reports are run with the tables that will ship. The share and "seen at least" are set on about half of the sessions and read on the other half, and the other way round (`--half`), by this rule: the lowest of the shares above at which, over all sessions, the moved guesses are right at least three times as often as the entries that lost the first place to them, and on neither half less often than those entries. If no share meets it, the package is built as approach A and the owner is told. The package goes into the keyboard if:
+
+- the three tables together are at most 4 MB larger than today's;
+- on the recordings the written word stands among the three as often as with today's tables or more, before the first letter and after one letter, over all places; in Turkish and in English sentences alone it is not more than three places under today's at either moment (Swedish is reported; 279 words are too few for a line);
+- before the first letter the written word stands in the first place at least as often as with today's tables;
+- on the phrases, with no guesses of HeliBoard's, the last word is the first entry for at least 48 of the 70 (the count above expects 53; today's tables 32), and in each language for more phrases than with today's tables.
+
+Below that line the owner decides.
+
+**Tests and the emulator.** Engine tests with a small made-up table: two words that have followers, two words that have none (the pairs answer), the sentence's start with a first word, typed letters, a name and a held-back word among the followers and as one of the two words, a file of 0.23.1's version (it is refused, as any other version is today). Tests of the bar's sharing in the style of `NextWordBarTest` and `SuffixBarTest`: a strong guess before none, one and three guesses of HeliBoard's; a strong guess that is already HeliBoard's second; a guess under the share; while typing beside a learned pair, beside a fix and beside a correction; behind a tapped form. `Sentences`: the two words across a comma, at a sentence's second word, behind a number. On the emulator with the recording APK against 0.23.1 (Turkish with English and Swedish): six of the phrases per language with an empty typing history, and again after a pair behind the same word was typed three times; `as soon as` and the letter `p`; a tapped form; "Next-word suggestions" off; the suffix bar off; and the emulator's lists (`sweep.py`) come out as their baselines, since nothing that is written changes.
+
+**Version.** Package 37, version 0.24.0 (version code 40), built in one piece: builder tool, tables and bench first, then the keyboard, one independent review of the whole branch. Merge, push and release each wait for the owner's word.
+
+**The builder's calls in this section** (the owner chose two words before, no entry of two words, and approach B at "about half the time"; not these one by one): the share may go down to 30% if the bench's rule allows it (at half, 26 of the 70 phrases reach the middle; at 30%, 40); the rule itself (three times as often right as the entry that lost the place); all three languages get the second level, though Turkish gains only on phrases (it costs 0.4 to 0.9 MB); the table is chosen by one word before as today, and the pairs fill the list behind the two-word guesses; while a word is typed a learned pair of HeliBoard's still comes first; a pair's guess is not moved to the middle; no switch; the lines of the proof (4 MB, three places, 48 of 70); the list of phrases goes into the repository.
+
+**Left to the builder.** The file's format and how the share is stored; how the triples are counted within the PC's memory; "seen at least" and the share, by the rule above; how much text before the cursor the keyboard asks for (today 48 characters, which two long words can exceed); how the bench reads the second word back; the names of the new kind and mark in the recording; which phrases are typed on the emulator.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -2282,6 +2399,10 @@ Each is a stopping point. The detailed plan is written separately.
 | 36 | Swedish `å` and `ä` from a plain `a` (7.31; the owner's decision, 2026-12-28; `docs/wp36-notes.md`). On a keyboard without those keys, with Turkish and Swedish among its languages, the space writes the marked word where the sentence is read as Swedish or the word before is clearly Swedish and the shipped table of word pairs chooses; nothing is remembered. The rule and its proof on the bench came first | Swedish text: 105 wrong words per 1,000 today, about 12 under the rule; Turkish and English text under 0.005 changed words per 1,000; no kept Turkish or English word of the recordings changed. The emulator's lists: of 756 earlier lines 754 as the baseline and 2 Swedish lines changed as meant; 101 new lines, 86 of the 93 on the Turkish layout as meant (47 with 0.22.0) | 0.23.0 |
 | 38 | The bar without the wait (7.32; the owner's decision, 2026-12-29; `docs/wp38-notes.md`). The bar is refreshed right after a key, not 100 ms later; a held key and a word taken up again keep the wait; one setting brings the old wait back | The owner types some days each way. On the emulator the time from a key to the bar's new words with the setting on and off, a held backspace, and the lists against their baselines (the notes have the numbers) | 0.23.1 |
 
+| 37 | The bar looks two words back (7.33; the owner's decision, 2026-12-29). Each language's table gets a second level, for two words in a row; a guess that follows them often enough takes the middle place. Builder tool, tables and bench first, then the keyboard | `have a nice` shows `day`, `çok teşekkür` shows `ederim`, and behind `as soon as` the letter `p` shows `possible`; a table that says what the new bar would have shown in the recordings and on a list of 70 phrases | 0.24.0 |
+
+**State on 2026-12-29 (evening):** package 38 was released as 0.23.1 at the owner's word. Package 37 (7.33), the bar looks two words back, was designed after a count (size of the table, the bars the phone really showed, 70 stock phrases); the owner chose the approach in which a strong guess takes the middle place. Nothing of it is built.
+
 **State on 2026-12-29 (later):** package 36 was released as 0.23.0 at the owner's word. Package 38 (7.32), the bar without the wait, is built as version 0.23.1 on a local branch (`docs/wp38-notes.md`); it is not merged and not released: each waits for the owner's word. Chosen next by the owner: package 37, the bar looks two words back (counted on 2026-12-29: about one point in everyday typing, seven to nine on stock phrases; an entry of two words was counted and is not built).
 
 **State on 2026-12-29:** package 36 (7.31) is built as version 0.23.0 on a local branch (`docs/wp36-notes.md`): the bench's proof was reached on all four lines, the keyboard writes Swedish `å` and `ä` for a plain `a` at the space, the recording names the twin, and the whole sweep was typed on the emulator with the signed APK. An independent review found no defect in the keyboard's code; its finding about one of the bench's counts was fixed, and the number moved from 11.3 to 11.6. It is not merged and not released: each waits for the owner's word. Open for the owner: the builder's calls of 7.31, the price (a right plain word changed about 4 times in 1,000 words of Swedish), and their phone.
@@ -2342,7 +2463,7 @@ Each is a stopping point. The detailed plan is written separately.
 - F-Droid listing: proposed as package 11 (`docs/wp11-store-listing-proposal.md`).
 - Being found by search engines and chatbots: package 20, with its own design (`docs/superpowers/specs/2026-12-18-being-found-design.md`). Posts about Eklemeli on other sites were left out by the owner on 2026-12-18.
 - Designed as package 12 (7.16): proper nouns with an apostrophe before the suffix (`Ankara'ya`), from a built-in list. Left for later there: names the list lacks, abbreviations and numbers before a suffix (`TBMM'de`, `5'te`).
-- Built as package 14 (7.21, version 0.15.0): the next word from the word before, from a table of word pairs. Left for later there: a neural model on the phone (measured on the PC as a ceiling), more than one word before, a Turkish stem guessed without its suffixes, tables for other languages.
+- Built as package 14 (7.21, version 0.15.0): the next word from the word before, from a table of word pairs. Left for later there: a neural model on the phone (measured on the PC as a ceiling), more than one word before (designed as package 37, 7.33: two words before; left for later there: three words, an entry of two words in one tap, a pair's guess in the middle place), a Turkish stem guessed without its suffixes, tables for other languages.
 - Proposed as package 15 (owner's wish, 2026-12-15; not designed): suffix suggestions that fit the sentence. Today a word's continuations are ranked by the word alone (7.3), so after `ben bunu yap` the bar may show `yaparsın` beside `yaparım`. It starts with a count on the recordings of how often the words before say which person is meant. Counted on 2026-12-24 on the four recordings: 105 verbs in the first or second person in 2,531 Turkish words, 81 of them with no pronoun before; behind a pronoun the wanted form was already on the bar for 22 of 24, and a rule would show it earlier for 2 words and later for 3. Shelved by the owner the same day, to be looked at again if many suggestions in the wrong person are seen.
 - Built as package 36 (7.31, version 0.23.0): Swedish `å` and `ä` from a plain `a`, chosen by the word before. Left for later there: a small table of its own for these words, `ö` from `o`, a keyboard without Turkish, plain letters that are no word, the first word of a box.
 - Designed as package 16 (7.22, 2026-12-23): the sentence's language. Left for later there: a rule that writes `I'll` for `ill` by the word before, and Swedish letters from plain typing. As it was proposed on 2026-12-15: The owner sees a Swedish sentence treated as Turkish after its first word (`jag`), `ar` left as it is with no `är` on the bar, and in English `i` and `ill` sometimes left where they should become `I` and `I'll`. Read from the code: the language comes from HeliBoard's counter per language (`DictionaryFacilitatorImpl.adjustConfidences`), which after Turkish text needs two words of another language to leave Turkish, gives a tie to the keyboard's first language, and counts a Swedish word typed with `a` for `ä` or `å` as the Turkish word it also is; and no letter of Swedish is restored from plain typing as Turkish letters are (7.14). In the three recordings: 30 times `i` alone, 4 left small, each without `I` on the bar; 12 of `ill`, `im`, `ive`, `id`, 7 corrected, 3 tapped, 2 left; about 40 words in a Swedish sentence, too few to judge. It starts with a replay of that counter over the recordings with the app's word lists.
