@@ -1,0 +1,3 @@
+Öneriler artık son iki kelimeye bakıyor.
+
+Klavye sıradaki kelimeyi tahmin ederken şimdiye kadar yalnızca son kelimeye bakıyordu, artık bir öncekini de hesaba katıyor. "Her şey" yazınca "yolunda", "have a nice" yazınca "day" çıkıyor. O iki kelimeden sonra çok sık gelen kelime, öneri çubuğunun tam ortasında duruyor. Yazmaya başladığınızda da işe yarıyor: "no matter" yazıp w'ye basınca "what" geliyor. Öneriler yalnızca gösterilir; siz dokunmadıkça klavye hiçbirini yazmaz.

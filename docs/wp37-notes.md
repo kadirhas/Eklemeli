@@ -69,6 +69,87 @@ Line: at most 4,000,000 bytes more: met. The shipped second level: Turkish 53,02
 
 **6. The test sessions of 2026-12-28, apart** (115 places, in no count above): among the three 38 against 37 with the pairs alone; first 29 against 26; moved twice, neither right, no right entry lost. After one letter 32 against 31 of 64.
 
+## What the keyboard does (0.24.0)
+
+- **The two words before** are read from the text before the cursor (`Sentences.before`, the same 48 characters as in 0.23.1), also across a comma; for a sentence's second word they are the sentence's start and its first word. Where the second word back cannot be told (a number or a sign stands there, the 48 characters are used up, the box gives no text) the pairs answer as in 0.23.1.
+- **Before a word** (`SuffixBar.beforeWord`, `NextWordBar.beforeWord`): HeliBoard's first two guesses, then the table's best word that is not among them, as in 0.23.1; the table's list now starts with the words that follow the two words before. Where the table's first word comes from the two words and its share is at least 40% (`NextWordBar.STRONG_SHARE = 80` of 200), it takes the first place and the others move one place to the side.
+- **While a word is typed** (`SuffixBar.guessWhileTyping`): a pair HeliBoard has for the word before, else the table's best word behind the two words that starts with the typed letters, else the pairs' best.
+- **Behind a tapped form** that has longer forms the bar is 0.23.1's: the longer forms first, one guess at the side. The guess now asks the two words before, the tapped form being the second of them (`SuffixChain.wordBeforeForm`), and is never moved.
+- **A table of 0.23.1's version,** or one that is cut short, is refused when it is opened; the pack still loads and the bar has no table guess.
+- **The recording:** `next2` for a word from the two words before, `next2-first` where it took the first place by the rule, `next` for a pair's word as before.
+
+## The bar on the emulator
+
+Android 15, Turkish layout with English and Swedish, number row shown, SMS app; the signed recording builds of 0.23.1 and 0.24.0, each from a clean install with no typing history, the same made-up lines in the same order, each line in a recording session of its own and the box cleared before it. The bars are the last `bar` line of each session, written in the order of their places: the first is the middle of the bar, the second its left, the third its right. Marks: ¹ a pair's guess (`next`), ² a guess from the two words before (`next2`), ²↑ one that took the first place by the rule (`next2-first`), ⁺ a longer form of the tapped word; no mark is HeliBoard's own guess. The helpers and the recordings of these runs are kept outside the repository.
+
+**An empty history.** Six phrases per language from `suffix-engine/phrases/`, typed up to their last word. By the phrases report `i would like`, `no matter` and `sooner or` are strong and `have a nice`, `thank you so` and `as a matter of` weak; of the Swedish six the first four are strong, of the Turkish six the first three.
+
+| Typed | 0.23.1 | 0.24.0 |
+|---|---|---|
+| `have a nice` | `and` · `I` · `to` ¹ | `and` · `I` · `day` ² |
+| `i would like` | `a` · `that` · `to` ¹ | `to` ²↑ · `a` · `that` |
+| `no matter` | `and` · `what` · `of` ¹ | `what` ²↑ · `and` · `how` ² |
+| `sooner or` | `a` · `not` · `something` ¹ | `later` ²↑ · `a` · `not` |
+| `thank you so` | `I` · `that` · `you` ¹ | `I` · `that` · `much` ² |
+| `as a matter of` | `a` · `this` · `the` ¹ | `a` · `this` · `fact` ² |
+| `as soon as` | `a` · `an` · `you` ¹ | `a` · `an` · `I` ² |
+| `as soon as` and a `p` | `possible` ¹ · `på` · `part` | `possible` ² · `på` · `part` |
+| `det spelar ingen` | `fara` ¹ · `aning` ¹ · `roll` ¹ | `roll` ²↑ · `fara` ¹ · `aning` ¹ |
+| `till och` | `jag` ¹ · `det` ¹ · `du` ¹ | `med` ²↑ · `jag` ² · `från` ² |
+| `hur som` | `en` ¹ · `du` ¹ · `jag` ¹ | `helst` ²↑ · `en` ¹ · `du` ¹ |
+| `vi ses i` | `don't` · `mean` · `en` ¹ | `morgon` ²↑ · `don't` · `mean` |
+| `med andra` | `sidan` ¹ · `är` ¹ · `som` ¹ | `ord` ² · `kvinnor` ² · `sidan` ¹ |
+| `jag tror` | `att` ¹ · `du` ¹ · `inte` ¹ | `att` ² · `inte` ² · `det` ² |
+| `çok teşekkür` | `ederim` ¹ · `ederiz` ¹ · `etmek` ¹ | `ederim` ²↑ · `ederiz` ² · `etmek` ¹ |
+| `en kısa` | `bir` ¹ · `sürede` ¹ · `zamanda` ¹ | `zamanda` ²↑ · `sürede` ² · `bir` ¹ |
+| `ne var ne` | `kadar` ¹ · `oldu` ¹ · `zaman` ¹ | `yok` ²↑ · `de` ² · `kadar` ¹ |
+| `her şey` | `yok` ¹ · `var` ¹ · `değil` ¹ | `yolunda` ² · `yoluna` ² · `için` ² |
+| `geçmiş` | `en` ¹ · `olsun` ¹ · `bir` ¹ | `olsun` ² · `zaman` ² · `en` ¹ |
+| `haberin` | `var` ¹ · `yok` ¹ · `olsun` ¹ | `olsun` ² · `var` ² · `yok` ² |
+| `çok teşekkü`, then `teşekkür` tapped in the middle | `teşekkürler` ⁺ · `teşekkürlerim` ⁺ · `ederim` ¹ | `teşekkürler` ⁺ · `teşekkürlerim` ⁺ · `ederim` ² |
+
+- Every strong guess stands first, with HeliBoard's two beside it where it has any; every weak one stands third behind HeliBoard's two (`day`, `much`, `fact`), and first where HeliBoard has none (`ord`, `yolunda`, `olsun`), as a pair's guess does in 0.23.1.
+- `no matter`: `what` was HeliBoard's second guess already. It moves to the first place and stands once.
+- `as soon as` shows `I` behind HeliBoard's two, not `possible`: three words before are not built. With the `p` the guess is `possible` on both versions (the pairs have it behind `as` too); the recording now names the two words as its source. Asked of the shipped tables alone for 27 of the phrases with the first letter of their last word, the guess differs for four: `no matter` and a `w` gives `what` (the pairs: `with`), `her şey` and a `y` `yolunda` (`yok`), `ne var ne` and a `y` `yok` (`yapıyorsun`), and `in my` and an `o` `office` (`own`; the phrase's word is `opinion`). After a letter the one word before is mostly right already, as the design's count said.
+- `vi ses i`: HeliBoard's `don't` and `mean` on the bar are 0.23.1's, a guess of its English dictionary behind `i`. Not this package's.
+- **The tapped form:** the two longer forms keep the first two places and `ederim` is the one guess at the side, on both versions.
+
+**Beside HeliBoard's own guesses.** For each of the six English phrases another word was typed three times behind the same word (`it was nice try`, `it is like this` and so on, twelve lines three times each), and the phrases were typed again:
+
+| Typed | 0.23.1 | 0.24.0 |
+|---|---|---|
+| `have a nice` | `and` · `I` · `to` ¹ | `and` · `I` · `day` ² |
+| `i would like` | `a` · `that` · `to` ¹ | `to` ²↑ · `a` · `that` |
+| `no matter` | `and` · `what` · `of` ¹ | `what` ²↑ · `and` · `how` ² |
+| `sooner or` | `a` · `not` · `something` ¹ | `later` ²↑ · `a` · `not` |
+| `thank you so` | `I` · `that` · `you` ¹ | `I` · `that` · `much` ² |
+| `as a matter of` | `a` · `this` · `the` ¹ | `a` · `this` · `fact` ² |
+
+The bars are those of the empty history: HeliBoard's history offered none of the words typed three times, on either version, as in package 14's check (`docs/wp14-notes.md`). HeliBoard had two guesses of its own from its dictionary in both runs, so the lines show what the design asks for (the strong ones first, the weak ones third); that a learned pair comes before the table's word while a word is typed rests on the unit tests (`SuffixBarTest`, `SuggestTest`).
+
+**"Next-word suggestions" off** (0.24.0): no table guess anywhere.
+
+- `have a nice`: (empty)
+- `i would like`: (empty)
+- `as soon as p`: `på` · `part` · `peki` ⁺
+- `çok teşekkür`: (empty)
+- tapped: `teşekkürler` ⁺ · `teşekkürlerim` ⁺ · `teşekkürlerimi` ⁺
+
+**The suffix bar off** (0.24.0): HeliBoard's bar, no table guess.
+
+- `have a nice`: `and` · `I` · `talking`
+- `i would like`: `a` · `that` · `you`
+- `as soon as p`: `på` · `part` · `o`
+- `çok teşekkür`: (empty)
+- tapped: (empty)
+
+**Incognito** (0.24.0; the recorder does not run in incognito, so the bars were read from pictures): `have a nice` → `and` · `I` · `day`; `i would like` → `to` · `a` · `that`; `as soon as` and a `p` → `possible` · `på` · `part`; `çok teşekkür` → `ederim` · `ederiz` · `etmek`. The guesses of the first run.
+
+## Size and time
+
+- **The APK:** the signed release build is 60,980,082 bytes, 1,810,156 more than 0.23.1's 59,169,926; the recording build 61,017,051 (0.23.1: 59,206,471). The tables are stored unpacked, so the APK grows by the tables' 1,808,495 bytes and under 2,000 bytes of code.
+- **Time of one question to the tables** (the design allows less than a millisecond per key). A loop on the PC over the three shipped tables, mapped as on the phone: every place of the 70 phrases (151 questions, 500 rounds, while the emulator was typing), without the keyboard's question "do I know this word". Before a word: a median of 2.3 µs with one word before (0.23.1's question) and 5.9 µs with two; 99 in 100 under 30 µs. After one letter: 3.2 µs and 4.9 µs; 99 in 100 under 23 µs. On the emulator the whole question of 0.15.0, the dictionary's answers included, took a median of 0.69 ms (`docs/wp14-notes.md`); the second level adds a few thousandths of a millisecond to it.
+
 ## How to run it again
 
 ```

@@ -55,4 +55,22 @@ Build of 2026-12-22:
 | `en.next` | 150,000,008 | 475,673 | 23,715 | 1,345 | 183 | 233,770 | 28,079 | 1,387,984 bytes | `6a7003b931708700f571a230351e3962fd3d38b24bb03d5522b511cfdea63e66` |
 | `sv.next` | 150,000,003 | 399,839 | 27,023 | 140 | 41 | 183,855 | 22,962 | 1,108,956 bytes | `6aa1d18c0b05d92b841b9800c9d13666ea9b3aace2ec915787319fd216b8929d` |
 
-The three files together are 5.2 MB (5,247,835 bytes).
+The three files together are 5.2 MB (5,250,559 bytes).
+
+### Their second level (since 0.24.0)
+
+Since 0.24.0 each table also holds, for two words in a row and for the first word of a sentence together with the sentence's start, the words that most often follow them, each with the share of the times it follows (design 7.33). They are counted in the same reading of the same text, so the source and the credit are the ones above, and the files still hold what was counted, no text of the collection.
+
+- Use: the bar's guess from the two words before, and its place on the bar (a guess that follows them at least 40% of the time takes the first place before a word).
+- Built by the same script: a triple seen at least 100 times (the script's fifth argument), every next word of it kept, names struck and held-back words marked as on the first level. The triples seen 50 times or more are kept on the PC beside the pairs (`data/next/<language>.triples.tsv`, not in the repository), so a table with another limit is made in seconds. `docs/wp37-notes.md` has the count that chose 100 times and 40%.
+- The pairs of each file are those of the build of 2026-12-22, with the same weights: `ShippedTablesTest` in the bench holds a checksum of them.
+
+Build of 2026-12-29:
+
+| | Triples seen 50 times or more | Two words in a row that have a next word in the table | Next words behind them | Size | SHA-256 |
+|---|---|---|---|---|---|
+| `tr.next` | 128,008 | 16,476 | 53,027 | 3,165,738 bytes | `8d8688d35e6417eb6714d33bbf8b42b39a72314c930fe0ce1436e622bd4bb97b` |
+| `en.next` | 248,455 | 26,021 | 109,581 | 2,138,942 bytes | `3ce92cd7686acba61845d8e3546e82280802f8662d7322816caebbebca8d8629` |
+| `sv.next` | 192,141 | 21,908 | 95,346 | 1,754,374 bytes | `5ed0295d1f84c6009dcb8cdc5152daae437e47bfc489ca7b1b8e2c9843c8bdf7` |
+
+The three files together are 7.1 MB (7,059,054 bytes), 1.8 MB more than before.
