@@ -1,1 +1,3 @@
-Öneri çubuğu artık beklemiyor. Çubuk şimdiye kadar her tuştan saniyenin onda biri kadar sonra yenileniyordu; artık tuşun hemen ardından yenileniyor. Böylece önerilen kelime, bir sonraki dokunuşunuzdan önce daha uzun süre görünüyor. Klavyenin yazdıkları değişmiyor. Eski hâlini isterseniz: Ayarlar → Metin düzeltme → Önerileri beklemeden göster.
+Küçük bir değişiklik.
+
+Öneriler artık daha çabuk geliyor. Klavye bugüne dek her tuştan sonra önerileri göstermek için saniyenin onda biri kadar bekliyordu; artık çoğu zaman beklemiyor. Aradığınız kelimeyi görüp dokunmaya daha çok vaktiniz kalıyor. Başka hiçbir şey değişmedi. Eskisi gibi olsun isterseniz Ayarlar → Metin düzeltme altındaki "Önerileri hemen göster" ayarını kapatın.
