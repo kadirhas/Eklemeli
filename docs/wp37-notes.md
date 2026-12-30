@@ -149,6 +149,7 @@ The bars are those of the empty history: HeliBoard's history offered none of the
 ## Size and time
 
 - **The APK:** the signed release build is 60,980,094 bytes, 1,810,168 more than 0.23.1's 59,169,926; the recording build 61,017,406 (0.23.1: 59,206,471). The tables are stored unpacked, so the APK grows by the tables' 1,808,495 bytes and under 2,000 bytes of code.
+- **Opening the tables** when the keyboard starts (once; every number of the file is checked, 7.21's way): the emulator's log says 60 to 100 ms for the three tables on the first build's runs and 100 to 296 ms on the final build's, typed while the PC was loaded with other work; 0.23.1 took 29 and 50 ms. About twice the time, for a file a third larger: the second level's rows are checked one by one. It happens on a thread of its own at the lowest priority, as before; no key waits for it.
 - **The largest entries** of the second level are not among the 70 phrases: the start of a Turkish sentence with `bu` has 1,087 next words and the start of an English one with `the` 835 (the review's count). A question walks such a list once, 4 bytes a word; that is microseconds, not measured apart.
 - **Time of one question to the tables** (the design allows less than a millisecond per key). A loop on the PC over the three shipped tables, mapped as on the phone: every place of the 70 phrases (151 questions, 500 rounds, while the emulator was typing), without the keyboard's question "do I know this word". Before a word: a median of 2.3 µs with one word before (0.23.1's question) and 5.9 µs with two; 99 in 100 under 30 µs. After one letter: 3.2 µs and 4.9 µs; 99 in 100 under 23 µs. On the emulator the whole question of 0.15.0, the dictionary's answers included, took a median of 0.69 ms (`docs/wp14-notes.md`); the second level adds a few thousandths of a millisecond to it.
 
@@ -172,6 +173,23 @@ Deferred (minor, not fixed):
 Set aside by the reviewer, and how they stand: a text box that gives less text than asked reads as a sentence's start, as since 7.21, and may now bring a sentence-start guess to the middle; with the cursor right behind a word and no space the bar guesses the next word, as in 0.23.1, now possibly in the middle; the second word back from HeliBoard's own shorter look-back (used where the box gives no text) could be a cut piece, which the table almost never has; a strong guess that is wrong for this user stays in the middle every time, since nothing is learned (the design's non-goal, for the owner to judge on the phone); swipe typing gets no guess from two words; opening the tables touches 1.8 MB more at the keyboard's start, the way 7.21's tables are opened. None is changed in this package.
 
 Not seen on a device: a pair HeliBoard learned from typing beside a strong guess (the unit tests cover the order).
+
+## The emulator's lists on the final build
+
+`sweep.py run` with the final signed release build, all 12 runs, 857 lines (3 hours 20 minutes, the PC loaded with other work): 855 lines as the baseline, and 2 lines of the run `suggestions` other than it. Both are the same word: `bugün yapamıyroum` and `yapamıyroum` stayed as typed, where the baseline has `yapamıyorum` (the swapped letters of 7.29).
+
+It is not a change of this version. What was found:
+
+- **Typed again, the list is the baseline's.** The same list on the same emulator right after the run: 0.23.1 43 of 43 lines as the baseline, the final build of 0.24.0 43 of 43.
+- **The emulator stood still at that minute.** Its log of 02:37 has, within 15 seconds: the text box answering the keyboard's question for the word at the cursor after 0.4 to 0.9 s (five warnings), a picture of the keyboard that took 6.3 s, and the message app leaving out 37 and 30 pictures in a row. The run of the list took 13 minutes that time and 9 minutes each time after. The proof was being counted again on the PC during it, beside another program's build.
+- **Why two lines from one miss.** The sweep types a line that differs a second time and keeps only the second result. If the first typing left the letters standing, the keyboard had seen them stand once by then (a word that stood is kept by the engine, and the list's own header says the keyboard keeps what it has seen from line to line); the next line is the same word. That part is the likely reading, not traced: what the first typing wrote is not kept.
+- **The code.** Nothing on the way of that rule was changed: in HeliBoard's shared code this version changes only which words before the guess is asked with.
+
+How a stalled text box makes the space write no correction was not traced further; it is the same code as in 0.23.1.
+
+**Beside it, in the log:** at 02:22, on the first start after the keyboard's data was cleared, the keyboard's process ended once with an error in HeliBoard's own start code and was started again by the system six seconds later (the sweep starts the keyboard three times, so no line saw it). `App.onCreate` starts `SubtypeSettings.init` and `Settings.init` side by side, and the first asked `Settings.isTablet` before the second had run. The code is HeliBoard's and the same in 0.23.1; it is not changed here.
+
+`test_sweep.py`: 15 tests, all pass.
 
 ## How to run it again
 
