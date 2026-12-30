@@ -577,8 +577,22 @@ class SuffixBarTest {
         val bar = SuffixBar.beforeWord(own("to", "day", "of"), CapsMode.OFF, two("nice", "a"))
         assertEquals(listOf("day", "to", "guy", "of", "one"), words(bar))
         assertTrue(SuffixChain.tookTheMiddle(bar[0]))
-        // HeliBoard's first already: the order stays
-        assertEquals(listOf("day", "to", "guy", "of", "one"), words(SuffixBar.beforeWord(own("day", "to", "of"), CapsMode.OFF, two("nice", "a"))))
+        // the recording can tell that the word was HeliBoard's second guess, so that the bar of 0.23.1 can be put together again
+        assertTrue(SuffixChain.tookTheMiddleFromTheSecondPlace(bar[0]))
+        assertFalse(SuffixChain.tookTheMiddleFromTheSecondPlace(SuffixBar.beforeWord(own("to", "and", "of"), CapsMode.OFF, two("nice", "a"))[0]))
+    }
+
+    // HeliBoard's first guess already: nothing is moved, its own entry keeps the place and no entry carries the mark.
+    @Test
+    fun aStrongGuessThatHeliBoardHasFirstLeavesHeliBoardsEntryThere() {
+        withTables(Locale.ENGLISH)
+        val stock = own("day", "to", "of")
+        val bar = SuffixBar.beforeWord(stock, CapsMode.OFF, two("nice", "a"))
+        assertEquals(listOf("day", "to", "guy", "of", "one"), words(bar))
+        assertSame(stock[0], bar[0])
+        assertFalse(SuffixChain.isFromTable(bar[0]))
+        assertTrue(bar.none { SuffixChain.tookTheMiddle(it) })
+        assertEquals(words(bar).size, words(bar).map { it.lowercase() }.toSet().size)
     }
 
     @Test

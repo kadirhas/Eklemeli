@@ -121,6 +121,22 @@ class NextWordBarTest {
         assertEquals(listOf("x", "b", "y"), NextWordBar.beforeWord(listOf("x", "b"), listOf("x", "y"), word, strong = true))
     }
 
+    // Nothing moves where the keyboard's own first guess is the strong guess already: its own
+    // entry keeps the place (and its spelling), so a recording shows the bar as HeliBoard's.
+    @Test
+    fun aStrongGuessThatIsTheFirstStockGuessLeavesTheBarAsItIs() {
+        assertEquals(listOf("X", "b", "y"), NextWordBar.beforeWord(listOf("X", "b"), listOf("x", "y"), word, strong = true))
+        assertEquals(NextWordBar.beforeWord(listOf("X", "b", "c"), listOf("x", "y"), word), NextWordBar.beforeWord(listOf("X", "b", "c"), listOf("x", "y"), word, strong = true))
+    }
+
+    @Test
+    fun thePlaceOfAGuessAmongTheKeptStockGuesses() {
+        assertEquals(0, NextWordBar.ownPlace(listOf("X", "b", "c"), "x", word))
+        assertEquals(1, NextWordBar.ownPlace(listOf("a", "x", "c"), "X", word))
+        assertEquals(-1, NextWordBar.ownPlace(listOf("a", "b", "x"), "x", word)) // the third is not kept in front of the table's guess
+        assertEquals(-1, NextWordBar.ownPlace(emptyList<String>(), "x", word))
+    }
+
     @Test
     fun aStrongGuessWithoutStockIsFirstAsBefore() {
         assertEquals(listOf("x", "y", "z"), NextWordBar.beforeWord(emptyList(), listOf("x", "y", "z"), word, strong = true))

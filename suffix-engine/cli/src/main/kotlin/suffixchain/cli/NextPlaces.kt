@@ -150,6 +150,9 @@ object NextPlaces {
 
     private val WORD = Regex("""\p{L}+(?:'\p{L}+)*""")
     private const val SENTENCE_ENDS = ".?!\n"
+
+    /** The kind of a bar's word since 0.24.0: a guess from the two words before that took the first place and was HeliBoard's second guess. */
+    const val MOVED_OWN_SECOND = "next2-first-own2"
     private val START = Any()
     private val UNKNOWN = Any()
     private val NUMBER = Any() // a number stands before the cursor: no word before, as UNKNOWN
@@ -279,7 +282,7 @@ object NextPlaces {
                 if (bar != null) {
                     val entries = bar.list("words")
                     draft.barBefore = beforeWord(bar, entries)
-                    draft.stock = entries.filter { kind(it) == "heliboard" }.map(::text)
+                    draft.stock = stockOf(entries)
                     draft.fill = entries.take(NextWordBar.SLOTS).filter { kind(it) == "fill" || kind(it) == "continuation" }.map(::text)
                 }
                 draft.behindTap = behindTap
@@ -414,6 +417,17 @@ object NextPlaces {
 
     private fun text(entry: JsonObject) = (entry["w"] as JsonPrimitive).content
     private fun kind(entry: JsonObject) = (entry["kind"] as? JsonPrimitive)?.content ?: ""
+
+    /**
+     * HeliBoard's own guesses of a recorded bar, in its order. Since 0.24.0 a guess from the two
+     * words before that took the first place may have been HeliBoard's second guess (kind
+     * [MOVED_OWN_SECOND]): it is put back there, so that the bar of the pairs alone is 0.23.1's.
+     */
+    private fun stockOf(entries: List<JsonObject>): List<String> {
+        val stock = entries.filter { kind(it) == "heliboard" }.map(::text).toMutableList()
+        entries.firstOrNull { kind(it) == MOVED_OWN_SECOND }?.let { stock.add(minOf(1, stock.size), text(it)) }
+        return stock
+    }
 
     private fun beforeWord(bar: RecLine, entries: List<JsonObject>): BarSeen {
         val shown = entries.take(NextWordBar.SLOTS)

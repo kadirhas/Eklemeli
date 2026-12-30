@@ -37,6 +37,13 @@ object SuffixBar {
     const val STRONG_SCORE = 300
 
     /**
+     * The score of such a guess where it was HeliBoard's own second guess before it took the
+     * first place ([SuffixChain.tookTheMiddleFromTheSecondPlace]): the recording names it, so
+     * that the bar without the move can be put together again.
+     */
+    const val STRONG_SECOND_SCORE = 301
+
+    /**
      * Mixes the engine's continuations into HeliBoard's suggestions for the word being typed.
      *
      * @param typed the letters typed so far
@@ -397,17 +404,17 @@ object SuffixBar {
      * @param twoBack the second word back, where it can be told
      */
     fun nextWords(before: String?, capsMode: CapsMode, letters: String = "", limit: Int = SLOTS, twoBack: String? = null): List<SuggestedWordInfo> =
-        guesses(SuffixChain.nextWords(before, letters, limit, twoBack), capsMode, letters, strong = false)
+        guesses(SuffixChain.nextWords(before, letters, limit, twoBack), capsMode, letters)
 
-    /** The words of [answer] as the bar's entries; with [strong] the first has the score that marks it ([STRONG_SCORE]). */
-    private fun guesses(answer: NextWordGuesses.Answer?, capsMode: CapsMode, letters: String, strong: Boolean): List<SuggestedWordInfo> {
+    /** The words of [answer] as the bar's entries; the first has the score [firstScore] where one is given (a score that marks it). */
+    private fun guesses(answer: NextWordGuesses.Answer?, capsMode: CapsMode, letters: String, firstScore: Int? = null): List<SuggestedWordInfo> {
         val locale = SuffixChain.locale
         if (answer == null || locale == null) return emptyList()
         val inPackLanguage = answer.language == locale.language
         return answer.words.mapIndexed { rank, word ->
             val ofPack = inPackLanguage && SuffixChain.knows(word)
             SuggestedWordInfo(
-                capitalize(word, capsMode, if (inPackLanguage) locale else Locale.ROOT), "", if (strong && rank == 0) STRONG_SCORE else NEXT_SCORE - rank,
+                capitalize(word, capsMode, if (inPackLanguage) locale else Locale.ROOT), "", if (firstScore != null && rank == 0) firstScore else NEXT_SCORE - rank,
                 if (letters.isEmpty()) SuggestedWordInfo.KIND_PREDICTION else SuggestedWordInfo.KIND_COMPLETION,
                 when {
                     rank < answer.fromTwo -> if (ofPack) SuffixChain.NEXT_TWO_SOURCE else SuffixChain.NEXT_TWO_OTHER_SOURCE
@@ -426,12 +433,19 @@ object SuffixBar {
      *
      * Where the table's first word comes from the two words before and follows them often enough
      * ([NextWordBar.strong], design 7.33), it stands first, before HeliBoard's guesses, and that
-     * bar follows behind it. A guess from the word before alone is never moved.
+     * bar follows behind it. A guess from the word before alone is never moved. Where the word is
+     * HeliBoard's first guess already nothing moves and HeliBoard's entry stays; where it was
+     * HeliBoard's second, the entry that takes the first place says so by its score.
      */
     fun beforeWord(stock: List<SuggestedWordInfo>, capsMode: CapsMode, before: Sentences.Before?): List<SuggestedWordInfo> {
         val answer = SuffixChain.nextWords(before?.word, twoBack = before?.twoBack) ?: return stock
         val strong = NextWordBar.strong(answer.fromTwo, answer.share)
-        val table = guesses(answer, capsMode, "", strong)
+        val score = if (!strong) null else when (NextWordBar.ownPlace(stock, answer.words[0]) { it.word }) {
+            0 -> null
+            1 -> STRONG_SECOND_SCORE
+            else -> STRONG_SCORE
+        }
+        val table = guesses(answer, capsMode, "", score)
         return if (table.isEmpty()) stock else NextWordBar.beforeWord(stock, table, { it.word }, strong)
     }
 

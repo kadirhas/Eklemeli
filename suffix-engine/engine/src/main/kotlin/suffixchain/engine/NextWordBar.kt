@@ -38,14 +38,24 @@ object NextWordBar {
     /**
      * The bar before a word: the first [KEPT_STOCK] of [stock], the keyboard's own guesses, then
      * the first of [table] that is not among them, then what is left of both. No word twice.
-     * With [strong] the first of [table] stands first, and that bar follows behind it.
+     * With [strong] the first of [table] stands first, and that bar follows behind it; unless it
+     * is the keyboard's own first guess already: then nothing moves and the keyboard's entry
+     * keeps the place.
      */
     fun <T> beforeWord(stock: List<T>, table: List<T>, word: (T) -> String, strong: Boolean = false): List<T> {
         val head = stock.take(KEPT_STOCK)
         val best = table.firstOrNull { guess -> head.none { same(word(it), word(guess)) } }
         val bar = head + listOfNotNull(best) + stock.drop(KEPT_STOCK) + table
-        return distinct(if (strong) table.take(1) + bar else bar, word)
+        val moved = strong && table.isNotEmpty() && ownPlace(stock, word(table[0]), word) != 0
+        return distinct(if (moved) table.take(1) + bar else bar, word)
     }
+
+    /**
+     * Where [guess] stands among the keyboard's own guesses that keep their places before a word,
+     * the first [KEPT_STOCK] of [stock]: 0 for its first, 1 for its second, -1 if it is not one
+     * of them.
+     */
+    fun <T> ownPlace(stock: List<T>, guess: String, word: (T) -> String): Int = stock.take(KEPT_STOCK).indexOfFirst { same(word(it), guess) }
 
     /** The guesses behind a tapped form, where one is shown: the table's first, then the keyboard's own. */
     fun <T> behindForm(table: List<T>, stock: List<T>, word: (T) -> String): List<T> = distinct(table.take(1) + stock, word)

@@ -755,10 +755,15 @@ object SuffixChain {
     /**
      * True if [info] is a guess from the two words before that took the first place before a word
      * because it follows them often enough ([SuffixBar.beforeWord]). Its score says so; no other
-     * entry of the table has that score.
+     * entry of the table has one of the two scores.
      */
     @JvmStatic
-    fun tookTheMiddle(info: SuggestedWordInfo): Boolean = isFromTwoWords(info) && info.score == SuffixBar.STRONG_SCORE
+    fun tookTheMiddle(info: SuggestedWordInfo): Boolean =
+        isFromTwoWords(info) && (info.score == SuffixBar.STRONG_SCORE || info.score == SuffixBar.STRONG_SECOND_SCORE)
+
+    /** True if [info] took the first place ([tookTheMiddle]) and was HeliBoard's own second guess before. */
+    @JvmStatic
+    fun tookTheMiddleFromTheSecondPlace(info: SuggestedWordInfo): Boolean = isFromTwoWords(info) && info.score == SuffixBar.STRONG_SECOND_SCORE
 
     /**
      * The words that may follow [before], best first, with the language of the table that named

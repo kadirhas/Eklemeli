@@ -480,6 +480,14 @@ class RecordingTest {
             assertEquals("0", last("pick").text("slot"))
             Recording.pick(bar, weak, true, true)
             assertEquals("next2", last("pick").text("kind"))
+            // the moved guess was HeliBoard's second guess: the kind says so, and a pair's guess with that score is a pair's
+            val overOwn = guess("day", SuffixChain.NEXT_TWO_OTHER_SOURCE, SuffixBar.STRONG_SECOND_SCORE)
+            val pairWithThatScore = guess("to", SuffixChain.NEXT_SOURCE, SuffixBar.STRONG_SECOND_SCORE)
+            val barOverOwn = SuggestedWords(arrayListOf(overOwn, weak, pairWithThatScore), null, null, false, false, false, InputStyle.PREDICTION, 0)
+            Recording.bar(barOverOwn)
+            assertEquals(listOf("next2-first-own2", "next2", "next"), last("bar")["words"]!!.jsonArray.map { it.jsonObject.text("kind") })
+            Recording.pick(barOverOwn, overOwn, true, true)
+            assertEquals("next2-first-own2", last("pick").text("kind"))
         } finally {
             SuffixChain.setEngineForTest(null)
         }

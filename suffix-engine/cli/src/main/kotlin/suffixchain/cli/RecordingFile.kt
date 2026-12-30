@@ -72,7 +72,10 @@ class RecSession(val lines: List<RecLine>, val autoCorrection: Boolean, val vers
  * word pairs), and a `bar` line names the language the bar went by (`lang`). Since 0.24.0 such a
  * word may be of kind `next2` (a guess from the two words before) or `next2-first` (one that took
  * the first place because it follows them often enough); like `next` it is the table's, not a
- * guess of HeliBoard's, and the reports read it so. A real
+ * guess of HeliBoard's, and the reports read it so. `next2-first-own2` is such a guess that was
+ * HeliBoard's second guess before it took the first place: the reports put it back among
+ * HeliBoard's guesses. Where the word was HeliBoard's first guess already, nothing moved and the
+ * bar's first word is HeliBoard's (`heliboard`). A real
  * recording is the owner's private text: it is read where the owner keeps it, never copied into
  * the repository.
  */

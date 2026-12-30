@@ -268,6 +268,22 @@ class NextPlacesTest {
         assertEquals(listOf("next2-first", "heliboard", "next2"), two.barBefore!!.kinds.take(3))
     }
 
+    // `next2-first-own2`: the guess that took the first place was HeliBoard's second guess. The
+    // bench puts it back there, so that the bar of the pairs alone is the one 0.23.1 showed.
+    @Test
+    fun aMovedGuessThatWasHeliBoardsSecondIsPutBackAmongHeliBoardsGuesses() {
+        fun read(vararg entries: Pair<String, String>) = places(
+            head + typed("bir") + word("bir") + bar(*entries) + typed("gün") + word("gün"),
+        ).kept.single { it.word == "gün" }
+        val moved = read("gün" to "next2-first-own2", "ama" to "heliboard", "şey" to "next2", "ve" to "heliboard", "yap" to "fill")
+        assertEquals(listOf("ama", "gün", "ve"), moved.stockBefore)
+        assertEquals(listOf("next2-first-own2", "heliboard", "next2"), moved.barBefore!!.kinds.take(3))
+        // HeliBoard had only one other guess: the moved one was its second all the same
+        assertEquals(listOf("ama", "gün"), read("gün" to "next2-first-own2", "ama" to "heliboard", "şey" to "next2").stockBefore)
+        // a guess that took the place without being HeliBoard's own stays out of its guesses
+        assertEquals(listOf("ama", "ve"), read("gün" to "next2-first", "ama" to "heliboard", "şey" to "next2", "ve" to "heliboard").stockBefore)
+    }
+
     @Test
     fun aPlaceKnowsTheSecondWordBack() {
         val lines = head + typed("have") + word("have") + typed("a") + word("a") + typed("nice") + word("nice") + typed("day") + word("day")
