@@ -154,6 +154,9 @@ class LetterGuess(val letter: Char, val support: Double, val change: Change = Ch
  *     where the word before speaks for it ([MarkedTwins])
  * @param twinOfferWithin 7.31: where the typed letters were chosen without a pair, the twin is shown beside them if
  *     the list counts it at most this many points under them
+ * @param twinsOfNoWord design 7.34: where the keyboard's own corrector is about to write a Swedish spelling with `å`
+ *     or `ä` for plain letters that are a word nowhere and have two or more such spellings, the word before and the
+ *     order list choose among them ([MarkedTwins])
  * @param respellingDropped 7.26, a row of the bench that no keyboard asks under: where neither
  *     is written, the typed letters stay
  * @param respellingBySentence 7.26, a row of the bench that no keyboard asks under: such a
@@ -215,6 +218,7 @@ data class FixRule(
     val swappedSpellingCount: Long = 1000,
     val markedTwins: Boolean = false,
     val twinOfferWithin: Int = 40,
+    val twinsOfNoWord: Boolean = false,
     val respellingDropped: Boolean = false,
     val respellingBySentence: Boolean = false,
     val overStock: Boolean = false,
@@ -270,6 +274,13 @@ data class FixRule(
      * where the letters are a word and the word before speaks for the marked one (design 7.31).
      */
     fun withMarkedTwins(): FixRule = copy(markedTwins = true)
+
+    /**
+     * This rule as a keyboard asks under it since 0.25.0: plain letters that are a word nowhere, for which the
+     * keyboard's own corrector was about to write one of several spellings with `å` or `ä`, are written as the
+     * spelling the word before or the order list speaks for (design 7.34).
+     */
+    fun withTwinsOfNoWord(): FixRule = copy(twinsOfNoWord = true)
 
     /** How many letters of a word of [length] typed letters may be wrong. */
     fun mostWrong(length: Int): Int = if (length >= threeWrongFrom) 3 else if (length >= twoWrongFrom) 2 else 1

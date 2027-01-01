@@ -7,6 +7,14 @@ package suffixchain.engine
  * word before decides between them and their marked twins (`är`, `år`), through the table of
  * word pairs of 7.21, and the list's count where the table says nothing.
  *
+ * Since design 7.34 also where the plain letters are a word nowhere and have two or more marked
+ * twins (`ater`: `åter`, `äter`). The keyboard's own corrector writes one of them there, the one
+ * its list counts higher, and the same one again after it was taken back. Where it is about to,
+ * the rule chooses among the twins: by the word before, then by the order list ([TwinOrder]: the
+ * spelling that text has more often), then by the list's count, then the corrector's own word.
+ * It chooses only which marked spelling is written where one is written anyway: the sentence's
+ * language is not asked, and the typed letters are no candidate.
+ *
  * The conditions of the space itself stay with [SpaceRule.mayWrite], asked for [FixFor.TWIN].
  * Nothing is remembered: both twins are words their writer needs.
  */
@@ -24,11 +32,19 @@ object MarkedTwins {
     /** The most letters `a` in a word: with four there are 80 spellings to ask the list about, with five 242. */
     const val MOST_PLAIN = 4
 
-    /** What chose: a pair of the table behind the word before, or the list's count alone. */
-    enum class Step { PAIR, COUNT }
+    /**
+     * What chose: a pair of the table behind the word before, or the list's count alone; among the
+     * twins of letters that are a word nowhere, [ORDER] where no pair did: the order list, then
+     * the list's count, then the corrector's own word.
+     */
+    enum class Step { PAIR, COUNT, ORDER }
 
-    /** Why the rule may write: the sentence is read as Swedish, or the word before is clearly Swedish. */
-    enum class Place(val recorded: String) { READ("read"), BEFORE("before") }
+    /**
+     * Why the rule may write: the sentence is read as Swedish, or the word before is clearly
+     * Swedish; or, for letters that are a word nowhere, the keyboard's own corrector was about to
+     * write one of their twins (design 7.34).
+     */
+    enum class Place(val recorded: String) { READ("read"), BEFORE("before"), CORRECTOR("corrector") }
 
     /**
      * Of [MARKED] the letters a keyboard with the letter keys [keys], in small letters, has no
@@ -46,11 +62,16 @@ object MarkedTwins {
      * @param weight the stored weight of a pair of the Swedish table: how often the second word follows the first; 0 where the table lacks the pair
      * @param otherCount for the typed letters in small letters: the highest count another enabled language has for them, on the scale of 7.22; below 0 if none has them
      * @param clearlySwedish Swedish is the only enabled language in which the word is common (the 30 points of 7.22); asked for the word before only
+     * @param corrector the keyboard's own correction for the typed letters, as it would be written, where the space is
+     *     about to write it and no other rule writes in its place; null where it has none or the caller does not know
+     * @param order for plain letters in small letters that are no word of the Swedish list: their marked spellings, the
+     *     most frequent in text first ([TwinOrder.of]); empty where the order list lacks them
      */
     class Facts(
         val lacking: String, val before: String?, val sentenceIsSwedish: Boolean,
         val count: (String) -> Int, val weight: (before: String, word: String) -> Int,
         val otherCount: (String) -> Int, val clearlySwedish: (String) -> Boolean,
+        val corrector: String? = null, val order: (plain: String) -> List<String> = { emptyList() },
     )
 
     /**
@@ -59,7 +80,8 @@ object MarkedTwins {
      * @param chosen the typed letters or one of their twins
      * @param writes the twin the space writes; null where [chosen] is the typed letters
      * @param offer where the typed letters were chosen: the twin to show beside them, never written
-     * @param second where a twin is written: another marked twin that the table has behind the word before
+     * @param second where a twin is written: another marked twin that the table has behind the word before;
+     *     at [Place.CORRECTOR] the next twin by the rule's own order, with or without a pair
      */
     class Answer(val chosen: String, val step: Step, val place: Place, val writes: String?, val offer: String?, val second: String?)
 
@@ -77,6 +99,14 @@ object MarkedTwins {
      * Where the table has a candidate behind the word before, the highest weight has it, then
      * the higher count, then the typed letters; without a pair the highest count, then the
      * typed letters. There is no margin (design 7.31, "A margin does not pay").
+     *
+     * Letters that are a word of no enabled language are asked about only with
+     * [Facts.corrector], under [FixRule.twinsOfNoWord] (design 7.34): they have two or more
+     * twins and the corrector's word is one of them, capitals aside. The answer is then one of
+     * the twins, at [Place.CORRECTOR], whatever the sentence's language: the highest weight behind
+     * the word before; where the highest weights are equal, no twin has a pair or no word before
+     * can be told, the twin that stands first in [Facts.order], a twin the order lacks behind
+     * those it has; then the higher count; then the corrector's own word.
      */
     fun ask(typed: String, rule: FixRule, facts: Facts): Answer? {
         if (!rule.markedTwins || facts.lacking.isEmpty() || typed.length < SHORTEST) return null
@@ -89,8 +119,11 @@ object MarkedTwins {
         val place = when {
             facts.sentenceIsSwedish -> Place.READ
             before != null && before != Sentences.START && facts.clearlySwedish(before) -> Place.BEFORE
-            else -> return null
+            else -> null
         }
+        val corrector = facts.corrector?.takeIf { rule.twinsOfNoWord }
+        // Outside the places of 7.31 and without a correction of the keyboard's own no list is asked: nearly every key ends here.
+        if (place == null && corrector == null) return null
         val capital = typed[0].isUpperCase()
         fun counted(word: String): Int {
             val asSmall = facts.count(word)
@@ -98,9 +131,10 @@ object MarkedTwins {
         }
         val own = counted(small)
         val typedCount = if (own > 0) own else facts.otherCount(small)
-        if (typedCount < 0) return null
-        val twins = spellings(small, facts.lacking).mapNotNull { word -> counted(word).takeIf { it > 0 }?.let { Candidate(word, it) } }
-        if (twins.isEmpty()) return null
+        val twins = if (typedCount < 0 && corrector == null) emptyList() else
+            spellings(small, facts.lacking).mapNotNull { word -> counted(word).takeIf { it > 0 }?.let { Candidate(word, it) } }
+        if (typedCount < 0) return if (corrector == null) null else amongTwins(small, twins, corrector, facts)
+        if (place == null || twins.isEmpty()) return null
         val typedCandidate = Candidate(small, typedCount)
         if (before != null) for (candidate in twins + typedCandidate) candidate.weight = facts.weight(before, candidate.word)
         // The typed letters stand last, so that a twin has to be ahead to be chosen.
@@ -115,6 +149,27 @@ object MarkedTwins {
         }
         val offered = best.weight > 0 || (place == Place.READ && best.count >= typedCount - rule.twinOfferWithin)
         return Answer(small, step, place, writes = null, offer = best.word.takeIf { offered }, second = null)
+    }
+
+    /**
+     * Letters that are a word nowhere (design 7.34): which of their [twins] is written where the
+     * keyboard's own corrector was about to write [corrector]; null where that is none of them or
+     * there is no choice to make.
+     */
+    private fun amongTwins(small: String, twins: List<Candidate>, corrector: String, facts: Facts): Answer? {
+        if (twins.size < 2) return null
+        val own = String(CharArray(corrector.length) { corrector[it].lowercaseChar() })
+        if (twins.none { it.word == own }) return null
+        val before = facts.before
+        if (before != null) for (twin in twins) twin.weight = facts.weight(before, twin.word)
+        val order = facts.order(small)
+        fun place(word: String): Int = order.indexOf(word).let { if (it < 0) Int.MAX_VALUE else it }
+        val sorted = twins.sortedWith(
+            compareByDescending<Candidate> { it.weight }.thenBy { place(it.word) }.thenByDescending { it.count }.thenBy { if (it.word == own) 0 else 1 },
+        )
+        val best = sorted[0]
+        val step = if (best.weight > sorted[1].weight) Step.PAIR else Step.ORDER
+        return Answer(best.word, step, Place.CORRECTOR, writes = best.word, offer = null, second = sorted[1].word)
     }
 
     private class Candidate(val word: String, val count: Int) {
