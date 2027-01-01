@@ -348,12 +348,20 @@ object SuffixBar {
      * The twin the rule chose is the fix; with [spaceMayWrite] false (correction is off, the word
      * was reopened) it is shown as the offer and the space leaves the typed letters. A twin gets
      * the typed capital by no language's rules: the pack's would write `İ` for an `i`.
+     *
+     * Since 0.25.0 (design 7.34) with the keyboard's own [corrector]'s word, where the space is
+     * about to write it: for letters that are a word nowhere the rule then chooses among their
+     * marked spellings ([MarkedTwins.Place.CORRECTOR]). Where it chooses the corrector's own
+     * word there is no fix, the corrector writes as before, and the next spelling is the offer.
+     * Where it chooses another, that one is the fix and the next one the offer.
      */
-    fun twin(typed: String, capsMode: CapsMode, before: String?, spaceMayWrite: Boolean): TwinEntries? {
-        val answer = SuffixChain.markedTwin(typed, before) ?: return null
+    fun twin(typed: String, capsMode: CapsMode, before: String?, spaceMayWrite: Boolean, corrector: String? = null): TwinEntries? {
+        val answer = SuffixChain.markedTwin(typed, before, corrector) ?: return null
         fun shown(word: String) = entry(word, capsMode, Locale.ROOT, SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION)
         val written = answer.writes
+        val ownWord = answer.place == MarkedTwins.Place.CORRECTOR && written != null && written.equals(corrector, ignoreCase = true)
         return when {
+            ownWord -> answer.second?.let { TwinEntries(null, shown(it), answer) }
             written != null && spaceMayWrite -> TwinEntries(shown(written), answer.second?.let(::shown), answer)
             written != null -> TwinEntries(null, shown(written), answer)
             else -> answer.offer?.let { TwinEntries(null, shown(it), answer) }

@@ -1721,6 +1721,117 @@ class SuggestTest {
         assertEquals(emptyList(), marked(results))
     }
 
+    // ------- Eklemeli: letters that are a word nowhere (design 7.34; the lists, the table and the order list of TwinFacts) ---------
+
+    /** As [typeSwedishOnTurkishKeys], with the order list; the keyboard's own corrector is about to write [corrector] and suggests [more] behind it. */
+    private fun typeWithCorrector(corrector: String, vararg more: String, sentence: Locale = TwinFacts.swedish) {
+        typeSwedishOnTurkishKeys(sentence)
+        SuffixChain.setTwinOrderForTest(TwinFacts.order())
+        tapTypingSuggestions = suggestionResults(
+            listOf(suggestion(corrector, Int.MAX_VALUE, TwinFacts.swedish)) + more.mapIndexed { n, word -> suggestion(word, 1000 - n, TwinFacts.swedish) },
+        )
+    }
+
+    private fun ours(results: SuggestedWords) = results.suggestedWordInfoList.filter { it.sourceDict === SuffixChain.SOURCE }.map { it.word }
+
+    @Test fun `the rule writes in the place of the corrector's twin`() {
+        typeWithCorrector("åter", "äter")
+        val results = typed("ater", before = "bilen")
+        assert(results.willAutoCorrect) { words(results) }
+        assertEquals("äter", written(results).word)
+        assert(written(results).sourceDict === SuffixChain.SOURCE)
+        // the typed letters, the twin the space writes, the typed letters to keep them, the other twin
+        assertEquals(listOf("ater", "äter", "ater", "åter"), words(results).take(4))
+        assertEquals(listOf(1, 1), listOf("åter", "äter").map { twin -> words(results).count { it == twin } })
+        // behind a word with a pair in the table that pair's twin, whatever the order list says
+        typeWithCorrector("äter", "åter")
+        val paired = typed("ater", before = "kom")
+        assertEquals("åter", written(paired).word)
+        assertEquals(listOf("ater", "åter", "ater", "äter"), words(paired).take(4))
+    }
+
+    @Test fun `the corrector's own twin is written by the corrector, with the other twin in the third place`() {
+        typeWithCorrector("äter", "åter")
+        val results = typed("ater", before = "bilen")
+        assert(results.willAutoCorrect) { words(results) }
+        assertEquals("äter", written(results).word)
+        assert(written(results).sourceDict !== SuffixChain.SOURCE) { "the keyboard's own correction writes" }
+        assertEquals("åter", results.suggestedWordInfoList[3].word)
+        assertEquals(listOf(1, 1), listOf("åter", "äter").map { twin -> words(results).count { it == twin } })
+        // the corrector suggested one twin only: the rule still shows the other
+        typeWithCorrector("äter")
+        assertEquals(listOf("åter"), ours(typed("ater", before = "bilen")))
+    }
+
+    @Test fun `a word the corrector leaves stays, and so does one it corrects to another word`() {
+        typeSwedishOnTurkishKeys()
+        SuffixChain.setTwinOrderForTest(TwinFacts.order())
+        // suggestions that are not sure enough to be written
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("åter", 1000, TwinFacts.swedish), suggestion("äter", 900, TwinFacts.swedish)))
+        val left = typed("ater", before = "bilen")
+        assert(!left.willAutoCorrect) { words(left) }
+        assertEquals(emptyList(), ours(left).filter { it in listOf("åter", "äter") })
+        // a correction that is no twin of the letters
+        typeWithCorrector("after", "äter")
+        val other = typed("ater", before = "bilen")
+        assertEquals(emptyList(), ours(other).filter { it in listOf("åter", "äter") })
+        // letters with one marked spelling: the corrector's word, as in 0.24.0
+        typeWithCorrector("hjälpa")
+        val one = typed("hjalpa", before = "jag")
+        assertEquals("hjälpa", written(one).word)
+        assertEquals(emptyList(), ours(one))
+    }
+
+    @Test fun `the engine's fix is written before the twin is asked about`() {
+        // the corrector is about to write the spelling with the lower count: the rule would choose the other and write it
+        typeWithCorrector("yäoacak", "yåoacak", sentence = turkish)
+        val results = typed("yaoacak", 2 to 'p')
+        assert(results.willAutoCorrect) { words(results) }
+        assertEquals("yapacak", written(results).word)
+        assertEquals(emptyList(), ours(results).filter { word -> word.any { it in "åä" } })
+    }
+
+    @Test fun `with correction off or a reopened word the corrector has no word and nothing is asked`() {
+        typeWithCorrector("åter", "äter")
+        val reopened = typed("ater", before = "bilen", resumed = true)
+        assert(!reopened.willAutoCorrect) { words(reopened) }
+        assertEquals(emptyList(), ours(reopened).filter { it in listOf("åter", "äter") })
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTO_CORRECTION, false) }
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("åter", Int.MAX_VALUE, TwinFacts.swedish), suggestion("äter", 1000, TwinFacts.swedish)))
+        val off = typed("ater", before = "bilen")
+        assert(!off.willAutoCorrect) { words(off) }
+        assertEquals(emptyList(), ours(off).filter { it in listOf("åter", "äter") })
+    }
+
+    @Test fun `the first word of a box in a sentence read as Turkish is chosen too`() {
+        typeWithCorrector("Förlät", "Förlåt", sentence = turkish)
+        val results = typed("Förlat")
+        assert(results.willAutoCorrect) { words(results) }
+        assertEquals("Förlåt", written(results).word)
+        assertEquals("Förlät", results.suggestedWordInfoList[3].word)
+        // and a later word behind a Turkish one
+        typeWithCorrector("åter", "äter", sentence = turkish)
+        assertEquals("äter", written(typed("ater", before = "bugün")).word)
+    }
+
+    @Test fun `a chosen twin that was taken back is written again`() {
+        typeWithCorrector("åter", "äter")
+        assertEquals("äter", written(typed("ater", before = "bilen")).word)
+        SuffixChain.fixTakenBack("ater", "äter")
+        typeWithCorrector("åter", "äter")
+        assertEquals("äter", written(typed("ater", before = "bilen")).word)
+    }
+
+    @Test fun `letters that are a word are asked about as in 0_24_0, whatever the corrector says`() {
+        typeWithCorrector("hår", "här")
+        val results = typed("har", before = "det")
+        assertEquals("här", written(results).word)
+        assert(written(results).sourceDict === SuffixChain.SOURCE)
+        // where the rule of 7.31 chose the typed letters, the corrector's word is written as before
+        typeWithCorrector("hår", "här")
+        assertEquals("hår", written(typed("har", before = "jag")).word)
+    }
+
     private fun getSuggestedWords(gesture: Boolean, typedWord: String, capsMode: CapsMode, resumed: Boolean = false,
                                   points: TouchPoints? = null, // Eklemeli: where the letters were touched
                                   ngramContext: NgramContext = NgramContext.EMPTY_PREV_WORDS_INFO, // Eklemeli: the words before

@@ -714,12 +714,10 @@ class ReplayTest {
         // a later version, and one that cannot be read, is the newest rule: since 0.14.0 with the first suggestion,
         // since 0.20.0 with the rule for the keyboard's own correction, since 0.21.0 with the rule for short words
         // since 0.21.2 with the rule for swapped letters, and since 0.21.3 with that rule over a reading by spelling
-        // and since 0.23.0 with the Swedish twins of a plain a
-        assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters().withSwapsOverSpelling().withMarkedTwins(), Replay.ruleOf("1.0.0"))
-        assertEquals(
-            newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters().withSwapsOverSpelling().withMarkedTwins(),
-            Replay.ruleOf("a version that cannot be read"),
-        )
+        // and since 0.23.0 with the Swedish twins of a plain a, since 0.25.0 also of letters that are no word
+        val all = newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters().withSwapsOverSpelling().withMarkedTwins().withTwinsOfNoWord()
+        assertEquals(all, Replay.ruleOf("1.0.0"))
+        assertEquals(all, Replay.ruleOf("a version that cannot be read"))
         assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters().withSwapsOverSpelling(), Replay.ruleOf("0.22.0-recording"))
         assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords().withSwappedLetters(), Replay.ruleOf("0.21.2-recording"))
         assertEquals(newest.withFirstSuggestion().withStockRule().withShortWords(), Replay.ruleOf("0.21.1-recording"))
@@ -1248,6 +1246,42 @@ class ReplayTest {
         assertFailsWith<RecordingFormatException> { read(""""är"""") }
         assertFailsWith<RecordingFormatException> { read("""{"by":"read"}""") }
         assertFailsWith<RecordingFormatException> { read("""{"w":"är","by":"count"}""") }
+        // since 0.25.0: chosen in the place of the keyboard's own correction (design 7.34)
+        assertEquals(1, read("""{"w":"är","by":"corrector"}""").size)
+        assertFailsWith<RecordingFormatException> { read("""{"w":"är","by":"other"}""") }
+    }
+
+    // ---- letters that are a word nowhere (design 7.34) --------------------------------------------
+
+    private fun chosenTwin(version: String) = twins(
+        // the keyboard's own correction was the other spelling: the engine's line names it, the bar leads with what was written
+        MadeUpReplay.TypedWord("ater", bar = listOf("äter" to "fix", "åter" to "heliboard"), stock = true, respelled = "åter", twin = "äter", twinBy = "corrector"),
+        version,
+    )
+
+    @Test
+    fun aTwinChosenInTheCorrectorsPlaceIsWrittenUnderTheRuleOf025() {
+        val replay = chosenTwin("0.25.0-recording")
+        val case = replay.only()
+        assertEquals("äter", case.facts?.twin)
+        assertEquals("corrector", case.facts?.twinBy)
+        val outcome = replay.outcome(case, replay.recordedRule(case.session))
+        assertEquals("äter", outcome.writes)
+        assertTrue(outcome.byTwin)
+        // under the rule of 0.24.0 the keyboard's own correction is written, as that keyboard wrote it
+        for (older in listOf("0.24.0", "0.23.0-recording")) {
+            val before = replay.outcome(case, Replay.ruleOf(older))
+            assertEquals("åter", before.writes, older)
+            assertFalse(before.byTwin, older)
+        }
+    }
+
+    @Test
+    fun theRuleForLettersThatAreNoWordStartsWithVersion025() {
+        for (version in listOf("0.25.0", "0.25.0-recording", "0.26.1", "1.0.0")) assertTrue(Replay.ruleOf(version).twinsOfNoWord, version)
+        for (version in listOf("0.24.0", "0.24.0-recording", "0.23.1", "0.22.0")) assertFalse(Replay.ruleOf(version).twinsOfNoWord, version)
+        assertEquals(Replay.ruleOf("0.24.0").withTwinsOfNoWord(), Replay.ruleOf("0.25.0"))
+        assertEquals(Replay.ruleOf("0.23.0"), Replay.ruleOf("0.24.0"))
     }
 
     @Test

@@ -1425,4 +1425,53 @@ class SuffixChainTest {
         assertEquals("är", SuffixChain.markedTwin("ar", "jag")?.writes)
         assertFalse(SuffixChain.keepsAsTyped("ar", null, false))
     }
+
+    // ---- letters that are a word nowhere (design 7.34) ----
+
+    @Test fun `the order list is read and chooses where no pair speaks`() {
+        val read = SuffixChain.readOrder { "ater\täter\tåter\nförlat\tförlåt\tförlät\n".byteInputStream() }
+        assertEquals(listOf("äter", "åter"), read.of("ater"))
+        assertEquals(2, read.size)
+        withTwins(TwinFacts.swedish)
+        SuffixChain.setTwinOrderForTest(TwinFacts.order())
+        val answer = SuffixChain.markedTwin("ater", "bilen", "åter")
+        assertEquals("äter", answer?.writes)
+        assertEquals("åter", answer?.second)
+        assertEquals(MarkedTwins.Step.ORDER, answer?.step)
+        assertEquals(MarkedTwins.Place.CORRECTOR, answer?.place)
+        // a pair comes first, and the start of a sentence goes by the order list
+        assertEquals("åter", SuffixChain.markedTwin("ater", "kom", "åter")?.writes)
+        assertEquals(MarkedTwins.Step.PAIR, SuffixChain.markedTwin("ater", "kom", "äter")?.step)
+        assertEquals("förlåt", SuffixChain.markedTwin("Förlat", Sentences.START, "Förlät")?.writes)
+        // the sentence's language is not asked
+        withTwins(TwinFacts.turkish)
+        SuffixChain.setTwinOrderForTest(TwinFacts.order())
+        assertEquals("äter", SuffixChain.markedTwin("ater", "bugün", "åter")?.writes)
+        // without the corrector's word, with one that is no twin, and for letters with one twin, nothing is asked
+        assertNull(SuffixChain.markedTwin("ater", "bugün"))
+        assertNull(SuffixChain.markedTwin("ater", "bugün", "after"))
+        assertNull(SuffixChain.markedTwin("hjalpa", "bugün", "hjälpa"))
+    }
+
+    @Test fun `without an order list the count decides`() {
+        withTwins(TwinFacts.swedish)
+        val answer = SuffixChain.markedTwin("ater", "bilen", "äter")
+        assertEquals("åter", answer?.writes) // 146 over 132
+        assertEquals("äter", answer?.second)
+        assertEquals(MarkedTwins.Place.CORRECTOR, answer?.place)
+    }
+
+    @Test fun `an order list that is missing or cannot be read is no list`() {
+        assertEquals(0, SuffixChain.readOrder { null }.size)
+        assertEquals(0, SuffixChain.readOrder { throw java.io.IOException("no such file") }.size)
+        assertEquals(0, SuffixChain.readOrder { "ater\täter\n".byteInputStream() }.size)
+        assertEquals(0, SuffixChain.readOrder { "ater\täter\tåter\nater\tåter\täter\n".byteInputStream() }.size)
+    }
+
+    @Test fun `a new engine starts without the order list of the one before`() {
+        withTwins(TwinFacts.swedish)
+        SuffixChain.setTwinOrderForTest(TwinFacts.order())
+        withTwins(TwinFacts.swedish)
+        assertEquals("åter", SuffixChain.markedTwin("ater", "bilen", "äter")?.writes)
+    }
 }

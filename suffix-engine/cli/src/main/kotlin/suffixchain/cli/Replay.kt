@@ -6,6 +6,7 @@ import suffixchain.engine.DrawnKey
 import suffixchain.engine.FirstSuggestion
 import suffixchain.engine.FixFor
 import suffixchain.engine.FixRule
+import suffixchain.engine.MarkedTwins
 import suffixchain.engine.KeyGrid
 import suffixchain.engine.Meant
 import suffixchain.engine.ShortWord
@@ -642,7 +643,16 @@ class Replay(
         // A twin with a Swedish `å` or `ä` that the phone wrote (design 7.31): the keyboard asks that rule before every
         // other one, also before its own correction. The word before and the table of word pairs are not in a case, so
         // the keyboard's recorded answer is the fact here, as its own correction is.
-        val twin = facts?.twin?.takeIf { rule.markedTwins && facts.twinBy != null && case.sort != Sort.REBUILT }
+        // Since 0.25.0 a twin may also be chosen in the place of the keyboard's own correction, for letters that are a
+        // word nowhere (design 7.34): that one stands behind every rule above, and is written only where the keyboard's
+        // own correction is what would be written here.
+        val recordedTwin = facts?.twin?.takeIf { rule.markedTwins && facts.twinBy != null && case.sort != Sort.REBUILT }
+        val twin = when {
+            recordedTwin == null -> null
+            facts.twinBy != MarkedTwins.Place.CORRECTOR.recorded -> recordedTwin
+            rule.twinsOfNoWord && stockWord != null && same(writes, stockWord) -> recordedTwin
+            else -> null
+        }
         if (twin != null) {
             writes = twin
             byShortWord = false
@@ -875,7 +885,8 @@ class Replay(
          * Since 0.21.0 two or three letters are read as a common word a key away (design 7.27), and
          * since 0.21.2 letters that are no word as the word with two neighbours turned (design 7.29);
          * since 0.21.3 also over a reading of the letters by spelling alone. Since 0.23.0 a twin with
-         * a Swedish `å` or `ä` that the keyboard wrote for a plain `a` is written (design 7.31).
+         * a Swedish `å` or `ä` that the keyboard wrote for a plain `a` is written (design 7.31), and
+         * since 0.25.0 also one it chose in the place of its own correction (design 7.34).
          * A version that cannot be read is taken as the newest.
          */
         fun ruleOf(version: String): FixRule {
@@ -886,13 +897,15 @@ class Replay(
             val short = stock.withShortWords()
             val swapped = short.withSwappedLetters()
             val spelling = swapped.withSwapsOverSpelling()
-            val newest = spelling.withMarkedTwins()
+            val twins = spelling.withMarkedTwins()
+            val newest = twins.withTwinsOfNoWord()
             val numbers = version.takeWhile { it.isDigit() || it == '.' }.split('.').map { it.toIntOrNull() }
             val major = numbers.getOrNull(0) ?: return newest
             val minor = numbers.getOrNull(1) ?: return newest
             val patch = numbers.getOrNull(2) ?: 0
             return when {
-                major > 0 || minor >= 23 -> newest
+                major > 0 || minor >= 25 -> newest
+                minor >= 23 -> twins
                 minor > 21 || (minor == 21 && patch >= 3) -> spelling
                 minor == 21 && patch == 2 -> swapped
                 minor >= 21 -> short

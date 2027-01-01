@@ -625,7 +625,7 @@ object Recording {
      * and whether the space will write it; null where the rule was not asked (design 7.20).
      * [respelled]: the keyboard's own correction where it only respells the typed letters (design 7.26).
      * [short] and [swapped]: the word the rule for short words (design 7.27) or for swapped letters (design 7.29) writes.
-     * [twin]: the twin with a Swedish `å` or `ä` on the bar, with [twinBy] where the space will write it (design 7.31).
+     * [twin]: the twin with a Swedish `å` or `ä` on the bar, with [twinBy] where the space will write it (design 7.31 and 7.34).
      * Comes from the thread that looks up suggestions.
      */
     @JvmStatic

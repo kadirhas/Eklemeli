@@ -45,7 +45,8 @@ class TypedLetter(val char: Char, val x: Int, val y: Int)
  * @param twin the twin with a Swedish `å` or `ä` that the bar showed for the typed letters (design
  *     7.31, since 0.23.0); null where there was none
  * @param twinBy why the space wrote [twin]: `read` in a sentence read as Swedish, `before` behind a
- *     clearly Swedish word; null for a twin that was only offered
+ *     clearly Swedish word, `corrector` (since 0.25.0, design 7.34) in the place of the keyboard's own
+ *     correction for letters that are a word nowhere; null for a twin that was only offered
  */
 class RecordedFacts(
     val typed: String, val fix: String?, val forStart: Boolean, val source: String, val inPackDicts: Boolean,

@@ -150,6 +150,10 @@ object RecordingLines {
      * Since 0.23.0 also, only where there is one: [twin], the twin with a Swedish `å` or `ä` that the bar
      * shows for the typed letters (design 7.31), as `{"w": the word}`; with [twinBy] where the space will
      * write it: `read` in a sentence read as Swedish, `before` behind a clearly Swedish word alone.
+     * Since 0.25.0 also `corrector` (design 7.34): the letters are a word nowhere, the keyboard's own
+     * correction (named by [respelled]) was one of their spellings with `å` or `ä`, and the rule chose
+     * this other one in its place. Where the rule chose the correction's own word the field names the
+     * other spelling, shown and not written, without a `by`.
      */
     fun engine(
         t: Long, typed: String, fix: String?, forStart: Boolean, fixes: List<FixScore>, source: String,
@@ -313,6 +317,8 @@ object RecordingLines {
      * 0.21.2 also the rule for swapped letters (`swapped`, [swappedFix], design 7.29). Since
      * 0.23.0 also the rule for a Swedish `å` or `ä` typed as a plain `a` (`twin`; [twinFix] is the
      * twin the last answer let the space write, design 7.31): it is asked before every other rule.
+     * Since 0.25.0 `twin` also names a spelling chosen in the place of the keyboard's own correction
+     * (design 7.34), which is asked behind the other rules; the engine's line tells the two apart.
      */
     fun decidedBy(
         typed: String, written: String, picked: Boolean, engineFix: String?, suggestionFix: String? = null, shortFix: String? = null,

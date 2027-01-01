@@ -35,6 +35,7 @@ import io.github.kadirhas.eklemeli.SuffixBar
 import io.github.kadirhas.eklemeli.SuffixChain
 import io.github.kadirhas.eklemeli.TouchPoints
 import io.github.kadirhas.eklemeli.recording.Recording
+import suffixchain.engine.MarkedTwins
 import suffixchain.engine.FixFor
 import suffixchain.engine.PersonalEngine
 import suffixchain.engine.SpaceFacts
@@ -223,8 +224,14 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             // chooses between the typed letters and their twin, before the engine's fix and every rule below is asked; the
             // twin is written under the space's conditions for a restored word, also over a correction of the keyboard's own.
             // Where those conditions do not hold, or the typed letters were chosen, the twin is shown and not written.
-            val twin = SuffixBar.twin(typedWordString, capsMode, wordsBeforeOnce.value?.word, SpaceRule.mayWrite(spaceFacts, FixFor.TWIN, packSentence))
-            val twinFix = twin?.fix
+            // Eklemeli: since 0.25.0 the rule also hears the keyboard's own correction where that changes no letter: for letters
+            // that are a word nowhere it then chooses among their marked spellings, in that correction's place (design 7.34).
+            // Such an answer stands behind the engine's fix, the next suggestion and the short-word rule: it is taken up below.
+            val askedTwin = SuffixBar.twin(typedWordString, capsMode, wordsBeforeOnce.value?.word, SpaceRule.mayWrite(spaceFacts, FixFor.TWIN, packSentence),
+                if (respelled) suggestionsContainer.firstOrNull()?.word else null)
+            val inCorrectorsPlace = askedTwin?.answer?.place == MarkedTwins.Place.CORRECTOR
+            val firstTwin = askedTwin?.takeIf { !inCorrectorsPlace }
+            val twinFix = firstTwin?.fix
             val engineFix = fix?.takeIf {
                 twinFix == null && // Eklemeli
                 SpaceRule.mayWrite(spaceFacts, fixFor, packSentence, fixReplacesEveryDigit = it.word.none(Char::isDigit),
@@ -253,15 +260,20 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 SpaceRule.mayWrite(spaceFacts, FixFor.UNKNOWN_LETTERS, packSentence = false)) {
                 SuffixBar.swappedFix(typedWordString, capsMode, touchPointsOnce.value, packSentence)
             } else null
+            // Eklemeli: the twin chosen in the corrector's place (design 7.34): dropped where a rule above writes, so that the
+            // bar, the offer and the recording are that rule's. Where it is the corrector's own word it has no fix: the
+            // corrector writes as before, and the other spelling is offered.
+            val twin = firstTwin ?: askedTwin?.takeIf { engineFix == null && suggestionFix == null && shortFix == null }
+            val chosenFix = twin?.fix?.takeIf { inCorrectorsPlace }
             val looked = SuffixBar.lastSuggestion // Eklemeli: what the rule looked at, written or not
             if (Recording.live()) Recording.engine( // Eklemeli: the recording mode
                 typedWordString, fix?.word, fixIsForStart, packSentence, engineFix != null, stockHasAutoCorrection,
                 continuedInPackLanguage, continuedInOtherLanguage, offer?.word, fixIsRestore, fixIsName,
                 looked?.word, looked?.support ?: 0.0, looked?.count ?: 0, suggestionFix != null,
                 if (respelled) suggestionsContainer.firstOrNull()?.word else null, shortFix?.word, swappedFix?.word,
-                (twinFix ?: twin?.offer)?.word, twin?.takeIf { twinFix != null }?.answer?.place?.recorded,
+                (twinFix ?: chosenFix ?: twin?.offer)?.word, twin?.takeIf { twinFix != null || chosenFix != null }?.answer?.place?.recorded,
             )
-            val spaceFix = twinFix ?: engineFix ?: suggestionFix ?: shortFix ?: swappedFix // Eklemeli
+            val spaceFix = twinFix ?: engineFix ?: suggestionFix ?: shortFix ?: swappedFix ?: chosenFix // Eklemeli
             // Eklemeli: with a twin on the bar its own offer takes the place of the engine's: the other marked twin, or the twin beside the typed letters
             val barOffer = if (twin != null) twin.offer else offer
             if (spaceFix != null) hasAutoCorrection = true

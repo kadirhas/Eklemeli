@@ -60,13 +60,15 @@ class KeyboardPicture internal constructor(private val grid: KeyGrid, internal v
      * reading of the letters by spelling alone ([FixRule.withSwapsOverSpelling]). Since 0.23.0 plain
      * letters that are a word may be written as their twin with a Swedish `å` or `ä`
      * ([FixRule.withMarkedTwins], design 7.31); a keyboard without Swedish, or with keys for both
-     * letters ([twinLetters]), answers as before.
+     * letters ([twinLetters]), answers as before. Since 0.25.0 the same keyboards choose among
+     * the marked spellings of letters that are a word nowhere, where their own corrector was about
+     * to write one of them ([FixRule.withTwinsOfNoWord], design 7.34).
      */
     val rule: FixRule = when {
         grid.lacking.isEmpty() -> FixRule.KEYBOARD
         ownLanguage -> FixRule.PLAIN
         else -> FixRule.PLAIN.copy(restoreOtherFrom = Long.MAX_VALUE)
-    }.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling().withMarkedTwins()
+    }.withNames().withOtherLanguageDigits().withFirstSuggestion().withShortWords().withSwappedLetters().withSwapsOverSpelling().withMarkedTwins().withTwinsOfNoWord()
 
     /**
      * Of the Swedish letters `å` and `ä` those this keyboard has no key for, while it has a key

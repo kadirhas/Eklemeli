@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.kadirhas.eklemeli.recording
 
+import suffixchain.engine.MarkedTwins
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -312,6 +313,11 @@ class RecordingLinesTest {
         assertEquals("read", written["by"]!!.jsonPrimitive.content)
         assertEquals("before", line("är", "before")["twin"]!!.jsonObject["by"]!!.jsonPrimitive.content)
         assertEquals("suggestion", line("är", "read").keys.last())
+        // since 0.25.0: chosen in the place of the keyboard's own correction (design 7.34)
+        assertEquals("corrector", line("äter", MarkedTwins.Place.CORRECTOR.recorded)["twin"]!!.jsonObject["by"]!!.jsonPrimitive.content)
+        assertEquals("twin", RecordingLines.decidedBy("ater", "äter", false, null, null, null, null, twinFix = "äter"))
+        // where the rule chose the keyboard's own word, that correction wrote it
+        assertEquals("heliboard", RecordingLines.decidedBy("ater", "åter", false, null, null, null, null, twinFix = null))
         // a twin that is only offered has no "by"
         assertEquals(listOf("w"), line("här", null)["twin"]!!.jsonObject.keys.toList())
         // every other line is as it was before 0.23.0

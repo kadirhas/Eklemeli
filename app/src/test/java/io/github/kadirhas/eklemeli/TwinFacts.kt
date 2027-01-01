@@ -6,6 +6,7 @@ import helium314.keyboard.latin.dictionary.Dictionary
 import org.mockito.Mockito
 import suffixchain.engine.NextWords
 import suffixchain.engine.SentenceLanguage
+import suffixchain.engine.TwinOrder
 import java.util.Locale
 
 /**
@@ -22,13 +23,21 @@ internal object TwinFacts {
         "sv ar" to 105, "sv är" to 205, "sv år" to 182, "sv har" to 194, "sv här" to 158, "sv hår" to 128,
         "sv sa" to 130, "sv så" to 178, "sv sak" to 120, "sv saker" to 125, "sv där" to 170, "sv Åsa" to 90, "sv Asa" to 20,
         "tr han" to 180, "tr dar" to 100, "tr da" to 220, "tr var" to 230, "tr sana" to 200, "sv då" to 190, "sv vår" to 160,
+        // design 7.34: spellings of letters that are a word nowhere, with the counts of the shipped list
+        "sv åter" to 146, "sv äter" to 132, "sv förlåt" to 77, "sv förlät" to 79, "sv hjälpa" to 150, "sv kom" to 170, "tr bugün" to 210,
+        // made up: letters that the pack's engine fixes as a typo, with two marked spellings in the Swedish list
+        "sv yåoacak" to 50, "sv yäoacak" to 40,
     )
 
-    /** `jag är`, `jag har`, `det här`, `han är`, `vi så`: `är` and `år` are both in the table behind `två`. */
+    /** The order list of design 7.34: text has `äter` and `förlåt` more often, whatever the counts above say. */
+    fun order(): TwinOrder = TwinOrder.read(sequenceOf("ater\täter\tåter", "förlat\tförlåt\tförlät"))
+
+    /** `jag är`, `jag har`, `det här`, `han är`, `vi så`: `är` and `år` are both in the table behind `två`; `kom åter` for 7.34. */
     fun table(): NextWords = TestPack.nextWords(
         "sv",
         Triple("jag", "är", 900L), Triple("jag", "har", 800L), Triple("jag", "här", 20L), Triple("det", "här", 700L), Triple("det", "har", 300L),
         Triple("han", "är", 600L), Triple("två", "år", 500L), Triple("två", "är", 40L), Triple("vi", "så", 50L),
+        Triple("kom", "åter", 300L),
     )
 
     /**

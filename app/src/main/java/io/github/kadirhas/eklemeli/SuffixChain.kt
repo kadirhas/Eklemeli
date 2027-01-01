@@ -33,9 +33,11 @@ import suffixchain.engine.ShortWord
 import suffixchain.engine.SwappedLetters
 import suffixchain.engine.Suggestion
 import suffixchain.engine.SuffixEngine
+import suffixchain.engine.TwinOrder
 import suffixchain.engine.WordReadings
 import java.io.File
 import java.io.FileInputStream
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.util.Locale
@@ -92,6 +94,9 @@ object SuffixChain {
     private const val PACK_SUFFIX = ".pack"
     private const val NEXT_SUFFIX = ".next"
 
+    /** The order list of design 7.34, beside the Swedish table of word pairs. */
+    private const val TWIN_ORDER = "${MarkedTwins.LANGUAGE}.order"
+
     /** How much text before the cursor the keyboard asks a field for: a text this long may begin inside a word. */
     private const val TEXT_BEFORE_CURSOR = DecoderSpecificConstants.DICTIONARY_MAX_WORD_LENGTH
     private const val PERSONAL_FILE = "suffixchain_personal.tsv"
@@ -111,6 +116,13 @@ object SuffixChain {
     /** The tables of word pairs of the languages that have one; null while there is none. */
     @Volatile
     private var nextTables: NextWordGuesses? = null
+
+    /**
+     * For Swedish letters that are a word nowhere: which of their spellings with `å` or `ä` text
+     * has more often (design 7.34); without a line while the file is not read or could not be.
+     */
+    @Volatile
+    private var twinOrder: TwinOrder = TwinOrder.NONE
 
     /** For tests: stands in for the setting "Block offensive words". */
     @Volatile
@@ -234,6 +246,28 @@ object SuffixChain {
         } catch (e: Exception) {
             Log.w(TAG, "the tables of word pairs were not loaded, continuing without their guesses", e)
         }
+        // The order list for the Swedish twins of letters that are no word: a small text file beside the tables.
+        twinOrder = readOrder {
+            if (context.assets.list(assetDirectory)?.contains(TWIN_ORDER) == true) context.assets.open("$assetDirectory/$TWIN_ORDER") else null
+        }
+    }
+
+    /**
+     * Reads the order list of design 7.34 from what [open] gives; null stands for a file that is
+     * not there. A list that is missing or cannot be read is logged once and taken as empty: the
+     * rule then chooses by the word before and by the list's count alone.
+     */
+    internal fun readOrder(open: () -> InputStream?): TwinOrder = try {
+        val stream = open()
+        if (stream == null) {
+            Log.w(TAG, "no order list $TWIN_ORDER, continuing without it")
+            TwinOrder.NONE
+        } else {
+            stream.bufferedReader(Charsets.UTF_8).useLines { TwinOrder.read(it) }
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "the order list $TWIN_ORDER was not read, continuing without it", e)
+        TwinOrder.NONE
     }
 
     /**
@@ -674,9 +708,15 @@ object SuffixChain {
      * words their writer needs, so a twin that was taken back is written again the next time.
      * None of its questions is kept for the recording.
      *
+     * Since 0.25.0 (design 7.34) also for letters that are a word of no enabled language, where
+     * the keyboard's own [corrector] was about to write one of two or more spellings of them with
+     * `å` or `ä`: the answer is then the spelling that the word before speaks for, or the one the
+     * order list has first, whatever the sentence's language ([MarkedTwins.Place.CORRECTOR]).
+     *
      * @param before the word before as [wordBefore] gives it; null where none can be told
+     * @param corrector the keyboard's own correction that the space is about to write; null where it has none
      */
-    fun markedTwin(typed: String, before: String?): MarkedTwins.Answer? {
+    fun markedTwin(typed: String, before: String?, corrector: String? = null): MarkedTwins.Answer? {
         val current = loaded ?: return null
         val facilitator = dictionaries ?: return null
         val tables = nextTables?.takeIf { MarkedTwins.LANGUAGE in it.languages } ?: return null
@@ -693,6 +733,7 @@ object SuffixChain {
             weight = { word, next -> tables.weight(MarkedTwins.LANGUAGE, word, next) },
             otherCount = { word -> others.maxOfOrNull { locale -> LanguageReading.spellings(word, locale).maxOf { facilitator.languageCount(it, locale) } } ?: -1 },
             clearlySwedish = { word -> facilitator.languagesWhereCommon(word).let { it.size == 1 && it.first().language == MarkedTwins.LANGUAGE } },
+            corrector = corrector, order = twinOrder::of,
         )
         return MarkedTwins.ask(typed, rule, facts)
     }
@@ -1154,6 +1195,7 @@ object SuffixChain {
         pinnedPicture = null
         pinnedSwaps = null
         nextTables = null
+        twinOrder = TwinOrder.NONE
         loaded = engine?.let { Loaded(it, PersonalEngine(it, readTable(personalFile), CANDIDATES), Locale.forLanguageTag(language), personalFile) }
     }
 
@@ -1161,6 +1203,12 @@ object SuffixChain {
     @JvmStatic
     fun setNextWordsForTest(tables: List<NextWords>) {
         nextTables = if (tables.isEmpty()) null else NextWordGuesses(tables)
+    }
+
+    /** For tests: use [order] as the order list of design 7.34. Set after the engine, which clears it. */
+    @JvmStatic
+    fun setTwinOrderForTest(order: TwinOrder) {
+        twinOrder = order
     }
 
     /** For tests: take "Block offensive words" as [block]; null to follow the setting again. */

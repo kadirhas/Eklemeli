@@ -168,7 +168,7 @@ object RecordingFile {
                 val by = twin?.get("by")
                 if ((twin?.get("w") as? JsonPrimitive)?.isString != true ||
                     (by != null && ((by as? JsonPrimitive)?.takeIf { it.isString }?.content !in MarkedTwins.Place.entries.map { it.recorded }))) {
-                    throw RecordingFormatException(number, "an engine line whose \"twin\" is not a word \"w\", alone or with \"by\" as \"read\" or \"before\"")
+                    throw RecordingFormatException(number, "an engine line whose \"twin\" is not a word \"w\", alone or with \"by\" as \"read\", \"before\" or \"corrector\"")
                 }
             }
             session.add(line)
