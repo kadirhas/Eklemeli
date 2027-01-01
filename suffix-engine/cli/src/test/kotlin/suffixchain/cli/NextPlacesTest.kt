@@ -375,4 +375,65 @@ class NextPlacesTest {
             kotlin.test.assertFailsWith<IllegalArgumentException>(bad) { NextPlaces.Chosen.parse(bad) }
         }
     }
+
+    // ---- what the twin report's cases need (design 7.34) ----
+
+    private fun cursor(before: String, after: String) =
+        """{"e":"cursor","t":1,"from":${before.length + after.length},"to":${before.length},"selEnd":${before.length},"before":"$before","after":"$after"}"""
+
+    @Test
+    fun aTappedWordIsListedOnlyWithTaps() {
+        val sessions = RecordingFile.read(lines().asSequence())
+        val lines = NextPlaces.written(sessions)
+        val all = NextPlaces.written(sessions, withTaps = true)
+        assertEquals(10, lines.size)
+        assertTrue(lines.none { it.tapped })
+        assertEquals(11, all.size)
+        val tap = all.single { it.tapped }
+        assertEquals("güzel", tap.written)
+        assertTrue(tap.kept)
+        assertEquals("pick", tap.by)
+        assertEquals(lines.map { it.written }, all.filterNot { it.tapped }.map { it.written })
+        // a word tapped as HeliBoard's own suggestion: its `word` line is the tap's
+        val stock = head + typed("bir") + word("bir") + key("h") + key("e") + stockTap("hello") + tappedWord("he", "hello") + typed("var") + word("var")
+        val read = RecordingFile.read(stock.asSequence())
+        assertEquals(listOf("bir", "var"), NextPlaces.written(read).map { it.written })
+        assertEquals(listOf("bir", "hello", "var"), NextPlaces.written(read, withTaps = true).map { it.written })
+        assertEquals(listOf(false, true, false), NextPlaces.written(read, withTaps = true).map { it.tapped })
+    }
+
+    @Test
+    fun theWordsLineNamesWhoDecided() {
+        val lines = head + typed("bir") + word("bir") + typed("yaoacak") + word("yaoacak", "yapacak", "engine") + typed("ater") + word("ater", "åter", "heliboard")
+        assertEquals(listOf("typed", "engine", "heliboard"), NextPlaces.written(RecordingFile.read(lines.asSequence())).map { it.by })
+    }
+
+    @Test
+    fun aWordTakenBackIsFollowedByTheTapInItsPlace() {
+        val lines = head + typed("bir") + word("bir") + typed("ater") + word("ater", "åter", "heliboard") +
+            backspace("åter ", "word") + """{"e":"undo","t":1,"what":"fix","back":"ater"}""" +
+            stockTap("äter") + tappedWord("ater", "äter") + typed("var") + word("var")
+        val all = NextPlaces.written(RecordingFile.read(lines.asSequence()), withTaps = true)
+        assertEquals(listOf("bir", "åter", "äter", "var"), all.map { it.written })
+        assertEquals(listOf(true, false, true, true), all.map { it.kept })
+        assertEquals(listOf(false, false, true, false), all.map { it.tapped })
+    }
+
+    @Test
+    fun aCursorInsideAWordIsNoted() {
+        val text = head + typed("ater") + word("ater", "åter", "heliboard") + typed("nu") + word("nu") + typed("bir") + word("bir")
+        fun noted(vararg more: String) = NextPlaces.written(RecordingFile.read((text + more).asSequence())).map { it.cursorInside }
+        assertEquals(listOf(false, false, false), noted())
+        // inside the letters, and right behind them
+        assertEquals(listOf(true, false, false), noted(cursor("å", "ter nu bir ")))
+        assertEquals(listOf(true, false, false), noted(cursor("åter", " nu bir ")))
+        assertEquals(listOf(false, true, false), noted(cursor("åter n", "u bir ")))
+        // before the first letter, behind the space, and in a text that does not hold the word
+        assertEquals(listOf(false, false, false), noted(cursor("", "åter nu bir ")))
+        assertEquals(listOf(false, false, false), noted(cursor("åter ", "nu bir ")))
+        assertEquals(listOf(false, false, false), noted(cursor("fåt", "er nu bir ")))
+        // the words of another text box are not this cursor's
+        val field = head[1]
+        assertEquals(listOf(false, false, false), noted(field, cursor("å", "ter nu bir ")))
+    }
 }

@@ -19,21 +19,29 @@ import java.util.Locale
  *     code; null for a file without the field and for a keyboard with one language
  * @param before the word before it in its sentence, also across a comma, as the keyboard asks the
  *     tables of word pairs with it: `Sentences.START` at the start of a sentence, null where none can be told
+ * @param by who decided what was written, as the word's line names it; `pick` for a tapped word
+ * @param tapped no `word` line: a word that a tap finished with its space, listed only where taps are asked for
+ * @param cursorInside the cursor stood in the word or right behind it later: what became of it cannot be followed
  */
 class WrittenWord(
     val stay: Int, val app: String, val written: String, val startsSentence: Boolean, val kept: Boolean, val readAsPack: Boolean?,
     val typed: String = written, val recordedLanguage: String? = null, val before: String? = null,
+    val by: String? = null, val tapped: Boolean = false, val cursorInside: Boolean = false,
 )
 
 /** Every written word of a recording, the ones taken back too: the reading counts each of them. */
 object LanguageWords {
-    /** @param firstStay the number of the first of [sessions] */
-    fun of(sessions: List<RecSession>, firstStay: Int = 0): List<WrittenWord> {
+    /**
+     * @param firstStay the number of the first of [sessions]
+     * @param withTaps also the words that a tap finished with its space ([WrittenWord.tapped]), each where it was tapped
+     */
+    fun of(sessions: List<RecSession>, firstStay: Int = 0, withTaps: Boolean = false): List<WrittenWord> {
         val apps = sessions.map { session -> session.lines.firstOrNull { it.kind == "session" }?.text("app") ?: "" }
-        return NextPlaces.written(sessions, firstStay).map { word ->
+        return NextPlaces.written(sessions, firstStay, withTaps).map { word ->
             WrittenWord(
                 word.session, apps[word.session - firstStay], word.written, word.startsSentence, word.kept, word.barSentence, word.typed,
                 word.language?.let { Locale.forLanguageTag(it).language }?.takeIf { it.isNotEmpty() }, word.before,
+                word.by, word.tapped, word.cursorInside,
             )
         }
     }

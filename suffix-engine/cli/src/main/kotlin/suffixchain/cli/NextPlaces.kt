@@ -172,6 +172,8 @@ object NextPlaces {
         var tapped = false
         var gone = false
         var tap = false // finished by a tap with its space: no `word` line
+        var by: String? = null
+        var cursorInside = false
     }
 
     /**
@@ -187,17 +189,32 @@ object NextPlaces {
      *     languages): the tag of the language the sentence was read as while the word was typed
      * @param before the word before as [Sentences.wordBefore] would give it: [Sentences.START], or
      *     null behind a moved cursor, a word that is not letters or a deleted stretch
+     * @param by who decided what was written, as the word's line names it (`typed`, `heliboard`,
+     *     `pick`, a rule); `pick` for a tapped word without a line of its own
+     * @param tapped the word was finished by a tap that gave it its space: it is listed only with taps
+     * @param cursorInside a later `cursor` line of the same text box stood inside the word's
+     *     letters or right behind them: what became of the word cannot be followed from there
      */
     class Written(
         val session: Int, val typed: String, val written: String, val kept: Boolean, val startsSentence: Boolean, val barSentence: Boolean?,
-        val language: String? = null, val before: String? = null,
+        val language: String? = null, val before: String? = null, val by: String? = null, val tapped: Boolean = false,
+        val cursorInside: Boolean = false,
     )
 
-    /** Every `word` line of [sessions] in its order, the ones taken back too. */
-    fun written(sessions: List<RecSession>, firstSession: Int = 0): List<Written> {
+    /**
+     * Every `word` line of [sessions] in its order, the ones taken back too. [withTaps]: also the
+     * words that a tap finished with its space, each where it was tapped (design 7.34: what
+     * stood in a taken-back word's place in the end may be a tap).
+     */
+    fun written(sessions: List<RecSession>, firstSession: Int = 0, withTaps: Boolean = false): List<Written> {
         val drafts = ArrayList<Draft>()
         sessions.forEachIndexed { index, session -> read(session, firstSession + index, drafts) }
-        return drafts.filterNot { it.tap }.map { Written(it.session, it.typed, it.written, it.word != null && !it.gone, it.starts, it.ownSentence ?: it.packSentence, it.language, it.before) }
+        return drafts.filter { withTaps || !it.tap }.map {
+            Written(
+                it.session, it.typed, it.written, it.word != null && !it.gone, it.starts, it.ownSentence ?: it.packSentence, it.language, it.before,
+                it.by, it.tap, it.cursorInside,
+            )
+        }
     }
 
     /** @param firstSession the number of the first of [sessions] */
@@ -241,6 +258,7 @@ object NextPlaces {
         var behindTap = false // the word before was tapped and got its space
         var tapWithSpace = false
         var moved = false // the cursor was moved and no word was written since
+        var boxStart = drafts.size // the first word of the text box
 
         fun reset(token: Any) {
             context = arrayListOf(token)
@@ -249,7 +267,7 @@ object NextPlaces {
         }
 
         /** A word is finished: by its `word` line, or by a tap that gave it its space. */
-        fun close(text: String, typed: String, separator: String, language: String?, byTap: Boolean) {
+        fun close(text: String, typed: String, separator: String, language: String?, byTap: Boolean, by: String?) {
             val written = text.replace('’', '\'')
             val isWord = WORD.matches(written)
             val draft = Draft(
@@ -266,6 +284,7 @@ object NextPlaces {
             draft.typed = typed
             draft.language = language
             draft.written = written
+            draft.by = by
             // Since 0.22.0 a word tapped as HeliBoard's own suggestion has its space too: its `word`
             // line names no separator, the space is the tap's.
             val spaceOfTap = tapWithSpace && separator.isEmpty()
@@ -306,10 +325,17 @@ object NextPlaces {
                 "field" -> {
                     reset(START)
                     moved = false
+                    boxStart = drafts.size
                 }
                 "cursor" -> {
                     reset(UNKNOWN)
                     moved = true
+                    // the word the cursor stands in, or right behind
+                    val head = line.text("before").replace('’', '\'').takeLastWhile { it.isLetterOrDigit() || it == '\'' }
+                    if (head.isNotEmpty()) {
+                        val whole = head + line.text("after").replace('’', '\'').takeWhile { it.isLetterOrDigit() || it == '\'' }
+                        for (at in boxStart until drafts.size) if (drafts[at].written == whole) drafts[at].cursorInside = true
+                    }
                 }
                 "bar" -> when {
                     opened == 0 -> lastBar = line
@@ -356,11 +382,11 @@ object NextPlaces {
                     opened = maxOf(1, form.length)
                     tapWithSpace = line.flag("autoSpace")
                     // with its space the tapped word is finished, and the keyboard writes no `word` line for it
-                    if (tapWithSpace && line.flag("open")) close(form, "", " ", null, byTap = true)
+                    if (tapWithSpace && line.flag("open")) close(form, "", " ", null, byTap = true, by = "pick")
                 }
                 "word" -> close(
                     line.text("written"), line.text("typed"), line.text("sep"),
-                    if (line.has("lang")) line.text("lang").takeIf { it.isNotEmpty() } else null, byTap = false,
+                    if (line.has("lang")) line.text("lang").takeIf { it.isNotEmpty() } else null, byTap = false, by = line.text("by"),
                 )
                 "undo" -> if (line.text("what") == "fix" && opened == 0) {
                     // the typed letters stand in the box again: no place, but the word before the next one

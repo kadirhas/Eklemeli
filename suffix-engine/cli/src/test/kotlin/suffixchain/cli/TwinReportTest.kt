@@ -3,10 +3,14 @@ package suffixchain.cli
 import suffixchain.engine.NextWords
 import suffixchain.engine.NextWordsWriter
 import suffixchain.engine.Sentences
+import suffixchain.engine.TwinOrder
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import kotlin.test.Test
+import suffixchain.engine.FixRule
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class TwinReportTest {
     /** A made-up Swedish list, with the counts the design names where it names them. */
@@ -114,8 +118,13 @@ class TwinReportTest {
         assertEquals(mapOf("jag ar -> är" to 1L), rows.examples)
     }
 
-    private fun word(written: String, before: String?, typed: String = written, kept: Boolean = true, language: String? = "sv", stay: Int = 0) =
-        WrittenWord(stay, "app", written, before == Sentences.START, kept, readAsPack = null, typed = typed, recordedLanguage = language, before = before)
+    private fun word(
+        written: String, before: String?, typed: String = written, kept: Boolean = true, language: String? = "sv", stay: Int = 0,
+        by: String? = null, tapped: Boolean = false, cursorInside: Boolean = false,
+    ) = WrittenWord(
+        stay, "app", written, before == Sentences.START, kept, readAsPack = null, typed = typed, recordedLanguage = language, before = before,
+        by = by, tapped = tapped, cursorInside = cursorInside,
+    )
 
     @Test fun `a recording's Swedish row follows a word to what stood there in the end`() {
         val words = listOf(
@@ -148,5 +157,127 @@ class TwinReportTest {
         val rows = TwinReport.recordings(listOf(pack, other), listOf("sv", "sv"), bench())
         // read as the pack's language: only the narrow place, and "jag" has the pair; not the pack's: hindsight says Swedish
         assertEquals(2, rows.written)
+    }
+
+    // ---- letters that are a word nowhere, and the kept pairs (design 7.34) ----
+
+    private val withTwins = swedish + mapOf("åter" to 146, "äter" to 132)
+    private val order = TwinOrder.read(sequenceOf("ater\täter\tåter"))
+
+    private fun tableOf(pairs: List<Triple<String, String, Long>>, kept: Map<String, List<Pair<String, Long>>> = emptyMap()): NextWords {
+        val out = ByteArrayOutputStream()
+        NextWordsWriter.write("sv", pairs.groupBy({ it.first }, { it.second to it.third }), emptyMap(), out, kept = kept)
+        return NextWords.open(ByteBuffer.wrap(out.toByteArray()))
+    }
+
+    private val basePairs = listOf(
+        Triple("det", "här", 500L), Triple("det", "har", 100L), Triple("jag", "är", 900L), Triple("jag", "har", 800L), Triple(Sentences.START, "jag", 1000L),
+    )
+
+    @Test fun `letters that are no word are counted with the corrector's model`() {
+        val bench = TwinBench(withTwins, tableOf(basePairs + Triple("jag", "äter", 400L)), ::counts, listOf("tr", "en"), order = order)
+        assertEquals("åter", bench.corrector("ater"))
+        assertEquals("måla", bench.corrector("mala"))
+        assertEquals("hjälpa", bench.corrector("hjalpa"))
+        assertEquals(null, bench.corrector("bil"))
+        assertTrue(bench.isWordNowhere("ater"))
+        assertFalse(bench.isWordNowhere("har"))
+        assertFalse(bench.isWordNowhere("sana"))
+        val rows = TwinReport.swedish(
+            sequenceOf(listOf("jag", "äter"), listOf("bil", "åter"), listOf("bil", "äter"), listOf("jag", "hjälpa"), listOf("jag", "måla")), bench,
+        )
+        // the model of today writes åter and måla, the higher counts: two of the three "äter" are wrong
+        // the rule: a pair behind "jag", the order list behind "bil" (which makes the one "åter" wrong), the count for "mala"
+        assertEquals(4, rows.noWord)
+        assertEquals(2, rows.noWordToday)
+        assertEquals(1, rows.noWordWrong)
+        assertEquals(listOf(3L, 2L, 1L), rows.noWordSpellings.getValue("ater").toList())
+        assertEquals(listOf(1L, 0L, 0L), rows.noWordSpellings.getValue("mala").toList())
+        assertEquals(setOf("ater", "mala"), rows.noWordSpellings.keys)
+        // the rows of 7.31 do not count them as wrong words
+        assertEquals(0, rows.today + rows.wrong)
+        assertEquals(4, rows.toCorrector)
+        // the other twin stands on the bar beside the written one: an offer at each of the four complete words
+        assertEquals(4, rows.offersAtWord)
+    }
+
+    @Test fun `without a corrector's correction the report's older rows are asked as before`() {
+        val old = TwinBench(withTwins, tableOf(basePairs), ::counts, listOf("tr", "en"), FixRule.KEYBOARD.withMarkedTwins(), order)
+        val rows = TwinReport.swedish(sequenceOf(listOf("jag", "äter"), listOf("bil", "åter")), old)
+        // the rule of 0.24.0 is not asked about such letters: the corrector's word stands
+        assertEquals(2, rows.noWord)
+        assertEquals(1, rows.noWordToday)
+        assertEquals(1, rows.noWordWrong)
+        assertEquals(0, rows.offersAtWord)
+    }
+
+    @Test fun `a kept pair that decides is named`() {
+        val kept = mapOf("det" to listOf("äter" to 40L), "bil" to listOf("år" to 30L))
+        val bench = TwinBench(withTwins, tableOf(basePairs, kept), ::counts, listOf("tr", "en"), order = TwinOrder.NONE)
+        val rows = TwinReport.swedish(
+            sequenceOf(listOf("det", "äter"), listOf("det", "äter"), listOf("det", "här"), listOf("bil", "år"), listOf("bil", "äter"), listOf("det", "åter")), bench,
+        )
+        // "det här" is a pair of the 100; "bil äter" has no pair and goes by the count; "det åter" is decided wrong by the kept pair
+        assertEquals(mapOf("det ater -> äter" to 2L, "bil ar -> år" to 1L), rows.keptDecided)
+        assertEquals(0, rows.wrong)
+        assertEquals(2, rows.noWordWrong)
+    }
+
+    @Test fun `the recordings' cases follow a taken-back word to a tap`() {
+        val bench = TwinBench(withTwins, tableOf(basePairs), ::counts, listOf("tr", "en"), order = order)
+        val words = listOf(
+            word("jag", Sentences.START, by = "typed"),
+            // taken back and tapped as the other twin: what stood there in the end
+            word("åter", "jag", typed = "ater", kept = false, by = "heliboard"),
+            word("äter", "jag", typed = "ater", by = "pick", tapped = true),
+            // kept as the corrector wrote it: a kept word changed
+            word("åter", "bil", typed = "ater", by = "heliboard"),
+            // kept, and the cursor stood in it later: cannot be followed
+            word("åter", "bil", typed = "ater", by = "heliboard", cursorInside = true),
+            // one twin only, and a twin that was tapped: no cases
+            word("hjälpa", "jag", typed = "hjalpa", by = "heliboard"),
+            word("äter", "bil", typed = "ater", by = "pick"),
+            // the corrector wrote what the rule writes
+            word("äter", "bil", typed = "ater", by = "heliboard"),
+            // other letters: the higher count is the other twin
+            word("mäla", "bil", typed = "mala", by = "heliboard"),
+            // taken back twice, then typed with its key
+            word("Åter", "bil", typed = "Ater", kept = false, by = "heliboard"),
+            word("åter", "bil", typed = "ater", kept = false, by = "heliboard"),
+            word("äter", "bil", by = "typed"),
+            // taken back and left as another word
+            word("åter", "bil", typed = "ater", kept = false, by = "heliboard"),
+            word("ater", "bil", by = "typed"),
+        )
+        val truth = List(words.count { !it.tapped }) { "sv" }
+        val rows = TwinReport.recordings(words, truth, bench, case = "ater")
+        assertEquals(listOf(8, 7, 3, 2, 1, 1), rows.cases.let { listOf(it.found, it.changed, it.ended, it.kept, it.cursor, it.other) })
+        assertEquals(listOf(7, 6, 3, 1, 1, 1), rows.named!!.let { listOf(it.found, it.changed, it.ended, it.kept, it.cursor, it.other) })
+        assertEquals(7, rows.named!!.firstInOrder)
+        assertEquals(7, rows.cases.firstInOrder) // "mala" is not in the order list
+        assertEquals(null, TwinReport.recordings(words, truth, bench).named)
+        // the tapped word is no word line of the older rows
+        assertEquals(13, rows.swedishWords + words.count { !it.tapped && !it.kept })
+        // under the rule of 0.24.0 there are no cases
+        val old = TwinBench(withTwins, tableOf(basePairs), ::counts, listOf("tr", "en"), FixRule.KEYBOARD.withMarkedTwins(), order)
+        assertEquals(0, TwinReport.recordings(words, truth, old, case = "ater").cases.found)
+    }
+
+    @Test fun `a case kept in a Turkish sentence and changed counts for the kept words of other languages`() {
+        val bench = TwinBench(withTwins, tableOf(basePairs), ::counts, listOf("tr", "en"), order = order)
+        val words = listOf(word("ben", Sentences.START, language = "tr"), word("åter", "ben", typed = "ater", language = "tr", by = "heliboard"), word("var", "åter", language = "tr"))
+        val rows = TwinReport.recordings(words, listOf("tr", "tr", "tr"), bench)
+        assertEquals(3, rows.keptOther)
+        assertEquals(1, rows.changedOther)
+        assertEquals(1, rows.cases.kept)
+    }
+
+    @Test fun `the row of 7_31 follows a taken-back word to a tap too`() {
+        val words = listOf(
+            word("jag", Sentences.START), word("ar", "jag", kept = false), word("är", "jag", typed = "ar", by = "pick", tapped = true), word("det", "är"),
+        )
+        val rows = TwinReport.recordings(words, listOf("sv", null, "sv"), bench())
+        assertEquals(1, rows.written)
+        assertEquals(1, rows.endedWithTwin)
     }
 }
