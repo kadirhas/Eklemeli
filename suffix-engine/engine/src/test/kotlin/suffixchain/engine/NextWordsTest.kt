@@ -11,16 +11,17 @@ import kotlin.test.assertTrue
 class NextWordsTest {
     private fun bytes(
         language: String, vararg pairs: Triple<String, String, Long>, shown: Map<String, String> = emptyMap(), heldBack: Set<String> = emptySet(),
-        twoWords: List<TwoWords> = emptyList(),
+        twoWords: List<TwoWords> = emptyList(), kept: List<Triple<String, String, Long>> = emptyList(),
     ): ByteArray {
         val followers = pairs.groupBy({ it.first }, { it.second to it.third })
-        return ByteArrayOutputStream().also { NextWordsWriter.write(language, followers, shown, it, heldBack, twoWords) }.toByteArray()
+        val keptPairs = kept.groupBy({ it.first }, { it.second to it.third })
+        return ByteArrayOutputStream().also { NextWordsWriter.write(language, followers, shown, it, heldBack, twoWords, keptPairs) }.toByteArray()
     }
 
     private fun table(
         language: String, vararg pairs: Triple<String, String, Long>, shown: Map<String, String> = emptyMap(), heldBack: Set<String> = emptySet(),
-        twoWords: List<TwoWords> = emptyList(),
-    ) = NextWords.open(ByteBuffer.wrap(bytes(language, *pairs, shown = shown, heldBack = heldBack, twoWords = twoWords)))
+        twoWords: List<TwoWords> = emptyList(), kept: List<Triple<String, String, Long>> = emptyList(),
+    ) = NextWords.open(ByteBuffer.wrap(bytes(language, *pairs, shown = shown, heldBack = heldBack, twoWords = twoWords, kept = kept)))
 
     private val trPairs = arrayOf(
         Triple("çok", "güzel", 900L), Triple("çok", "iyi", 2000L), Triple("çok", "gü", 30L), Triple("çok", "geç", 400L),
@@ -152,7 +153,7 @@ class NextWordsTest {
     fun aFileWithANumberOutOfPlaceIsRefused() {
         val whole = bytes("tr", *trPairs)
         // the last pair names a word the table does not have
-        val broken = whole.copyOf().also { it[it.size - 8 - 4] = 0x7F } // behind the pairs: two numbers of an empty second level
+        val broken = whole.copyOf().also { it[it.size - 12 - 4] = 0x7F } // behind the pairs: two numbers of an empty second level and one of the kept pairs
         assertFailsWith<IllegalArgumentException> { NextWords.open(ByteBuffer.wrap(broken)) }
     }
 
@@ -295,18 +296,27 @@ class NextWordsTest {
     @Test
     fun aFileOfVersionTwoIsRefused() {
         val whole = bytes("tr", *trPairs)
-        val old = whole.copyOf(whole.size - 8).also { it[4] = 2 }
+        val old = whole.copyOf(whole.size - 12).also { it[4] = 2 }
         val refused = assertFailsWith<IllegalArgumentException> { NextWords.open(ByteBuffer.wrap(old)) }
         assertTrue("version 2" in refused.message!!, refused.message)
-        assertEquals(3, NextWords.VERSION)
+        assertEquals(4, NextWords.VERSION)
+    }
+
+    /** 0.24.0's file: the same bytes without the kept pairs, under the version number 3. */
+    @Test
+    fun aFileOfVersion3IsRefused() {
+        val whole = bytes("tr", *trPairs)
+        val old = whole.copyOf(whole.size - 4).also { it[4] = 3 }
+        val refused = assertFailsWith<IllegalArgumentException> { NextWords.open(ByteBuffer.wrap(old)) }
+        assertTrue("version 3" in refused.message!!, refused.message)
     }
 
     @Test
     fun aFileCutInsideTheSecondLevelIsRefused() {
         // the second level names no word the pairs lack, so the pairs end where they end without it
         val whole = bytes("en", *nicePairs, twoWords = niceTwo)
-        val pairsEnd = bytes("en", *nicePairs).size - 8
-        assertEquals(pairsEnd + 4 + 2 * 12 + 4 + 3 * 4, whole.size)
+        val pairsEnd = bytes("en", *nicePairs).size - 12
+        assertEquals(pairsEnd + 4 + 2 * 12 + 4 + 3 * 4 + 4, whole.size)
         for (cut in pairsEnd until whole.size) {
             assertFailsWith<IllegalArgumentException>("cut at $cut") { NextWords.open(ByteBuffer.wrap(whole, 0, cut).slice()) }
         }
@@ -318,7 +328,8 @@ class NextWordsTest {
     @Test
     fun aTwoWordEntryOutOfOrderOrWithoutFollowersIsRefused() {
         val whole = bytes("en", *nicePairs, twoWords = niceTwo)
-        val rows = whole.size - 3 * 4 - 4 - 2 * 12
+        val rows = whole.size - 4 - 3 * 4 - 4 - 2 * 12
+        val lastFollower = whole.size - 4 - 4
         fun broken(change: (ByteBuffer) -> Unit) = ByteBuffer.wrap(whole.copyOf()).also(change)
         NextWords.open(broken { })
         // the two rows the other way round
@@ -337,11 +348,11 @@ class NextWordsTest {
         val words = nice.wordCount
         assertFailsWith<IllegalArgumentException> { NextWords.open(broken { it.putInt(rows + 12 + 4, words) }) }
         assertFailsWith<IllegalArgumentException> { NextWords.open(broken { it.putInt(rows + 12, words + 1) }) }
-        assertFailsWith<IllegalArgumentException> { NextWords.open(broken { it.putInt(whole.size - 4, (words shl 8) or 5) }) }
+        assertFailsWith<IllegalArgumentException> { NextWords.open(broken { it.putInt(lastFollower, (words shl 8) or 5) }) }
         // a table that says it has no two words and has followers
         assertFailsWith<IllegalArgumentException> {
             val none = bytes("en", *nicePairs)
-            NextWords.open(ByteBuffer.wrap(none.copyOf().also { it[it.size - 1] = 1 } + ByteArray(4)))
+            NextWords.open(ByteBuffer.wrap(none.copyOf().also { it[it.size - 5] = 1 } + ByteArray(4)))
         }
     }
 
@@ -378,5 +389,77 @@ class NextWordsTest {
         val millis = (System.nanoTime() - start) / 1_000_000
         assertTrue(found > 3000)
         assertTrue(millis < 1000, "1,000 questions took $millis ms")
+    }
+
+    // the kept pairs (design 7.34)
+    private val svPairs = arrayOf(Triple("jag", "har", 500L), Triple("det", "var", 300L))
+    private val svKept = listOf(Triple("jag", "äter", 40L), Triple(Sentences.START, "jaså", 30L))
+    private val sv = table("sv", *svPairs, kept = svKept)
+
+    @Test
+    fun aKeptPairAnswersWeightAndNoOtherQuestion() {
+        assertEquals(NextWordsWriter.weight(40), sv.weight("jag", "äter"))
+        assertEquals(NextWordsWriter.weight(30), sv.weight(Sentences.START, "jaså"))
+        assertEquals(NextWordsWriter.weight(40), sv.weight("Jag", "ÄTER"))
+        assertEquals(NextWordsWriter.weight(500), sv.weight("jag", "har"))
+        assertEquals(0, sv.weight("det", "äter"))
+        assertEquals(listOf("har"), sv.after("jag", 10))
+        assertEquals(emptyList(), sv.after("jag", 10, "ä"))
+        assertEquals(emptyList(), sv.after(Sentences.START, 10))
+        assertFalse("äter" in sv.followers())
+        assertFalse("jaså" in sv.followers())
+        assertEquals(table("sv", *svPairs).pairs().toList(), sv.pairs().toList())
+        assertEquals(2, sv.pairCount)
+        assertEquals(2, sv.keptCount)
+        assertTrue(sv.isKept("jag", "äter"))
+        assertTrue(sv.isKept(Sentences.START, "Jaså"))
+        assertFalse(sv.isKept("jag", "har"))
+        assertFalse(sv.isKept("jag", "jaså"))
+        assertFalse(sv.isKept("aldrig", "äter"))
+    }
+
+    @Test
+    fun aWordBeforeWithOnlyKeptPairsHasNoFollowers() {
+        val table = table("sv", *svPairs, kept = listOf(Triple("han", "äter", 25L)))
+        assertFalse(table.has("han"))
+        assertEquals(emptyList(), table.after("han", 3))
+        assertEquals(NextWordsWriter.weight(25), table.weight("han", "äter"))
+        assertFalse(table.has(Sentences.START))
+    }
+
+    @Test
+    fun aTableWithoutKeptPairs() {
+        assertEquals(0, tr.keptCount)
+        assertEquals(0, tr.weight("çok", "var"))
+        assertFalse(tr.isKept("çok", "iyi"))
+    }
+
+    @Test
+    fun aPairOfThe100IsNotKeptTwice() {
+        assertFailsWith<IllegalArgumentException> { bytes("sv", *svPairs, kept = listOf(Triple("jag", "har", 40L))) }
+        assertFailsWith<IllegalArgumentException> { bytes("sv", *svPairs, kept = listOf(Triple("jag", "äter", 40L), Triple("jag", "äter", 30L))) }
+        assertFailsWith<IllegalArgumentException> { bytes("sv", *svPairs, kept = listOf(Triple("jag", Sentences.START, 40L))) }
+    }
+
+    @Test
+    fun aKeptPartCutShortOrOutOfOrderIsRefused() {
+        val whole = bytes("sv", *svPairs, kept = svKept)
+        val rows = whole.size - 2 * 8
+        for (cut in rows - 4 until whole.size) {
+            assertFailsWith<IllegalArgumentException>("cut at $cut") { NextWords.open(ByteBuffer.wrap(whole, 0, cut).slice()) }
+        }
+        assertFailsWith<IllegalArgumentException> { NextWords.open(ByteBuffer.wrap(whole + ByteArray(8))) }
+        fun broken(change: (ByteBuffer) -> Unit) = ByteBuffer.wrap(whole.copyOf()).also(change)
+        NextWords.open(broken { })
+        // the two rows the other way round, and the same row twice
+        assertFailsWith<IllegalArgumentException> {
+            NextWords.open(broken { for (i in 0 until 8) { val a = it.get(rows + i); it.put(rows + i, it.get(rows + 8 + i)); it.put(rows + 8 + i, a) } })
+        }
+        assertFailsWith<IllegalArgumentException> { NextWords.open(broken { for (i in 0 until 8) it.put(rows + 8 + i, it.get(rows + i)) }) }
+        // a word before past the start of a sentence, a next word that is no word
+        val words = sv.wordCount
+        assertFailsWith<IllegalArgumentException> { NextWords.open(broken { it.putInt(rows + 8, words + 1) }) }
+        assertFailsWith<IllegalArgumentException> { NextWords.open(broken { it.putInt(rows + 8 + 4, (words shl 8) or 5) }) }
+        assertFailsWith<IllegalArgumentException> { NextWords.open(broken { it.putInt(rows - 4, -1) }) }
     }
 }

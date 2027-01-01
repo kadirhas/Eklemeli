@@ -22,7 +22,7 @@ class TwoWords(val twoBack: String, val before: String, val times: Long, val fol
  * the words that most often follow it in a text collection, most frequent first. Since design
  * 7.33 it has a second level: for two words in a row, the words that follow them.
  *
- * The file (version 3, big-endian): `EKNW`, a version byte, the language tag (a length byte and
+ * The file (version 4, big-endian): `EKNW`, a version byte, the language tag (a length byte and
  * UTF-8), the number of words N, N+1 offsets into the words' bytes and those bytes (the words in
  * UTF-8, sorted by their bytes), the spellings to show (a count, then a word's number, a length
  * byte and the spelling each), the words the keyboard holds back while "Block offensive words"
@@ -34,7 +34,11 @@ class TwoWords(val twoBack: String, val before: String, val times: Long, val fol
  * and where the entry's followers begin; one more number, the followers in all; and the
  * followers, four bytes each: three for the next word's number and one for its share of the times
  * the two words stood in a row, [SHARE_FULL] for every time. An entry has at least one follower,
- * the most frequent first.
+ * the most frequent first. Then the kept pairs (design 7.34): their number K and K rows of 8
+ * bytes, sorted by their two numbers: the number of the word before (N for the start of a
+ * sentence), then three bytes for the next word's number and one for how often, as in a pair
+ * above. They are pairs that the limit of next words per word left out of the first part and that
+ * a rule asks about: only [weight] reads them, and no pair stands in both parts. The file ends there.
  *
  * The table is read where it lies, a mapped file on the phone: a question is a binary search over
  * the words and a walk along one word's pairs. It never changes after it is opened.
@@ -56,6 +60,9 @@ class NextWords private constructor(
     private val triples: Int,
     /** How many followers the two-word entries have in all. */
     val tripleCount: Int,
+    private val kept: Int,
+    /** How many kept pairs the table has: pairs that only [weight] answers from (design 7.34). */
+    val keptCount: Int,
 ) {
     private val locale: Locale = Locale.forLanguageTag(language)
 
@@ -93,6 +100,7 @@ class NextWords private constructor(
      * follows, ten steps for every doubling ([NextWordsWriter.weight]). 0 where the table lacks
      * the pair or one of the words. [Sentences.START] as [before] for the start of a sentence.
      * A word the keyboard holds back is answered like any other: nothing is offered here.
+     * The pairs of the word's own list and the kept pairs are one table here (design 7.34).
      */
     fun weight(before: String, next: String): Int {
         if (next == Sentences.START) return 0
@@ -103,7 +111,32 @@ class NextWords private constructor(
         for (pair in pairStart(id) until pairStart(id + 1)) {
             if (nextWord(pair) == asked) return data.getInt(pairs + 4 * pair) and 0xFF
         }
-        return 0
+        val row = keptRow(id, asked)
+        return if (row < 0) 0 else data.getInt(kept + KEPT_ROW * row + 4) and 0xFF
+    }
+
+    /** True if the pair [before] and [next], in any capitals, is one of the kept pairs. For the reports on the PC. */
+    fun isKept(before: String, next: String): Boolean {
+        if (next == Sentences.START) return false
+        val id = idOf(before)
+        if (id < 0) return false
+        val asked = idOf(next)
+        return asked >= 0 && keptRow(id, asked) >= 0
+    }
+
+    /** The row of the kept pair of the words numbered [before] and [next], -1 where there is none. */
+    private fun keptRow(before: Int, next: Int): Int {
+        var low = 0
+        var high = keptCount - 1
+        while (low <= high) {
+            val middle = (low + high) ushr 1
+            val at = kept + KEPT_ROW * middle
+            var order = data.getInt(at).compareTo(before)
+            if (order == 0) order = (data.getInt(at + 4) ushr 8).compareTo(next)
+            if (order == 0) return middle
+            if (order < 0) low = middle + 1 else high = middle - 1
+        }
+        return -1
     }
 
     /**
@@ -147,7 +180,7 @@ class NextWords private constructor(
 
     /**
      * Every word the table can offer, behind whatever word or two words, in the table's small
-     * letters. It walks all pairs and followers: for checking a table on the PC, not for a key press.
+     * letters; a word of the kept pairs alone is never offered and is not among them. It walks all pairs and followers: for checking a table on the PC, not for a key press.
      */
     fun followers(): Set<String> {
         val ids = HashSet<Int>()
@@ -158,8 +191,8 @@ class NextWords private constructor(
 
     /**
      * Every pair of the table as (word before, next word, weight), the words in the table's small
-     * letters and [Sentences.START] for the start of a sentence, in the file's order. For
-     * comparing two tables on the PC, not for a key press.
+     * letters and [Sentences.START] for the start of a sentence, in the file's order; the kept
+     * pairs are not among them. For comparing two tables on the PC, not for a key press.
      */
     fun pairs(): Sequence<Triple<String, String, Int>> = sequence {
         for (id in 0..wordCount) {
@@ -242,13 +275,16 @@ class NextWords private constructor(
 
     companion object {
         internal const val MAGIC = 0x454B4E57 // EKNW
-        internal const val VERSION = 3
+        internal const val VERSION = 4
 
         /** A share of "every time": a follower's share is `times it followed / times the two words stood in a row` of this. */
         const val SHARE_FULL = 200
 
         /** The bytes of a two-word entry's row. */
         private const val ROW = 12
+
+        /** The bytes of a kept pair's row. */
+        private const val KEPT_ROW = 8
         private val NO_BYTES = ByteArray(0)
 
         /**
@@ -313,7 +349,8 @@ class NextWords private constructor(
                 skip(data, ROW.toLong() * twoCount)
                 val tripleCount = data.getInt()
                 val triples = data.position()
-                require(tripleCount >= 0 && data.remaining().toLong() == 4L * tripleCount) { "a table of word pairs that is cut short" }
+                require(tripleCount >= 0) { "a table of word pairs that is cut short" }
+                skip(data, 4L * tripleCount)
                 var first = -1
                 var second = -1
                 var begin = -1
@@ -332,7 +369,24 @@ class NextWords private constructor(
                 for (triple in 0 until tripleCount) {
                     require(data.getInt(triples + 4 * triple) ushr 8 < wordCount) { "a table of word pairs that names a word it does not have" }
                 }
-                return NextWords(data, language, wordCount, wordOffsets, wordBytes, shown, heldBack, pairOffsets, pairs, last, twoRows, twoCount, triples, tripleCount)
+                // the kept pairs
+                val keptCount = data.getInt()
+                val kept = data.position()
+                require(keptCount >= 0 && data.remaining().toLong() == KEPT_ROW.toLong() * keptCount) { "a table of word pairs that is cut short" }
+                var keptBefore = -1
+                var keptNext = -1
+                for (row in 0 until keptCount) {
+                    val a = data.getInt(kept + KEPT_ROW * row)
+                    val b = data.getInt(kept + KEPT_ROW * row + 4) ushr 8
+                    require(a in 0..wordCount && b < wordCount) { "a table of word pairs with a kept pair of words it does not have" }
+                    require(a > keptBefore || (a == keptBefore && b > keptNext)) { "a table of word pairs whose kept pairs are out of order" }
+                    keptBefore = a
+                    keptNext = b
+                }
+                return NextWords(
+                    data, language, wordCount, wordOffsets, wordBytes, shown, heldBack, pairOffsets, pairs, last, twoRows, twoCount, triples, tripleCount,
+                    kept, keptCount,
+                )
             } catch (e: BufferUnderflowException) {
                 throw IllegalArgumentException("a table of word pairs that is cut short")
             } catch (e: IndexOutOfBoundsException) {
@@ -358,10 +412,12 @@ object NextWordsWriter {
      *     offensive words" is on; those the table has get the mark
      * @param twoWords the second level (design 7.33): each two words in a row once, with at least
      *     one follower, in any order; a follower's share is its count of the entry's `times`
+     * @param kept the kept pairs (design 7.34): as [followers], the pairs that only
+     *     [NextWords.weight] answers from; a pair stands once, here or in [followers]
      */
     fun write(
         language: String, followers: Map<String, List<Pair<String, Long>>>, shown: Map<String, String>, out: OutputStream,
-        heldBack: Set<String> = emptySet(), twoWords: List<TwoWords> = emptyList(),
+        heldBack: Set<String> = emptySet(), twoWords: List<TwoWords> = emptyList(), kept: Map<String, List<Pair<String, Long>>> = emptyMap(),
     ) {
         val all = HashSet<String>()
         for ((before, next) in followers) {
@@ -374,6 +430,15 @@ object NextWordsWriter {
             if (entry.twoBack != Sentences.START) all.add(entry.twoBack)
             all.add(entry.before)
             for ((word, _) in entry.followers) all.add(word)
+        }
+        for ((before, next) in kept) {
+            if (before != Sentences.START) all.add(before)
+            val own = followers[before]?.mapTo(HashSet()) { it.first } ?: emptySet()
+            for ((word, _) in next) {
+                require(word != Sentences.START) { "the start of a sentence follows no word" }
+                require(word !in own) { "the pair \"$before $word\" stands among the word's own pairs and among the kept ones" }
+                all.add(word)
+            }
         }
         val encoded = all.map { it to it.toByteArray(Charsets.UTF_8) }.sortedWith { a, b -> compareBytes(a.second, b.second) }
         require(encoded.size < (1 shl 24)) { "more words than a table of word pairs can number" }
@@ -433,6 +498,19 @@ object NextWordsWriter {
         for (entry in entries) {
             val list = entry.followers.sortedWith(compareByDescending<Pair<String, Long>> { it.second }.thenBy { ids.getValue(it.first) })
             for ((word, count) in list) data.writeInt((ids.getValue(word) shl 8) or share(count, entry.times))
+        }
+        // the kept pairs, by the numbers of their two words
+        val rows = kept.flatMap { (before, next) ->
+            val first = if (before == Sentences.START) encoded.size else ids.getValue(before)
+            next.map { (word, count) -> Triple(first, ids.getValue(word), weight(count)) }
+        }.sortedWith(compareBy<Triple<Int, Int, Int>> { it.first }.thenBy { it.second })
+        for (i in 1 until rows.size) {
+            require(rows[i].first != rows[i - 1].first || rows[i].second != rows[i - 1].second) { "a kept pair stands twice" }
+        }
+        data.writeInt(rows.size)
+        for ((first, next, weight) in rows) {
+            data.writeInt(first)
+            data.writeInt((next shl 8) or weight)
         }
         data.flush()
     }
