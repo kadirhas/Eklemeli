@@ -56,6 +56,68 @@ The English cases are `men at` (written `men ät`, 99 times), `man at` (57) and 
 - `MarkedTwins.ask` has the new branch. It is entered only with the corrector's own correction in hand, and only where that correction is one of two or more spellings of letters that are a word nowhere.
 - `cli twins` (`twins.sh`) has the new rows and `--case`.
 
+## The keyboard
+
+Touched only after the proof.
+
+- **How the corrector's word reaches the rule.** At every key `Suggest.kt` already knows whether the keyboard's own correction stands and changes no letter, only a mark or capitals (the "respelling" of 0.20.0). Only then is its word handed to `MarkedTwins.ask`. So the rule is asked exactly where 0.24.0 was about to write a spelling with a mark, and nowhere else: with correction off, in a box that asks for none, in a word taken up again and at a key where the corrector has nothing, no word is handed in and the branch is not entered.
+- **Where the answer stands.** The rule of 0.23.0 for letters that are a word is asked first, as before. An answer of the new branch is taken up last: behind Eklemeli's own fix, the next suggestion and the rule for short words. Where one of them writes, the bar and the recording name no spelling of the new branch.
+- **The bar.** Where the rule chose another spelling than the corrector's, that spelling leads the bar as every correction does and the corrector's is in the third place. Where it chose the corrector's own, the corrector writes as in 0.24.0 and the other spelling takes the third place.
+- **The order list** is read once when the keyboard starts, after the tables. A list that is missing or cannot be read is no list: the count in the word list decides then, and behind it the corrector's own word. Nothing is written that 0.24.0 would not write.
+- **Capitals.** The corrector's `Åter` for a typed `Ater` is compared without its capital; the chosen spelling gets the typed capital. A word typed in capitals throughout is not asked about, as in 0.23.0.
+- **The recording and the replay.** `by` on the keyboard's line has the third value `corrector`. `cli replay` writes such a spelling for files of 0.25.0 and later, and only where the keyboard's own correction is what it would have written at that point.
+
+## On the emulator
+
+A new list, `suffix-engine/emulator/twin-choice-list.txt`, 62 made-up lines typed on the Turkish layout with English and Swedish added, as the run `twin-choices` in the quick part of the sweep. It was typed with the released 0.24.0 first (that run is the baseline of commit `1ff21acb`), then with the signed 0.25.0.
+
+| | 0.24.0 | 0.25.0 |
+|---|---|---|
+| Lines as meant, of 62 | 43 | 60 |
+
+The 17 lines that changed, all to what was meant:
+
+| Typed | 0.24.0 | 0.25.0 | decided by |
+|---|---|---|---|
+| `vi ater` | `vi åter` | `vi äter` | the word before |
+| `Ater` (a sentence's start) | `Åter` | `Äter` | the sentence's start, or the list |
+| `oj förlat` | `oj förlät` | `oj förlåt` | the word before |
+| `Förlat` (a sentence's start) | `Förlät` | `Förlåt` | the sentence's start, or the list |
+| `Jasa`, three times (behind Swedish, Turkish and English text) | `Jäsa` | `Jaså` | the sentence's start, or the list |
+| `hej halla` | `hej hålla` | `hej hallå` | the word before |
+| `tredje vagen` | `tredje vägen` | `tredje vågen` | the word before |
+| `med gangen` | `med gången` | `med gängen` | the word before |
+| `hennes lar` | `hennes lär` | `hennes lår` | the word before |
+| `vi sags` | `vi sägs` | `vi sågs` | the word before |
+| `glömde lasa` | `glömde läsa` | `glömde låsa` | the word before |
+| `en ratta` | `en rätta` | `en råtta` | the word before |
+| `de ater`, taken back, typed again | `de ater de åter` | `de ater de äter` | written again, nothing remembered |
+| `de ater` and a tap on the third place | `de aterosklerotik` | `de åter` | the other spelling is there |
+| `inte rad` (a word of 0.23.0's rule) | `inte rad` | `inte råd` | a kept pair |
+
+The 43 lines that were right before are right still: the corrector's higher count was the meant spelling there, or the table of 0.24.0 already had the pair (11 of the 12 lines with a pair that the table of 0.24.0 had cut away came out right with 0.24.0 too: where the word before says nothing, the rule of 0.23.0 writes the more common spelling, and that was the meant one).
+
+**The two lines that are not as meant: `Förlat` as the first word behind a Turkish and behind an English sentence.** It stays `Förlat`, with 0.25.0 as with 0.24.0. The bar shows `Förlatmak`, `Förlatma`, `Förlatacak` there: behind such a sentence the keyboard takes the letters for a foreign word that can carry Turkish endings, and a word read so is kept as typed, so its own corrector is about to write nothing and the rule is not asked. That is the design's line (the rule changes which spelling is written, never whether one is), and it is also the limit of this package: `förlat` is the most frequent of these spellings. `Jasa` in the same two places is corrected, and now to `Jaså`. Whether the rule should also be asked where the keyboard holds its corrector back is a question for the owner; it is not built.
+
+No line shows Eklemeli's own fix written over a spelling of the new branch.
+
+### The whole sweep
+
+All 13 lists of the sweep (919 lines) were typed with the signed 0.25.0. Twelve came out as their baselines, line for line (826 lines): the space, the short words, the suggestions, the languages, the Swedish keys, the new list above, the marks, the digits, the names with and without their apostrophe, and the two lists of plain words. Nothing Turkish or English changed.
+
+In `twins`, the list of 0.23.0 (93 lines), six lines changed, all to what the list means. It was typed a second time and the same six came out again. As meant: 86 of 93 with 0.24.0, 92 with 0.25.0.
+
+| Typed | 0.24.0 | 0.25.0 | why |
+|---|---|---|---|
+| `vill andra` | `vill andra` | `vill ändra` | a kept pair |
+| `en saga` | `en säga` | `en saga` | a kept pair |
+| `du satt` | `du sätt` | `du satt` | a kept pair |
+| `Har ar jag`, first in a field left in Turkish | `Har ar jag` | `Har är jag` | a kept pair: the table of 0.23.0 had `är` behind `här` only (`docs/wp36-notes.md`), now also behind the plain `har` |
+| `men halla` | `men hålla` | `men hallå` | the new rule: `halla` is no word |
+| `och förlat` | `och förlät` | `och förlåt` | the new rule: `förlat` is no word |
+
+The one line still not as meant is the known one of 0.23.0: an English sentence that begins with `A` right behind a Swedish one (`Å cat sat at home`).
+
 ## Calls of the build beyond the design
 
 - **Which words the table keeps pairs for.** The words of `cli twin-words` are limited to what the rule can be asked about: letters only, two or more, at most four places for a mark. The design said "a word the rule can ask about".
@@ -63,3 +125,17 @@ The English cases are `men at` (written `men ät`, 99 times), `man at` (57) and 
 - **The cursor right behind a word counts as the cursor in it.** A word into which the cursor was put later cannot be followed; the bench also takes a cursor placed right behind the word's last letter so, since that is where one goes to delete it.
 - **The other spelling on the bar is counted as an offer** in the fifth line, although the design's limit was written for the offers of 7.31. It adds 3.3 per 1,000 words.
 - **The times of the words are counted again when the dictionary changes.** `build-next-words.sh` compares the words of the kept times with the dictionary's and reads the text once more where they differ; the pairs and names of that reading must be the kept ones, or the script stops.
+- **With correction off nothing is asked and nothing of the new branch is shown.** The plan had a test in which the other spelling was still offered there; the design asks the rule only where the corrector's correction is about to be written, and that is what was built. HeliBoard's own suggestions are on the bar as before.
+- **Where the rule chooses the corrector's own spelling,** the keyboard's line in a recording names the other spelling as an offer, without `by`, and the word's line says `heliboard`: the corrector wrote it. The bench's report finds such words by asking the rule again.
+- **The replay writes a recorded spelling of the new branch only where the keyboard's own correction is what it would write at that point,** and under the rule of 0.25.0 or later.
+- **The emulator's lines are a list of their own** and not new lines in the list of 0.23.0: the keyboard keeps its reading of the language and its corrector's memory from line to line, so new lines in the old list would have moved the old lines. Of the 15 spellings a second word before is typed only where text has one that speaks for the other spelling; there are 12 lines for kept pairs, not ten.
+- **`Förlat` behind a Turkish or an English sentence stays,** see above. The news texts and the README name `Förlåt` for Swedish text only.
+
+## Left open by the review
+
+One independent review of the whole branch (2027-01-01) found no defect in the keyboard's path. Not built, for a later package or the next build of the tables:
+
+- The bench's row for the recordings counts a case only where the word's line says `heliboard`. In a file of 0.25.0 or later a word whose spelling the rule changed says `twin`, so the row will show only the cases in which the rule agreed with the corrector. Before the next recording is read with it, the row has to count those words too.
+- `build-next-words.sh` takes the kept times of the words when their words are the dictionary's; if the pairs are counted again from another text, the old times file has to be deleted by hand. A failing step leaves its part files behind, and the order list is written before the table.
+- For letters that are a word outside the places of 0.23.0's rule, a corrector's word makes the rule count spellings it does not need. The order list is read a moment after the tables are in use.
+- No test types a word for which the next suggestion or the short-word rule wins over a spelling of the new branch (the engine's fix has one), and none asks about `ATER`.
