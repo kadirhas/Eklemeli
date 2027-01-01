@@ -1,0 +1,97 @@
+# Swedish letters that are no word, and the pairs the table had cut away, on the emulator
+# (package 39, design 7.34): the keys of a line, a tab, and what the field should hold, in a
+# message field that starts a sentence with a capital and on a keyboard that has learned nothing
+# yet (app data cleared, and the keyboard started three times before the run). `type_marks.py`
+# types each line into an empty field on the Turkish layout with English and Swedish added (no
+# key for `å` or `ä`). The text is made up. \s is a space.
+# The order matters: the keyboard keeps its reading of the language from line to line, per app,
+# and its own corrector remembers the words it has seen written.
+# What stands behind the tab is the meant text: the spelling that Swedish text has most often
+# behind that word before. What a version really writes is in `baseline/twin-choices.tsv`
+# (`docs/wp39-notes.md` reads the lines on which the two differ). The rule of 7.34 is asked only
+# where the keyboard's own corrector is about to write one of the spellings: where it leaves the
+# plain letters, they stay, in 0.25.0 as before.
+#
+# 1. The most frequent plain spellings that are no Swedish word and have two spellings with `å`
+# or `ä` (the order list, by how often their spellings stand in text; some of them are words of
+# Turkish or English, and those are the rule of 7.31's). Each behind a word that speaks for one
+# spelling, behind a word that speaks for the other where text has one, and as the first word of
+# a sentence. The sentences mean nothing.
+vi_tycker_om_vi_ater_	Vi tycker om vi äter\s
+vi_tycker_om_livet_ater_	Vi tycker om livet åter\s
+ater_	Äter\s
+vi_tycker_om_oj_förlat_	Vi tycker om oj förlåt\s
+vi_tycker_om_hon_förlat_	Vi tycker om hon förlät\s
+förlat_	Förlåt\s
+jasa_	Jaså\s
+vi_tycker_om_nu_nar_	Vi tycker om nu när\s
+nar_	När\s
+vi_tycker_om_hon_sag_	Vi tycker om hon såg\s
+vi_tycker_om_nej_sag_	Vi tycker om nej säg\s
+sag_	Säg\s
+vi_tycker_om_skulle_halla_	Vi tycker om skulle hålla\s
+vi_tycker_om_hej_halla_	Vi tycker om hej hallå\s
+halla_	Hallå\s
+vi_tycker_om_en_gang_	Vi tycker om en gång\s
+vi_tycker_om_ett_gang_	Vi tycker om ett gäng\s
+gang_	Gång\s
+vi_tycker_om_vi_haller_	Vi tycker om vi håller\s
+haller_	Håller\s
+vi_tycker_om_ur_vagen_	Vi tycker om ur vägen\s
+vi_tycker_om_tredje_vagen_	Vi tycker om tredje vågen\s
+vagen_	Vägen\s
+vi_tycker_om_inte_radd_	Vi tycker om inte rädd\s
+radd_	Rädd\s
+vi_tycker_om_tredje_gangen_	Vi tycker om tredje gången\s
+vi_tycker_om_med_gangen_	Vi tycker om med gängen\s
+vi_tycker_om_du_lar_	Vi tycker om du lär\s
+vi_tycker_om_hennes_lar_	Vi tycker om hennes lår\s
+lar_	Lär\s
+vi_tycker_om_det_sags_	Vi tycker om det sägs\s
+vi_tycker_om_vi_sags_	Vi tycker om vi sågs\s
+vi_tycker_om_kunde_lasa_	Vi tycker om kunde läsa\s
+vi_tycker_om_glömde_lasa_	Vi tycker om glömde låsa\s
+lasa_	Läsa\s
+vi_tycker_om_till_ratta_	Vi tycker om till rätta\s
+vi_tycker_om_en_ratta_	Vi tycker om en råtta\s
+ratta_	Rätta\s
+#
+# 2. `Förlat` and `Jasa` as the first word of a field left in Turkish, then of one left in English:
+# the sentence's language is not asked, and `Jasa` is written as `Jaså` there too. `Förlat` stays
+# as typed there, in 0.25.0 as in 0.24.0: behind a Turkish or an English sentence the bar shows it
+# as a foreign word with Turkish endings (`Förlatmak`), the keyboard's corrector is about to write
+# nothing, and so the rule is not asked.
+merhaba_nasılsın_iyiyim_	Merhaba nasılsın iyiyim\s
+förlat_	Förlåt\s
+merhaba_nasılsın_iyiyim_	Merhaba nasılsın iyiyim\s
+jasa_	Jaså\s
+the_meeting_is_on_monday_	The meeting is on Monday\s
+förlat_	Förlåt\s
+the_meeting_is_on_monday_	The meeting is on Monday\s
+jasa_	Jaså\s
+#
+# 3. A Turkish and an English sentence behind them: nothing of theirs is touched.
+bugün_hava_çok_güzel_	Bugün hava çok güzel\s
+we_sat_at_a_bar_	We sat at a bar\s
+#
+# 4. A chosen spelling taken back with the backspace, and the same word typed again: nothing is
+# remembered, it is written again.
+vi_tycker_om_de_ater_<_de_ater_	Vi tycker om de ater de äter\s
+#
+# 5. A tap on the bar's third place, on the right: the other spelling.
+vi_tycker_om_de_aterR	Vi tycker om de åter\s
+#
+# 6. Words of 7.31 (the plain spelling is a word too) behind a word whose pair the table of
+# 0.24.0 had cut away: the Swedish table now keeps it for this question.
+vi_tycker_om_du_later_	Vi tycker om du låter\s
+vi_tycker_om_du_star_	Vi tycker om du står\s
+vi_tycker_om_inte_fatt_	Vi tycker om inte fått\s
+vi_tycker_om_inte_rad_	Vi tycker om inte råd\s
+vi_tycker_om_du_aker_	Vi tycker om du åker\s
+vi_tycker_om_det_val_	Vi tycker om det väl\s
+vi_tycker_om_en_bat_	Vi tycker om en båt\s
+vi_tycker_om_inte_ata_	Vi tycker om inte äta\s
+vi_tycker_om_en_hast_	Vi tycker om en häst\s
+vi_tycker_om_vi_da_	Vi tycker om vi då\s
+vi_tycker_om_du_mar_	Vi tycker om du mår\s
+vi_tycker_om_inte_lange_	Vi tycker om inte länge\s

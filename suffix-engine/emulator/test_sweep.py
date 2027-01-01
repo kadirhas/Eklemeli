@@ -45,6 +45,17 @@ class SweepTest(unittest.TestCase):
         self.assertIn("sv§KeyboardLayoutSet=MAIN:qwerty+,SecondaryLocales=tr:en-US", swedish)
         self.assertNotIn("MAIN:turkish", swedish)
 
+    def test_the_choice_among_twins_is_typed_without_the_swedish_keys_in_the_quick_part(self):
+        runs = [run for run in sweep.RUNS if run.list == "twin-choice-list.txt"]
+        self.assertEqual(["twin-choices"], [run.name for run in runs])
+        self.assertEqual(("marks", "tr", "tr", True), (runs[0].kind, runs[0].layout, runs[0].first, runs[0].quick))
+        lines = sweep.lines_of(runs[0])
+        self.assertEqual(62, len(lines))
+        self.assertEqual(len(lines), len(set(lines)))  # a line typed twice has a name of its own
+        for keys in ("ater_", "vi_tycker_om_de_ater_<_de_ater_", "vi_tycker_om_de_aterR", "jasa_ (again 2)"):
+            self.assertIn(keys, lines)
+        self.assertTrue(all("å" not in line and "ä" not in line for line in lines))  # no key for them on this layout
+
     def test_the_twins_are_typed_without_the_swedish_keys_and_with_them(self):
         runs = {run.name: run for run in sweep.RUNS if run.list == "twin-list.txt"}
         self.assertEqual(["twins", "twins-swedish-keys"], sorted(runs))
