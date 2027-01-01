@@ -2309,6 +2309,124 @@ Below that line the owner decides.
 - **The bench** knows a repeated session by its start time, takes the halves as every other remaining session of each file, counts a guess as moved only where the first entry changes, and reports the places whose recorded bar names its language (0.15.0 and later) as a group of their own beside the bar the phone showed.
 - **Not built, as planned:** three words before, an entry of two words, a pair's guess moved to the first place (estimated at 50%: 32 right against 12 lost, under the rule's three to one).
 
+### 7.34 Swedish letters that are no word, and the pairs the table cut away (owner's decision, 2027-01-01)
+
+**Intent.** The owner types Swedish `å` and `ä` as a plain `a` (7.31). In the recording of 2027-01-01 one word came out wrong five times of five: they typed `ater`, meant `äter`, and the space wrote `åter`; four times they deleted it and tapped `äter`, once they went back into the word. On 2027-01-01: "wouldn't the keyboard learn after I fix multiple äter to åter? I'd expect to have some sort of learning, increasing the frequency of the words or word pairs similar to swiftkey." Of three candidates put to them they chose two: this rule, and a test of why learned pairs do not come (package 40, not this section). The wish here is that letters which are no word and have more than one marked spelling come out as the word that is meant, from the first time. When the count below showed that the word before alone would not do it, and that the pairs the table of 7.21 cuts away matter more for the words of 7.31 than for these, the owner chose to take both in one package: "c+ makes more sense then".
+
+**What 0.24.0 does today.** The rule of 7.31 is asked only where the typed letters are themselves a word of an enabled language (`MarkedTwins.ask` answers nothing where they are a word nowhere). Letters that are no word stay with the keyboard's own corrector, which looks letters up without their marks and writes the spelling its list counts higher: `åter` (146) over `äter` (132), `förlät` (79) over `förlåt` (77), `jäsa` (90) over `jaså` (47). It does not look at the word before, and it writes the same word again after it was taken back. Where the rule of 7.31 is asked, it asks the Swedish table of 7.21, which holds for each word its 100 most frequent next words; `jag äter` and `han äter` are not among the 100 of `jag` and `han`, and the start of a sentence has no `jaså` among its 100.
+
+**How often.** Counted on 2027-01-01 by scripts outside the repository and by the bench of 7.31 (`twins.sh`), on the Swedish text collection of 7.21, on the words behind its first 150 million (37 and 39 million words), which the table never saw; nothing of the owner's but the last paragraph. Unit: a word of the tried text; "wrong" = the text has another word than would have been written for its plain spelling.
+
+*Letters that are no word.* 219 plain spellings are a word of no shipped list and have two or more marked spellings in the Swedish list; they are 3.27 of 1,000 words of text. Today is modelled as the corrector writing the spelling with the higher number in the list; the emulator's baseline of 7.31 and the recording agree with that model.
+
+| Wrong words per 1,000 words of text | |
+|---|---|
+| Today: the higher number in the list | 1.24 |
+| The word before with the table as shipped, else the higher number | 0.64 |
+| The spelling that is more frequent in text, no look at the word before | 0.22 |
+| The word before with the table as shipped, else the more frequent in text | 0.20 |
+| The word before with every pair seen 20 times, else the higher number | 0.20 |
+| The word before with every pair seen 20 times, else the more frequent in text | 0.15 |
+
+- The shipped table has a pair for 49 of 100 such words, the table without the cut for 87.
+- The list's numbers are the cause. Six spellings hold 1.02 of the 1.24: `förlat` 0.56, `jasa` 0.18, `ater` 0.13, `vagar`, `arlig`, `arligt`. In the first 150 million words `förlåt` stands 81,855 times and `förlät` 499, `jaså` 25,301 and `jäsa` 30, `äter` 19,445 and `åter` 2,903. For 50 of the 219 spellings the text has another spelling first than the list.
+- Of the 1.24, 0.74 are the first word of their sentence (`Förlåt`, `Jaså`).
+- For the 38 such spellings that are a word of the Turkish or an English list (`sag`, `halla`, `gang`; 7.31 asks these already) the order of the text does not help: 0.34 wrong with the shipped table and the list's number, 0.39 with the text's order. It is left out for them.
+
+*The words of 7.31, with the cut-away pairs.* The bench of 7.31, run with the tables of 0.24.0 and again with a Swedish table that keeps every pair seen 20 times (it answers the rule's questions as the kept pairs of this section will):
+
+| Per 1,000 words of text | Tables of 0.24.0 | Every pair kept |
+|---|---|---|
+| Swedish text: marked word left plain | 6.23 | 4.42 |
+| Swedish text: right plain word changed | 3.73 | 3.13 |
+| Swedish text: wrong one of several marked | 1.66 | 1.06 |
+| Swedish text: together | 11.63 | 8.61 |
+| Swedish text: a complete word with an offer on the bar | 33 | 57 |
+| Turkish text: words written as a twin | 0.0038 | 0.0044 |
+| English text: words written as a twin | 0.0028 | 0.0135 |
+
+- The price is in the last row: behind a word that is clearly Swedish the rule writes whatever the reading says, and with more pairs it writes more often in English text (`men at` as `men ät` 99 times, `man at` as `man åt` 57 times in 16.5 million words). It stays under the 0.05 of 7.31.
+- The cut-away pairs are few: of the pairs seen 20 times whose second word the rule can ask about, the shipped table holds 39,779 and cuts 16,965 (15,066 for the words of 7.31, 1,899 for the letters that are no word).
+
+*The owner's own typing.* The five `ater` all stood in sentences read as Swedish. Behind the word that stood before them the shipped table has no pair for either spelling in all five, and the table without the cut has `äter` ahead in one. The text's order writes `äter` in all five. On all ten recordings (442 kept words in Swedish sentences) the rule of 7.31 writes the same 41 twins with every pair kept as with the tables of 0.24.0: the gain of the kept pairs is counted on subtitles and is not seen in the owner's typing so far, where about one word would be expected at this size.
+
+All of it is counted on film subtitles and tried on film subtitles.
+
+**Goals.**
+
+1. Letters that are no word and have two or more marked spellings are written as the meant word: at most 0.3 wrong words per 1,000 words of Swedish text on the bench, where the model of today has about 1.24.
+2. The owner's five `ater` are written as `äter` when the recording is replayed.
+3. The words of 7.31: at most 9.5 wrong words per 1,000 words of Swedish text, where 0.24.0 has 11.6.
+4. Turkish and English typing is written as in 0.24.0, within the 0.05 of 7.31.
+5. The bar's guesses for the next word (7.21, 7.33) are the same as in 0.24.0, word for word.
+
+**Non-goals.**
+
+- Learning from what the owner takes back, and from their own pairs (package 40 looks at why HeliBoard's learning does not act; a rule on two take-backs was counted on 2027-01-01 and helps one word in a month of typing, this one).
+- Letters that are no word and have one marked spelling (`hjalpa`): the corrector has one choice and writes it.
+- The text's order for letters that are a word of another enabled language (`sag`, `halla`): counted above, no gain.
+- Kept pairs for Turkish and English: nothing asks for them.
+- `ö` typed as `o`, a keyboard without Turkish among its languages, two words before for these words: as in 7.31.
+
+**Anti-goals.** Letters that 0.24.0 leaves as typed (a word the owner taught the keyboard, letters the corrector has no correction for) written as a Swedish word. A next-word guess on the bar that differs from 0.24.0's. A Swedish word written in Turkish or English typing more often than 7.31 allows.
+
+**Approaches** (2027-01-01).
+
+- *A. The rule of 7.31 asked for these letters too, with the table as shipped, and the list's number where it has no pair.* No new data. 0.64 wrong per 1,000; none of the owner's five cases.
+- *B. A, and where the table has no pair, a small list that ships says which spelling is more frequent in text.* 0.20; five of five. A list of a few kilobytes.
+- *C. B, and the table keeps the pairs it cuts away for these letters.* 0.15. Alone not worth the change to the table: 0.05 per 1,000.
+- **C+. B, and the table keeps the cut-away pairs for every word the rule can ask about, the words of 7.31 among them. Chosen by the owner.** 0.15 for these letters and 8.6 in place of 11.6 for the words of 7.31 (its approach B of 2026-12-28, left for later there). The Swedish table grows by about 17,000 pairs.
+- *Learning from the owner's fixes.* Not chosen for this package; under B their word does not need it.
+- *Other numbers in the Swedish list.* The list is HeliBoard's and is replaced with every update of it; and no number decides between `åter` and `äter`, which are both needed.
+
+**The rule for letters that are no word.**
+
+*Which letters.* As 7.31 (two letters or more, letters only, one to four `a`, no capital behind the first, on a keyboard that lacks the key), and: they are a word of no enabled language, neither of the Swedish list nor of another's nor of the pack; and two or more of the spellings of 7.31 ("the twins": one or more `a` read as a letter the keyboard lacks, counted above 0 in the Swedish main dictionary) exist for them.
+
+*When it is asked.* Only where the keyboard's own corrector has a correction for these letters that the space would write, and that correction is one of the twins, capitals aside. So the rule never makes a correction where 0.24.0 makes none; it chooses which marked spelling is written. Because a Swedish word is written either way, the reading of the sentence's language (7.22) is not asked here: this holds in every sentence and for the first word of a box.
+
+*The choice.* The candidates are the twins; the typed letters are none.
+
+1. The word before is taken as in 7.31 (the start of a sentence is a word before of its own). The Swedish table is asked for each twin's weight behind it, in its 100 and in its kept pairs (below). The highest weight is chosen.
+2. Where no twin has a pair behind that word, where the highest weights are equal, or where no word before can be told: the twin that stands first in the order list (below) among those still equal.
+3. A twin the order list lacks stands behind every twin it has; among such twins the higher count in the Swedish list, and then the corrector's own word.
+
+*What is written.* The chosen twin, with the typed first capital, under the space's conditions for a twin (7.31). Where the chosen twin is the corrector's own word, the corrector writes it as in 0.24.0.
+
+*Taking back.* One backspace restores the typed letters. Nothing is remembered and nothing is left alone, as in 7.31. What the keyboard's own history learns from a word that stands is unchanged.
+
+*The bar.* Built at every key as in 7.31. The chosen twin stands in the middle with the typed letters beside it; the next twin by the same order takes the third place, so that one tap writes the other spelling, with or without a pair. A word that HeliBoard's own suggestions already show is not shown twice.
+
+**The order list.** For every plain spelling that is no word of the Swedish list and has two or more marked spellings in it (257 today, the 38 of another list among them; the rule reads the list only where the letters are a word of no enabled language): its marked spellings, the most frequent in the text first. The times are counted by the builder tool in the same reading of the Swedish text as the pairs (the first 150 million words) and kept beside the pairs in `data/next/`; equal times go by the higher count in the list. It ships for Swedish only.
+
+**The kept pairs.** The Swedish table gets a third part: every pair seen 20 times or more that the cut of 100 next words per word left out and whose second word is a word the rule can ask about. Those are the words of the Swedish list (counted above 0, small letters) that share their plain spelling with another such word: the marked spellings, and the plain spelling where it is a list word (`har` with `här` and `hår`; `åter` with `äter`). About 3,100 words and 17,000 pairs today. Words whose plain spelling has no second reading (`hjälpa`) are not among them.
+
+- `NextWords.weight` answers from the 100 and from the kept pairs; for the rule the two are one table. Every other question (`after`, `afterTwo`, `share`, `followers`, `pairs`) reads what it reads today and answers as with the table of 0.24.0.
+- The file's version becomes 4. The Turkish and English tables are written in the same version with no kept pairs. The reader takes version 4 only: the tables ship inside the app.
+- The rule of 7.31 itself is unchanged; it gets more pairs. That changes what it writes (the table above), what it offers on the bar (57 offers per 1,000 Swedish words in place of 33), and where the narrow place behind a clearly Swedish word writes.
+
+**The recording.** The keyboard's line names the chosen twin as in 7.31; what let it be written gets a third value beside `read` and `before`, for "the corrector was about to write a twin". The bench asks the rule for a keyboard of 0.25.0 or later (`Replay.ruleOf`), with the corrector's own word as the file records it; a file of an older keyboard is replayed under its own rule, and the bench's report says what the new rule would have written for its cases.
+
+**In the code** (names are the builder's). `MarkedTwins.Facts` gets the corrector's correction (null where it has none) and the order list's answer for plain letters; `MarkedTwins.ask` gets the branch for letters that are a word nowhere, with a place and a step of its own. `NextWords` and `NextWordsWriter` get the third part; the builder tool (`next-count`, `next-pack`) counts the times of the words with a second reading, writes the order list and keeps the pairs; `build-next-words.sh` hands it the Swedish dictionary for the list of those words, as it hands the dictionaries to `held-back` today. In the keyboard the rule is asked where it is asked today (`Suggest.kt`, through `SuffixBar.twin` and `SuffixChain.markedTwin`), with the first suggestion where it is the corrector's correction. `TwinReport` gets the rows of the proof; it models the corrector on public text as the spelling with the higher count, which is the model of the count above.
+
+**Proof, before the keyboard is touched.** The tables, the order list, the rule and the bench's report are built first. The build stops and the owner hears the numbers if one of these is not reached:
+
+1. Swedish text behind the first 150 million words, the sentence taken as read as Swedish, the words of 7.31: at most 9.5 wrong per 1,000 words, of them at most 4.0 right plain words changed; the row for today between 95 and 115 as in 7.31.
+2. The same text, letters that are no word with two or more twins, the corrector modelled as the higher count: the model of today between 1.0 and 1.5 wrong per 1,000 words; under the rule at most 0.3. The report lists the 25 spellings with the most wrong words under the rule.
+3. Turkish and English text, the sentence taken as not read as Swedish: at most 0.05 words written as a twin per 1,000 of each, with the most frequent ones listed. The new branch is not asked there (the text has no corrector); the row is for the kept pairs.
+4. The recordings. Kept words of sentences that hindsight takes as Turkish or English: at most 2 changed in all. The cases of the new branch (the phone's corrector wrote a twin of letters with two or more): how many the rule writes as another twin, and for how many of those that twin is what stood there in the end; the owner's five `ater` must be among them, all five written as the `ä` spelling. Counts only. More kept words changed than words made what the owner ended with stops the build.
+5. The bar in Swedish text: a complete word shows an offer for at most 1 word in 10. Turkish and English text: a twin on the bar at any key of at most 1 word in 1,000.
+6. The next-word guesses: the benches of 7.21 and 7.33 (`next.sh --proof` on the recordings, `phrases.sh`) print the same numbers with the new tables as with those of 0.24.0, and the pairs that `NextWords.pairs` lists are the same for all three languages.
+7. The Swedish table grows by at most 250 kilobytes.
+
+**Tests and the emulator.** Engine tests with made-up counts: `ater` behind a word with a pair for `äter`, behind one with a pair for `åter`, behind one with none (the order list), at the start of a sentence, with the corrector's word being each of the two, with no correction (nothing asked), with a correction that is no twin (nothing asked), letters with three twins (`halla` where it is a word nowhere), a twin the order list lacks, a capital, a keyboard that has one of the two keys, letters that are a word of another language (the rule of 7.31 as before). `NextWords`: a kept pair answers `weight` and is in no answer of `after`; a table without kept pairs; a file of version 3 is refused. In the keyboard `SuggestTest` (the rule writes in place of the corrector's twin; a word the corrector leaves stays; the third place), `RecordingLinesTest`, `ReplayTest`. The emulator's twin list (7.28, 7.31) gets lines, typed with 0.24.0 first as the baseline: the 15 most frequent of these spellings, each behind a word that speaks for one spelling, behind a word that speaks for the other, and as the first word of a sentence; `Förlat` and `Jasa` as the first word of a box left in Turkish and of one left in English; `ater` taken back with a backspace and typed again; a tap on the third place; ten lines with words of 7.31 behind a word whose pair the table of 0.24.0 cut away, chosen from the bench's report. The whole sweep is typed: the change is in the tables and in shared code at the space.
+
+**Version.** Package 39, version 0.25.0 (version code 41): the builder tool, the tables and the order list, the rule and the bench first, the proof, then the keyboard, the full sweep, one independent review of the whole branch. A changelog section, a news file for the version (the Turkish one in the voice of the earlier ones), a paragraph in the README. Merge, push and release each wait for the owner's word.
+
+**The builder's calls in this section** (the owner chose C+ and was shown five calls on 2027-01-01 without correcting them; the first of these takes one of the five back): the rule is asked wherever the corrector is about to write a twin, not only in a sentence read as Swedish, and only there; the typed letters are no candidate; the order list decides before the list's count and only for letters that are a word nowhere; the other twin always has the third place; the kept pairs serve the narrow place of 7.31 too, at the price shown for English text; the bar's next-word guesses do not read the kept pairs; the proof's seven lines and their numbers.
+
+**Left to the builder.** The names. Where the order list is stored (a part of `sv.next` or a small file beside it) and how the keyboard reads it. The layout of the kept pairs in the file. How the corrector's word reaches the rule at every key. The value's name in the recording. Whether `TwinReport` reads the corrector's model from the dictionaries it already opens.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -2414,6 +2532,9 @@ Each is a stopping point. The detailed plan is written separately.
 | 38 | The bar without the wait (7.32; the owner's decision, 2026-12-29; `docs/wp38-notes.md`). The bar is refreshed right after a key, not 100 ms later; a held key and a word taken up again keep the wait; one setting brings the old wait back | The owner types some days each way. On the emulator the time from a key to the bar's new words with the setting on and off, a held backspace, and the lists against their baselines (the notes have the numbers) | 0.23.1 |
 
 | 37 | The bar looks two words back (7.33; the owner's decision, 2026-12-29; `docs/wp37-notes.md`). Each language's table gets a second level, for two words in a row; a guess that follows them often enough takes the middle place. Builder tool, tables and bench first, then the keyboard | `have a nice` shows `day`, `çok teşekkür` shows `ederim`, and behind `as soon as` the letter `p` shows `possible`; a table that says what the new bar would have shown in the recordings and on a list of 70 phrases | 0.24.0 |
+| 39 | Swedish letters that are no word, and the pairs the table cut away (7.34; the owner's decision, 2027-01-01). Where the keyboard's own corrector is about to write one of several marked spellings (`ater`: `åter`, `äter`), the word before chooses, and a small list of which spelling is more frequent in text where no pair speaks; the Swedish table keeps the pairs it cut away for the words the rule asks about. Builder tool, tables and bench first, then the keyboard | `ater` comes out as `äter`, `Förlat` as `Förlåt`, `Jasa` as `Jaså`; a table that says what the rule would write on Swedish text and in the recordings | 0.25.0 |
+
+**State on 2027-01-01:** package 39 (7.34) was designed after a count on Swedish text and on the recording of that day: the word before alone does not reach the owner's word, a list of the more frequent spelling does, and the owner chose to keep the table's cut-away pairs for the words of 7.31 as well. Nothing of it is built.
 
 **State on 2026-12-30:** package 37 (7.33) is released as version 0.24.0 (`docs/wp37-notes.md`): the bench's proof was reached on all lines with triples seen at least 100 times and a share of 40%, the tables are 1.8 MB larger, the keyboard asks the two words before at the three places of the bar, and the recording names such a guess. The emulator's lists: 855 of 857 lines as the baseline on the final build; the two others were one word in a minute in which the emulator stood still, and the list typed again was the baseline's on 0.23.1 and on 0.24.0. The owner said on 2026-12-29 that it may be released once it is done. Open: their phone test and a recording on 0.24.0.
 
@@ -2481,7 +2602,7 @@ Each is a stopping point. The detailed plan is written separately.
 - Designed as package 12 (7.16): proper nouns with an apostrophe before the suffix (`Ankara'ya`), from a built-in list. Left for later there: names the list lacks, abbreviations and numbers before a suffix (`TBMM'de`, `5'te`).
 - Built as package 14 (7.21, version 0.15.0): the next word from the word before, from a table of word pairs. Left for later there: a neural model on the phone (measured on the PC as a ceiling), more than one word before (designed as package 37, 7.33: two words before; left for later there: three words, an entry of two words in one tap, a pair's guess in the middle place), a Turkish stem guessed without its suffixes, tables for other languages.
 - Proposed as package 15 (owner's wish, 2026-12-15; not designed): suffix suggestions that fit the sentence. Today a word's continuations are ranked by the word alone (7.3), so after `ben bunu yap` the bar may show `yaparsın` beside `yaparım`. It starts with a count on the recordings of how often the words before say which person is meant. Counted on 2026-12-24 on the four recordings: 105 verbs in the first or second person in 2,531 Turkish words, 81 of them with no pronoun before; behind a pronoun the wanted form was already on the bar for 22 of 24, and a rule would show it earlier for 2 words and later for 3. Shelved by the owner the same day, to be looked at again if many suggestions in the wrong person are seen.
-- Built as package 36 (7.31, version 0.23.0): Swedish `å` and `ä` from a plain `a`, chosen by the word before. Left for later there: a small table of its own for these words, `ö` from `o`, a keyboard without Turkish, plain letters that are no word, the first word of a box.
+- Built as package 36 (7.31, version 0.23.0): Swedish `å` and `ä` from a plain `a`, chosen by the word before. Left for later there: a small table of its own for these words and plain letters that are no word (both designed as package 39, 7.34), `ö` from `o`, a keyboard without Turkish, the first word of a box.
 - Designed as package 16 (7.22, 2026-12-23): the sentence's language. Left for later there: a rule that writes `I'll` for `ill` by the word before, and Swedish letters from plain typing. As it was proposed on 2026-12-15: The owner sees a Swedish sentence treated as Turkish after its first word (`jag`), `ar` left as it is with no `är` on the bar, and in English `i` and `ill` sometimes left where they should become `I` and `I'll`. Read from the code: the language comes from HeliBoard's counter per language (`DictionaryFacilitatorImpl.adjustConfidences`), which after Turkish text needs two words of another language to leave Turkish, gives a tie to the keyboard's first language, and counts a Swedish word typed with `a` for `ä` or `å` as the Turkish word it also is; and no letter of Swedish is restored from plain typing as Turkish letters are (7.14). In the three recordings: 30 times `i` alone, 4 left small, each without `I` on the bar; 12 of `ill`, `im`, `ive`, `id`, 7 corrected, 3 tapped, 2 left; about 40 words in a Swedish sentence, too few to judge. It starts with a replay of that counter over the recordings with the app's word lists.
 - Learning the user's own tapping habits for fixing wrong letters, possibly with a heat map of where keys are really hit (7.10). It was planned as package 8, on the numbers per key of 7.11, until the first recording showed it would break about twice as many words as it fixes; package 8 was re-aimed at the corrections the keyboard missed (7.13).
 - Missing, extra or swapped letters, and a missed space bar (left out of 7.11).
