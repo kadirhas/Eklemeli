@@ -2440,6 +2440,41 @@ All of it is counted on film subtitles and tried on film subtitles.
 - The emulator's lines are a list of their own (`twin-choice-list.txt`, 62 lines): 43 as meant with 0.24.0, 60 with 0.25.0. The whole sweep (13 lists, 919 lines) with the signed 0.25.0: twelve lists as their baselines line for line, and in the list of 0.23.0 (`twins`, 93 lines) six lines changed, all to the meant text (86 → 92 as meant; four by a kept pair, two by the new rule; typed twice). Nothing Turkish or English changed (`docs/wp39-notes.md`).
 - **Found on the emulator, not built:** `Förlat` as the first word behind a Turkish or an English sentence stays as typed, as in 0.24.0. The keyboard takes the letters for a foreign word that can carry Turkish endings there and keeps such a word as typed, so its corrector is about to write nothing and the rule is not asked. Asking the rule where the keyboard holds its own corrector back would write where 0.24.0 writes nothing; it is put to the owner as a question.
 
+### 7.35 The sweep in half the time (the owner's choice, 2027-01-01; approved by the owner 2027-01-02)
+
+**Why.** The sweep of 7.28 had grown to 919 lines in 13 lists and took about three hours with 0.25.0. The owner waits for it before every release ("these sweeps are taking so much time") and asked for a package that makes it faster. It is tooling only: no list, no baseline and no code of the keyboard changes, so it has no version and no news text.
+
+**Where the time goes (measured on the emulator with 0.25.0, 2027-01-01).** The sweep is 13,000 touches in 700 boxes, with 13 clean starts.
+
+| Part | Measured | Share of the sweep |
+|---|---|---|
+| The script's pause after every touch | 0.45 s | about half |
+| The keyboard's own work for a key | about 0.2 s (0.47 s in the first minute after a boot) | about a fifth |
+| Reading the box after a line (`uiautomator dump`, which waits a second for a quiet screen) | 2.3 to 3.9 s | about a quarter, with the 0.6 s wait before it |
+| Emptying the box | 1.2 s, of which 0.8 s are waits | the rest, together with |
+| A clean start | about 85 s (three starts of 24 s) | the clean starts |
+
+Sending a touch costs 0.02 s where no key is. Of the 13,000 touches 9,610 are followed by a letter or a digit, and 3,390 by a space, a mark, a backspace, a tap on the bar or the end of the line.
+
+**Approaches.**
+- *One open channel for the touches* (the first idea: `sendevent`, or one program on the emulator that sends them). Not taken: the sending is 0.02 s of a touch; what takes the time is the pause and the keyboard.
+- *Compiling the keyboard's code on the emulator after the install.* Tried: the time for a key did not change.
+- *Two emulators that share the lists.* Not now: one emulator typing without pauses kept the computer's 12 threads about three quarters busy, and a stalled emulator shows as lines that differ. Not tried with two.
+- *Pace by what follows, and a reader for the box* (taken, the owner's approval): the waits go where the keyboard needs them, and the box is read by a program that is already running.
+
+**What changes.**
+1. **The pause depends on the touch that follows.** Before a letter or a digit a short pause; before a space, a mark, enter, a backspace, shift, the key that changes the page, a tap on the bar, and behind the last touch of a line, the full pause. The keyboard has to have its words ready before a key that writes one or taps one; between two letters it only has to have taken the key, and the touch itself already waits for that. The values are found by typing (the builder's call), starting from 0.05 s and 0.45 s.
+2. **A small program on the emulator reads the box.** `suffix-engine/emulator/helper/` holds its source (Java, run by the emulator's `app_process`, as `uiautomator` itself is); the sweep builds it with the tools of the Android kit when it is missing or older than its source, into a folder git does not keep, and starts it once per list. It reads the same thing the screen dump reads: the text of the first text box on screen as the accessibility service sees it (an empty box reads as its hint, as before). It connects to that service for each read and lets go of it again, as the dump does: while the keyboard is typed on, no accessibility service is on, as on the owner's phone. A read is repeated until two in a row say the same, so that a late answer of the text box is not missed. Where the program cannot be built or started, the scripts read with the screen dump as before and say so.
+3. **Emptying the box** waits less and is checked: the box is read, and emptied again if it still holds text.
+4. **A clean start** keeps its three starts (the first start after cleared data can read half a word list). Each wait ends when what it waits for is there (the keyboard shows; the word lists on disk no longer grow), with the old wait as the upper limit. The third start, the one that is typed on, keeps a fixed wait for the lists to be read.
+5. **The old pace stays** as a switch (`--steady`): every touch followed by the full pause. A line that differs can be typed at the old pace before anyone reads code.
+
+**Proof.** With the signed 0.25.0 the whole sweep at the new pace comes out as the baseline, line for line, two times in a row, and nothing is taken over with `accept`. A line that holds only at the old pace gets a longer wait by a rule that names why; the baseline is not moved to fit the pace. The time of both sweeps is written down beside the 185 minutes of the old pace.
+
+**Expected.** About half the time: about an hour and a half for everything, about 40 minutes for the quick part (80 today). It is a sum of the measured parts, not a promise; the keyboard's 0.2 s for a key is the floor no pause gets under.
+
+**What it does not do.** It types the same lines, so a list of 181 names still takes its keys. Which lists are typed before which release stays as 7.28 has it.
+
 ## 8. How it plugs into HeliBoard
 
 Findings from reading HeliBoard's source at version 4.3-beta2:
@@ -2546,6 +2581,7 @@ Each is a stopping point. The detailed plan is written separately.
 
 | 37 | The bar looks two words back (7.33; the owner's decision, 2026-12-29; `docs/wp37-notes.md`). Each language's table gets a second level, for two words in a row; a guess that follows them often enough takes the middle place. Builder tool, tables and bench first, then the keyboard | `have a nice` shows `day`, `çok teşekkür` shows `ederim`, and behind `as soon as` the letter `p` shows `possible`; a table that says what the new bar would have shown in the recordings and on a list of 70 phrases | 0.24.0 |
 | 39 | Swedish letters that are no word, and the pairs the table cut away (7.34; the owner's decision, 2027-01-01). Where the keyboard's own corrector is about to write one of several marked spellings (`ater`: `åter`, `äter`), the word before chooses, and a small list of which spelling is more frequent in text where no pair speaks; the Swedish table keeps the pairs it cut away for the words the rule asks about. Builder tool, tables and bench first, then the keyboard | `ater` comes out as `äter`, `Förlat` as `Förlåt`, `Jasa` as `Jaså`; a table that says what the rule would write on Swedish text and in the recordings. **Built 2027-01-01** (`docs/wp39-notes.md`): letters that are no word written wrong 1.26 → 0.17 per 1,000 Swedish words, the words of 0.23.0's rule 11.6 → 8.6; 0 of 5,666 recorded words changed against what was kept; emulator 43 → 60 of the 62 new lines as meant, the older lists unchanged but for six Swedish lines that came right. `Förlat` as the first word behind a Turkish or an English sentence stays as typed (not built, the owner's question) | 0.25.0 |
+| 41 | The sweep in half the time (7.35; the owner's choice, 2027-01-01). Tooling only: the pause after a touch depends on the touch that follows, a small program on the emulator reads the box, emptying and clean starts wait for what they need. No list, baseline or keyboard code changes; no version | `sweep.py run <apk>` types the same 919 lines against the same baselines in about half the time |
 
 **State on 2027-01-01 (evening):** package 39 (7.34) is built as version 0.25.0 on a local branch (`docs/wp39-notes.md`): the proof was reached on all seven lines, the emulator types 60 of its 62 new lines as meant (43 with 0.24.0) and its older lists as before but for six Swedish lines that came right, one independent review found no defect in the keyboard's path. It is not merged and not released: each waits for the owner's word. Open: `Förlat` as the first word behind a Turkish or an English sentence, which stays as typed.
 
