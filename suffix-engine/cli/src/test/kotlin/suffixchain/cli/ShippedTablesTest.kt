@@ -42,6 +42,30 @@ class ShippedTablesTest {
         assertTrue(bytes <= 5_250_559L + 4_000_000L, "the three tables are $bytes bytes")
     }
 
+    /**
+     * Design 7.34: the Swedish table keeps the pairs its limit cut away for the words the twin rule
+     * asks about, within 250,000 bytes over 0.24.0's 1,754,374; the other two keep none. The
+     * order list beside it has the spellings that text has first where the list's counts say otherwise.
+     */
+    @Test
+    fun theSwedishTableKeepsPairsAndHasItsOrderList() {
+        val swedish = File(ShippedTables.folder(), "sv.next")
+        val table = NextWords.open(ByteBuffer.wrap(swedish.readBytes()))
+        assertTrue(table.keptCount in 10_000..25_000, "the Swedish table keeps ${table.keptCount} pairs")
+        assertTrue(swedish.length() <= 1_754_374L + 250_000L, "the Swedish table is ${swedish.length()} bytes")
+        assertTrue(table.isKept("jag", "äter") && table.weight("jag", "äter") > 0, "jag äter is a kept pair")
+        assertEquals(emptyList(), table.after("jag", 200, "äte"))
+        for (language in listOf("tr", "en")) {
+            assertEquals(0, NextWords.open(ByteBuffer.wrap(File(ShippedTables.folder(), "$language.next").readBytes())).keptCount, language)
+        }
+        val order = File(ShippedTables.folder(), "sv.order").useLines(Charsets.UTF_8) { suffixchain.engine.TwinOrder.read(it) }
+        assertTrue(order.size in 200..320, "the order list has ${order.size} lines")
+        assertEquals(listOf("äter", "åter"), order.of("ater"))
+        assertEquals("förlåt", order.of("förlat").first())
+        assertEquals("jaså", order.of("jasa").first())
+        assertEquals(emptyList(), order.of("har"))
+    }
+
     /** The share the proof of package 37 chose on the recordings: 40% of the times the two words stood in a row. */
     @Test
     fun theShareOfAStrongGuessIsTheOneTheProofChose() {
