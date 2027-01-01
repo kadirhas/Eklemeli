@@ -15,6 +15,10 @@ import helium314.keyboard.ShadowBinaryDictionaryUtils
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowLocaleManagerCompat
 import helium314.keyboard.event.Event
+import io.github.kadirhas.eklemeli.recording.Recording
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.keyboard.KeyboardElement
 import helium314.keyboard.keyboard.KeyboardLayoutSet
@@ -1789,6 +1793,38 @@ class SuggestTest {
         assert(results.willAutoCorrect) { words(results) }
         assertEquals("yapacak", written(results).word)
         assertEquals(emptyList(), ours(results).filter { word -> word.any { it in "åä" } })
+    }
+
+    @Test fun `the recording names the chosen twin, the other twin as an offer, and none where another rule writes`() {
+        val lines = java.util.Collections.synchronizedList(mutableListOf<String>())
+        Recording.resetForTest()
+        Recording.attach(latinIME, { true }, {}, { _, _ -> }, {})
+        Recording.startForTest(lines)
+        latinIME.prefs().edit { putBoolean(Recording.PREF_MODE, true) }
+        try {
+            Recording.toggle(android.view.inputmethod.EditorInfo().apply { packageName = "a"; inputType = android.text.InputType.TYPE_CLASS_TEXT })
+            /** The `twin` field of the keyboard's line for [word], typed key by key; null where the line has none. */
+            fun twinOf(word: String, ask: () -> SuggestedWords): String? {
+                word.forEach { Recording.key(it.code, Event.NOT_A_KEY_CODE, 588, 70, false) }
+                lines.clear()
+                val results = ask()
+                val line = lines.toList().map { Json.parseToJsonElement(it).jsonObject }.last { it["e"]!!.jsonPrimitive.content == "engine" }
+                assertEquals(word, line["typed"]!!.jsonPrimitive.content)
+                Recording.word(word, written(results).word, false, " ")
+                return line["twin"]?.toString()
+            }
+            // the rule chose another spelling than the corrector's: the space writes it, and the line says by what
+            typeWithCorrector("åter", "äter")
+            assertEquals("""{"w":"äter","by":"corrector"}""", twinOf("ater") { typed("ater", before = "bilen") })
+            // the rule chose the corrector's own spelling: the corrector writes it, the other one is an offer
+            typeWithCorrector("äter", "åter")
+            assertEquals("""{"w":"åter"}""", twinOf("ater") { typed("ater", before = "bilen") })
+            // the engine's fix is written: no twin of the corrector's place is named
+            typeWithCorrector("yäoacak", "yåoacak", sentence = turkish)
+            assertEquals(null, twinOf("yaoacak") { typed("yaoacak", 2 to 'p') })
+        } finally {
+            Recording.resetForTest()
+        }
     }
 
     @Test fun `with correction off or a reopened word the corrector has no word and nothing is asked`() {
