@@ -59,6 +59,9 @@ private const val USAGE = """usage:
                                  --share: from which share (200 is every time) a guess counts as strong
   next-dump <table>              every pair of a table of word pairs, one a line: before<TAB>next<TAB>weight, sorted
                                  by the line's text, <s> for the start of a sentence; for comparing two tables
+  $TWIN_WORDS_USAGE
+                                 the words of the Swedish list that share their plain spelling (an a for every å
+                                 and ä) with another, one a line as plain spelling, word, count (design 7.34)
   $TWINS_USAGE
                                  Swedish å and ä from a plain a (design 7.31): what the rule would write on public
                                  text (--as sv: typed with a plain a; --as other: Turkish or English text as it is)
@@ -271,6 +274,7 @@ private fun run(args: Array<String>) {
         args.isNotEmpty() && args[0] == "language" -> languageReport(args.drop(1))
         args.isNotEmpty() && args[0] == "twins" -> twinReport(args.drop(1))
         args.isNotEmpty() && args[0] == "held-back" -> heldBack(args.drop(1))
+        args.isNotEmpty() && args[0] == "twin-words" -> twinWords(args.drop(1))
         args.size == 2 && args[0] == "next-dump" -> {
             val out = java.io.PrintStream(java.io.FileOutputStream(java.io.FileDescriptor.out).buffered(), false, "UTF-8")
             NextDump.lines(suffixchain.engine.NextWords.open(java.nio.ByteBuffer.wrap(File(args[1]).readBytes()))).forEach { out.print(it + "\n") }
@@ -357,6 +361,33 @@ private fun run(args: Array<String>) {
             exitProcess(2)
         }
     }
+}
+
+/**
+ * Writes the words the rule for marked twins can ask the Swedish table about (design 7.34,
+ * [TwinWords]), one a line as plain spelling, word and count, for `next-count --times-of` and
+ * `next-pack --twin-words`.
+ */
+private fun twinWords(args: List<String>) {
+    val options = HashMap<String, String>()
+    var at = 0
+    while (at < args.size) {
+        val name = args[at].removePrefix("--")
+        val value = args.getOrNull(at + 1)
+        if (!args[at].startsWith("--") || value == null || name !in setOf("dict", "out")) throw IllegalArgumentException("usage: $TWIN_WORDS_USAGE")
+        options[name] = value
+        at += 2
+    }
+    val dict = options["dict"]?.let(::File)
+    val out = options["out"]?.let(::File)
+    if (dict == null || out == null) throw IllegalArgumentException("usage: $TWIN_WORDS_USAGE")
+    val words = TwinWords.of(DictWords.readCounted(dict.readBytes()))
+    out.bufferedWriter(Charsets.UTF_8).use { writer -> TwinWords.lines(words).forEach { writer.write(it + "\n") } }
+    val groups = words.groupBy { it.plain }
+    println(
+        "${words.size} words share their plain spelling with another, under ${groups.size} plain spellings; " +
+            "${groups.count { (plain, list) -> list.none { it.word == plain } }} of those are no word of the list themselves",
+    )
 }
 
 private const val HELD_BACK_USAGE = "held-back --language <tag> --dict <main.dict> [--dict <main.dict> ...] [--pack <pack>] --pairs <tsv> --out <file>"

@@ -2,6 +2,7 @@ package suffixchain.builder
 
 import suffixchain.engine.NextWordsWriter
 import suffixchain.engine.Sentences
+import suffixchain.engine.TwinOrder
 import suffixchain.engine.TwoWords
 import java.io.File
 import java.util.Locale
@@ -14,7 +15,10 @@ import kotlin.system.exitProcess
  * limits is made without reading the text again: `next-count` reads the text and writes every
  * pair seen often enough, with the words it takes for names; `next-pack` writes a table from them.
  * Since design 7.33 `next-count` also counts the triples, two words in a row and the word behind
- * them, and `next-pack` writes them as the table's second level.
+ * them, and `next-pack` writes them as the table's second level. Since design 7.34 `next-count`
+ * also says how often given words stand in the text, and `next-pack` keeps the pairs its limit
+ * cuts away where their next word is one of those words, and writes the order list of
+ * [TwinOrder] from the times.
  */
 object NextWordsTool {
     /**
@@ -23,8 +27,12 @@ object NextWordsTool {
      * @param names the words that are written with a capital inside a sentence more often than not
      * @param words how many words were read
      * @param triples two words in a row and a word that followed them, with how often
+     * @param times for the words that were asked about: how often each stood in the text that was read
      */
-    class Counted(val pairs: List<Triple<String, String, Long>>, val names: Set<String>, val words: Long, val triples: List<ThreeWords>)
+    class Counted(
+        val pairs: List<Triple<String, String, Long>>, val names: Set<String>, val words: Long, val triples: List<ThreeWords>,
+        val times: Map<String, Long> = emptyMap(),
+    )
 
     /** Three words in a row, in small letters, and how often; [twoBack] may be [Sentences.START]. */
     class ThreeWords(val twoBack: String, val before: String, val next: String, val count: Long)
@@ -43,8 +51,12 @@ object NextWordsTool {
      * Words are lowered by the rules of [language]. Every pair seen at least [minCount] times is
      * returned, and with [minTriples] above 0 every triple seen at least that often: three in a
      * row by the pairs' rules, the first a word or a sentence's start, none of them a rare word.
+     * For every word of [timesOf], in small letters, how often it stood in the words that were
+     * read, whether often enough for a pair or not (design 7.34).
      */
-    fun count(lines: () -> Sequence<String>, language: String, maxWords: Long, minCount: Int, minTriples: Int = 0): Counted {
+    fun count(
+        lines: () -> Sequence<String>, language: String, maxWords: Long, minCount: Int, minTriples: Int = 0, timesOf: Set<String> = emptySet(),
+    ): Counted {
         val locale = Locale.forLanguageTag(language)
         // per word: how often, how often not first in its sentence, and how often with a capital there
         val seen = HashMap<String, IntArray>()
@@ -65,6 +77,7 @@ object NextWordsTool {
             }
             if (words >= maxWords) break
         }
+        val times = timesOf.associateWith { (seen[it]?.get(0) ?: 0).toLong() }
         val shown = SHOWN[language] ?: emptyMap()
         val names = HashSet<String>()
         val ids = HashMap<String, Int>()
@@ -95,7 +108,7 @@ object NextWordsTool {
         // the pairs' arrays are let go before the triples' are made
         val pairs = pairsOf(stream, spelled, minCount)
         val triples = if (minTriples > 0) triplesOf(stream, spelled, minTriples) else emptyList()
-        return Counted(pairs, names, words, triples)
+        return Counted(pairs, names, words, triples, times)
     }
 
     private fun pairsOf(stream: IntArray, spelled: List<String>, minCount: Int): List<Triple<String, String, Long>> {
@@ -166,6 +179,41 @@ object NextWordsTool {
     }
 
     /**
+     * The kept pairs (design 7.34): of the pairs that [table] leaves out with the same arguments
+     * because a word before has more than [maxPerWord] next words, those whose next word is one
+     * of [asked]. A pair seen fewer than [minCount] times and a name are left out as there.
+     */
+    fun kept(
+        language: String, pairs: Sequence<Triple<String, String, Long>>, names: Set<String>, minCount: Int, maxPerWord: Int, keepNames: Boolean,
+        asked: Set<String>,
+    ): Map<String, List<Pair<String, Long>>> {
+        val shown = SHOWN[language] ?: emptyMap()
+        val followers = HashMap<String, ArrayList<Pair<String, Long>>>()
+        for ((before, next, count) in pairs) {
+            if (count < minCount) continue
+            if (!keepNames && next in names && next !in shown) continue
+            followers.getOrPut(before) { ArrayList() }.add(next to count)
+        }
+        return followers.mapValues { (_, list) ->
+            list.sortedWith(compareByDescending<Pair<String, Long>> { it.second }.thenBy { it.first }).drop(maxPerWord).filter { it.first in asked }
+        }.filterValues { it.isNotEmpty() }
+    }
+
+    /**
+     * The order list (design 7.34, [TwinOrder]) from the words of `cli twin-words`, each as plain
+     * spelling, word and the list's count: for every plain spelling that is none of its own words
+     * and has two or more, those words by how often they stand in the text ([times], 0 for a word
+     * it does not name), then by the list's count, then by their spelling.
+     */
+    fun order(words: List<Triple<String, String, Int>>, times: Map<String, Long>): Map<String, List<String>> =
+        words.groupBy { it.first }
+            .filter { (plain, list) -> list.size >= 2 && list.none { it.second == plain } }
+            .mapValues { (_, list) ->
+                list.sortedWith(compareByDescending<Triple<String, String, Int>> { times[it.second] ?: 0L }.thenByDescending { it.third }.thenBy { it.second })
+                    .map { it.second }
+            }
+
+    /**
      * The table's second level (design 7.33): for two words in a row the words that follow them,
      * each seen at least [minCount] times behind the two. An entry's `times` is how often its two
      * words stood in a row, [pairCount] of them, from the pairs as they were counted (before any
@@ -190,7 +238,7 @@ object NextWordsTool {
         }
     }
 
-    private const val COUNT_USAGE = """usage: next-count --text <file> --language <tag> --pairs-out <tsv> --names-out <file> [--words N] [--min-count N] [--triples-out <tsv> [--min-triples N]]
+    private const val COUNT_USAGE = """usage: next-count --text <file> --language <tag> --pairs-out <tsv> --names-out <file> [--words N] [--min-count N] [--triples-out <tsv> [--min-triples N]] [--times-of <tsv> --times-out <tsv>]
 
   --text        the text, one sentence or several a line, plain or .gz
   --language    whose rules make small letters: tr, en, sv ...
@@ -201,9 +249,11 @@ object NextWordsTool {
   --triples-out every two words in a row with a word that followed them min-triples times or more:
                 word, word, next word, count; <s> is the start of a sentence
   --min-triples default 50
+  --times-of    the words of `cli twin-words` (plain spelling, word, count a line); with
+  --times-out   how often each of those words stood in the text that was read: word, times
 """
 
-    private const val PACK_USAGE = """usage: next-pack --pairs <tsv> --names <file> --language <tag> --out <table> [--held-back <file>] [--min-count N] [--max-per-word N] [--keep-names true] [--triples <tsv> [--min-triples N]]
+    private const val PACK_USAGE = """usage: next-pack --pairs <tsv> --names <file> --language <tag> --out <table> [--held-back <file>] [--min-count N] [--max-per-word N] [--keep-names true] [--triples <tsv> [--min-triples N]] [--twin-words <tsv> [--times <tsv> --order-out <file>]]
 
   --pairs, --names  what next-count wrote
   --out             the table the keyboard reads
@@ -216,6 +266,11 @@ object NextWordsTool {
   --triples         what next-count wrote with --triples-out: the table gets a second level, the words
                     that follow two words in a row; without it the table has none
   --min-triples     leave out triples seen fewer times (default 50)
+  --twin-words      the words of `cli twin-words`: the pairs that --max-per-word cuts away are kept
+                    for the rule's questions where their next word is one of them (design 7.34)
+  --times           what next-count wrote with --times-out; with
+  --order-out       the order list is written: for plain letters that are no list word, their
+                    spellings with å or ä, the most frequent in the text first
 """
 
     fun countCommand(args: List<String>) {
@@ -229,9 +284,13 @@ object NextWordsTool {
             exitProcess(2)
         }
         val startMillis = System.currentTimeMillis()
+        val timesOf = options["times-of"]?.let(::File)
+        val timesOut = options["times-out"]?.let(::File)
+        require((timesOf == null) == (timesOut == null)) { "--times-of and --times-out go together" }
+        val asked = timesOf?.let(::twinWords)?.mapTo(HashSet()) { it.second } ?: emptySet()
         val triplesOut = options["triples-out"]?.let(::File)
         val minTriples = if (triplesOut == null) 0 else (options["min-triples"] ?: "50").toInt().also { require(it > 0) { "--min-triples takes a number above 0" } }
-        val counted = count({ linesOf(text) }, language, (options["words"] ?: "150000000").toLong(), (options["min-count"] ?: "20").toInt(), minTriples)
+        val counted = count({ linesOf(text) }, language, (options["words"] ?: "150000000").toLong(), (options["min-count"] ?: "20").toInt(), minTriples, asked)
         fun sign(word: String) = if (word == Sentences.START) START_SIGN else word
         pairsOut.bufferedWriter(Charsets.UTF_8).use { writer ->
             for ((before, next, count) in counted.pairs) writer.write("${sign(before)}\t$next\t$count\n")
@@ -240,9 +299,13 @@ object NextWordsTool {
         triplesOut?.bufferedWriter(Charsets.UTF_8)?.use { writer ->
             for (triple in counted.triples) writer.write("${sign(triple.twoBack)}\t${triple.before}\t${triple.next}\t${triple.count}\n")
         }
+        timesOut?.bufferedWriter(Charsets.UTF_8)?.use { writer ->
+            for ((word, times) in counted.times.toSortedMap()) writer.write("$word\t$times\n")
+        }
         println(
             "$language: ${counted.words} words read, ${counted.pairs.size} pairs, ${counted.names.size} names" +
-                (if (triplesOut != null) ", ${counted.triples.size} triples" else "") + ", ${(System.currentTimeMillis() - startMillis) / 1000} s",
+                (if (triplesOut != null) ", ${counted.triples.size} triples" else "") +
+                (if (timesOut != null) ", the times of ${counted.times.size} words" else "") + ", ${(System.currentTimeMillis() - startMillis) / 1000} s",
         )
     }
 
@@ -275,15 +338,42 @@ object NextWordsTool {
                 )
             }
         } ?: emptyList()
-        out.outputStream().use { NextWordsWriter.write(language, followers, SHOWN[language] ?: emptyMap(), it, heldBack, twoWords) }
+        val minCount = (options["min-count"] ?: "20").toInt()
+        val maxPerWord = (options["max-per-word"] ?: "100").toInt()
+        val twins = options["twin-words"]?.let(::File)?.let(::twinWords)
+        val keptPairs = if (twins == null) emptyMap() else pairs.useLines(Charsets.UTF_8) { lines ->
+            kept(language, pairLines(lines), struck, minCount, maxPerWord, options["keep-names"] == "true", twins.mapTo(HashSet()) { it.second })
+        }
+        val orderOut = options["order-out"]?.let(::File)
+        val timesFile = options["times"]?.let(::File)
+        require((orderOut == null) == (timesFile == null) && (orderOut == null || twins != null)) { "--order-out needs --twin-words and --times" }
+        val order = if (orderOut == null || twins == null || timesFile == null) null else {
+            val times = timesFile.useLines(Charsets.UTF_8) { lines ->
+                lines.map { it.split('\t') }.filter { it.size == 2 }.associate { it[0] to it[1].toLong() }
+            }
+            val missing = twins.count { it.second !in times }
+            require(missing == 0) { "$missing of the twin words have no line in ${timesFile.path}: it was not counted for this list of words" }
+            order(twins, times)
+        }
+        orderOut?.bufferedWriter(Charsets.UTF_8)?.use { writer -> TwinOrder.lines(order!!).forEach { writer.write(it + "\n") } }
+        out.outputStream().use { NextWordsWriter.write(language, followers, SHOWN[language] ?: emptyMap(), it, heldBack, twoWords, keptPairs) }
         val offered = followers.values.flatMapTo(HashSet()) { list -> list.map { it.first } }
         twoWords.forEach { entry -> entry.followers.mapTo(offered) { it.first } }
         val marked = offered.count { it in heldBack }
         println(
             "$language: ${followers.values.sumOf { it.size }} pairs behind ${followers.size} words, " +
                 (if (twoWords.isNotEmpty()) "${twoWords.sumOf { it.followers.size }} words behind ${twoWords.size} times two words, " else "") +
+                (if (twins != null) "${keptPairs.values.sumOf { it.size }} kept pairs for ${keptPairs.values.flatMapTo(HashSet()) { list -> list.map { it.first } }.size} of the ${twins.size} twin words, " else "") +
+                (if (order != null) "${order.size} plain spellings in the order list, " else "") +
                 "$marked next words marked as held back, ${out.length()} bytes",
         )
+    }
+
+    /** The lines of `cli twin-words`: the plain spelling, the word, the list's count. */
+    private fun twinWords(file: File): List<Triple<String, String, Int>> = file.readLines(Charsets.UTF_8).filter { it.isNotEmpty() }.map { line ->
+        val fields = line.split('\t')
+        require(fields.size == 3 && fields[2].toIntOrNull() != null) { "${file.path}: not a line of twin words: $line" }
+        Triple(fields[0], fields[1], fields[2].toInt())
     }
 
     /** The lines of [text]; a line that is not UTF-8 is read with the signs it has. */

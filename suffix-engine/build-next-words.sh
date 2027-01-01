@@ -13,6 +13,13 @@
 # A word that the keyboard's own dictionary holds back as offensive gets a mark in the table, and
 # so does a form the pack builds on such a word: the keyboard guesses a marked word only where
 # "Block offensive words" is off. The list of them is made from the app's dictionaries.
+# The Swedish table also keeps, for the rule of design 7.31 and 7.34, the pairs that the limit per
+# word cuts away where their second word shares its plain spelling (an a for every å and ä) with
+# another word of the Swedish dictionary; that list of words is made from the app's dictionary
+# too. Beside the table goes the order list sv.order: for plain letters that are no word, their
+# spellings with å or ä, the most frequent in the text first. How often those words stand in the
+# text is kept in data/next/sv.times.tsv; where it is missing or lacks a word, the text is read
+# once more, and the pairs and names of that reading must be the kept ones.
 set -e
 [ $# -ge 1 ] || { echo "usage: $0 <text folder> [seen at least] [at most per word] [out folder] [a triple seen at least]" >&2; exit 2; }
 TEXT=$(cd "$1" && pwd)
@@ -61,8 +68,37 @@ for LANGUAGE in tr en sv; do
         *) DICTS="--dict $ASSETS/dicts/main_$LANGUAGE.dict" ;;
     esac
     "$BENCH" held-back --language "$LANGUAGE" $DICTS --pairs "data/next/$LANGUAGE.pairs.tsv" --out "data/next/$LANGUAGE.held-back.txt"
+    TWINS=""
+    if [ "$LANGUAGE" = sv ]; then
+        "$BENCH" twin-words --dict "$ASSETS/dicts/main_sv.dict" --out data/next/sv.twin-words.tsv
+        # the times must be of these very words: a dictionary that changed asks for a new reading
+        COUNTED=no
+        if [ -f data/next/sv.times.tsv ]; then
+            cut -f 2 data/next/sv.twin-words.tsv | LC_ALL=C sort > data/next/sv.twin-words.asked
+            cut -f 1 data/next/sv.times.tsv | LC_ALL=C sort | cmp -s - data/next/sv.twin-words.asked && COUNTED=yes
+            rm -f data/next/sv.twin-words.asked
+        fi
+        if [ "$COUNTED" != yes ]; then
+            "$TOOL" next-count --text "$TEXT/sv.txt.gz" --language sv --words 150000000 --min-count 20 \
+                --pairs-out data/next/sv.pairs.tsv.again --names-out data/next/sv.names.txt.again \
+                --times-of data/next/sv.twin-words.tsv --times-out data/next/sv.times.tsv.part
+            SAME=yes
+            LC_ALL=C sort data/next/sv.pairs.tsv > data/next/sv.pairs.tsv.kept
+            LC_ALL=C sort data/next/sv.pairs.tsv.again | cmp -s - data/next/sv.pairs.tsv.kept || SAME=no
+            LC_ALL=C sort data/next/sv.names.txt > data/next/sv.names.txt.kept
+            LC_ALL=C sort data/next/sv.names.txt.again | cmp -s - data/next/sv.names.txt.kept || SAME=no
+            rm -f data/next/sv.pairs.tsv.again data/next/sv.names.txt.again data/next/sv.pairs.tsv.kept data/next/sv.names.txt.kept
+            if [ "$SAME" != yes ]; then
+                rm -f data/next/sv.times.tsv.part
+                echo "sv: the text gives other pairs or names than the kept ones in data/next/: it is not the text they were counted in" >&2
+                exit 1
+            fi
+            mv data/next/sv.times.tsv.part data/next/sv.times.tsv
+        fi
+        TWINS="--twin-words data/next/sv.twin-words.tsv --times data/next/sv.times.tsv --order-out $OUT/sv.order"
+    fi
     "$TOOL" next-pack --pairs "data/next/$LANGUAGE.pairs.tsv" --names "data/next/$LANGUAGE.names.txt" --language "$LANGUAGE" \
         --held-back "data/next/$LANGUAGE.held-back.txt" \
-        --triples "data/next/$LANGUAGE.triples.tsv" --min-triples "$TRIPLES" \
+        --triples "data/next/$LANGUAGE.triples.tsv" --min-triples "$TRIPLES" $TWINS \
         --out "$OUT/$LANGUAGE.next" --min-count "$MIN" --max-per-word "$MOST" ${KEEP_NAMES:+--keep-names true}
 done

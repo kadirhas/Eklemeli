@@ -271,4 +271,92 @@ class NextWordsToolTest {
             folder.deleteRecursively()
         }
     }
+
+    // the kept pairs and the order list (design 7.34)
+    private val svLines = List(3) { "Jag äter nu. Jag har det, jag har tid. Åter en dag" } + List(2) { "Jag vet det. Han äter Åter" } + "jag var"
+
+    @Test
+    fun keptPairsAreTheCutOnesOfAskedWords() {
+        val pairs = sequenceOf(
+            Triple("jag", "har", 90L), Triple("jag", "vet", 80L), Triple("jag", "äter", 40L), Triple("jag", "var", 30L), Triple("jag", "åter", 3L),
+            Triple("jag", "åsa", 25L), Triple("han", "äter", 25L), Triple(Sentences.START, "jaså", 50L), Triple(Sentences.START, "jag", 900L),
+        )
+        val asked = setOf("äter", "åter", "jaså", "åsa", "har")
+        fun kept(maxPerWord: Int, keepNames: Boolean = false) =
+            NextWordsTool.kept("sv", pairs, setOf("åsa"), minCount = 20, maxPerWord = maxPerWord, keepNames = keepNames, asked = asked)
+        // behind "jag" the two most frequent stay in the table; of the rest the asked words are kept, a name and a rare pair are not
+        assertEquals(mapOf("jag" to listOf("äter" to 40L)), kept(2))
+        assertEquals(mapOf("jag" to listOf("äter" to 40L, "åsa" to 25L)), kept(2, keepNames = true))
+        // with one next word per word: "jaså" is cut behind the start, "äter" behind "han" is the one that stays
+        assertEquals(mapOf("jag" to listOf("äter" to 40L), Sentences.START to listOf("jaså" to 50L)), kept(1))
+        assertEquals(emptyMap(), kept(100))
+        // and the table itself is the one without kept pairs
+        val table = NextWordsTool.table("sv", pairs, setOf("åsa"), minCount = 20, maxPerWord = 2, keepNames = false)
+        assertEquals(listOf("har", "vet"), table.getValue("jag").map { it.first })
+        for ((before, list) in kept(2)) for ((next, _) in list) assertFalse(next in table.getValue(before).map { it.first })
+    }
+
+    @Test
+    fun timesAreCountedForTheAskedWords() {
+        val counted = NextWordsTool.count({ svLines.asSequence() }, "sv", Long.MAX_VALUE, minCount = 4, timesOf = setOf("äter", "åter", "aldrig", "var"))
+        assertEquals(mapOf("äter" to 5L, "åter" to 5L, "aldrig" to 0L, "var" to 1L), counted.times)
+        // a word under the pairs' limit is counted all the same, and the pairs are the ones without the question
+        val plain = NextWordsTool.count({ svLines.asSequence() }, "sv", Long.MAX_VALUE, minCount = 4)
+        assertEquals(plain.pairs.toSet(), counted.pairs.toSet())
+        assertEquals(plain.names, counted.names)
+        assertEquals(emptyMap(), plain.times)
+        // the times are of the words that were read
+        assertEquals(3L, NextWordsTool.count({ svLines.asSequence() }, "sv", 30, minCount = 1, timesOf = setOf("äter")).times["äter"])
+    }
+
+    @Test
+    fun theOrderGoesByTimesThenCount() {
+        val words = listOf(
+            Triple("ater", "åter", 146), Triple("ater", "äter", 132),
+            Triple("jasa", "jäsa", 90), Triple("jasa", "jaså", 47),
+            Triple("har", "har", 194), Triple("har", "här", 158), Triple("har", "hår", 120),
+            Triple("vagar", "vägar", 100), Triple("vagar", "vågar", 120),
+            Triple("arlig", "ärlig", 80), Triple("arlig", "årlig", 80),
+        )
+        val times = mapOf("äter" to 19445L, "åter" to 2903L, "jaså" to 25301L, "jäsa" to 30L, "här" to 9L, "hår" to 8L, "vägar" to 7L, "vågar" to 7L)
+        val order = NextWordsTool.order(words, times)
+        assertEquals(listOf("äter", "åter"), order["ater"])
+        assertEquals(listOf("jaså", "jäsa"), order["jasa"])
+        assertNull(order["har"]) // the plain letters are a word of the list: the rule of 7.31 has them
+        assertEquals(listOf("vågar", "vägar"), order["vagar"]) // equal times: the higher count
+        assertEquals(listOf("ärlig", "årlig"), order["arlig"]) // no times at all and equal counts: by spelling
+        assertEquals(setOf("ater", "jasa", "vagar", "arlig"), order.keys)
+    }
+
+    @Test
+    fun theCommandsKeepPairsAndWriteTheOrderList() {
+        val folder = Files.createTempDirectory("next-kept").toFile()
+        try {
+            val text = File(folder, "sv.txt").also { it.writeText(svLines.joinToString("\n"), Charsets.UTF_8) }
+            val twinWords = File(folder, "sv.twin-words.tsv").also { it.writeText("ater\tåter\t146\nater\täter\t132\n", Charsets.UTF_8) }
+            val pairs = File(folder, "sv.pairs.tsv")
+            val names = File(folder, "sv.names.txt")
+            val times = File(folder, "sv.times.tsv")
+            NextWordsTool.countCommand(
+                listOf("--text", text.path, "--language", "sv", "--pairs-out", pairs.path, "--names-out", names.path, "--min-count", "2",
+                    "--times-of", twinWords.path, "--times-out", times.path),
+            )
+            assertEquals(setOf("åter\t5", "äter\t5"), times.readLines(Charsets.UTF_8).toSet())
+            times.writeText("åter\t5\näter\t9\n", Charsets.UTF_8)
+            val table = File(folder, "sv.next")
+            val order = File(folder, "sv.order")
+            NextWordsTool.packCommand(
+                listOf("--pairs", pairs.path, "--names", names.path, "--language", "sv", "--out", table.path, "--min-count", "2", "--max-per-word", "1",
+                    "--keep-names", "true", "--twin-words", twinWords.path, "--times", times.path, "--order-out", order.path),
+            )
+            val opened = NextWords.open(ByteBuffer.wrap(table.readBytes()))
+            // behind "jag": "har" 6 times stays, "äter" 3 times is cut and kept
+            assertEquals(listOf("har"), opened.after("jag", 5))
+            assertTrue(opened.isKept("jag", "äter"))
+            assertTrue(opened.weight("jag", "äter") > 0)
+            assertEquals(listOf("ater\täter\tåter"), order.readLines(Charsets.UTF_8))
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
 }
