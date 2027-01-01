@@ -234,7 +234,10 @@ private fun printSwedish(rows: TwinReport.SwedishRows, name: String, skipped: Lo
         "decided right by a pair the table kept beside its 100 a word: ${per(rows.keptDecided.values.sum())} per 1,000 words; the 25 most frequent, as: " +
             "the word before, the typed letters -> what is written | how often",
     )
-    for ((example, count) in rows.keptDecided.entries.sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key }).take(25)) println("  $example | $count")
+    for ((example, count) in rows.keptDecided.entries.sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key }).take(25)) {
+        // the start of a sentence is the empty word before
+        println("  ${if (example.startsWith(" ")) "(a sentence's start)$example" else example} | $count")
+    }
 }
 
 private fun printOther(rows: TwinReport.OtherRows, name: String) {
