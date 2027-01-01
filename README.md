@@ -52,7 +52,7 @@ I wanted a keyboard that follows the word as it grows. Nobody makes one, so I'm 
 
 **It follows the language you write in.** With several languages on one keyboard, each word you write counts for the languages in which it is common, so after Turkish text `maybe i should go` gets its `I` and `jag har` is Swedish from the second word, while one English word in a Turkish sentence changes nothing. Each app starts in the language you last wrote in it.
 
-**Swedish `å` and `ä` without their keys.** On a layout that lacks them, such as the Turkish one, type a plain `a`: in a Swedish sentence the space writes `jag är här` for `jag ar har` and leaves `jag har` alone. The word before chooses the spelling, through the same table that guesses the next word. A Turkish `da` or `var` and an English `at` stay as they are.
+**Swedish `å` and `ä` without their keys.** On a layout that lacks them, such as the Turkish one, type a plain `a`: in a Swedish sentence the space writes `jag är här` for `jag ar har` and leaves `jag har` alone. The word before chooses the spelling, through the same table that guesses the next word. A Turkish `da` or `var` and an English `at` stay as they are. Letters that are no word at all become the spelling the word before speaks for (`vi ater` → `vi äter`, `livet ater` → `livet åter`), or the one Swedish text has more often (`Förlat` → `Förlåt`); the other spelling stands on the right of the bar.
 
 **English words with Turkish suffixes.** In a Turkish sentence, `push` offers `pushladım`. Type `branche` once and the keyboard knows that `branch` takes front vowels: `branchi`, `branchten`.
 
@@ -68,7 +68,7 @@ I wanted a keyboard that follows the word as it grows. Nobody makes one, so I'm 
 
 **Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard)** 4.3-beta2, which Eklemeli is a fork of: fully offline, themes, layouts and typing in several languages at once.
 
-The project is early. The suffix bar arrived in 0.2, the capital I in 0.3, learning and foreign stems in 0.4, the fixes for a wrong key in 0.5, 0.6 and 0.8, Turkish letters without Turkish keys in 0.9, the comma and dot in 0.10, names with their apostrophe in 0.11, a digit hit for a letter in English and Swedish words in 0.12, other slips in such words in 0.14, the next word from the word before in 0.15, the new reading of the sentence's language in 0.16, the first start in 0.19, the corrections that change no letter and the shortest words in 0.20 and 0.21, Swedish `å` and `ä` from a plain `a` in 0.23, and the two words before in 0.24. Since 0.11.2 the settings that all of this needs are on from the start.
+The project is early. The suffix bar arrived in 0.2, the capital I in 0.3, learning and foreign stems in 0.4, the fixes for a wrong key in 0.5, 0.6 and 0.8, Turkish letters without Turkish keys in 0.9, the comma and dot in 0.10, names with their apostrophe in 0.11, a digit hit for a letter in English and Swedish words in 0.12, other slips in such words in 0.14, the next word from the word before in 0.15, the new reading of the sentence's language in 0.16, the first start in 0.19, the corrections that change no letter and the shortest words in 0.20 and 0.21, Swedish `å` and `ä` from a plain `a` in 0.23, the two words before in 0.24, and the choice among Swedish spellings of letters that are no word in 0.25. Since 0.11.2 the settings that all of this needs are on from the start.
 
 <br clear="right">
 

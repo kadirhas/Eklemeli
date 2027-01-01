@@ -74,3 +74,24 @@ Build of 2026-12-29:
 | `sv.next` | 192,141 | 21,908 | 95,346 | 1,754,374 bytes | `5ed0295d1f84c6009dcb8cdc5152daae437e47bfc489ca7b1b8e2c9843c8bdf7` |
 
 The three files together are 7.1 MB (7,059,054 bytes), 1.8 MB more than before.
+
+### The kept pairs of the Swedish table and the order list (since 0.25.0)
+
+Since 0.25.0 the Swedish table has a third part, and a small list stands beside it (design 7.34). Both are counted on the same text, so the source and the credit are the ones above, and they hold what was counted, no text of the collection.
+
+- Use: the choice among Swedish spellings with `å` or `ä` of letters typed with a plain `a`. The kept pairs are read for that question only (`NextWords.weight`); the bar's guesses do not see them.
+- The kept pairs: every pair seen 20 times or more that the limit of 100 next words per word had cut away and whose second word shares its plain spelling with another word of HeliBoard's Swedish dictionary (`main_sv.dict`; `cli twin-words` lists them: 3,603 words under 1,742 plain spellings). 17,271 pairs, for 1,482 of those words.
+- `../app/src/main/assets/suffixchain/sv.order`: for each of the 261 plain spellings that are no word of that dictionary and have two or more such words, the words in the order of how often the text has them. A text file, one spelling a line; it holds the order only, no counts.
+- Built by the same script. How often each of the 3,603 words stands in the first 150 million words is counted in a reading of its own and kept on the PC (`data/next/sv.times.tsv`, not in the repository); the script reads the text again only where the dictionary's words have changed.
+- The pairs of the first level and the second level of all three files are those of the builds above: `ShippedTablesTest` holds a checksum of them. The files are written in version 4; the Turkish and the English one keep no pairs and grow by the 4 bytes that say so.
+
+Build of 2027-01-01:
+
+| | Kept pairs | Size | SHA-256 |
+|---|---|---|---|
+| `tr.next` | 0 | 3,165,742 bytes | `589f4d21ec280411f0602a122917be09e55f97222b1702b91f0a20af4f4907dc` |
+| `en.next` | 0 | 2,138,946 bytes | `7016cddca34f5fb2bdd4beaeafaabf0b7189e9601651ed486cdc35cc1daab5ca` |
+| `sv.next` | 17,271 | 1,896,818 bytes | `0719a0b18411d5863877dc6ffc0d4c23d048642238d6c5b57dbd732865941dbe` |
+| `sv.order` | | 7,051 bytes | `605d64ed440bb932f18ee48343c6cb7153a37150fb9241666e6e5c260f399cbe` |
+
+The three tables together are 7.2 MB (7,201,506 bytes), 142 kB more than before.

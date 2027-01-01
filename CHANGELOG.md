@@ -2,6 +2,23 @@
 
 Eklemeli's own changes, newest first. Everything else is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.3-beta2. Each version's APK is on the [releases page](https://github.com/kadirhas/Eklemeli/releases).
 
+## 0.25.0
+
+Swedish letters that are no word.
+
+- **`vi ater` becomes `vi äter`.** Since 0.23.0 the word before chooses between `har` and `här`, where the plain letters are a word themselves. Plain letters that are a word nowhere (`ater`, `förlat`, `jasa`) stayed with the keyboard's own corrector, and that writes the spelling its word list counts higher: `åter`, `förlät`, `jäsa`, and the same again after it was taken back. Now, where the corrector is about to write one of two or more such spellings, the word before chooses among them, through the table of Swedish word pairs: `vi ater` becomes `vi äter` and `livet ater` `livet åter`, `till ratta` becomes `till rätta` and `en ratta` `en råtta`, `det sags` `det sägs` and `vi sags` `vi sågs`.
+- **Where the word before says nothing,** a small list decides: for each such spelling, which of its words Swedish text has more often. In the text the table was counted on `förlåt` stands 81,889 times and `förlät` 499, `jaså` 25,305 times and `jäsa` 30, `äter` 19,467 times and `åter` 2,904. So `Förlat` at the start of a sentence becomes `Förlåt`, `Jasa` `Jaså` and `Ater` `Äter`.
+- **The other spelling is one tap away.** It always stands in the bar's third place, on the right: `de ater` writes `de äter` and shows `åter`.
+- **The table keeps the pairs it had cut away.** A table holds the 100 most frequent next words of a word. For the Swedish words that share their plain spelling with another word it now also keeps the rarer pairs (17,271 of them), for this question only: the bar's guesses do not see them. That helps the rule of 0.23.0 too: `inte rad` becomes `inte råd`, where 0.24.0 left `rad`.
+- **Counted on Swedish text** (39 million words of film subtitles that the table was not counted on, typed with a plain `a`). Letters that are no word and have two or more spellings stand about 3 times in 1,000 words; the corrector's higher count is the wrong spelling for 1.26 of 1,000 words, the new rule for 0.17. For the words of 0.23.0, about 12 of 1,000 words came out wrong and 8.6 do now; right plain words that are changed go from 3.7 to 3.1.
+- **On the recordings** (ten files): the corrector wrote a spelling of such letters five times, the same word each time. The rule writes the other spelling for all five, and for four of them that is what stood there in the end (into the fifth the cursor was put later, so it cannot be followed). Of 5,666 words kept in Turkish and English sentences the rule would change none.
+- **On the emulator:** of 62 made-up lines 0.24.0 writes 43 as meant and 0.25.0 writes 60.
+- **When it is asked.** Only where the keyboard's own corrector was about to write one of the spellings, and the space would have written it: the rule changes which spelling is written, never whether one is. Correction switched off, a word taken up again, a keyboard that has the keys for `å` and `ä`: nothing is asked. The sentence's language is not asked: the letters are a word of none of the keyboard's languages. Eklemeli's own fix, the next suggestion and the short-word rule come first, as they do before a correction of that kind.
+- **Where it does not reach.** Where the corrector leaves the letters, they stay. `Förlat` as the first word behind a Turkish or an English sentence is such a case: the bar shows it as a foreign word with Turkish endings and nothing is corrected, as in 0.24.0 (`Jasa` is written as `Jaså` there).
+- **The price.** Nothing is remembered: a spelling that was taken back is written again the next time. The kept pairs also serve the one place where 0.23.0 writes outside a Swedish sentence, behind a clearly Swedish word: two words in a row that are Swedish and English alike (`men at`, `man at`) are now written as Swedish there, 14 times in a million words of English text (3 before), and 4 in a million words of Turkish text. And the bar offers the other spelling of a Swedish word more often: at 60 of 1,000 words, against 33.
+- **Size.** The Swedish table grows by 142 kB and the list is 7 kB; the APK is 61.1 MB.
+- **In the `-recording` file:** `by` on the keyboard's line has a third value, `corrector`, where the rule chose another spelling than the corrector's; the word's line says `by: twin`. Where the rule chose the corrector's own spelling, the corrector writes it and the line names the other spelling as an offer.
+
 ## 0.24.0
 
 The bar looks two words back.

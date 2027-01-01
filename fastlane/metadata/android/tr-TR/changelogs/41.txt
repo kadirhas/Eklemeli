@@ -1,0 +1,3 @@
+İsveççe yazanlar için bir iyileştirme.
+
+Klavyenizde å ve ä tuşu yoksa bu harfleri düz a ile yazıyorsunuz, doğrusunu klavye koyuyor. Bazı kelimelerde yanılıyordu: "ater" yazınca "åter", "förlat" yazınca "förlät" çıkıyordu. Artık bir önceki kelimeye bakıyor: "vi ater" "vi äter" oluyor, "livet ater" ise "livet åter". Önceki kelimeden anlaşılmıyorsa İsveççede daha sık geçen kelimeyi seçiyor: "Förlåt", "Jaså". Öbürü öneri çubuğunun sağında duruyor, bir dokunuşla onu da seçebilirsiniz.
