@@ -100,6 +100,33 @@ class TypeListTest(unittest.TestCase):
         self.assertIn("right in old.tsv and not in new.tsv: 1 lines", text)
         self.assertIn("[words] sure: sure -> süre", text)
 
+    def test_the_wait_behind_a_touch_is_what_the_next_touch_asks_for(self):
+        pace = type_list.Pace(0.05, 0.45, 0.9, 0.2, 0.15)
+        kinds = [type_list.LETTER, type_list.LETTER, type_list.WRITES, type_list.BAR_TAP]
+        self.assertEqual(
+            "input tap 1 2; sleep 0.05; input tap 3 4; sleep 0.45; input tap 5 6; sleep 0.9; input tap 7 8; sleep 0.45",
+            type_list.tap_line([(1, 2), (3, 4), (5, 6), (7, 8)], kinds, pace))
+
+    def test_a_steady_pace_waits_the_same_everywhere(self):
+        pace = type_list.Pace.steady(0.45)
+        self.assertEqual((0.45, 0.45, 0.45, 0.6, 0.4), (pace.short, pace.full, pace.bar, pace.end, pace.empty))
+        self.assertEqual("input tap 1 2; sleep 0.45; input tap 3 4; sleep 0.45",
+                         type_list.tap_line([(1, 2), (3, 4)], [type_list.LETTER, type_list.LETTER], pace))
+
+    def test_a_number_for_a_pace_is_the_steady_one(self):
+        # the two scripts' own run commands still hand a number over
+        self.assertEqual(0.5, type_list.pace_of(0.5).short)
+        self.assertEqual(0.6, type_list.pace_of(0.5).end)
+        fast = type_list.Pace(0.05, 0.45, 0.9, 0.2, 0.15)
+        self.assertIs(fast, type_list.pace_of(fast))
+
+    def test_in_plain_text_only_the_space_writes(self):
+        self.assertEqual([type_list.LETTER, type_list.LETTER, type_list.WRITES], type_list.kinds_of("ab "))
+
+    def test_touches_and_kinds_must_be_as_many(self):
+        with self.assertRaises(ValueError):
+            type_list.tap_line([(1, 2), (3, 4)], [type_list.LETTER], type_list.Pace.steady(0.4))
+
 
 if __name__ == "__main__":
     unittest.main()

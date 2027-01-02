@@ -143,6 +143,21 @@ class SweepTest(unittest.TestCase):
         self.assertTrue(quick)
         self.assertTrue(len(quick) < len(sweep.RUNS))
 
+    def test_the_kinds_of_every_line_of_every_list_match_its_touches(self):
+        for run in sweep.RUNS:
+            if run.kind != "marks":
+                continue
+            for keys, _ in type_marks.read_list(os.path.join(HERE, run.list), run.layout):
+                self.assertEqual(len(type_marks.taps(keys, run.layout)), len(type_marks.kinds(keys, run.layout)), keys)
+
+    def test_the_pace_of_a_run(self):
+        fast = sweep.pace_of(sweep.arguments(["run", "-"]))
+        self.assertEqual((0.05, 0.45, 0.45), (fast.short, fast.full, fast.bar))
+        steady = sweep.pace_of(sweep.arguments(["run", "-", "--steady", "--pause", "0.5"]))
+        self.assertEqual((0.5, 0.5, 0.5, 0.6, 0.4), (steady.short, steady.full, steady.bar, steady.end, steady.empty))
+        self.assertEqual(0.9, sweep.pace_of(sweep.arguments(["run", "-", "--bar", "0.9"])).bar)
+        self.assertEqual(0.5, sweep.pace_of(sweep.arguments(["run", "-", "--pause", "0.5"])).bar)
+
 
 if __name__ == "__main__":
     unittest.main()

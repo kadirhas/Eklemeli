@@ -41,6 +41,49 @@ for _n, _c in enumerate("zxcvbnm"):
 
 WORDS_PER_FIELD = 6
 
+# The kind of a touch says how long the touch before it is waited behind: a letter only has to be
+# taken, and the touch itself waits for that; a key that writes a word (the space, a mark, enter),
+# takes one back or changes the keys needs the keyboard's words to be ready; and a tap on the bar
+# needs the bar to show them.
+LETTER, WRITES, BAR_TAP = "letter", "writes", "bar"
+
+
+class Pace:
+    """The waits of a run, in seconds: `short` behind a touch that a letter follows, `full` behind
+    one that a writing key follows and behind the last of a line, `bar` before a tap on the bar,
+    `end` before the box is read, `empty` behind each step of emptying the box."""
+
+    def __init__(self, short, full, bar, end, empty):
+        self.short, self.full, self.bar, self.end, self.empty = short, full, bar, end, empty
+
+    @staticmethod
+    def steady(pause):
+        """Every touch followed by the same wait, as the lists were typed before the waits had kinds."""
+        return Pace(pause, pause, pause, 0.6, 0.4)
+
+
+def pace_of(pace):
+    """A pace as it is; a number is the steady pace with that wait."""
+    return pace if isinstance(pace, Pace) else Pace.steady(pace)
+
+
+def tap_line(points, kinds, pace):
+    """The shell line that touches [points] in order: behind each touch the wait the kind of the
+    next touch asks for, behind the last the full one."""
+    if len(points) != len(kinds):
+        raise ValueError("%d touches with %d kinds" % (len(points), len(kinds)))
+    wait = {LETTER: pace.short, WRITES: pace.full, BAR_TAP: pace.bar}
+    steps = []
+    for at, (x, y) in enumerate(points):
+        behind = wait[kinds[at + 1]] if at + 1 < len(points) else pace.full
+        steps.append("input tap %d %d; sleep %s" % (x, y, behind))
+    return "; ".join(steps)
+
+
+def kinds_of(text):
+    """The kind of each touch of plain text: its only key that writes is the space."""
+    return [WRITES if c == " " else LETTER for c in text]
+
 
 def plain(text):
     """The letters someone types who has no key for the Turkish letters, in small letters."""
@@ -174,8 +217,8 @@ def sh(command):
     return subprocess.run([ADB, "shell", command], capture_output=True, text=True).stdout
 
 
-def tap_text(text, pause):
-    sh("; ".join("input tap %d %d; sleep %s" % (KEYS[c][0], KEYS[c][1], pause) for c in text))
+def tap_text(text, pace):
+    sh(tap_line([KEYS[c] for c in text], kinds_of(text), pace_of(pace)))
 
 
 def field():
@@ -185,8 +228,9 @@ def field():
     return html.unescape(found.group(1)) if found else None
 
 
-def clear():
-    sh("input keycombination 113 29; sleep 0.4; input keyevent 67; sleep 0.4")
+def clear(pace=None):
+    wait = pace_of(pace).empty if pace is not None else 0.4
+    sh("input keycombination 113 29; sleep %s; input keyevent 67; sleep %s" % (wait, wait))
 
 
 def ours_is_showing(package):
@@ -195,11 +239,12 @@ def ours_is_showing(package):
     return selected.startswith(package + "/") and shown
 
 
-def type_field(lines, pause):
-    clear()
+def type_field(lines, pace):
+    pace = pace_of(pace)
+    clear(pace)
     for line in lines:
-        tap_text(plain(line) + " ", pause)
-    time.sleep(0.6)
+        tap_text(plain(line) + " ", pace)
+    time.sleep(pace.end)
     return field()
 
 

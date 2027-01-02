@@ -172,6 +172,16 @@ class TypeMarksTest(unittest.TestCase):
             self.assertIn("1 lines differ", text)
             self.assertIn("[Tamam,] -> [Tamam, ]", text)
 
+    def test_every_touch_has_a_kind(self):
+        L, W, B = type_list.LETTER, type_list.WRITES, type_list.BAR_TAP
+        self.assertEqual([L, L, L, W, W], type_marks.kinds("gel_<"))
+        self.assertEqual([L, L, W, W, W, W], type_marks.kinds("ne?_"))  # the page key, the mark, the page key, the space
+        self.assertEqual([L, L, B, W], type_marks.kinds("yaLp"))  # the touch behind a tap on the bar waits too
+        self.assertEqual([L, B, B, W], type_marks.kinds("aLL,"))
+        self.assertEqual([W, L, L, L], type_marks.kinds("Sa4↓b"))  # shift; a mark behind a key is no touch of its own
+        self.assertEqual([L, L], type_marks.kinds("a→ä", "sv"))
+        self.assertEqual([L, W, W, L], type_marks.kinds("a.^b"))
+
 
 if __name__ == "__main__":
     unittest.main()

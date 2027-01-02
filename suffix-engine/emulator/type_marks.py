@@ -123,6 +123,30 @@ def taps(keys, layout="tr"):
     return out
 
 
+def kinds(keys, layout="tr"):
+    """The kind of each touch of `taps(keys, layout)`, in order (`type_list.LETTER`, `WRITES`,
+    `BAR_TAP`): a letter or a digit is a letter; the space, a comma, a full stop, enter, the
+    backspace, shift and the three touches of a mark of the symbols page write or change the keys;
+    `L C R` tap the bar. The touch right behind a tap on the bar is waited for like a key that
+    writes: the tap has written a word, and the bar is filled anew."""
+    letters = LAYOUTS[layout]
+    out = []
+    for c in keys:
+        if c in LOW or c == BETWEEN or c in ASIDE:
+            continue  # says where the key before it is touched
+        if c in BAR:
+            mine = [type_list.BAR_TAP]
+        elif NAMED.get(c, c) in letters:
+            key = NAMED.get(c, c)
+            mine = [type_list.LETTER if key != "S" and (key.isalpha() or key.isdigit()) else type_list.WRITES]
+        else:
+            mine = [type_list.WRITES] * 3
+        if out and out[-1] == type_list.BAR_TAP and mine[0] == type_list.LETTER:
+            mine[0] = type_list.WRITES
+        out += mine
+    return out
+
+
 def read_list(path, layout="tr"):
     """[(keys, what the field should hold)] of the list's part for [layout]: the lines up to the first
     `#layout` line are for the Turkish layout, those under a line `#layout us` for the US one and those
@@ -194,10 +218,11 @@ def field_text(xml):
     return html.unescape(found.group(1) if found.group(1) is not None else found.group(2)) if found else ""
 
 
-def type_line(keys, pause, layout="tr"):
-    type_list.clear()
-    type_list.sh("; ".join("input tap %d %d; sleep %s" % (x, y, pause) for x, y in taps(keys, layout)))
-    time.sleep(0.6)
+def type_line(keys, pace, layout="tr"):
+    pace = type_list.pace_of(pace)
+    type_list.clear(pace)
+    type_list.sh(type_list.tap_line(taps(keys, layout), kinds(keys, layout), pace))
+    time.sleep(pace.end)
     type_list.sh("uiautomator dump /sdcard/ui.xml >/dev/null")
     return field_text(type_list.sh("cat /sdcard/ui.xml"))
 

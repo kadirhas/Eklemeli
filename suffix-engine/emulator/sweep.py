@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Types every list of this folder on the emulator with one build and says what changed.
 
-    sweep.py run <apk|-> [--quick] [--only NAME[,NAME]] [--out DIR] [--package P] [--pause S]
+    sweep.py run <apk|-> [--quick] [--only NAME[,NAME]] [--out DIR] [--package P]
+                         [--pause S] [--short S] [--bar S] [--steady]
     sweep.py compare <DIR>
     sweep.py accept <DIR> [--only NAME[,NAME]]
 
@@ -21,6 +22,12 @@ typed twice, because the keyboard remembers a word taken back and a word tapped.
 A difference is a defect, or a change that was meant. A change that was meant is taken over
 with `accept`, which writes the results of a run over the baseline: the commit that changes a
 rule then shows in its diff of `baseline/` what the rule changed on screen.
+
+The wait behind a touch is chosen by the touch that follows it: `--short` before a letter or a
+digit, where the keyboard only has to have taken the key before; `--pause` before a key that
+writes a word, takes one back or changes the keys, and behind the last touch of a line; `--bar`
+before a tap on the bar. `--steady` waits `--pause` behind every touch, as the lists were typed
+before: a line that differs can be typed that way to tell the pace from the keyboard.
 
 `--quick` types the runs marked quick (the rules at the space and the newest lists); all runs
 take a few hours.
@@ -221,19 +228,21 @@ def clean_start(run, package):
         sys.exit("the keyboard of %s does not show after a clean start" % package)
 
 
-def type_marks_run(run, package, pause, before):
-    rows = []
+def type_marks_run(run, package, pace, before):
+    """[(line, what the box held)] and how many lines were typed a second time."""
+    rows, twice = [], 0
     entries = type_marks.read_list(os.path.join(HERE, run.list), run.layout)
     for name, (keys, _) in zip(lines_of(run), entries):
         if not type_list.ours_is_showing(package):
             sys.exit("the keyboard of %s is not selected or not showing; stopped in %s after %d lines" % (package, run.name, len(rows)))
-        got = type_marks.type_line(keys, pause, run.layout)
+        got = type_marks.type_line(keys, pace, run.layout)
         if before.get(name, got) != got and not teaches(keys):
-            got = type_marks.type_line(keys, pause, run.layout)
+            got = type_marks.type_line(keys, pace, run.layout)
+            twice += 1
         rows.append((name, got))
         print("%s %-30s %s" % (run.name, name, shown(got)), flush=True)
     type_list.clear()
-    return rows
+    return rows, twice
 
 
 def teaches(keys):
@@ -243,21 +252,23 @@ def teaches(keys):
     return any(sign in keys for sign in "<LCR")
 
 
-def type_list_run(run, package, pause, before):
-    rows = []
+def type_list_run(run, package, pace, before):
+    """[(line, what the box held)] and how many lines were typed a second time."""
+    rows, twice = [], 0
     entries = type_list.read_list(os.path.join(HERE, run.list))[run.part]
     for group, lines in type_list.batches(entries):
         if not type_list.ours_is_showing(package):
             sys.exit("the keyboard of %s is not selected or not showing; stopped in %s after %d lines" % (package, run.name, len(rows)))
         names = ["%s | %s" % (group, line) for line in lines]
-        got = type_list.split_field(type_list.type_field(lines, pause), lines)
+        got = type_list.split_field(type_list.type_field(lines, pace), lines)
         if got is None or any(not type_list.same(before.get(name, text), text) for name, text in zip(names, got)):
             # a word split or swallowed, or a line other than the baseline: one by one, a second time
-            got = [(type_list.type_field([line], pause) or "").strip() for line in lines]
+            got = [(type_list.type_field([line], pace) or "").strip() for line in lines]
+            twice += len(lines)
         rows += list(zip(names, got))
         print("%s: %d of %d lines" % (run.name, len(rows), len(entries)), flush=True)
     type_list.clear()
-    return rows
+    return rows, twice
 
 
 def chosen(only, quick):
@@ -289,7 +300,7 @@ def not_ready(state):
             "or name it with ANDROID_SERIAL=emulator-<port>")
 
 
-def run_all(apk, runs, out_dir, package, pause):
+def run_all(apk, runs, out_dir, package, pace):
     problem = not_ready(adb("get-state"))
     if problem:
         sys.exit(problem)
@@ -298,14 +309,17 @@ def run_all(apk, runs, out_dir, package, pause):
         print(adb("install", "-r", "-d", apk).strip().splitlines()[-1], flush=True)
     version = [line.strip() for line in adb("shell", "dumpsys", "package", package).splitlines() if "versionName" in line]
     print("typing with %s %s" % (package, version[0] if version else "(not installed)"), flush=True)
+    begun, lines = time.time(), 0
     for run in runs:
         started = time.time()
         clean_start(run, package)
         before = measure_of(run)
         typing = type_marks_run if run.kind == "marks" else type_list_run
-        rows = typing(run, package, pause, before)
+        rows, twice = typing(run, package, pace, before)
         write_rows(os.path.join(out_dir, run.name + ".tsv"), rows)
-        print("%s: %d lines in %d minutes" % (run.name, len(rows), round((time.time() - started) / 60)), flush=True)
+        lines += len(rows)
+        print("%s: %d lines in %d minutes, %d typed twice" % (run.name, len(rows), round((time.time() - started) / 60), twice), flush=True)
+    print("everything: %d lines in %d minutes" % (lines, round((time.time() - begun) / 60)), flush=True)
     return compare(out_dir, runs)
 
 
@@ -330,7 +344,14 @@ def accept(out_dir, runs):
             print("baseline/%s.tsv is now the result of %s" % (run.name, out_dir))
 
 
-def main():
+def pace_of(args):
+    """The waits of a run: by the touch that follows, or with `--steady` the same behind every touch."""
+    if args.steady:
+        return type_list.Pace.steady(args.pause)
+    return type_list.Pace(args.short, args.pause, args.pause if args.bar is None else args.bar, 0.6, 0.4)
+
+
+def arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     modes = parser.add_subparsers(dest="mode", required=True)
     typing = modes.add_parser("run")
@@ -339,15 +360,22 @@ def main():
     typing.add_argument("--only")
     typing.add_argument("--out", default="sweep-out")
     typing.add_argument("--package", default=RELEASE)
-    typing.add_argument("--pause", type=float, default=0.45)
+    typing.add_argument("--pause", type=float, default=0.45, help="the wait before a key that writes, and behind a line")
+    typing.add_argument("--short", type=float, default=0.05, help="the wait before a letter")
+    typing.add_argument("--bar", type=float, default=None, help="the wait before a tap on the bar (the full pause if not given)")
+    typing.add_argument("--steady", action="store_true", help="the full pause behind every touch, as before 2027")
     comparing = modes.add_parser("compare")
     comparing.add_argument("dir")
     accepting = modes.add_parser("accept")
     accepting.add_argument("dir")
     accepting.add_argument("--only")
-    args = parser.parse_args()
+    return parser.parse_args(argv)
+
+
+def main():
+    args = arguments()
     if args.mode == "run":
-        clean = run_all(args.apk, chosen(args.only, args.quick), args.out, args.package, args.pause)
+        clean = run_all(args.apk, chosen(args.only, args.quick), args.out, args.package, pace_of(args))
     elif args.mode == "compare":
         clean = compare(args.dir)
     else:
