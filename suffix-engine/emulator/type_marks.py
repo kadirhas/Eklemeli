@@ -222,7 +222,12 @@ def type_line(keys, pace, layout="tr"):
     pace = type_list.pace_of(pace)
     type_list.clear(pace)
     type_list.sh(type_list.tap_line(taps(keys, layout), kinds(keys, layout), pace))
-    time.sleep(pace.end)
+    time.sleep(type_list.end_wait(pace))
+    return type_list.read_box(dumped) or ""
+
+
+def dumped():
+    """The box's text as a dump of the screen has it."""
     type_list.sh("uiautomator dump /sdcard/ui.xml >/dev/null")
     return field_text(type_list.sh("cat /sdcard/ui.xml"))
 

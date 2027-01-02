@@ -1,10 +1,13 @@
 """Tests of the helper's own reading and counting; nothing here needs an emulator."""
+import contextlib
 import io
 import os
 import tempfile
 import unittest
 
+import box
 import type_list
+import type_marks
 
 
 class TypeListTest(unittest.TestCase):
@@ -126,6 +129,122 @@ class TypeListTest(unittest.TestCase):
     def test_touches_and_kinds_must_be_as_many(self):
         with self.assertRaises(ValueError):
             type_list.tap_line([(1, 2), (3, 4)], [type_list.LETTER], type_list.Pace.steady(0.4))
+
+
+class StandIn:
+    """Stands in for the program that reads the box: it answers from its lists and notes what it was asked."""
+
+    def __init__(self, empties=(True,), texts=("x",), gone=False):
+        self.empties, self.texts, self.gone, self.asked = list(empties), list(texts), gone, []
+
+    def empty(self):
+        self.asked.append("empty")
+        return self.empties.pop(0)
+
+    def release(self):
+        self.asked.append("release")
+
+    def text(self):
+        self.asked.append("text")
+        if self.gone:
+            raise box.Gone("it does not answer")
+        return self.texts.pop(0)
+
+
+class ReadingTest(unittest.TestCase):
+    """How the scripts empty and read the box, with the program and without; the emulator is a list of what was sent to it."""
+
+    FAST = type_list.Pace(0.05, 0.45, 0.45, 0.2, 0.15)
+    KEYS = "input keycombination 113 29; sleep %s; input keyevent 67; sleep %s"
+
+    def setUp(self):
+        self.sent, self.slept = [], []
+        before = (type_list.sh, type_list.BOX, type_list.time.sleep)
+        self.addCleanup(lambda: (setattr(type_list, "sh", before[0]), setattr(type_list, "BOX", before[1]),
+                                 setattr(type_list.time, "sleep", before[2])))
+        type_list.sh = lambda command: self.sent.append(command) or ""
+        type_list.time.sleep = self.slept.append
+        type_list.BOX = None
+
+    def test_the_box_is_emptied_with_short_waits_and_looked_at(self):
+        type_list.BOX = reader = StandIn(empties=[True])
+        type_list.clear(self.FAST)
+        self.assertEqual([self.KEYS % (0.15, 0.15)], self.sent)
+        self.assertEqual(["empty", "release"], reader.asked)
+
+    def test_a_box_that_still_holds_text_is_emptied_once_more_with_the_old_waits(self):
+        type_list.BOX = reader = StandIn(empties=[False, True])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            type_list.clear(self.FAST)
+        self.assertEqual([self.KEYS % (0.15, 0.15), self.KEYS % (0.4, 0.4)], self.sent)
+        self.assertEqual(["empty", "empty", "release"], reader.asked)
+        self.assertEqual("", out.getvalue())
+
+    def test_a_box_that_cannot_be_emptied_is_said_and_the_run_goes_on(self):
+        type_list.BOX = reader = StandIn(empties=[False, False])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            type_list.clear(self.FAST)
+        self.assertEqual(2, len(self.sent))
+        self.assertIn("the box still holds text", out.getvalue())
+        self.assertEqual("release", reader.asked[-1])
+
+    def test_without_the_program_the_box_is_emptied_with_the_old_waits(self):
+        type_list.clear(self.FAST)
+        type_list.clear()
+        type_list.clear(0.3)
+        self.assertEqual([self.KEYS % (0.4, 0.4)] * 3, self.sent)
+
+    def test_the_program_reads_the_box_and_the_dump_only_without_it(self):
+        type_list.BOX = StandIn(texts=["Gel ", None])
+        dumps = []
+        dump = lambda: dumps.append(1) or "from the dump"
+        self.assertEqual(["Gel ", None], [type_list.read_box(dump), type_list.read_box(dump)])
+        self.assertEqual([], dumps)
+        type_list.BOX = None
+        self.assertEqual("from the dump", type_list.read_box(dump))
+
+    def test_a_program_that_is_gone_hands_over_to_the_dump(self):
+        type_list.BOX = StandIn(gone=True)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual("from the dump", type_list.read_box(lambda: "from the dump"))
+        self.assertIsNone(type_list.BOX)
+        self.assertIn("screen dump", out.getvalue())
+        self.assertIn("it does not answer", out.getvalue())
+
+    def test_a_program_that_goes_while_the_box_is_emptied_hands_over_too(self):
+        class Dies(StandIn):
+            def empty(self):
+                raise box.Gone("it does not answer")
+        type_list.BOX = Dies()
+        with contextlib.redirect_stdout(io.StringIO()):
+            type_list.clear(self.FAST)
+        self.assertIsNone(type_list.BOX)
+        self.assertEqual([self.KEYS % (0.15, 0.15), self.KEYS % (0.4, 0.4)], self.sent)  # emptied again the old way, unlooked
+
+    def test_a_field_of_words_is_emptied_typed_and_read(self):
+        type_list.BOX = reader = StandIn(texts=["Ab cd "])
+        self.assertEqual("Ab cd ", type_list.type_field(["ab", "cd"], self.FAST))
+        self.assertEqual(["empty", "release", "text"], reader.asked)
+        self.assertEqual(3, len(self.sent))  # emptied, and a line of touches for each word
+        self.assertTrue(self.sent[1].startswith("input tap 108 1906; sleep 0.05; input tap"))
+        self.assertEqual([0.2], self.slept)
+
+    def test_before_the_dump_the_old_wait_stands(self):
+        before = type_list.field
+        self.addCleanup(lambda: setattr(type_list, "field", before))
+        type_list.field = lambda: "Ab "
+        self.assertEqual("Ab ", type_list.type_field(["ab"], self.FAST))
+        self.assertEqual([0.6], self.slept)
+
+    def test_a_line_of_keys_is_emptied_typed_and_read(self):
+        type_list.BOX = reader = StandIn(empties=[True, True], texts=["Gel, ", None])
+        self.assertEqual("Gel, ", type_marks.type_line("gel,", self.FAST))
+        self.assertEqual(["empty", "release", "text"], reader.asked)
+        self.assertEqual(type_list.tap_line(type_marks.taps("gel,"), type_marks.kinds("gel,"), self.FAST), self.sent[-1])
+        self.assertEqual("", type_marks.type_line("gel,", self.FAST))  # a screen without a text box reads as nothing, as with the dump
 
 
 if __name__ == "__main__":

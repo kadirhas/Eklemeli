@@ -27,7 +27,11 @@ The wait behind a touch is chosen by the touch that follows it: `--short` before
 digit, where the keyboard only has to have taken the key before; `--pause` before a key that
 writes a word, takes one back or changes the keys, and behind the last touch of a line; `--bar`
 before a tap on the bar. `--steady` waits `--pause` behind every touch, as the lists were typed
-before: a line that differs can be typed that way to tell the pace from the keyboard.
+before, and reads the box with a dump of the screen as before: a line that differs can be typed
+that way to tell the pace from the keyboard.
+
+The box is read by a small program that `box.py` builds and starts on the emulator for each list
+(`helper/Box.java`); where it cannot be built or started the run says so and reads with the dump.
 
 `--quick` types the runs marked quick (the rules at the space and the newest lists); all runs
 take a few hours.
@@ -45,6 +49,7 @@ import sys
 import tempfile
 import time
 
+import box
 import type_list
 import type_marks
 
@@ -300,7 +305,7 @@ def not_ready(state):
             "or name it with ANDROID_SERIAL=emulator-<port>")
 
 
-def run_all(apk, runs, out_dir, package, pace):
+def run_all(apk, runs, out_dir, package, pace, program=True):
     problem = not_ready(adb("get-state"))
     if problem:
         sys.exit(problem)
@@ -315,7 +320,14 @@ def run_all(apk, runs, out_dir, package, pace):
         clean_start(run, package)
         before = measure_of(run)
         typing = type_marks_run if run.kind == "marks" else type_list_run
-        rows, twice = typing(run, package, pace, before)
+        # started for each run: the clean start's first `adb root` starts adbd anew, and the program with it
+        type_list.BOX = box.start(type_list.ADB) if program else None
+        try:
+            rows, twice = typing(run, package, pace, before)
+        finally:
+            if type_list.BOX is not None:
+                type_list.BOX.stop()
+                type_list.BOX = None
         write_rows(os.path.join(out_dir, run.name + ".tsv"), rows)
         lines += len(rows)
         print("%s: %d lines in %d minutes, %d typed twice" % (run.name, len(rows), round((time.time() - started) / 60), twice), flush=True)
@@ -348,7 +360,7 @@ def pace_of(args):
     """The waits of a run: by the touch that follows, or with `--steady` the same behind every touch."""
     if args.steady:
         return type_list.Pace.steady(args.pause)
-    return type_list.Pace(args.short, args.pause, args.pause if args.bar is None else args.bar, 0.6, 0.4)
+    return type_list.Pace(args.short, args.pause, args.pause if args.bar is None else args.bar, 0.2, 0.15)
 
 
 def arguments(argv=None):
@@ -375,7 +387,7 @@ def arguments(argv=None):
 def main():
     args = arguments()
     if args.mode == "run":
-        clean = run_all(args.apk, chosen(args.only, args.quick), args.out, args.package, pace_of(args))
+        clean = run_all(args.apk, chosen(args.only, args.quick), args.out, args.package, pace_of(args), program=not args.steady)
     elif args.mode == "compare":
         clean = compare(args.dir)
     else:

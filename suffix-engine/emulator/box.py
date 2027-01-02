@@ -115,26 +115,34 @@ class Box:
         self.process, self.pending = None, b""
 
     def start(self):
-        self.stop()
+        self.stop(ask=False)
         self.pending = b""
         self.process = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.DEVNULL, bufsize=0)
         if self._line() != "ready":
-            self.stop()
+            self.stop(ask=False)
             raise Gone("the program that reads the box did not start")
 
-    def stop(self):
+    def stop(self, ask=True):
+        """Ends the program: asked to, so that it lets go of the accessibility service; one that
+        did not answer ([ask] false) is ended without a word."""
         process, self.process = self.process, None
         if process is None:
             return
         try:
+            if not ask:
+                raise OSError("not asked")
             process.stdin.write(b"quit\n")
             process.stdin.close()
             process.wait(timeout=2)
         except (OSError, subprocess.TimeoutExpired):
             process.kill()
             process.wait()
-        process.stdout.close()
+        for pipe in (process.stdin, process.stdout):
+            try:
+                pipe.close()
+            except OSError:
+                pass
 
     def text(self):
         """The text of the box (its hint where it is empty and shows one); None if the screen has no text box."""
@@ -159,7 +167,7 @@ class Box:
             reply = self._once(word)
             if reply is not None:
                 return reply
-        self.stop()
+        self.stop(ask=False)
         raise Gone("the program that reads the box does not answer")
 
     def _once(self, word):

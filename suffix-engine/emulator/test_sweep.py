@@ -153,11 +153,11 @@ class SweepTest(unittest.TestCase):
     def test_the_pace_of_a_run(self):
         fast = sweep.pace_of(sweep.arguments(["run", "-"]))
         self.assertEqual((0.05, 0.45, 0.45), (fast.short, fast.full, fast.bar))
+        self.assertEqual((0.2, 0.15), (fast.end, fast.empty))  # the program reads; before a screen dump the old waits stand
         steady = sweep.pace_of(sweep.arguments(["run", "-", "--steady", "--pause", "0.5"]))
         self.assertEqual((0.5, 0.5, 0.5, 0.6, 0.4), (steady.short, steady.full, steady.bar, steady.end, steady.empty))
         self.assertEqual(0.9, sweep.pace_of(sweep.arguments(["run", "-", "--bar", "0.9"])).bar)
         self.assertEqual(0.5, sweep.pace_of(sweep.arguments(["run", "-", "--pause", "0.5"])).bar)
-
 
 if __name__ == "__main__":
     unittest.main()

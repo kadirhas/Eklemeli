@@ -27,6 +27,8 @@ import subprocess
 import sys
 import time
 
+import box
+
 ADB = os.environ.get("ADB", "adb")
 PLAIN = {"ç": "c", "ğ": "g", "ı": "i", "ö": "o", "ş": "s", "ü": "u"}
 
@@ -228,9 +230,55 @@ def field():
     return html.unescape(found.group(1)) if found else None
 
 
+# The program that reads the box (a started `box.Box`), where a caller has started one; without it
+# the box is read with a dump of the screen, which needs the longer waits of OLD_END and OLD_EMPTY.
+BOX = None
+OLD_END, OLD_EMPTY = 0.6, 0.4
+EMPTY_KEYS = "input keycombination 113 29; sleep %s; input keyevent 67; sleep %s"  # all of it selected, then deleted
+
+
+def lost(why):
+    """The program that reads the box is gone: from here on the screen dump reads, and the run says so."""
+    global BOX
+    BOX = None
+    print("reading the box with the screen dump from here on: %s" % why, flush=True)
+
+
 def clear(pace=None):
-    wait = pace_of(pace).empty if pace is not None else 0.4
-    sh("input keycombination 113 29; sleep %s; input keyevent 67; sleep %s" % (wait, wait))
+    """Empties the box. With the program the waits are the pace's and the box is looked at: one that
+    still holds text is emptied once more with the old waits. The program then lets go of the
+    accessibility service, so that the line is typed with none on."""
+    if BOX is None:
+        wait = OLD_EMPTY if pace is None else max(pace_of(pace).empty, OLD_EMPTY)
+        sh(EMPTY_KEYS % (wait, wait))
+        return
+    wait = OLD_EMPTY if pace is None else pace_of(pace).empty
+    sh(EMPTY_KEYS % (wait, wait))
+    try:
+        if not BOX.empty():
+            sh(EMPTY_KEYS % (OLD_EMPTY, OLD_EMPTY))
+            if not BOX.empty():
+                print("the box still holds text after it was emptied twice", flush=True)
+        BOX.release()
+    except box.Gone as why:
+        lost(why)
+        sh(EMPTY_KEYS % (OLD_EMPTY, OLD_EMPTY))
+
+
+def end_wait(pace):
+    """The wait between the last touch's own wait and the read: the pace's with the program, which
+    reads until two reads agree; before a screen dump never less than the old one."""
+    return pace.end if BOX is not None else max(pace.end, OLD_END)
+
+
+def read_box(dump):
+    """What the box holds, None if the screen has no text box: by the program where one is started, else by [dump]."""
+    if BOX is not None:
+        try:
+            return BOX.text()
+        except box.Gone as why:
+            lost(why)
+    return dump()
 
 
 def ours_is_showing(package):
@@ -244,8 +292,8 @@ def type_field(lines, pace):
     clear(pace)
     for line in lines:
         tap_text(plain(line) + " ", pace)
-    time.sleep(pace.end)
-    return field()
+    time.sleep(end_wait(pace))
+    return read_box(lambda: field())
 
 
 def run(list_path, label, part, package, out_dir, pause):

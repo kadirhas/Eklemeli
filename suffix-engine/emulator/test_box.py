@@ -89,7 +89,7 @@ class BoxTest(unittest.TestCase):
         started = time.time()
         with self.assertRaises(box.Gone):
             reader.text()
-        self.assertLess(time.time() - started, 5)
+        self.assertLess(time.time() - started, 3)  # a program that does not answer is not asked to end, it is ended
 
     def test_a_program_that_does_not_start_is_gone(self):
         reader = box.Box([sys.executable, "-B", "-c", "import sys; sys.exit(3)"], limit=2)
