@@ -12,7 +12,9 @@ at the space, short words, Swedish `å` and `ä` from a plain `a`, and the choic
 word). `baseline/<run>.tsv` holds, line by line, what the last released
 version wrote for them. `run` installs the APK ("-" keeps the installed one), and for each run
 gives the keyboard a clean start (its data cleared, the settings of the run written, started
-three times: the first start after its data was cleared can read half a word list), types the
+three times: the first start after its data was cleared can read half a word list; once the
+keyboard shows, the first two starts wait only until the copied word lists no longer change,
+the third a fixed time), types the
 list, writes `<DIR>/<run>.tsv` and prints every line that came out other than the baseline has
 it. A line that differs is typed a second time, and only what differs twice is reported: the
 emulator drops a touch now and then. (A list's first run, before it has a baseline, is measured
@@ -193,7 +195,52 @@ def adb(*args):
     return subprocess.run([type_list.ADB] + list(args), capture_output=True, text=True).stdout
 
 
-def open_field(package):
+def wait_until(check, limit, every=0.5, sleep=time.sleep, clock=time.time):
+    """Asks [check] every [every] seconds until it says yes (True) or [limit] seconds have passed (False)."""
+    deadline = clock() + limit
+    while True:
+        if check():
+            return True
+        if clock() >= deadline:
+            return False
+        sleep(every)
+
+
+def lists_command(package):
+    """The shell line that lists the word lists the keyboard has copied for itself, with sizes and times."""
+    folder = "/data/user/0/%s/files/dicts/*/" % package
+    if package == RELEASE:
+        return "ls -l %s 2>&1" % folder  # as root: the clean start has asked for it
+    return "run-as %s sh -c 'ls -l %s' 2>&1" % (package, folder)
+
+
+def settled(looks):
+    """True when the last two looks at the word lists show the same files, sizes and times: nothing is being copied."""
+    return len(looks) >= 2 and looks[-1] == looks[-2] and bool(looks[-1]) and "No such file" not in looks[-1]
+
+
+def sizes(listing):
+    """The word lists of a listing as "language bytes, ...", for the run's log; "none" where there are none."""
+    found, language = [], None
+    for line in listing.splitlines():
+        fields = line.split()
+        if line.startswith("/") and line.rstrip().endswith(":"):
+            language = line.rstrip().rstrip(":").rstrip("/").rsplit("/", 1)[-1]
+        elif language and len(fields) >= 8 and fields[-1].endswith(".dict") and fields[4].isdigit():
+            found.append("%s %s" % (language, fields[4]))
+    return ", ".join(found) or "none"
+
+
+def open_field(package, last=True):
+    """Opens the message app's box with the keyboard selected, and waits. The start that is typed on
+    ([last]) gets a fixed wait for the keyboard to read its word lists: nothing outside says when it
+    has. A start before it only has to leave the lists copied: it waits until two looks at them
+    agree, and no longer than the fixed wait.
+
+    The waits for the keyboard to show are fixed too. What the emulator reports about it
+    (`mInputShown`) is not to be trusted in the first seconds after the keyboard was stopped and
+    selected again: it still stands from the keyboard before, and a keyboard that shows at once
+    is hidden again when the message app comes to the front."""
     adb("shell", "ime", "enable", "%s/%s" % (package, SERVICE))
     adb("shell", "ime", "set", "%s/%s" % (package, SERVICE))
     adb("shell", "am", "force-stop", "com.google.android.apps.messaging")
@@ -202,7 +249,12 @@ def open_field(package):
     if "mInputShown=true" not in adb("shell", "dumpsys", "input_method"):
         adb("shell", "input", "tap", "400", "2170")
         time.sleep(4)
-    time.sleep(12)
+    if last:
+        time.sleep(12)
+        return
+    time.sleep(3)
+    looks = []
+    wait_until(lambda: looks.append(adb("shell", lists_command(package)).strip()) or settled(looks), 9, 1.5)
 
 
 def clean_start(run, package):
@@ -224,11 +276,18 @@ def clean_start(run, package):
     else:
         adb("shell", "run-as %s sh -c 'mkdir -p %s && cat /data/local/tmp/sweep.xml > %s'" % (package, folder, target))
     time.sleep(4)
-    for again in range(3):
+    listings = []
+    for again in range(4):
         if again:
             adb("shell", "am", "force-stop", package)
             time.sleep(3)
-        open_field(package)
+        open_field(package, last=again >= 2)
+        listings.append(adb("shell", lists_command(package)).strip())
+        if again >= 2 and listings[-1] == listings[-2]:
+            break  # the start that is typed on found the lists as the start before left them
+    else:
+        sys.exit("the word lists of %s still change after four starts" % package)
+    print("word lists: %s" % sizes(listings[-1]), flush=True)
     if not type_list.ours_is_showing(package):
         sys.exit("the keyboard of %s does not show after a clean start" % package)
 
@@ -318,6 +377,7 @@ def run_all(apk, runs, out_dir, package, pace, program=True):
     for run in runs:
         started = time.time()
         clean_start(run, package)
+        print("%s: clean start in %d seconds" % (run.name, round(time.time() - started)), flush=True)
         before = measure_of(run)
         typing = type_marks_run if run.kind == "marks" else type_list_run
         # started for each run: the clean start's first `adb root` starts adbd anew, and the program with it

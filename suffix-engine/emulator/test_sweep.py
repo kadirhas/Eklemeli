@@ -159,5 +159,44 @@ class SweepTest(unittest.TestCase):
         self.assertEqual(0.9, sweep.pace_of(sweep.arguments(["run", "-", "--bar", "0.9"])).bar)
         self.assertEqual(0.5, sweep.pace_of(sweep.arguments(["run", "-", "--pause", "0.5"])).bar)
 
+    def test_a_wait_ends_when_its_condition_is_met_or_its_time_is_up(self):
+        now, slept = [0.0], []
+
+        def sleep(seconds):
+            slept.append(seconds)
+            now[0] += seconds
+        answers = iter([False, False, True])
+        self.assertTrue(sweep.wait_until(lambda: next(answers), 6, 0.5, sleep=sleep, clock=lambda: now[0]))
+        self.assertEqual([0.5, 0.5], slept)
+        del slept[:]
+        self.assertFalse(sweep.wait_until(lambda: False, 2, 0.5, sleep=sleep, clock=lambda: now[0]))
+        self.assertEqual([0.5] * 4, slept)
+        # a condition that is met at once costs no wait
+        del slept[:]
+        self.assertTrue(sweep.wait_until(lambda: True, 6, 0.5, sleep=sleep, clock=lambda: now[0]))
+        self.assertEqual([], slept)
+
+    def test_the_word_lists_are_settled_when_two_looks_agree(self):
+        self.assertFalse(sweep.settled([]))
+        self.assertFalse(sweep.settled(["a 10"]))
+        self.assertFalse(sweep.settled(["", ""]))
+        self.assertFalse(sweep.settled(["a 10", "a 20"]))
+        self.assertTrue(sweep.settled(["a 10", "a 20", "a 20"]))
+        self.assertFalse(sweep.settled(["ls: No such file or directory", "ls: No such file or directory"]))
+
+    def test_the_word_lists_are_listed_as_the_package_allows(self):
+        # the signed package as root (the clean start has asked for it), the debug one as itself
+        self.assertEqual("ls -l /data/user/0/io.github.kadirhas.eklemeli/files/dicts/*/ 2>&1",
+                         sweep.lists_command("io.github.kadirhas.eklemeli"))
+        debug = "io.github.kadirhas.eklemeli.debug"
+        self.assertEqual("run-as %s sh -c 'ls -l /data/user/0/%s/files/dicts/*/' 2>&1" % (debug, debug), sweep.lists_command(debug))
+
+    def test_the_sizes_of_the_word_lists_are_read_from_the_listing(self):
+        # as the emulator's `ls -l <folder>/*/` prints it
+        listing = ("/data/user/0/p/files/dicts/en-US:\ntotal 2892\n-rw------- 1 u0_a150 u0_a150 2956881 2027-01-02 01:17 main.dict\n\n"
+                   "/data/user/0/p/files/dicts/sv:\ntotal 1360\n-rw------- 1 u0_a150 u0_a150 1385043 2027-01-02 01:17 main.dict\n")
+        self.assertEqual("en-US 2956881, sv 1385043", sweep.sizes(listing))
+        self.assertEqual("none", sweep.sizes("ls: /data/user/0/p/files/dicts/*/: No such file or directory"))
+
 if __name__ == "__main__":
     unittest.main()
