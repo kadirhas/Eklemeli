@@ -38,8 +38,8 @@ what the keyboard has learned and taken back by the fourth follows the minutes t
 The box is read by a small program that `box.py` builds and starts on the emulator for each list
 (`helper/Box.java`); where it cannot be built or started the run says so and reads with the dump.
 
-`--quick` types the runs marked quick (the rules at the space and the newest lists); all runs
-take a few hours.
+`--quick` types the runs marked quick (the rules at the space and the newest lists), about 40
+minutes; all runs take about an hour and 40 minutes (`docs/wp41-notes.md`).
 
 Before a run: the emulator `eklemeli` is up (1080 pixels wide, Android 15, `adb root` allowed)
 and its message app is installed; nothing else is asked. If another emulator is up too, say which

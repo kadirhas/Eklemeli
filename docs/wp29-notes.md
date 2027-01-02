@@ -32,6 +32,8 @@ The emulator `eklemeli` must be up. The command installs the APK, and for every 
 
 The quick part is about half an hour, everything about two and a half hours. Most of a list's time is the clean start and the wait after each touch.
 
+Since package 41 (2027-01-02, `docs/wp41-notes.md`) the wait follows the touch that comes next and a program on the emulator reads the box: the 13 lists of 0.25.0 (919 lines) take about an hour and 40 minutes where they took three hours, the quick part about 40 minutes. That note has the minutes per list.
+
 `test_sweep.py` holds the lists and the baselines together without an emulator: every run names a list that reads, every run has a baseline and every baseline a run, and a baseline holds its list's lines in the list's order.
 
 ## The two new lists
