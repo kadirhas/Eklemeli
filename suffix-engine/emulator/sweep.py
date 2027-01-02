@@ -32,6 +32,9 @@ before a tap on the bar. `--steady` waits `--pause` behind every touch, as the l
 before, and reads the box with a dump of the screen as before: a line that differs can be typed
 that way to tell the pace from the keyboard.
 
+One list, `space`, is always typed that way: its last lines tap the same word four times, and
+what the keyboard has learned and taken back by the fourth follows the minutes that passed.
+
 The box is read by a small program that `box.py` builds and starts on the emulator for each list
 (`helper/Box.java`); where it cannot be built or started the run says so and reads with the dump.
 
@@ -72,15 +75,22 @@ SUBTYPES = {
 class Run:
     """One list typed from a clean start: `kind` is the script that reads it (`marks` for
     `type_marks.py`, `list` for `type_list.py` with its `part`), `layout` the keys, `first` the
-    keyboard's first language."""
+    keyboard's first language. A `steady` run is typed the old way whatever the sweep's pace: the
+    full pause behind every touch, the box read with a dump of the screen."""
 
-    def __init__(self, name, list, kind, layout, part=None, first="tr", quick=False):
+    def __init__(self, name, list, kind, layout, part=None, first="tr", quick=False, steady=False):
         self.name, self.list, self.kind, self.layout = name, list, kind, layout
-        self.part, self.first, self.quick = part, first, quick
+        self.part, self.first, self.quick, self.steady = part, first, quick, steady
 
 
 RUNS = [
-    Run("space", "space-list.txt", "marks", "tr", quick=True),
+    # Steady: its last lines tap one word four times (`this_is_a_beauL...`), and which word the bar
+    # offers at the fourth tap follows what the keyboard has learned and taken back by then. The
+    # engine takes a word back only within a minute of learning it (`UNLEARN_MILLIS`), so that
+    # depends on how fast the list is typed: at the pace of the baseline the fourth tap writes
+    # `beautiful`, at the new pace `beauty`, and with five seconds behind each such line three
+    # other lines change (typed on 2027-01-02). The baseline was typed the old way; so is the list.
+    Run("space", "space-list.txt", "marks", "tr", quick=True, steady=True),
     Run("short-words", "short-list.txt", "marks", "tr", quick=True),
     Run("suggestions", "suggestion-list.txt", "marks", "tr", quick=True),
     Run("languages", "language-list.txt", "marks", "tr", quick=True),
@@ -364,6 +374,11 @@ def not_ready(state):
             "or name it with ANDROID_SERIAL=emulator-<port>")
 
 
+def way_of(run, pace, program):
+    """(the waits, whether the program reads the box) for one run: the sweep's, or for a steady run the old way."""
+    return (type_list.Pace.steady(pace.full), False) if run.steady else (pace, program)
+
+
 def run_all(apk, runs, out_dir, package, pace, program=True):
     problem = not_ready(adb("get-state"))
     if problem:
@@ -381,9 +396,10 @@ def run_all(apk, runs, out_dir, package, pace, program=True):
         before = measure_of(run)
         typing = type_marks_run if run.kind == "marks" else type_list_run
         # started for each run: the clean start's first `adb root` starts adbd anew, and the program with it
-        type_list.BOX = box.start(type_list.ADB) if program else None
+        waits, reads = way_of(run, pace, program)
+        type_list.BOX = box.start(type_list.ADB) if reads else None
         try:
-            rows, twice = typing(run, package, pace, before)
+            rows, twice = typing(run, package, waits, before)
         finally:
             if type_list.BOX is not None:
                 type_list.BOX.stop()

@@ -197,6 +197,19 @@ class SweepTest(unittest.TestCase):
                    "/data/user/0/p/files/dicts/sv:\ntotal 1360\n-rw------- 1 u0_a150 u0_a150 1385043 2027-01-02 01:17 main.dict\n")
         self.assertEqual("en-US 2956881, sv 1385043", sweep.sizes(listing))
         self.assertEqual("none", sweep.sizes("ls: /data/user/0/p/files/dicts/*/: No such file or directory"))
+    def test_the_list_of_taps_on_one_word_keeps_the_old_pace(self):
+        # its last lines tap the same word four times; which word the bar then offers follows what the
+        # keyboard learned and took back within its one minute, and so how fast the list was typed
+        steady = [run.name for run in sweep.RUNS if run.steady]
+        self.assertEqual(["space"], steady)
+        fast = type_list.Pace(0.05, 0.45, 0.45, 0.2, 0.15)
+        space = [run for run in sweep.RUNS if run.name == "space"][0]
+        pace, program = sweep.way_of(space, fast, True)
+        self.assertEqual((0.45, 0.45, 0.45, 0.6, 0.4, False), (pace.short, pace.full, pace.bar, pace.end, pace.empty, program))
+        marks = [run for run in sweep.RUNS if run.name == "marks"][0]
+        self.assertEqual((fast, True), sweep.way_of(marks, fast, True))
+        self.assertEqual((fast, False), sweep.way_of(marks, fast, False))
+
 
 if __name__ == "__main__":
     unittest.main()
