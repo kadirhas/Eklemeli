@@ -228,7 +228,7 @@ def type_line(keys, pace, layout="tr"):
 
 def dumped():
     """The box's text as a dump of the screen has it."""
-    type_list.sh("uiautomator dump /sdcard/ui.xml >/dev/null")
+    type_list.sh(type_list.DUMP)
     return field_text(type_list.sh("cat /sdcard/ui.xml"))
 
 

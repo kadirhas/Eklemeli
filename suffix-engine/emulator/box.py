@@ -197,8 +197,24 @@ class Box:
         return line.decode("utf-8", "replace").rstrip("\r")
 
 
+# Ends the program on the emulator. The bracket keeps the shell that runs this line out of the match.
+END_ON_DEVICE = "pkill -f 'app_proces[s] / Box'"
+
+
+def end_on_device(adb):
+    """Ends every program of ours that still runs on the emulator. Ending `adb shell` here does not
+    promise that the program there is gone, and one left alive holds the accessibility service:
+    the keyboard would be typed on with it on, and a dump of the screen taken meanwhile fails."""
+    try:
+        subprocess.run([adb, "shell", END_ON_DEVICE], capture_output=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
 def start(adb):
-    """The program built, put on the emulator and started; None, with a line that says why, where it cannot be."""
+    """The program built, put on the emulator and started; None, with a line that says why, where it
+    cannot be. What an earlier run left on the emulator is ended first, also where this one reads with the dump."""
+    end_on_device(adb)
     try:
         jar = build(adb)
         pushed = subprocess.run([adb, "push", jar, ON_DEVICE], capture_output=True, text=True)

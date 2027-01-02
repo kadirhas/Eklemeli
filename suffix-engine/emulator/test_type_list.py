@@ -166,6 +166,19 @@ class ReadingTest(unittest.TestCase):
         type_list.time.sleep = self.slept.append
         type_list.BOX = None
 
+    def test_a_lost_program_is_ended_on_the_emulator_before_the_dump_reads(self):
+        # one left alive there holds the accessibility service, and a dump taken meanwhile fails
+        type_list.BOX = StandIn(gone=True)
+        seen = []
+        self.assertEqual("dumped", type_list.read_box(lambda: seen.append(list(self.sent)) or "dumped"))
+        self.assertEqual([[box.END_ON_DEVICE]], seen)
+        self.assertIsNone(type_list.BOX)
+
+    def test_a_dump_that_fails_is_no_box_and_not_the_dump_before(self):
+        # the file of the dump before is removed in the same line, so a dump that writes none reads as no box
+        self.assertIsNone(type_list.field())
+        self.assertEqual(["rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null", "cat /sdcard/ui.xml"], self.sent)
+
     def test_the_box_is_emptied_with_short_waits_and_looked_at(self):
         type_list.BOX = reader = StandIn(empties=[True])
         type_list.clear(self.FAST)
@@ -222,7 +235,8 @@ class ReadingTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             type_list.clear(self.FAST)
         self.assertIsNone(type_list.BOX)
-        self.assertEqual([self.KEYS % (0.15, 0.15), self.KEYS % (0.4, 0.4)], self.sent)  # emptied again the old way, unlooked
+        # what is left of the program is ended on the emulator, then the box is emptied again the old way, unlooked
+        self.assertEqual([self.KEYS % (0.15, 0.15), box.END_ON_DEVICE, self.KEYS % (0.4, 0.4)], self.sent)
 
     def test_a_field_of_words_is_emptied_typed_and_read(self):
         type_list.BOX = reader = StandIn(texts=["Ab cd "])

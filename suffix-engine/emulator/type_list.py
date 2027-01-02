@@ -223,8 +223,14 @@ def tap_text(text, pace):
     sh(tap_line([KEYS[c] for c in text], kinds_of(text), pace_of(pace)))
 
 
+# A dump of the screen. The file of the dump before is removed in the same line: a dump that fails
+# (it does while another program holds the accessibility service) writes none and says nothing, and
+# the old file would be read as this line's text.
+DUMP = "rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null"
+
+
 def field():
-    sh("uiautomator dump /sdcard/ui.xml >/dev/null")
+    sh(DUMP)
     xml = sh("cat /sdcard/ui.xml")
     found = re.search(r'text="([^"]*)"[^>]*class="android.widget.EditText"', xml)
     return html.unescape(found.group(1)) if found else None
@@ -238,9 +244,13 @@ EMPTY_KEYS = "input keycombination 113 29; sleep %s; input keyevent 67; sleep %s
 
 
 def lost(why):
-    """The program that reads the box is gone: from here on the screen dump reads, and the run says so."""
+    """The program that reads the box is gone: from here on the screen dump reads, and the run says so.
+    What may be left of the program on the emulator is ended first, so that it cannot hold the
+    accessibility service while the keyboard is typed on and the screen is dumped."""
     global BOX
     BOX = None
+    sh(box.END_ON_DEVICE)
+    time.sleep(1)
     print("reading the box with the screen dump from here on: %s" % why, flush=True)
 
 

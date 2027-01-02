@@ -182,6 +182,14 @@ class TypeMarksTest(unittest.TestCase):
         self.assertEqual([L, L], type_marks.kinds("a→ä", "sv"))
         self.assertEqual([L, W, W, L], type_marks.kinds("a.^b"))
 
+    def test_a_dump_that_fails_is_an_empty_box_and_not_the_dump_before(self):
+        sent, sh = [], type_list.sh
+        self.addCleanup(setattr, type_list, "sh", sh)
+        type_list.sh = lambda command: sent.append(command) or ""
+        self.assertEqual("", type_marks.dumped())
+        self.assertEqual([type_list.DUMP, "cat /sdcard/ui.xml"], sent)
+        self.assertTrue(type_list.DUMP.startswith("rm -f /sdcard/ui.xml; "))
+
 
 if __name__ == "__main__":
     unittest.main()

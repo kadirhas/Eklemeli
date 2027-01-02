@@ -111,6 +111,26 @@ class BoxTest(unittest.TestCase):
             open(full, "w").close()
         return self.folder.name
 
+    def adb(self):
+        """(a stand-in for adb that notes what it was asked, the file of its notes)"""
+        path, notes = os.path.join(self.folder.name, "adb"), os.path.join(self.folder.name, "adb.asked")
+        with open(path, "w", encoding="utf-8") as out:
+            out.write("#!%s\nimport sys\nopen(%r, 'a').write(repr(sys.argv[1:]) + '\\n')\n" % (sys.executable, notes))
+        os.chmod(path, 0o755)
+        return path, notes
+
+    def test_a_program_left_on_the_emulator_is_ended(self):
+        adb, notes = self.adb()
+        box.end_on_device(adb)
+        self.assertEqual([repr(["shell", "pkill -f 'app_proces[s] / Box'"])], open(notes).read().splitlines())
+
+    def test_a_start_ends_what_an_earlier_run_left_even_when_it_cannot_build(self):
+        adb, notes = self.adb()
+        build, box.build = box.build, lambda adb: (_ for _ in ()).throw(box.Missing("no javac"))
+        self.addCleanup(setattr, box, "build", build)
+        self.assertIsNone(box.start(adb))
+        self.assertEqual([repr(["shell", box.END_ON_DEVICE])], open(notes).read().splitlines())
+
     def test_what_is_missing_is_named(self):
         empty = self.tree()
         with self.assertRaises(box.Missing) as missing:
